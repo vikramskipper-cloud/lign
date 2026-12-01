@@ -1,0 +1,327 @@
+.org-home {
+  --home-ink: #1a1916;
+  --home-muted: #5e5950;
+  --home-accent: #c2410c;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 40px 32px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  box-sizing: border-box;
+  gap: 32px;
+  color: var(--home-ink);
+  font-family: var(--font-ui);
+}
+.org-home h1 {
+  font: 400 36px/1.2 var(--font-display);
+  margin: 0;
+}
+.org-home h2 {
+  margin: 0;
+  font: 600 17px/1.4 var(--font-ui);
+}
+.org-home p {
+  margin: 0;
+}
+.home-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+.home-heading > div {
+  min-width: 0;
+}
+.org-home .home-summary {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--home-muted);
+  margin-top: 10px;
+}
+.home-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  border: 1px solid #e7e1d7;
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: #fff;
+  color: #1a1916;
+  font: 500 13px/1.4 var(--font-ui);
+  text-decoration: none;
+  cursor: pointer;
+}
+.home-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.home-button:hover {
+  background: #f7f5f0;
+}
+.home-primary {
+  min-height: 44px;
+  background: #c2410c;
+  color: #fff;
+  border-color: #c2410c;
+  white-space: nowrap;
+}
+.home-primary:hover {
+  background: #a93609;
+}
+.home-card {
+  min-width: 0;
+  background: #fff;
+  border: 1px solid #e7e1d7;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.home-queue-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 20px 0;
+  border-bottom: 1px solid #e7e1d7;
+  flex-wrap: wrap;
+}
+.home-queue-heading h2 {
+  padding-bottom: 12px;
+}
+.home-tabs {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.home-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: #5e5950;
+  background: none;
+  font: 400 13px var(--font-ui);
+  cursor: pointer;
+}
+.home-tabs button[aria-selected='true'] {
+  border-bottom-color: #c2410c;
+  font-weight: 600;
+  color: #1a1916;
+}
+.home-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: 11px;
+  background: #f0ede8;
+  color: #5e5950;
+}
+.home-tabs [aria-selected='true'] .has-count {
+  background: #fbede5;
+  color: #c2410c;
+}
+.home-task-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 20px;
+}
+.home-task-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 0;
+  border-bottom: 1px solid #e7e1d7;
+}
+.home-task-row:last-child {
+  border: 0;
+}
+.home-icon-tile {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: #fbede5;
+  color: #c2410c;
+}
+.home-task-copy {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.org-home .home-task-title {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.org-home .home-task-meta {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #5e5950;
+  margin-top: 3px;
+}
+.home-aged {
+  color: #c2410c;
+}
+.home-task-action {
+  flex: none;
+}
+.home-empty {
+  padding: 28px 20px;
+  color: #5e5950;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.home-more {
+  min-height: 40px;
+  padding: 8px 20px;
+  background: none;
+  color: #c2410c;
+  border: 0;
+  cursor: pointer;
+  font-size: 13px;
+}
+.home-project-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.home-all-projects {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  color: #c2410c;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+}
+.home-table-scroll {
+  overflow-x: auto;
+}
+.home-project-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+}
+.home-project-table th {
+  font-weight: 500;
+  color: #5e5950;
+  font-size: 12px;
+  white-space: nowrap;
+  background: #fff;
+}
+.home-project-table th,
+.home-project-table td {
+  padding: 15px 16px;
+  border-bottom: 1px solid #e7e1d7;
+  vertical-align: middle;
+}
+.home-project-table tbody tr:last-child td {
+  border: 0;
+}
+.home-project-table td {
+  min-width: 105px;
+  max-width: 240px;
+  overflow-wrap: anywhere;
+}
+.home-project-table td:first-child {
+  min-width: 150px;
+  font-weight: 500;
+}
+.home-project-table a {
+  color: #1a1916;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+}
+.home-project-table a:hover {
+  text-decoration: underline;
+}
+.home-phase {
+  display: inline-block;
+  background: #f0ede8;
+  color: #5e5950;
+  border-radius: 20px;
+  padding: 5px 9px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.home-project-table .home-updated {
+  text-align: right;
+  white-space: nowrap;
+  color: #5e5950;
+}
+.org-home :is(button, a, select, input):focus-visible {
+  outline: 2px solid #c2410c;
+  outline-offset: 3px;
+}
+@media (max-width: 700px) {
+  .org-home {
+    padding: 28px 20px;
+    gap: 32px;
+  }
+  .home-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .org-home h1 {
+    font-size: 32px;
+  }
+  .home-queue-heading {
+    padding: 16px 16px 0;
+    gap: 0;
+  }
+  .home-queue-heading h2 {
+    width: 100%;
+    padding-bottom: 8px;
+  }
+  .home-tabs {
+    gap: 12px;
+  }
+  .home-tabs button {
+    font-size: 12px;
+  }
+  .home-task-list {
+    padding: 0 16px;
+  }
+  .home-task-row {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .home-task-copy {
+    flex-basis: calc(100% - 46px);
+  }
+  .home-task-action {
+    margin-left: 46px;
+  }
+  .home-primary {
+    min-width: 145px;
+  }
+  .home-project-table {
+    min-width: 650px;
+  }
+}
+.org-home > section {
+  min-width: 0;
+}
+.org-home :is(button, input, select) {
+  min-height: 40px;
+}
+.org-home .home-primary {
+  min-height: 44px;
+}

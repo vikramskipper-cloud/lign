@@ -6,12 +6,15 @@ import { useOverviewHub, activityLabel, type AttentionItem } from './hub'
 import { AttentionList } from './AttentionList'
 import { relative } from '@/lib/formatDate'
 import './overview.css'
+import OrganizationHome from './OrganizationHome'
 
 const NewWorkspaceDialog = lazy(() => import('@/features/workspaces/NewWorkspaceDialog').then(m => ({ default: m.NewWorkspaceDialog })))
 const NewProjectDialog = lazy(() => import('@/features/projects/NewProjectDialog').then(m => ({ default: m.NewProjectDialog })))
 export const OverviewHandle = { crumb: 'Overview' }
 
-export function OverviewScreen() {
+export function OverviewScreen(){const {ws_id}=useParams();return ws_id?<WorkspaceOverviewScreen/>:<OrganizationHome/>}
+
+function WorkspaceOverviewScreen() {
   const { org_id, ws_id } = useParams()
   const workspace = useWorkspace(ws_id)
   const overview = useOverviewHub(org_id ?? workspace.data?.organization_id, ws_id)

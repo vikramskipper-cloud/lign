@@ -418,3 +418,9 @@
 @media(max-width:639px) { .context-breadcrumb .context-back-link { min-height: 44px; } }
 
 .context-page-guidance{font-size:12px;line-height:1.6;color:var(--muted);margin:12px 0 0;max-width:850px}
+
+/* Organisation home navigation: global destinations, with scope in the top bar. */
+.app-global-rail{background:#F1ECE4;border-color:#E7E1D7}.app-global-links>a,.app-settings-link{color:#5E5950;border-radius:8px;min-height:44px}.app-global-links>a[aria-current="page"],.app-settings-link[aria-current="page"]{background:#fff;color:#1A1916;font-weight:500;box-shadow:none}.app-settings-link{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px;text-decoration:none;font-size:13px}.app-settings-link:hover{background:#fff}.app-org-divider{color:#8a8379;font-size:20px;font-weight:300}.app-topbar-org{font:500 14px var(--font-ui);min-height:40px;min-width:0;max-width:340px;padding:6px 24px 6px 4px;background:transparent;color:#1A1916;border:0;text-overflow:ellipsis;cursor:pointer}.app-global-topbar{gap:12px}.app-global-topbar :is(button,a,select):focus-visible{outline:2px solid #C2410C;outline-offset:2px}.app-close-nav{align-self:flex-end;min-height:40px;min-width:40px;display:grid;place-items:center;background:transparent;border:0}.app-main:has(.org-home){background:#F7F5F0}
+@media(max-width:639px){.app-global-topbar{gap:6px}.app-global-topbar .app-brand span{display:inline;font-size:12px!important;letter-spacing:.08em!important}.app-topbar-org{flex:1;max-width:calc(100vw - 230px);font-size:12px;padding-right:16px}.app-org-divider{font-size:18px}.app-global-topbar .app-topbar-spacer{display:none}}
+.app-global-topbar button{min-width:40px;min-height:40px}.app-brand{flex-shrink:0}
+.app-global-topbar a[aria-label^="Notifications"]{min-width:40px;min-height:40px}
