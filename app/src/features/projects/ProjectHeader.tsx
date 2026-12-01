@@ -1,0 +1,396 @@
+import { useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router'
+import { Check, Lock, MoreHorizontal } from 'lucide-react'
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from '@/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/ui/dropdown-menu'
+import type { CapabilityKey } from '@/types/capabilities'
+import type { ProjectPageContext } from './projectPageContext'
+import { stageState, projectStatusLabels } from './projectOverviewModel'
+export const projectNavGroups: {
+  key: string
+  label: string
+  items: {
+    path: string
+    label: string
+    cap: CapabilityKey
+    aliases?: string[]
+    gate?: 'brief' | 'design'
+  }[]
+}[] = [
+  {
+    key: 'overview',
+    label: 'Overview',
+    items: [{ path: 'overview', label: 'Overview', cap: 'project.view' }],
+  },
+  {
+    key: 'brief',
+    label: 'Brief',
+    items: [
+      { path: 'brief', label: 'Brief', cap: 'project.view' },
+      {
+        path: 'requirements/areas',
+        label: 'Spaces & zones',
+        cap: 'requirement.view',
+      },
+      { path: 'references', label: 'Reference boards', cap: 'project.view' },
+      {
+        path: 'requirements',
+        label: 'Requirements tracker',
+        cap: 'requirement.view',
+        aliases: ['requirement'],
+      },
+    ],
+  },
+  {
+    key: 'proposal',
+    label: 'Proposal',
+    items: [
+      {
+        path: 'proposal',
+        label: 'Proposal',
+        cap: 'project.view',
+        gate: 'brief',
+      },
+    ],
+  },
+  {
+    key: 'design',
+    label: 'Design',
+    items: [
+      {
+        path: 'designs',
+        label: 'Design assets',
+        cap: 'asset.view',
+        aliases: ['asset'],
+        gate: 'design',
+      },
+      {
+        path: 'deliverables',
+        label: 'Deliverables',
+        cap: 'project.view',
+        aliases: ['deliverable'],
+        gate: 'design',
+      },
+    ],
+  },
+  {
+    key: 'delivery',
+    label: 'Delivery',
+    items: [
+      {
+        path: 'reviews',
+        label: 'Reviews',
+        cap: 'review.view',
+        aliases: ['review'],
+        gate: 'design',
+      },
+      {
+        path: 'approvals',
+        label: 'Approvals',
+        cap: 'approval.view',
+        aliases: ['approval'],
+        gate: 'design',
+      },
+      {
+        path: 'releases',
+        label: 'Releases',
+        cap: 'release.view',
+        aliases: ['release'],
+        gate: 'design',
+      },
+    ],
+  },
+  {
+    key: 'team',
+    label: 'Team',
+    items: [{ path: 'people', label: 'Team', cap: 'project.view' }],
+  },
+]
+export function ProjectHeader({
+  context,
+  onStatus,
+}: {
+  context: ProjectPageContext
+  onStatus: (status: 'on_hold' | 'closed' | 'active' | 'archived') => void
+}) {
+  const {
+      project: p,
+      workspace,
+      caps,
+      journey,
+      milestones,
+      openEdit,
+      openInvite,
+      canInvite,
+    } = context,
+    { pathname } = useLocation(),
+    base = `/workspace/${p.workspace_id}/project/${p.id}/`,
+    part = pathname.slice(base.length),
+    returnFocus = useRef<HTMLAnchorElement | null>(null),
+    [locked, setLocked] = useState<'brief' | 'design' | 'checking' | null>(null)
+  const groups = projectNavGroups
+    .map((g) => ({ ...g, items: g.items.filter((i) => caps[i.cap]) }))
+    .filter((g) => g.items.length)
+  const match = groups
+      .flatMap((g) => g.items.map((item) => ({ group: g.key, item })))
+      .sort((a, b) => b.item.path.length - a.item.path.length)
+      .find((x) =>
+        [x.item.path, ...(x.item.aliases ?? [])].some(
+          (path) => part === path || part.startsWith(path + '/'),
+        ),
+      ),
+    active = groups.find((g) => g.key === match?.group) ?? groups[0]
+  const gate = (type?: 'brief' | 'design') =>
+    !type
+      ? null
+      : !journey
+        ? 'checking'
+        : !journey.briefReady
+          ? 'brief'
+          : type === 'design' && !journey.designReady
+            ? 'design'
+            : null
+  const lockText = (lock: ReturnType<typeof gate>) =>
+    lock === 'checking'
+      ? 'Checking project readiness'
+      : lock === 'design'
+        ? 'Unlocks when the proposal is accepted'
+        : 'Unlocks when the brief is agreed'
+  const tabs = (
+    items: {
+      key: string
+      label: string
+      path: string
+      gate?: 'brief' | 'design'
+    }[],
+    selected: string,
+    label: string,
+  ) => (
+    <nav
+      className={
+        label === 'Project sections' ? 'project-tabs' : 'project-subtabs'
+      }
+      aria-label={label}
+    >
+      {items.map((item) => {
+        const blocked = gate(item.gate)
+        return (
+          <Link
+            key={item.key}
+            to={base + item.path}
+            aria-current={selected === item.key ? 'page' : undefined}
+            className={blocked ? 'is-locked' : ''}
+            title={blocked ? lockText(blocked) : undefined}
+            onClick={(e) => {
+              if (
+                blocked &&
+                !e.ctrlKey &&
+                !e.metaKey &&
+                !e.shiftKey &&
+                !e.altKey
+              ) {
+                e.preventDefault()
+                returnFocus.current = e.currentTarget
+                setLocked(blocked)
+              }
+            }}
+          >
+            {item.label}
+            {blocked && <Lock size={12} aria-hidden="true" />}
+          </Link>
+        )
+      })}
+    </nav>
+  )
+  const stages = stageState(
+    journey,
+    Boolean(milestones.data?.designApproved),
+    p.status === 'closed' || Boolean(milestones.data?.deliveryRecorded),
+  )
+  return (
+    <header className="project-header">
+      <div className="project-header-inner">
+        <nav aria-label="Breadcrumb" className="project-breadcrumb">
+          <Link
+            to={`/projects${workspace?.organization_id ? '?org=' + workspace.organization_id : ''}`}
+          >
+            Projects
+          </Link>
+          <span aria-hidden="true">/</span>
+          <span>{p.name}</span>
+        </nav>
+        <div className="project-title-row">
+          <div className="project-title">
+            <h1>{p.name}</h1>
+            {p.code && <span className="project-code">{p.code}</span>}
+            <span className={'project-status status-' + p.status}>
+              {projectStatusLabels[p.status] ?? 'Project'}
+            </span>
+          </div>
+          <div className="project-header-actions">
+            {canInvite && (
+              <button
+                id="project-invite-trigger"
+                className="project-secondary"
+                onClick={openInvite}
+              >
+                Invite client
+              </button>
+            )}
+            {(caps['project.edit'] || caps['project.archive']) && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    id="project-actions-trigger"
+                    className="project-icon"
+                    aria-label="Project actions"
+                  >
+                    <MoreHorizontal size={20} />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="lign-warm management-popover project-menu"
+                >
+                  {caps['project.edit'] && (
+                    <>
+                      <DropdownMenuItem onSelect={openEdit}>
+                        Edit details
+                      </DropdownMenuItem>
+                      {p.status === 'on_hold' ? (
+                        <DropdownMenuItem onSelect={() => onStatus('active')}>
+                          Resume project
+                        </DropdownMenuItem>
+                      ) : (
+                        p.status !== 'closed' && (
+                          <DropdownMenuItem
+                            onSelect={() => onStatus('on_hold')}
+                          >
+                            Put on hold
+                          </DropdownMenuItem>
+                        )
+                      )}
+                      {p.status !== 'closed' && (
+                        <DropdownMenuItem onSelect={() => onStatus('closed')}>
+                          Mark complete
+                        </DropdownMenuItem>
+                      )}
+                    </>
+                  )}
+                  {caps['project.archive'] && (
+                    <DropdownMenuItem onSelect={() => onStatus('archived')}>
+                      Archive
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
+        </div>
+        <ol className="project-stage-tracker" aria-label="Project stages">
+          {stages.map((stage, i) => (
+            <li
+              key={stage.label}
+              className={'stage-' + stage.state}
+              aria-current={stage.state === 'current' ? 'step' : undefined}
+              title={
+                stage.state === 'partial'
+                  ? 'Accepted requirements are activated; the full brief is not yet agreed.'
+                  : undefined
+              }
+            >
+              <span className="project-stage-circle" aria-hidden="true">
+                {stage.state === 'done' ? <Check size={14} /> : i + 1}
+              </span>
+              <span>
+                {stage.label}
+                {stage.state === 'partial' && <small>Partial scope</small>}
+              </span>
+            </li>
+          ))}
+        </ol>
+        {journey?.briefFullyAgreed === false && journey.briefReady && (
+          <p className="project-scope-note">
+            Progress applies to activated, agreed scope. The full brief is not
+            yet agreed.
+          </p>
+        )}
+        {context.summary.data && !context.summary.data.internal && (
+          <p className="project-scope-note">
+            Design progress reflects the versions shared with you.
+          </p>
+        )}
+        {tabs(
+          groups.map((g) => ({
+            key: g.key,
+            label: g.label,
+            path: g.items[0].path,
+            gate: g.items[0].gate,
+          })),
+          active?.key ?? 'overview',
+          'Project sections',
+        )}
+        {active &&
+          active.items.length > 1 &&
+          tabs(
+            active.items.map((i) => ({
+              key: i.path,
+              label: i.label,
+              path: i.path,
+              gate: i.gate,
+            })),
+            match?.item.path ?? active.items[0].path,
+            'Project pages',
+          )}
+      </div>
+      <Dialog
+        open={Boolean(locked)}
+        onOpenChange={(open) => {
+          if (!open) setLocked(null)
+        }}
+      >
+        <DialogContent
+          className="lign-warm management-dialog project-dialog"
+          onCloseAutoFocus={(e) => {
+            e.preventDefault()
+            returnFocus.current?.focus()
+          }}
+        >
+          <DialogTitle>
+            {locked === 'design'
+              ? 'Accept the proposal first'
+              : locked === 'checking'
+                ? 'Checking project readiness'
+                : 'Agree the brief first'}
+          </DialogTitle>
+          <DialogDescription>
+            {locked === 'design'
+              ? 'Detailed design and delivery unlock after the assigned client accepts an internally reviewed proposal.'
+              : locked === 'checking'
+                ? 'Project readiness is still loading. Try this tab again in a moment.'
+                : 'Agree the brief, or activate accepted requirements for a scoped proposal, before continuing.'}
+          </DialogDescription>
+          {locked !== 'checking' && (
+            <Link
+              className="project-primary"
+              to={base + (locked === 'design' ? 'proposal' : 'brief')}
+              onClick={() => setLocked(null)}
+            >
+              {locked === 'design' ? 'Open proposal' : 'Open brief'}
+            </Link>
+          )}
+        </DialogContent>
+      </Dialog>
+    </header>
+  )
+}

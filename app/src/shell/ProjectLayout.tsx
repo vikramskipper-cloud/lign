@@ -1,13 +1,44 @@
-import { useEffect } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { useSession } from '@/auth/SessionProvider'
-import { Link, Navigate, Outlet, useLocation, useParams } from 'react-router'
+import {
+  Link,
+  Navigate,
+  Outlet,
+  useLocation,
+  useParams,
+  useNavigate,
+} from 'react-router'
 import { LoadingPage } from '@/ui/loading-page'
 import { useProject } from '@/shell/queries'
 import { useProjectCapabilities } from '@/lib/capabilities'
-import {useWorkspace} from './queries'
-import {ProjectNavigation} from './ContextNavigation'
+import { useWorkspace } from './queries'
+import { ProjectHeader } from '@/features/projects/ProjectHeader'
+import { useProjectSummary } from '@/features/oversight/hub'
+import { useProjectMilestones } from '@/features/projects/projectPresentationQueries'
+import type { ProjectJourney } from '@/features/projects/projectOverviewModel'
+import type { ProjectPageContext } from '@/features/projects/projectPageContext'
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from '@/ui/dialog'
+import { toast } from 'sonner'
+import { humanizeError } from '@/features/shared/errors'
+import { qk } from '@/lib/queryKeys'
+import '@/features/projects/project-page.css'
+const EditProjectDialog = lazy(() =>
+  import('@/features/projects/EditProjectDialog').then((m) => ({
+    default: m.EditProjectDialog,
+  })),
+)
+const ProjectClientInvite = lazy(() =>
+  import('@/features/projects/ProjectClientInvite').then((m) => ({
+    default: m.ProjectClientInvite,
+  })),
+)
 import { AccessDeniedPage } from '@/shell/AccessDenied'
 
 /**
@@ -18,27 +49,121 @@ import { AccessDeniedPage } from '@/shell/AccessDenied'
 export function ProjectLayout() {
   const { ws_id, proj_id } = useParams<{ ws_id: string; proj_id: string }>()
 
-  const qc=useQueryClient()
-  const {user}=useSession()
-  const location=useLocation()
-  const workspace=useWorkspace(ws_id)
+  const qc = useQueryClient(),
+    navigate = useNavigate()
+  const { user } = useSession()
+  const location = useLocation()
+  const workspace = useWorkspace(ws_id)
   const project = useProject(proj_id)
   const caps = useProjectCapabilities(proj_id ?? '', ws_id ?? '')
 
-  const section=location.pathname.split(`/project/${proj_id}/`)[1]?.split('/')[0]??''
-  const designSection=['designs','asset','deliverables','deliverable','reviews','review','approvals','approval','releases','release'].includes(section)
-  const ready=useQuery({
-    queryKey:['project-setup',user?.id,proj_id],enabled:Boolean(user&&proj_id&&caps.data?.['project.view']),refetchInterval:15000,
-    queryFn:async()=>{const {data,error}=await supabase.rpc('get_project_journey',{p_project_id:proj_id});if(error)throw error;return data as {briefReady:boolean;designReady:boolean}},
+  const section =
+    location.pathname.split(`/project/${proj_id}/`)[1]?.split('/')[0] ?? ''
+  const designSection = [
+    'designs',
+    'asset',
+    'deliverables',
+    'deliverable',
+    'reviews',
+    'review',
+    'approvals',
+    'approval',
+    'releases',
+    'release',
+  ].includes(section)
+  const ready = useQuery({
+    queryKey: ['project-setup', user?.id, proj_id],
+    enabled: Boolean(user && proj_id && caps.data?.['project.view']),
+    refetchInterval: 15000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('get_project_journey', {
+        p_project_id: proj_id,
+      })
+      if (error) throw error
+      return data as ProjectJourney
+    },
   })
-  useEffect(()=>{if(ready.data?.designReady)void qc.invalidateQueries({queryKey:['project',proj_id,'capabilities']})},[ready.data?.designReady,proj_id,qc])
+  const summary = useProjectSummary(
+    caps.data?.['project.view'] ? proj_id : undefined,
+  )
+  const milestones = useProjectMilestones(
+    ws_id ?? '',
+    proj_id ?? '',
+    summary.data,
+    Boolean(ready.data?.designReady),
+  )
+  const [editOpen, setEditOpen] = useState(false),
+    [inviteOpen, setInviteOpen] = useState(false),
+    [status, setStatus] = useState<
+      'on_hold' | 'closed' | 'active' | 'archived' | null
+    >(null)
+  useEffect(() => {
+    setEditOpen(false)
+    setInviteOpen(false)
+    setStatus(null)
+  }, [proj_id])
+  const updateStatus = useMutation({
+    mutationFn: async () => {
+      if (!status || !proj_id) return
+      const { error } = await supabase
+        .from('projects')
+        .update(
+          status === 'archived'
+            ? { status, archived_at: new Date().toISOString() }
+            : { status },
+        )
+        .eq('id', proj_id)
+        .select('id')
+        .single()
+      if (error) throw error
+    },
+    onSuccess: async () => {
+      toast.success(
+        status === 'archived'
+          ? 'Project archived'
+          : status === 'closed'
+            ? 'Project marked complete'
+            : status === 'on_hold'
+              ? 'Project put on hold'
+              : 'Project resumed',
+      )
+      const archived = status === 'archived'
+      setStatus(null)
+      if (archived)
+        navigate(
+          `/projects?org=${workspace.data?.organization_id ?? ''}&workspace=${ws_id}`,
+        )
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: qk.project(proj_id!) }),
+        qc.invalidateQueries({ queryKey: qk.projects(ws_id!) }),
+        ...[
+          'overview-project',
+          'overview-hub',
+          'home',
+          'studio-overview',
+          'home-project-updates',
+        ].map((key) => qc.invalidateQueries({ queryKey: [key] })),
+      ])
+    },
+    onError: (e) => toast.error(humanizeError(e)),
+  })
+  useEffect(() => {
+    if (ready.data?.designReady)
+      void qc.invalidateQueries({
+        queryKey: ['project', proj_id, 'capabilities'],
+      })
+  }, [ready.data?.designReady, proj_id, qc])
   if (project.isLoading || caps.isLoading) return <LoadingPage />
-  if (project.isError || !project.data) return <Navigate to={`/workspace/${ws_id}/projects`} replace />
+  if (project.isError || !project.data)
+    return <Navigate to={`/workspace/${ws_id}/projects`} replace />
 
   // Workspace mismatch (e.g. someone hand-typed a wrong ws_id for a real project id)
   if (project.data.workspace_id !== ws_id) {
     return (
-      <Navigate to={`/workspace/${project.data.workspace_id}/project/${proj_id}/overview`} replace />
+      <Navigate
+        to={`/workspace/${project.data.workspace_id}/project/${proj_id}/overview`}
+        replace
+      />
     )
   }
 
@@ -46,13 +171,122 @@ export function ProjectLayout() {
     return <AccessDeniedPage capability="project.view" />
   }
 
-  let content=<Outlet/>
-  if(designSection){
-    if(ready.isLoading)content=<LoadingPage />
-    else if(ready.isError)content=<div className="p-6"><p role="alert">Could not check brief agreement.</p><button className="auth-link mt-3" onClick={()=>void ready.refetch()}>Try again</button></div>
-    else if(!ready.data?.designReady)content=<div className="mx-auto max-w-3xl space-y-3 p-6"><h1 className="text-xl font-semibold">{ready.data?.briefReady?'Accept the proposal before detailed design':'Agree the brief before design work'}</h1><p>{ready.data?.briefReady?'Prepare the design proposal, review it internally and have the assigned approver accept its exact revision.':'Gather requirements and references, then agree the full brief or activate accepted items for a scoped proposal.'}</p><p>Project people, requirements and reference boards remain available.</p><Link className="auth-link inline-block" to={`/workspace/${ws_id}/project/${proj_id}/${ready.data?.briefReady?'proposal':'brief'}`}>{ready.data?.briefReady?'Open design proposal':'Open project brief'}</Link></div>
+  const context: ProjectPageContext = {
+    project: project.data,
+    workspace: workspace.data,
+    caps: caps.data,
+    journey: ready.data,
+    summary,
+    milestones,
+    openEdit: () => setEditOpen(true),
+    openInvite: () => setInviteOpen(true),
+    canInvite: Boolean(caps.data['project.manage_access']),
   }
-  return <><ProjectNavigation workspaceId={ws_id!} projectId={proj_id!} projectName={project.data.name} workspaceName={workspace.data?.name} caps={caps.data} journey={ready.data}/>{content}</>
+  let content = <Outlet context={context} />
+  if (designSection) {
+    if (ready.isLoading) content = <LoadingPage />
+    else if (ready.isError)
+      content = (
+        <div className="p-6">
+          <p role="alert">Could not check brief agreement.</p>
+          <button
+            className="auth-link mt-3"
+            onClick={() => void ready.refetch()}
+          >
+            Try again
+          </button>
+        </div>
+      )
+    else if (!ready.data?.designReady)
+      content = (
+        <div className="mx-auto max-w-3xl space-y-3 p-6">
+          <h1 className="text-xl font-semibold">
+            {ready.data?.briefReady
+              ? 'Accept the proposal before detailed design'
+              : 'Agree the brief before design work'}
+          </h1>
+          <p>
+            {ready.data?.briefReady
+              ? 'Prepare the design proposal, review it internally and have the assigned approver accept its exact revision.'
+              : 'Gather requirements and references, then agree the full brief or activate accepted items for a scoped proposal.'}
+          </p>
+          <p>
+            Project people, requirements and reference boards remain available.
+          </p>
+          <Link
+            className="auth-link inline-block"
+            to={`/workspace/${ws_id}/project/${proj_id}/${ready.data?.briefReady ? 'proposal' : 'brief'}`}
+          >
+            {ready.data?.briefReady
+              ? 'Open design proposal'
+              : 'Open project brief'}
+          </Link>
+        </div>
+      )
+  }
+  return (
+    <div className="project-page-frame">
+      <ProjectHeader context={context} onStatus={setStatus} />
+      <div className="project-page-content">{content}</div>
+      {editOpen && (
+        <Suspense fallback={null}>
+          <EditProjectDialog
+            project={project.data}
+            open
+            onOpenChange={setEditOpen}
+          />
+        </Suspense>
+      )}
+      {inviteOpen && context.canInvite && (
+        <Suspense fallback={<p role="status">Loading invitation…</p>}>
+          <ProjectClientInvite
+            project={project.data}
+            workspace={workspace.data}
+            onClose={() => setInviteOpen(false)}
+          />
+        </Suspense>
+      )}
+      <Dialog
+        open={Boolean(status)}
+        onOpenChange={(open) => {
+          if (!open && !updateStatus.isPending) setStatus(null)
+        }}
+      >
+        <DialogContent className="lign-warm management-dialog project-dialog">
+          <DialogTitle>
+            {status === 'archived'
+              ? 'Archive this project?'
+              : status === 'closed'
+                ? 'Mark this project complete?'
+                : status === 'on_hold'
+                  ? 'Put this project on hold?'
+                  : 'Resume this project?'}
+          </DialogTitle>
+          <DialogDescription>
+            {status === 'archived'
+              ? 'The project is hidden from active lists. Its work and decisions remain in the record.'
+              : 'This updates project status. Existing brief, proposal and design approval requirements stay in place.'}
+          </DialogDescription>
+          <div className="project-dialog-footer">
+            <button
+              className="project-text"
+              disabled={updateStatus.isPending}
+              onClick={() => setStatus(null)}
+            >
+              Cancel
+            </button>
+            <button
+              className="project-primary"
+              disabled={updateStatus.isPending}
+              onClick={() => updateStatus.mutate()}
+            >
+              {updateStatus.isPending ? 'Saving…' : 'Confirm'}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
 }
 
 ProjectLayout.handle = { navMode: 'project' as const }

@@ -26,6 +26,9 @@ export function PeopleInviteModal({
   admin,
   onClose,
   onInvited,
+  preset,
+  externalOnly = false,
+  returnFocusId = 'people-invite-trigger',
 }: {
   org: string
   data: PeopleData
@@ -33,18 +36,23 @@ export function PeopleInviteModal({
   admin: boolean
   onClose: () => void
   onInvited: () => void
+  preset?: { projectId: string; role?: ProjectRole }
+  externalOnly?: boolean
+  returnFocusId?: string
 }) {
-  const canTeam = admin || Object.values(permissions.workspaces).some(Boolean),
+  const canTeam =
+      !externalOnly &&
+      (admin || Object.values(permissions.workspaces).some(Boolean)),
     [kind, setKind] = useState<'team' | 'external'>(
-      canTeam ? 'team' : 'external',
+      preset ? 'external' : canTeam ? 'team' : 'external',
     ),
     [emails, setEmails] = useState<string[]>([]),
     [draft, setDraft] = useState(''),
     [role, setRole] = useState('member'),
     [projectRole, setProjectRole] = useState<ProjectRole>(
-      canTeam ? 'contributor' : 'approver',
+      preset?.role ?? (canTeam ? 'contributor' : 'approver'),
     ),
-    [project, setProject] = useState(''),
+    [project, setProject] = useState(preset?.projectId ?? ''),
     [selectedProjects, setSelectedProjects] = useState<string[]>([]),
     [workspace, setWorkspace] = useState(
       data.workspaces.find((w) => permissions.workspaces[w.id])?.id ?? '',
@@ -213,7 +221,7 @@ export function PeopleInviteModal({
         aria-describedby="people-invite-description"
         onCloseAutoFocus={(e) => {
           e.preventDefault()
-          document.getElementById('people-invite-trigger')?.focus()
+          document.getElementById(returnFocusId)?.focus()
         }}
       >
         <DialogTitle>Invite people</DialogTitle>

@@ -26,7 +26,7 @@ try{
  await owner.getByRole('heading',{name:'Project brief',exact:true}).waitFor()
  for(const section of ['designs','deliverables','reviews','approvals','releases']){await owner.goto(project+'/'+section);await owner.getByRole('heading',{name:'Agree the brief before design work',exact:true}).waitFor();await owner.getByRole('link',{name:'Open project brief',exact:true}).waitFor()}
  await owner.goto(project+'/people');await owner.getByRole('heading',{name:'Project people',exact:true}).waitFor()
- await owner.goto(project+'/overview');await owner.getByText('Taylor Client',{exact:true}).waitFor();await owner.getByRole('button',{name:'Project actions',exact:true}).click();await owner.getByRole('menuitem',{name:'Edit project',exact:true}).click()
+ await owner.goto(project+'/overview');await owner.getByText('Taylor Client',{exact:true}).waitFor();await owner.getByRole('button',{name:'Project actions',exact:true}).click();await owner.getByRole('menuitem',{name:'Edit details',exact:true}).click()
  const edit=owner.getByRole('dialog');await edit.getByLabel('Client company',{exact:true}).fill('Updated client company');await edit.getByRole('button',{name:'Save changes',exact:true}).click();await edit.waitFor({state:'hidden'});await owner.getByText('Updated client company',{exact:true}).waitFor()
  assert.equal(ok(await service.from('projects').select('client_email').eq('id',id).single()).client_email,'taylor@example.test')
  const junior=ok(await service.from('workspace_members').select('id').eq('workspace_id',f.wsA).eq('user_id',f.people.junior.userId).single())

@@ -1,168 +1,484 @@
-import * as React from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { MoreVertical, Pencil, Archive } from 'lucide-react'
-import { toast } from 'sonner'
-import { Button } from '@/ui/button'
-import { EmptyState } from '@/ui/empty-state'
-import { LoadingPage } from '@/ui/loading-page'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/ui/dropdown-menu'
-import { StatusBadge } from '@/features/shared/StatusBadge'
-import { supabase } from '@/lib/supabase'
-import { qk } from '@/lib/queryKeys'
-import { useProject } from '@/shell/queries'
-import { useProjectCapabilities } from '@/lib/capabilities'
-import { humanizeError } from '@/features/shared/errors'
-const EditProjectDialog = React.lazy(() => import('./EditProjectDialog').then(m=>({default:m.EditProjectDialog})))
+import { Link } from 'react-router'
+import { Check, Clock3, Minus } from 'lucide-react'
+import { useProjectBrief } from '@/features/briefs/queries'
+import { useProposal } from '@/features/planning/queries'
+import { useProjectAccess } from '@/features/access/queries'
+import { actorInitials } from '@/features/notifications/inboxModel'
 import { relative, absolute } from '@/lib/formatDate'
-import { useProjectSummary, orderAttention, activityLabel } from '@/features/oversight/hub'
-import { AttentionList } from '@/features/oversight/AttentionList'
-import '@/features/oversight/overview.css'
-
+import { useProjectPage } from './projectPageContext'
+import {
+  uniqueProjectActions,
+  taskPresentation,
+  taskTitle,
+  nextMilestones,
+} from './projectOverviewModel'
+import { ProjectActivity } from './ProjectActivity'
 export const ProjectOverviewHandle = { crumb: 'Overview' }
-
-
-export function ProjectOverviewScreen() {
-  const { ws_id, proj_id } = useParams<{ ws_id: string; proj_id: string }>()
-  const navigate = useNavigate()
-  const qc = useQueryClient()
-  const project = useProject(proj_id)
-  const caps = useProjectCapabilities(proj_id ?? '', ws_id ?? '')
-  const summary = useProjectSummary(proj_id)
-  const [editOpen, setEditOpen] = React.useState(false)
-
-  const archive = useMutation({
-    mutationFn: async () => {
-      const { error } = await supabase
-        .from('projects')
-        .update({ status: 'archived', archived_at: new Date().toISOString() })
-        .eq('id', proj_id as string)
-      if (error) throw error
-    },
-    onSuccess: () => {
-      toast.success('Project archived')
-      qc.invalidateQueries({ queryKey: qk.project(proj_id as string) })
-      qc.invalidateQueries({ queryKey: qk.projects(ws_id as string) })
-      navigate(`/workspace/${ws_id}/projects`)
-    },
-    onError: (err) => toast.error(humanizeError(err)),
+const shortDate = (at: string) =>
+  new Date(at).toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
   })
-
-  if (project.isLoading) return <LoadingPage />
-  if (!project.data || !proj_id || !ws_id) {
+const waiting = (at: string) => 'Waiting ' + relative(at).replace(/ ago$/, '')
+const old = (at: string) => Date.now() - new Date(at).getTime() > 7 * 86400000
+interface SignOff {
+  label: string
+  state: 'approved' | 'pending' | 'empty' | 'partial'
+  text: string
+  to: string
+  detail?: string
+}
+export function ProjectOverviewScreen() {
+  const context = useProjectPage(),
+    {
+      project: p,
+      workspace,
+      summary,
+      milestones,
+      journey,
+      caps,
+      openEdit,
+      openInvite,
+      canInvite,
+    } = context,
+    data = summary.data,
+    base = `/workspace/${p.workspace_id}/project/${p.id}/`
+  const brief = useProjectBrief(p.id),
+    proposal = useProposal(p.id),
+    roster = useProjectAccess(p.id)
+  if (summary.isLoading)
     return (
-      <div className="p-8">
-        <EmptyState title="Project not found" />
+      <div className="project-overview">
+        <p className="project-card project-muted" role="status">
+          Loading the next step…
+        </p>
       </div>
     )
-  }
-
-  const p = project.data
-  const data = summary.data
-  const base = `/workspace/${ws_id}/project/${proj_id}/`
-  const next = data && orderAttention(data.actions)[0]
-  const canEdit = Boolean(caps.data?.['project.edit'])
-  const canArchive = Boolean(caps.data?.['project.archive'])
-
-  return (
-    <div className="overview-page">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0 space-y-1">
-          <div className="flex items-center gap-2">
-            <h1>Project overview</h1>
-            <StatusBadge status={p.status} />
-          </div>
-          {p.description && <p className="text-sm text-[--color-text-muted]">{p.description}</p>}
-          <div className="flex items-center gap-2 text-xs text-[--color-text-subtle]">
-            {p.code && <span className="font-mono">{p.code}</span>}
-            {p.code && <span aria-hidden>·</span>}
-            <span title={absolute(p.updated_at)}>updated {relative(p.updated_at)}</span>
-          </div>
+  if (summary.isError || !data)
+    return (
+      <div className="project-overview">
+        <div className="project-card" role="alert">
+          <p>Could not load the project overview.</p>
+          <button
+            className="project-text"
+            onClick={() => void summary.refetch()}
+          >
+            Retry
+          </button>
         </div>
-        {(canEdit || canArchive) && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Project actions">
-                <MoreVertical className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {canEdit && (
-                <DropdownMenuItem onSelect={() => setEditOpen(true)}>
-                  <Pencil className="h-4 w-4" />
-                  Edit project
-                </DropdownMenuItem>
-              )}
-              {canArchive && (
-                <DropdownMenuItem
-                  onSelect={() => {
-                    if (window.confirm('Archive this project? It will be hidden from the projects list.')) {
-                      archive.mutate()
-                    }
-                  }}
-                  className="text-[--color-danger]"
-                >
-                  <Archive className="h-4 w-4" />
-                  Archive project
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
       </div>
-
-      {summary.isLoading && <p role="status" className="overview-panel overview-muted">Checking the project phase and pending decisions…</p>}
-      {summary.isError && <div role="alert" className="overview-panel"><p>Could not load the project summary.</p><button className="auth-link mt-3" onClick={() => void summary.refetch()}>Try again</button></div>}
-      {data && <>
-        <section className="overview-panel overview-phase" aria-label="Current phase and next action">
-          <p className="overview-eyebrow">Current phase · {data.phase}</p>
-          <h2>{next ? next.title : data.internal ? data.designReady ? 'Continue detailed design' : 'Review the project brief' : 'Your shared project work'}</h2>
-          <p className="overview-muted">{next ? `${next.canAct ? 'Ready for your action' : 'Waiting on'} · ${next.responsible}` : data.internal ? 'No pending decisions. Open the project work to continue.' : 'Only work shared with you and decisions assigned to you appear here.'}</p>
-          <Link className="overview-button overview-primary" to={next?.to ?? (data.designReady ? data.internal ? base + 'designs' : data.shared[0]?.to ?? base + 'brief' : base + 'brief')}>{next ? next.canAct ? 'Take action' : 'View pending item' : data.designReady && data.internal ? 'Open design work' : data.shared.length ? 'View shared version' : 'Open project brief'}</Link>
-          <ol className="overview-journey" aria-label="Project journey">
-            <li aria-current={!data.briefReady ? 'step' : undefined}>{data.briefReady ? '✓ ' : ''}Requirements & brief agreement</li>
-            <li aria-current={data.briefReady && !data.designReady ? 'step' : undefined}>{data.designReady ? '✓ ' : ''}Proposal acceptance</li>
-            <li aria-current={data.designReady ? 'step' : undefined}>Detailed design & decisions</li>
-          </ol>
-        </section>
-        <section className="overview-panel" aria-label="Pending decisions">
-          <div className="overview-section-heading"><h2>Pending decisions & next steps</h2><span className="overview-small">{data.actions.filter(a => a.canAct).length} need your action · {data.actions.length} total</span></div>
-          <AttentionList items={data.actions} empty="No pending decisions for this project." />
-        </section>
-        <div className="overview-grid">
-          <section className="overview-panel" aria-label="Shared and accepted work">
-            <h2>Shared & accepted work</h2>
-            <p className="overview-muted">Brief: {data.accepted.brief ? 'Agreed' : 'Not yet agreed'} · Proposal: {data.accepted.proposal ? 'Accepted' : 'Not yet accepted'}</p>
-            {data.accepted.briefRevision && <p className="mt-2 text-sm"><Link className="auth-link" to={base + 'brief?step=agreement&revision='+data.accepted.briefRevision.id}>View agreed brief · r{data.accepted.briefRevision.number}</Link></p>}
-            {data.accepted.proposalRevision && <p className="mt-2 text-sm"><Link className="auth-link" to={base + 'proposal?revision='+data.accepted.proposalRevision.id}>View accepted proposal · r{data.accepted.proposalRevision.number}</Link></p>}
-            <ul className="overview-action-list">{data.shared.map(version => <li key={version.id}>
-              <Link className="overview-action-title" to={version.to}>{version.name} · v{version.revision}</Link>
-              <p className="overview-small">{version.decisionStatus ? `Approval: ${version.decisionStatus.replaceAll('_',' ')} · ` : 'No design approval request · '}Shared {relative(version.at)}{version.recipients ? ` · ${version.recipients}` : ''}</p>
-            </li>)}</ul>
-            {!data.shared.length && <p className="overview-muted">{data.internal ? 'No design versions have been shared with project participants yet.' : 'No design versions are currently shared with you.'}</p>}
+    )
+  const actions = uniqueProjectActions(data.actions),
+    next = actions[0],
+    presentation = next ? taskPresentation(next) : null,
+    after = actions.slice(1),
+    evidence = milestones.data
+  const then = nextMilestones(journey, Boolean(evidence?.designApproved)),
+    delivered = p.status === 'closed' || Boolean(evidence?.deliveryRecorded)
+  const fallback = delivered
+    ? {
+        title: 'Review delivered work',
+        outcome:
+          'The recorded delivery is available alongside its decisions and project history.',
+        button: 'View delivery',
+        to: base + 'releases',
+      }
+    : !data.internal
+      ? {
+          title: 'Review your shared work',
+          outcome:
+            'Open the work shared with you and respond to any assigned decisions.',
+          button: data.shared.length ? 'View shared design' : 'Open brief',
+          to: data.shared[0]?.to ?? base + 'brief',
+        }
+      : !journey?.briefReady
+        ? {
+            title: 'Write the brief',
+            outcome:
+              'Capture requirements and references, then send the brief to the client to agree.',
+            button: 'Open brief',
+            to: base + 'brief',
+          }
+        : !journey.designReady
+          ? {
+              title: 'Prepare the proposal',
+              outcome:
+                'Turn the agreed scope into a proposal for internal review and client acceptance.',
+              button: 'Open proposal',
+              to: base + 'proposal',
+            }
+          : evidence?.designApproved
+            ? {
+                title: 'Prepare delivery',
+                outcome:
+                  'Assemble the approved designs into the final delivery package.',
+                button: 'Open delivery',
+                to: base + 'releases',
+              }
+            : {
+                title: 'Continue the design',
+                outcome:
+                  'Develop the accepted scope and submit design versions for review and client approval.',
+                button: 'Open design',
+                to: base + 'designs',
+              }
+  const acceptedBrief =
+      brief.data?.revisions.find(
+        (r) => r.id === data.accepted.briefRevision?.id,
+      ) ?? brief.data?.revisions.find((r) => r.decision?.decision === 'agreed'),
+    briefCurrent = brief.data?.revisions.find(
+      (r) => r.id === brief.data?.brief?.current_revision_id,
+    ),
+    briefApprover = brief.data?.approvers.find(
+      (a) =>
+        a.id ===
+        (briefCurrent?.respondent_participant_id ??
+          brief.data?.brief?.respondent_participant_id),
+    )?.name
+  const acceptedProposal =
+      proposal.data?.revisions.find(
+        (r) => r.id === data.accepted.proposalRevision?.id,
+      ) ??
+      proposal.data?.revisions.find((r) => r.decision?.decision === 'accepted'),
+    proposalApprover = proposal.data?.approvers.find(
+      (a) => a.id === proposal.data?.working?.respondent_id,
+    )?.name
+  const design = evidence?.designDecision,
+    detail = evidence?.approvalDetail,
+    approvedNames = [
+      ...new Set(
+        detail?.slots
+          .filter((s) => s.response?.decision === 'approved')
+          .map((s) => s.display_name)
+          .filter(Boolean),
+      ),
+    ].join(', '),
+    waitingNames = [
+      ...new Set(
+        detail?.slots
+          .filter((s) => !s.response && s.removed_at === null)
+          .map((s) => s.display_name)
+          .filter(Boolean),
+      ),
+    ].join(', ')
+  const signoffs: SignOff[] = [
+    {
+      label: 'Brief',
+      state: data.accepted.brief
+        ? 'approved'
+        : journey?.briefReady
+          ? 'partial'
+          : brief.data?.brief?.status === 'awaiting_agreement'
+            ? 'pending'
+            : 'empty',
+      text: data.accepted.brief
+        ? acceptedBrief?.decision
+          ? `Approved by ${acceptedBrief.decision.actorName} · ${shortDate(acceptedBrief.decision.created_at)}`
+          : 'Agreed brief recorded'
+        : journey?.briefReady
+          ? 'Partially agreed · activated scope'
+          : brief.data?.brief?.status === 'awaiting_agreement'
+            ? `Waiting on ${briefApprover ?? 'the assigned client'}${brief.data.brief.updated_at ? ' · ' + relative(brief.data.brief.updated_at).replace(/ ago$/, '') : ''}`
+            : brief.data?.brief?.status === 'submitted'
+              ? 'Awaiting internal review'
+              : 'Not sent yet',
+      to:
+        base +
+        'brief' +
+        (data.accepted.briefRevision
+          ? '?step=agreement&revision=' + data.accepted.briefRevision.id
+          : ''),
+    },
+    {
+      label: 'Proposal',
+      state: data.accepted.proposal
+        ? 'approved'
+        : proposal.data?.status === 'awaiting_acceptance'
+          ? 'pending'
+          : 'empty',
+      text: data.accepted.proposal
+        ? acceptedProposal?.decision
+          ? `Approved by ${acceptedProposal.decision.name} · ${shortDate(acceptedProposal.decision.created_at)}`
+          : 'Accepted proposal recorded'
+        : proposal.data?.status === 'awaiting_acceptance'
+          ? `Waiting on ${proposalApprover ?? 'the assigned client'}${proposal.data.revisions.find((r) => r.id === proposal.data?.currentRevisionId)?.createdAt ? ' · ' + relative(proposal.data.revisions.find((r) => r.id === proposal.data?.currentRevisionId)!.createdAt).replace(/ ago$/, '') : ''}`
+          : proposal.data?.status === 'submitted'
+            ? 'Awaiting internal review'
+            : 'Not sent yet',
+      to:
+        base +
+        'proposal' +
+        (data.accepted.proposalRevision
+          ? '?revision=' + data.accepted.proposalRevision.id
+          : ''),
+    },
+    {
+      label: 'Design',
+      state: evidence?.designApproved
+        ? 'approved'
+        : design && ['pending', 'in_progress'].includes(design.out_status)
+          ? 'pending'
+          : 'empty',
+      text: milestones.isError
+        ? 'Decision details unavailable'
+        : evidence?.designApproved
+          ? approvedNames
+            ? `Approved by ${approvedNames}${design?.out_outcome_at ? ' · ' + shortDate(design.out_outcome_at) : ''}`
+            : 'Approved versions recorded'
+          : design?.out_status === 'approved'
+            ? 'Some current versions approved'
+            : design && ['pending', 'in_progress'].includes(design.out_status)
+              ? `Waiting on ${waitingNames || 'assigned approvers'} · ${relative(design.out_sent_at ?? design.out_created_at).replace(/ ago$/, '')}`
+              : design?.out_status === 'rejected'
+                ? 'Changes requested'
+                : 'Not sent yet',
+      detail: evidence?.versionCount
+        ? `${evidence.versionCount} ${evidence.scope === 'current' ? 'current' : 'shared'} version${evidence.versionCount === 1 ? '' : 's'}`
+        : undefined,
+      to: base + 'designs',
+    },
+  ]
+  const approvers =
+      roster.data?.filter((person) => person.role === 'approver') ?? [],
+    clientApprovers = approvers.filter(
+      (person) =>
+        person.kind === 'stakeholder' || person.email === p.client_email,
+    ),
+    contactEmail = p.client_email ?? clientApprovers[0]?.email,
+    contactName =
+      p.client_contact_name ??
+      clientApprovers.find((person) => person.email === contactEmail)
+        ?.displayName ??
+      contactEmail,
+    leads = roster.data?.filter((person) => person.role === 'lead') ?? []
+  return (
+    <div className="project-overview">
+      <div className="project-overview-columns">
+        <div className="project-main-column">
+          <section className="project-card project-next" aria-label="Next step">
+            <p className="project-next-eyebrow">
+              {next
+                ? next.canAct
+                  ? 'NEXT STEP · YOU'
+                  : 'NEXT STEP · WAITING ON ' + next.responsible
+                : data.internal
+                  ? 'NEXT STEP · YOU'
+                  : 'NEXT STEP'}
+            </p>
+            <h2>{next ? taskTitle(next) : fallback.title}</h2>
+            <p className="project-muted">
+              {presentation?.outcome ?? fallback.outcome}
+            </p>
+            <div className="project-next-action">
+              <Link className="project-primary" to={next?.to ?? fallback.to}>
+                {presentation?.button ?? fallback.button}
+              </Link>
+              {next && (
+                <span
+                  className={
+                    old(next.since) ? 'project-waiting' : 'project-muted'
+                  }
+                  title={absolute(next.since)}
+                >
+                  {waiting(next.since)}
+                </span>
+              )}
+            </div>
+            <footer>
+              Then: {then[0]} <span aria-hidden="true">→</span> {then[1]}
+            </footer>
+            {after.length > 0 && (
+              <div className="project-also-open">
+                <h3>Also open ({after.length})</h3>
+                <ul>
+                  {after.map((item) => (
+                    <li key={item.id}>
+                      <div>
+                        <strong>{taskTitle(item)}</strong>
+                        <p>
+                          {item.responsible} ·{' '}
+                          <span
+                            className={old(item.since) ? 'project-waiting' : ''}
+                          >
+                            {waiting(item.since)}
+                          </span>
+                        </p>
+                      </div>
+                      <Link className="project-text" to={item.to}>
+                        {taskPresentation(item).button} →
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </section>
-          <section className="overview-panel" aria-label="Project essentials">
-            <div className="overview-section-heading"><h2>Project essentials</h2><Link className="auth-link text-sm" to={base + 'people'}>Team & access</Link></div>
-            <p className="overview-muted">Project lead: {data.lead}</p>
-            {(p.client_company || p.client_contact_name) && <p className="overview-muted">Client: {[p.client_company, p.client_contact_name].filter(Boolean).join(' · ')}</p>}
-            <details className="overview-details mt-4"><summary>Client contact & project details</summary><dl>
-              {[['Email',p.client_email],['Phone',p.client_phone],['Project code',p.code],['Created',absolute(p.created_at)]].filter(([,value]) => value).map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-            </dl></details>
+          <section className="project-card" aria-label="Sign-offs">
+            <div className="project-card-heading">
+              <h2>Sign-offs</h2>
+              <span>
+                {signoffs.filter((s) => s.state === 'approved').length} of 3
+                approved
+              </span>
+            </div>
+            <ul className="project-signoffs">
+              {signoffs.map((signoff) => (
+                <li key={signoff.label}>
+                  <Link to={signoff.to}>
+                    <span
+                      className={'project-signoff-icon is-' + signoff.state}
+                      aria-hidden="true"
+                    >
+                      {signoff.state === 'approved' ? (
+                        <Check size={16} />
+                      ) : signoff.state === 'pending' ||
+                        signoff.state === 'partial' ? (
+                        <Clock3 size={16} />
+                      ) : (
+                        <Minus size={15} />
+                      )}
+                    </span>
+                    <span>
+                      <strong>{signoff.label}</strong>
+                      <small>{signoff.text}</small>
+                      {signoff.detail && <small>{signoff.detail}</small>}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {milestones.isError && (
+              <button
+                className="project-text"
+                onClick={() => void milestones.refetch()}
+              >
+                Retry design decisions
+              </button>
+            )}
           </section>
+          <ProjectActivity
+            events={data.activity}
+            projectId={p.id}
+            base={base}
+          />
         </div>
-        <section className="overview-panel" aria-label="Recent project activity">
-          <h2>Recent activity</h2>
-          {!data.activity.length && <p className="overview-muted">Project updates will appear here as work progresses.</p>}
-          <ul className="overview-action-list">{data.activity.map(event => <li key={event.id}><p className="text-sm">{event.actor} · {activityLabel(event.eventType)}{event.subject ? ` · ${event.subject}` : ''}</p><p className="overview-small">{relative(event.at)}</p></li>)}</ul>
-        </section>
-      </>}
-
-      {editOpen&&<React.Suspense fallback={null}><EditProjectDialog project={p} open={editOpen} onOpenChange={setEditOpen} /></React.Suspense>}
+        <aside className="project-side-column">
+          <section className="project-card" aria-label="Project people">
+            <div className="project-card-heading">
+              <h2>People</h2>
+              <Link className="project-text" to={base + 'people'}>
+                Manage
+              </Link>
+            </div>
+            <ul className="project-people-list">
+              {leads.length ? (
+                leads.map((person) => (
+                  <Person
+                    key={person.id}
+                    name={person.displayName}
+                    label="Lead"
+                  />
+                ))
+              ) : (
+                <Person name={data.lead} label="Lead" />
+              )}
+              {contactName && (
+                <Person
+                  name={contactName}
+                  label={
+                    'Client' +
+                    (p.client_company ? ' · ' + p.client_company : '') +
+                    (clientApprovers.some((a) => a.email === contactEmail)
+                      ? ' · Approver'
+                      : '')
+                  }
+                />
+              )}
+              {approvers
+                .filter(
+                  (person) =>
+                    person.email !== contactEmail &&
+                    !leads.some((lead) => lead.id === person.id),
+                )
+                .map((person) => (
+                  <Person
+                    key={person.id}
+                    name={person.displayName}
+                    label={
+                      'Approver' +
+                      (person.pending ? ' · Invitation pending' : '')
+                    }
+                  />
+                ))}
+            </ul>
+            {roster.isError && (
+              <p className="project-muted">
+                People unavailable.{' '}
+                <button
+                  className="project-text"
+                  onClick={() => void roster.refetch()}
+                >
+                  Retry
+                </button>
+              </p>
+            )}
+            {data.internal &&
+              !roster.isLoading &&
+              !roster.isError &&
+              !clientApprovers.length && (
+                <div className="project-client-callout">
+                  <p>
+                    No client approver yet. Invite one so they can agree the
+                    brief.
+                  </p>
+                  {canInvite && (
+                    <button className="project-text" onClick={openInvite}>
+                      Invite one
+                    </button>
+                  )}
+                </div>
+              )}
+          </section>
+          <section className="project-card" aria-label="Project details">
+            <h2>Details</h2>
+            <dl className="project-details">
+              <div>
+                <dt>Workspace</dt>
+                <dd>{workspace?.name ?? '—'}</dd>
+              </div>
+              <div>
+                <dt>Created</dt>
+                <dd title={absolute(p.created_at)}>
+                  {shortDate(p.created_at)}
+                </dd>
+              </div>
+              <div>
+                <dt>Last update</dt>
+                <dd title={absolute(p.updated_at)}>{relative(p.updated_at)}</dd>
+              </div>
+            </dl>
+            {caps['project.edit'] && (
+              <button className="project-text" onClick={openEdit}>
+                Edit details
+              </button>
+            )}
+          </section>
+        </aside>
+      </div>
     </div>
+  )
+}
+function Person({ name, label }: { name: string; label: string }) {
+  return (
+    <li>
+      <span className="project-person-avatar" aria-hidden="true">
+        {actorInitials(name)}
+      </span>
+      <div>
+        <strong>{name}</strong>
+        <small>{label}</small>
+      </div>
+    </li>
   )
 }
