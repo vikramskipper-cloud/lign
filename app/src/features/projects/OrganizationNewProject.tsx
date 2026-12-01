@@ -46,7 +46,7 @@ export default function OrganizationNewProject({
     )
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="lign-warm">
+      <DialogContent className="lign-warm management-dialog">
         <DialogHeader>
           <DialogTitle>New project</DialogTitle>
           <DialogDescription>
@@ -80,10 +80,10 @@ export default function OrganizationNewProject({
             You need a workspace with project creation access.{' '}
             <Link
               className="auth-link"
-              to={`/workspaces?org=${orgId}`}
+              to={`/settings/workspaces?org=${orgId}`}
               onClick={() => close(false)}
             >
-              Open Projects to create a workspace or check access.
+              Open workspace settings to create a workspace or check access.
             </Link>
           </p>
         )}

@@ -1,8 +1,9 @@
 import * as React from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { Badge } from '@/ui/badge'
 import { FullPageLoader } from '@/ui/full-page-loader'
 import { RoleBadge } from './RoleBadge'
+import {WorkspaceTeamAssignment} from './WorkspaceTeamAssignment'
 import { useAccessDirectory, type DirectoryPerson } from './directoryQueries'
 import { ORG_ROLE_LABELS, ORG_ROLE_DESCRIPTIONS, WORKSPACE_ROLE_LABELS, WORKSPACE_ROLE_DESCRIPTIONS, PROJECT_ROLE_LABELS, PROJECT_ROLE_DESCRIPTIONS } from './roleLabels'
 import type { OrgRole } from '@/shell/orgQueries'
@@ -15,7 +16,9 @@ export function AccessDirectoryScreen() {
   const directory = useAccessDirectory(orgId)
   const [search, setSearch] = React.useState('')
   const [kind, setKind] = React.useState('all')
-  const [workspaceId, setWorkspaceId] = React.useState('')
+  const [params,setParams]=useSearchParams()
+  const workspaceId=params.get('workspace')??''
+  const setWorkspaceId=(id:string)=>setParams(old=>{const next=new URLSearchParams(old);id?next.set('workspace',id):next.delete('workspace');return next})
   if (directory.isLoading) return <FullPageLoader label="Loading access directory" />
   if (!directory.data || directory.isError) return <div className="p-6"><h1 className="text-xl font-semibold">Access directory unavailable</h1><p role="alert" className="mt-2 text-sm">Only studio owners and administrators can view this directory.</p><button type="button" className="auth-link mt-3" onClick={() => void directory.refetch()}>Try again</button></div>
   const data = directory.data
@@ -39,6 +42,7 @@ export function AccessDirectoryScreen() {
       <div><label htmlFor="directory-kind" className="mb-1 block text-sm">People</label><select id="directory-kind" className="auth-field" value={kind} onChange={(e) => setKind(e.target.value)}><option value="all">Internal and external</option><option value="internal">Internal people</option><option value="external">External access</option></select></div>
       <div className="max-w-full"><label htmlFor="directory-workspace" className="mb-1 block text-sm">Workspace</label><select id="directory-workspace" className="auth-field max-w-full" value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)}><option value="">All workspaces</option>{data.workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}{w.status !== 'active' ? ` (${w.status})` : ''}</option>)}</select></div>
     </div>
+    {workspaceId&&data.workspaces.some(w=>w.id===workspaceId)&&orgId&&<WorkspaceTeamAssignment workspaceId={workspaceId} organizationId={orgId} assignedUserIds={data.people.filter(p=>p.workspaceRoles.some(w=>w.workspaceId===workspaceId&&w.status==='active')).flatMap(p=>p.userId?[p.userId]:[])} canAppointLead/>}
     <p role="status" className="text-sm">{people.length} people · {invitations.length} pending invitations</p>
     {people.length === 0 && <p className="rounded-xl border border-[--color-border] p-5">No people match these filters.</p>}
     {people.map((person) => {

@@ -37,14 +37,15 @@ export const OrgPeopleHandle = { crumb: 'Organisation people' }
  */
 
 const C = {
-  border: '#DCD3C8', divider: '#EFE8DF', panelBorder: '#E5DDD3',
-  ink: '#171310', text: '#3A332D', helper: '#6B625A',
+  border: '#E7E1D7', divider: '#EFEAE2', panelBorder: '#E7E1D7',
+  ink: '#1A1916', text: '#1A1916', helper: '#5E5950',
   error: '#963015', errorIcon: '#A8341A',
-  accent: '#D9622B', accentDisabled: '#E5B69C',
+  accent: '#C2410C', accentDisabled: '#E5B69C',
 }
 
-export function OrgPeopleScreen() {
-  const { org_id } = useParams<{ org_id: string }>()
+export function OrgPeopleScreen({organizationId,embedded=false}:{organizationId?:string;embedded?:boolean}={}) {
+  const { org_id:routeOrg } = useParams<{ org_id: string }>()
+  const org_id=organizationId??routeOrg
   const { user } = useSession()
   const orgs = useMyOrganizations()
 
@@ -138,8 +139,8 @@ export function OrgPeopleScreen() {
   }
 
   return (
-    <div className="lign-warm" style={{ padding: '28px 32px 56px', maxWidth: 900, margin: '0 auto' }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+    <div className={embedded?'lign-warm settings-members-panel':'lign-warm'} style={embedded?undefined:{ padding: '28px 32px 56px', maxWidth: 900, margin: '0 auto' }}>
+      {embedded?<h2>Members & access</h2>:<>      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
         <span aria-hidden="true" style={{ display: 'grid', placeItems: 'center', width: 34, height: 34, borderRadius: 9, background: 'var(--panel)', border: `1px solid ${C.panelBorder}`, flex: '0 0 34px' }}>
           <Building2 size={17} style={{ color: C.helper }} />
         </span>
@@ -152,7 +153,7 @@ export function OrgPeopleScreen() {
             a member sees only the workspaces they are added to individually.
           </p>
         </div>
-      </div>
+      </div></>}
 
       {error && (
         <div role="alert" style={{ marginTop: 20, background: '#FCF1EC', border: '1px solid #E8C4B3', borderRadius: 9, padding: '11px 13px', fontSize: 13.5, color: C.error, display: 'flex', gap: 8 }}>

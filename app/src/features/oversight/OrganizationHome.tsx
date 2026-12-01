@@ -67,7 +67,7 @@ export default function OrganizationHome() {
     orgId = org_id ?? context.organizationId,
     { user } = useSession(),
     profile = useHomeProfile(),
-    overview = useOverviewHub(orgId),
+    overview = useOverviewHub(orgId,undefined,!context.isAdmin),
     updates = useProjectUpdates(orgId),
     manageable = useManageableWorkspaces(orgId, context.workspaces)
   const [now, setNow] = useState(() => new Date()),
@@ -290,7 +290,7 @@ export default function OrganizationHome() {
         <div className="home-project-heading">
           <h2 id="home-projects">Projects</h2>
           <Link
-            to={`/workspaces?org=${data.organizationId}`}
+            to={`/projects?org=${data.organizationId}`}
             className="home-all-projects"
           >
             All projects

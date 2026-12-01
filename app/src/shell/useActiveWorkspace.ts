@@ -29,7 +29,7 @@ export function useActiveWorkspaceId(): {
   const all = workspaces.data ?? []
   const known = (id: string | null | undefined) => Boolean(id && all.some((w) => w.id === id))
 
-  const wsParam = params.get('ws')
+  const wsParam = params.get('workspace')??params.get('ws')
   const stored = readLastWorkspace()
 
   const workspaceId =

@@ -120,7 +120,7 @@ try {
   await page
     .locator('header')
     .first()
-    .getByLabel('Organisation', { exact: true })
+    .getByRole('button', { name: 'Organisation switcher', exact: true })
     .waitFor()
   const links = await page
     .locator('.home-project-table tbody tr td:first-child a')
@@ -166,8 +166,9 @@ try {
   await page.keyboard.press('Escape')
   await page.getByRole('link', { name: 'All projects', exact: true }).click()
   await page.getByRole('heading', { name: 'Projects', exact: true }).waitFor()
-  await page.getByLabel('Workspace filter', { exact: true }).selectOption(f.wsA)
-  assert.equal(new URL(page.url()).searchParams.get('ws'), f.wsA)
+  await page.getByLabel('Workspace', { exact: true }).selectOption(f.wsA)
+  assert.equal(new URL(page.url()).searchParams.get('workspace'), f.wsA)
+  await page.goto(`${base}/settings/workspaces?org=${org}`)
   await page.getByRole('button', { name: 'New workspace', exact: true }).click()
   await page
     .getByRole('dialog')

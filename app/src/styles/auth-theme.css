@@ -424,3 +424,7 @@
 @media(max-width:639px){.app-global-topbar{gap:6px}.app-global-topbar .app-brand span{display:inline;font-size:12px!important;letter-spacing:.08em!important}.app-topbar-org{flex:1;max-width:calc(100vw - 230px);font-size:12px;padding-right:16px}.app-org-divider{font-size:18px}.app-global-topbar .app-topbar-spacer{display:none}}
 .app-global-topbar button{min-width:40px;min-height:40px}.app-brand{flex-shrink:0}
 .app-global-topbar a[aria-label^="Notifications"]{min-width:40px;min-height:40px}
+
+.app-global-sidebar{width:220px;flex-basis:220px}.app-org-button{display:inline-flex;gap:8px;align-items:center;padding-right:6px}.app-org-button>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.app-org-button>svg{flex:none}
+.app-global-topbar{height:56px;background:#FFFFFF;border-bottom:1px solid #E7E1D7}
+.lign-warm.management-popover{min-height:0;max-height:min(480px,var(--radix-dropdown-menu-content-available-height,80dvh));overflow-y:auto;background:#fff;border:1px solid #E7E1D7;border-radius:8px;color:#1A1916;box-shadow:0 8px 24px #1a191614}.management-popover [role=menuitem]{min-height:40px;padding:8px 12px}.lign-warm.management-dialog{min-height:0;max-height:90dvh;overflow-y:auto;background:#fff;border:1px solid #E7E1D7;border-radius:12px;color:#1A1916}.management-dialog>button{min-height:40px;min-width:40px}

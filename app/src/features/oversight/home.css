@@ -3,14 +3,14 @@
   --home-muted: #5e5950;
   --home-accent: #c2410c;
   width: 100%;
-  max-width: 960px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 40px 32px;
+  padding: 40px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   box-sizing: border-box;
-  gap: 32px;
+  gap: 24px;
   color: var(--home-ink);
   font-family: var(--font-ui);
 }
@@ -273,7 +273,7 @@
 @media (max-width: 700px) {
   .org-home {
     padding: 28px 20px;
-    gap: 32px;
+    gap: 24px;
   }
   .home-heading {
     align-items: flex-start;

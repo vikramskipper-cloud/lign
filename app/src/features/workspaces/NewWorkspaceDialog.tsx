@@ -10,9 +10,9 @@ import { Input } from '@/ui/input'
 import { Label } from '@/ui/label'
 import { humanizeError } from '@/features/shared/errors'
 
-interface Props { open: boolean; onOpenChange: (open: boolean) => void; organizationId?: string }
+interface Props { open: boolean; onOpenChange: (open: boolean) => void; onCreated?: (id:string)=>void; organizationId?: string }
 
-export function NewWorkspaceDialog({ open, onOpenChange, organizationId }: Props) {
+export function NewWorkspaceDialog({ open, onOpenChange, organizationId,onCreated }: Props) {
   const orgs = useAdminOrganizations()
   const create = useCreateWorkspace()
   const navigate = useNavigate()
@@ -40,14 +40,14 @@ export function NewWorkspaceDialog({ open, onOpenChange, organizationId }: Props
         persistLastWorkspace(workspaceId)
         toast.success('Workspace and team created')
         onOpenChange(false)
-        navigate(`/workspace/${workspaceId}/overview`)
+        onCreated?onCreated(workspaceId):navigate(`/workspace/${workspaceId}/overview`)
       },
       onError: (err) => { inFlight.current = false; setError(humanizeError(err)) },
     })
   }
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!create.isPending) onOpenChange(next) }}>
-      <DialogContent className="lign-warm max-h-[90dvh] overflow-y-auto">
+      <DialogContent className={"lign-warm max-h-[90dvh] overflow-y-auto"+(onCreated?" management-dialog":"")}>
         <DialogHeader>
           <DialogTitle>New workspace</DialogTitle>
           <DialogDescription>You remain the owner. Assign a workspace lead and architects to run its projects.</DialogDescription>

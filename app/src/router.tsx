@@ -11,6 +11,7 @@ import { AccountHome } from '@/features/oversight/AccountHome'
 import { OrgPeopleScreen, OrgPeopleHandle } from '@/features/workspaces/OrgPeopleScreen'
 import { WorkspacePeopleScreen } from '@/features/access/WorkspacePeopleScreen'
 import { WorkspaceSettingsScreen } from '@/features/access/WorkspaceSettingsScreen'
+import {LegacyWorkspaceRedirect,LegacySettingsRedirect} from '@/shell/NavigationRedirects'
 import { ProjectPeopleScreen } from '@/features/access/ProjectPeopleScreen'
 import { InviteClaimScreen } from '@/auth/InviteClaimScreen'
 import { OrgInviteClaimScreen } from '@/auth/OrgInviteClaimScreen'
@@ -21,10 +22,6 @@ import { NotFound } from '@/shell/NotFound'
 import {
 
 } from '@/routes/stubs'
-import {
-  ProjectListScreen,
-  ProjectListHandle,
-} from '@/features/projects/ProjectListScreen'
 import {
   ProjectOverviewScreen,
   ProjectOverviewHandle,
@@ -170,18 +167,24 @@ export const router = createBrowserRouter([
             element: <RootLayout />,
             children: [
               { path: '/dashboard', element: <AccountHome /> },
-              { path: '/my-work', lazy: () => import('@/features/oversight/MyWorkScreen') },
+              { path: '/my-work', element:<Alias to="/overview"/> },
+              {path:'/overview',lazy:()=>import('@/features/oversight/OrganizationHome').then(m=>({Component:m.default}))},
+              {path:'/projects',lazy:()=>import('@/shell/WorkspaceDirectory')},
+              {path:'/settings',element:<Alias to="/settings/organisation"/>},
+              {path:'/settings/:settings_tab',lazy:()=>import('@/features/organization/SettingsScreen')},
               { path: '/org/:org_id/inbox', lazy: () => import('@/features/notifications/OrganizationInbox') },
               { path: '/org/:org_id/overview', lazy: () => import('@/features/oversight/overview.route'), handle: { crumb: 'Studio overview' } },
               { path: '/org/:org_id/access', lazy: () => import('@/features/access/directory.route'), handle: { crumb: 'Access directory' } },
-              { path: '/org/:org_id/settings', lazy: () => import('@/features/organization/OrganizationSettings'), handle: { crumb: 'Organisation settings' } },
+              { path: '/org/:org_id/settings', element:<LegacySettingsRedirect/> },
               { path: '/org/:org_id/library', lazy: () => import('@/features/library/LibraryScreen'), handle: { crumb: 'Library' } },
               { path: '/org/:org_id/people', element: <OrgPeopleScreen />, handle: OrgPeopleHandle },
               // Not org-scoped in the URL: access_requests has no
               // organization_id — an applicant belongs to nothing yet. The
               // screen and RPC both require a LIGN platform administrator.
               { path: '/access-requests', lazy: () => import('@/features/access/access-requests.route') },
-              { path: '/workspaces', lazy: () => import('@/shell/WorkspaceDirectory'), handle: { crumb: 'Workspaces' } },
+              {path:'/workspaces',element:<LegacyWorkspaceRedirect/>},
+              {path:'/workspaces/:id',element:<LegacyWorkspaceRedirect/>},
+              {path:'/workspaces/:id/projects',element:<LegacyWorkspaceRedirect/>},
               { path: '/workspace-picker', element: <Alias to="/workspaces" /> },
               { path: '/deep/version/:id', element: <VersionDeepLink/> },
               { path: '/deep/review/:id', element: <ReviewDeepLink /> },
@@ -200,7 +203,7 @@ export const router = createBrowserRouter([
                 children: [
                   { index: true, element: <Navigate to="projects" replace /> },
                   { path: 'overview', lazy: () => import('@/features/oversight/overview.route'), handle: { crumb: 'Workspace overview' } },
-                  { path: 'projects', element: <ProjectListScreen />, handle: ProjectListHandle },
+                  {path:'projects',element:<LegacyWorkspaceRedirect/>},
                   { path: 'reviews', element: <WorkspaceReviewsScreen />, handle: WorkspaceReviewsHandle },
                   { path: 'approvals', element: <WorkspaceApprovalsScreen />, handle: WorkspaceApprovalsHandle },
                   { path: 'requirements', element: <WorkspaceRequirementsScreen />, handle: WorkspaceRequirementsHandle },

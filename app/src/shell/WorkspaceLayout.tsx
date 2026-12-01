@@ -24,7 +24,7 @@ export function WorkspaceLayout() {
   if (isError || !data) return <Navigate to="/dashboard" replace />
 
   const project=pathname.startsWith(`/workspace/${ws_id}/project/`),inbox=pathname===`/workspace/${ws_id}/inbox`
-  return <>{!project&&!inbox&&<WorkspaceNavigation workspaceId={ws_id!} name={data.name} canManage={Boolean(access.data?.['workspace.manage'])} canSeeTeam={Boolean(access.data?.['member.invite']||access.data?.['workspace.manage'])}/>}<Outlet/></>
+  return <>{!project&&!inbox&&pathname!==`/workspace/${ws_id}/projects`&&<WorkspaceNavigation workspaceId={ws_id!} name={data.name} canManage={Boolean(access.data?.['workspace.manage'])} canSeeTeam={Boolean(access.data?.['member.invite']||access.data?.['workspace.manage'])}/>}<Outlet/></>
 }
 
 WorkspaceLayout.handle = { navMode: 'workspace' as const }
