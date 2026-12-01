@@ -5,6 +5,7 @@ export interface BriefItem {
   priority: 'critical' | 'high' | 'medium' | 'low' | 'informational'
   source: 'client' | 'consultant' | 'internal_team' | 'other'
   areaIds?: string[]; areaSnapshot?: {id:string;path:string;kind?:string}[]
+  dependencyIds?: string[]
   acceptance: string; appliesTo: string; ownerProfileId: string; resolution: string
 }
 export interface BriefDocument {

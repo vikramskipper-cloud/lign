@@ -64,6 +64,7 @@ export function AssetCard({
             </span>
           )}
           {asset.status !== 'active' && <StatusBadge status={asset.status} />}
+          {asset.scope_proposal_revision_id && <span className="rounded bg-amber-50 px-1.5 py-0.5">Accepted partial scope</span>}
           {asset.code && <span className="font-mono">{asset.code}</span>}
           <span aria-hidden>·</span>
           <span title={absolute(asset.updated_at)}>updated {relative(asset.updated_at)}</span>

@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Pencil, Archive, FolderInput, MoreVertical } from 'lucide-react'
@@ -101,6 +101,7 @@ export function DetailsPanel({
 
   return (
     <div className="space-y-4 p-3 text-sm">
+      {asset.scope_proposal_revision_id&&<section className="space-y-2 rounded-lg border p-3"><h3 className="font-medium">Accepted partial scope</h3><p>This design covers {asset.accepted_requirement_ids?.length??0} accepted requirements. Its original scope stays attached as the brief evolves.</p><Link className="auth-link" to={`/workspace/${asset.workspace_id}/project/${asset.project_id}/proposal?revision=${asset.scope_proposal_revision_id}`}>View accepted proposal</Link></section>}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
           <p className="text-xs uppercase tracking-wide text-[--color-text-subtle]">Asset</p>

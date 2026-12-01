@@ -113,6 +113,7 @@ export default function BriefReviewPackage({
           </p>
         </>
       )}
+      {Boolean(item.dependencyIds?.length)&&<p className="text-sm"><strong>Depends on:</strong> {item.dependencyIds?.map(id=>document.items.find(i=>i.id===id)?.title??'Previously assigned item').join(' · ')}</p>}
       {item.kind === 'question' && (
         <p className="whitespace-pre-wrap break-words text-sm">
           <strong>Answer:</strong> {item.resolution || 'Still open'}

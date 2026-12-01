@@ -19,7 +19,7 @@ const groups:{key:string;label:string;items:{path:string;label:string;cap:Capabi
 ]
 const pageGuidance: Record<string,string> = {
  'overview': 'Current phase, next steps and decisions for this project.',
- 'brief': 'Gather the project requirements and agree the brief before preparing a proposal.',
+ 'brief': 'Gather requirements and agree the brief, or proceed with an accepted portion of the scope.',
  'requirements/areas': 'Organise the brief into spaces, zones or other parts of your project.',
  'references': 'Explore mood boards and references, then select what belongs in the brief.',
  'requirements': 'Track the agreed requirements and link them to design evidence.',

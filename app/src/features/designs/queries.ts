@@ -13,6 +13,8 @@ export interface AssetRow {
   name: string
   description: string | null
   code: string | null
+  scope_proposal_revision_id?: string | null
+  accepted_requirement_ids?: string[]
   current_version_id: string | null
   status: AssetStatus
   archived_at: string | null
@@ -21,7 +23,7 @@ export interface AssetRow {
 }
 
 const COLS =
-  'id, workspace_id, project_id, collection_id, discipline_id, name, description, code, current_version_id, status, archived_at, created_at, updated_at'
+  'id, workspace_id, project_id, collection_id, discipline_id, name, description, code, scope_proposal_revision_id, accepted_requirement_ids, current_version_id, status, archived_at, created_at, updated_at'
 
 function applyFilters<T extends { eq: any; is: any; ilike: any }>(
   qb: T,

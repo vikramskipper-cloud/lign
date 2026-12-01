@@ -1,0 +1,15 @@
+# Partial brief agreement (APP 050–051)
+
+A brief retains its existing draft/submitted/awaiting/agreed workflow. Review & agree now also shows item-level Pending, Agreed and Changes requested states. Whole-brief agreement remains an explicit independent-client decision; accepting every item does not silently finalize the brief.
+
+The assigned independent client can accept requirements/preferences against the frozen revision and its shared context, then send partial decisions for rework. This reopens the draft, preserves unchanged acceptance, and adds item-specific change requests to feedback tracking. Leadership can also return a request to draft. Decisions are append-only and sequence checked.
+
+Acceptance covers the item, its transitive dependencies, general brief answers, assumptions/questions, reference selections, links and files. Changes to those contents or the assigned client require fresh agreement. Independent items do not invalidate each other. Carry-forward uses only the immediately preceding revision, so reverting content cannot resurrect agreement across an intervening changed revision. Dependencies must reference current requirements/preferences and cannot form cycles.
+
+Leadership can review and activate an eligible accepted item while other items remain unresolved. The preview includes existing requirement content, manual changes and linked-work counts. Activation requires acknowledgement, a current review token and a note when manual edits, linked work or restored lineage are involved. Preparation and activation occur atomically. Partial handoffs never retire removed or unresolved scope; existing active requirements remain until an explicitly accepted replacement or full-brief reconciliation changes them.
+
+Partial proposals must select active requirements with accepted-item activation evidence. Their immutable reviewed package includes the accepted dependency closure, decision evidence and an explicit excluded-item count. Internal review and independent client acceptance remain mandatory. References must belong to the accepted shared context.
+
+Design assets created under a partial proposal require an accepted proposal revision and a nonempty subset of its active accepted requirements. Database triggers enforce this boundary for direct inserts, preserve the asset scope on updates, and attach fixed requirement links. A later whole-brief agreement does not expand an earlier partial proposal. Existing full-brief, accepted-proposal projects retain their normal design flow. Asset cards and details identify partial scope and link to the accepted proposal.
+
+Local verification: `tests/access/brief-partial-agreement.mjs` covers dependency validation, role boundaries, optimistic concurrency, activation, immutable evidence, reviewed proposal/client acceptance, raw design writes, carry-forward and context invalidation. `tests/access/brief-partial-browser.mjs` covers the client/team UI, mobile overflow and scoped creation dialog. All fixtures are local-only; browser verification blocks hosted Supabase requests.

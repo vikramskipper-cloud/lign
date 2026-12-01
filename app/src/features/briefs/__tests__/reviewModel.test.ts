@@ -226,3 +226,26 @@ describe('revision comparison', () => {
     expect(earlierRevisions(revisions, revisions[0])).toEqual([])
   })
 })
+
+describe('dependency changes in agreement review', () => {
+  it('shows an added dependency as a material item change', () => {
+    const before = pkg(),
+      after = pkg()
+    after.document.items[0].dependencyIds = ['another-need']
+    const changes = compareBriefPackages(before, after, [])
+    expect(
+      changes.some(
+        (c) =>
+          c.kind === 'Changed' &&
+          c.after.includes('Dependencies: another-need'),
+      ),
+    ).toBe(true)
+  })
+  it('does not invent a change when dependencies are reordered', () => {
+    const before = pkg(),
+      after = pkg()
+    before.document.items[0].dependencyIds = ['a', 'b']
+    after.document.items[0].dependencyIds = ['b', 'a']
+    expect(compareBriefPackages(before, after, [])).toEqual([])
+  })
+})

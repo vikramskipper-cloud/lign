@@ -86,6 +86,7 @@ const itemText = (i: BriefItem, owners: { id: string; name: string }[]) =>
     `Scope: ${[...(i.areaSnapshot?.map((a) => a.path) ?? i.areaIds ?? [])].sort().join(', ') || 'Project-wide'}`,
     i.appliesTo && `Applies to: ${i.appliesTo}`,
     i.acceptance && `Acceptance check: ${i.acceptance}`,
+    i.dependencyIds?.length && `Dependencies: ${[...i.dependencyIds].sort().join(', ')}`,
     i.resolution && `Answer: ${i.resolution}`,
   ]
     .filter(Boolean)

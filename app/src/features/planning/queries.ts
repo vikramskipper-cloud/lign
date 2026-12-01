@@ -97,7 +97,7 @@ export interface ProposalData {
   } | null
   status: string | null
   currentRevisionId: string | null
-  agreedBriefs: { id: string; number: number; at: string }[]
+  agreedBriefs: { id: string; number: number; at: string; partial?: boolean }[]
   approvers: { id: string; name: string }[]
   files: PlanningFile[]
   revisions: {
@@ -120,6 +120,7 @@ export interface ProposalRevision {
   document: ProposalDocument
   review_note: string
   snapshot: {
+    partialBriefScope?: {enabled:boolean;itemIds:string[];requirementIds:string[];excludedCount:number}
     brief: {
       number: number
       document: import('@/features/briefs/model').BriefDocument
@@ -185,6 +186,8 @@ export function usePlanningAction(projectId: string) {
     }) => planningRpc<unknown>(rpc, args),
     onSuccess: async (_, input) => {
       const jobs = [
+        'partial-design-scopes',
+        'brief-item-agreements',
         'brief-readiness',
         'brief-feedback',
         'reference-direction',
