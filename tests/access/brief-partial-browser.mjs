@@ -115,8 +115,14 @@ try {
     path: 'ops/.tmp/partial-brief-mobile.png',
     fullPage: true,
   })
+  await mobile.locator('#brief-history').selectOption(revision)
+  await agreements(mobile).waitFor({ state: 'hidden' })
+  await mobile.locator('#brief-history').selectOption('')
+  await agreements(mobile)
+    .getByRole('heading', { name: 'Partially agreed brief', exact: true })
+    .waitFor()
   console.log(
-    'Verified client decisions, team activation and mobile; opening designs',
+    'Verified client decisions, team activation, read-only history and mobile; opening designs',
   )
   await team.goto(`${base}/workspace/${f.wsA}/project/${project}/designs`)
   await team
