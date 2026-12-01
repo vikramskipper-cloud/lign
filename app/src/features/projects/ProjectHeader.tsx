@@ -341,6 +341,7 @@ export function ProjectHeader({
           'Project sections',
         )}
         {active &&
+          active.key !== 'brief' &&
           active.items.length > 1 &&
           tabs(
             active.items.map((i) => ({

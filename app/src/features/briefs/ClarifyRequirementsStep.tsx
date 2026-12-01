@@ -24,7 +24,7 @@ function issues(item: BriefItem, owners: ProjectBriefData['owners']) {
 function LongField({id,label,value,onChange,disabled,maxLength=5000,hint}:{id:string;label:string;value:string;onChange:(value:string)=>void;disabled:boolean;maxLength?:number;hint?:string}) {
   return <div className="space-y-1.5"><label htmlFor={id} className="block text-sm font-medium">{label}</label>{hint&&<p id={id+'-help'} className={help}>{hint}</p>}<textarea id={id} aria-describedby={hint?id+'-help':undefined} className="auth-field min-h-20 w-full resize-y" rows={3} maxLength={maxLength} value={value??''} disabled={disabled} onChange={e=>onChange(e.target.value)}/></div>
 }
-function ItemCard({items,item,index,projectId,owners,canEdit,busy,open,onOpen,change,remove,scope,hasAreas}:{
+export function ItemCard({items,item,index,projectId,owners,canEdit,busy,open,onOpen,change,remove,scope,hasAreas}:{
   items:BriefItem[]; item:BriefItem; index:number; projectId:string; owners:ProjectBriefData['owners']; canEdit:boolean; busy:boolean; open:boolean
   onOpen:(open:boolean)=>void; change:(patch:Partial<BriefItem>)=>void; remove:()=>void; scope:string; hasAreas:boolean
 }) {

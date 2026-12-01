@@ -23,7 +23,7 @@ import {
 } from './queries'
 import ReferenceCardView from './ReferenceCardView'
 import ImportLibrary from '@/features/library/ImportLibrary'
-function BoardForm({
+export function BoardForm({
   projectId,
   board,
   onSaved,
@@ -180,7 +180,7 @@ function BoardForm({
     </form>
   )
 }
-function AddReference({
+export function AddReference({
   boardId,
   projectId,
   open = false,

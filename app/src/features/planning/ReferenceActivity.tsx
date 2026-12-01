@@ -27,7 +27,36 @@ export function useReferenceDirty(dirty: boolean) {
   return () => register(id, false)
 }
 /** Guard both incomplete edits and the upload -> file registration transaction. */
-export function ReferenceSaveGuard({ children }: { children: ReactNode }) {
+function ReferenceNavigationGuard({
+  active,
+  dirty,
+}: {
+  active: boolean
+  dirty: boolean
+}) {
+  const blocker = useBlocker(active || dirty)
+  useEffect(() => {
+    if (blocker.state === 'blocked') {
+      if (
+        window.confirm(
+          active
+            ? 'A reference save is in progress. Leave this page?'
+            : 'Discard unsaved reference changes?',
+        )
+      )
+        blocker.proceed()
+      else blocker.reset()
+    }
+  }, [blocker, active])
+  return null
+}
+export function ReferenceSaveGuard({
+  children,
+  onDirtyChange,
+}: {
+  children: ReactNode
+  onDirtyChange?: (dirty: boolean) => void
+}) {
   const count = useRef(0),
     drafts = useRef(new Set<string>()),
     [active, setActive] = useState(0),
@@ -41,20 +70,10 @@ export function ReferenceSaveGuard({ children }: { children: ReactNode }) {
     else drafts.current.delete(id)
     setDirty(drafts.current.size > 0)
   }, [])
-  const blocker = useBlocker(() => count.current > 0 || drafts.current.size > 0)
   useEffect(() => {
-    if (blocker.state === 'blocked') {
-      if (
-        window.confirm(
-          count.current
-            ? 'A reference save is in progress. Leave this page?'
-            : 'Discard unsaved reference changes?',
-        )
-      )
-        blocker.proceed()
-      else blocker.reset()
-    }
-  }, [blocker])
+    onDirtyChange?.(active > 0 || dirty)
+  }, [active, dirty, onDirtyChange])
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
   useEffect(() => {
     if (!active && !dirty) return
     const warn = (e: BeforeUnloadEvent) => {
@@ -66,6 +85,9 @@ export function ReferenceSaveGuard({ children }: { children: ReactNode }) {
   }, [active, dirty])
   return (
     <ReferenceSaving.Provider value={active > 0}>
+      {!onDirtyChange && (
+        <ReferenceNavigationGuard active={active > 0} dirty={dirty} />
+      )}
       <ReferenceUnsaved.Provider value={dirty}>
         <ReferenceActivity.Provider value={activity}>
           <ReferenceDrafts.Provider value={register}>
