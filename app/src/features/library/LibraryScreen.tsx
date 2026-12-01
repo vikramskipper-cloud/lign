@@ -1,18 +1,26 @@
-import { useContext, useEffect, useState } from 'react'
-import { useParams, useSearchParams } from 'react-router'
-import { ArrowLeft, FilePlus2, Upload, StickyNote } from 'lucide-react'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { Upload, MoreHorizontal, Check } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogTitle,
+  DialogDescription,
 } from '@/ui/dialog'
-import { Button } from '@/features/planning/PlanningButton'
-import { panel, help } from '@/features/planning/queries'
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from '@/ui/dropdown-menu'
+import { useNavigationContext } from '@/shell/navigationContext'
+import { planningFileAccept, planningRpc } from '@/features/planning/queries'
 import FilePreview from '@/features/planning/FilePreview'
 import {
   useLibrary,
   useLibraryItems,
+  useLibraryAction,
+  usePublicationDate,
   type LibraryItem,
   type LibraryView,
 } from './queries'
@@ -21,101 +29,107 @@ import {
   LibrarySaving,
   LibraryUnsaved,
 } from './LibraryActivity'
-import { CollectionForm, ItemForm } from './LibraryEditors'
-import { ReviewControls, statusLabel } from './LibraryReviewControls'
-import { LibraryCatalog, kindLabel } from './LibraryCatalog'
-import { LibraryUpload } from './LibraryUpload'
-import { libraryLayout, type LibraryLayout } from './libraryModel'
 import {
-  LibrarySetupGuide,
-  LibrarySetupFooter,
-  LibraryPublicationStatus,
-} from './LibrarySetup'
-import { toast } from 'sonner'
+  CollectionForm,
+  CollectionSettings,
+  ItemForm,
+  SaveError,
+} from './LibraryEditors'
+import { ReviewControls, statusLabel } from './LibraryReviewControls'
+import { LibraryCatalog } from './LibraryCatalog'
+import { LibraryItems } from './LibraryItems'
+import { libraryCategoryLabel, whatToAdd } from './libraryModel'
+import { useCollectionUpload } from './useCollectionUpload'
+import './library.css'
 export function Component() {
+  const scope = useNavigationContext(),
+    [params] = useSearchParams()
   return (
-    <LibrarySaveGuard>
+    <LibrarySaveGuard
+      key={(scope.organizationId ?? '') + (params.get('collection') ?? '')}
+    >
       <LibraryPage />
     </LibrarySaveGuard>
   )
 }
 type Editor = {
-  type: 'create' | 'settings' | 'item' | 'upload'
+  type: 'create' | 'settings' | 'item' | 'submit' | 'delete' | 'remove'
   item?: LibraryItem
   intent?: 'link' | 'note'
+  focus?: string
+  replace?: boolean
 } | null
 function LibraryPage() {
-  const { org_id: org = '' } = useParams(),
+  const scope = useNavigationContext(),
+    org = scope.organizationId ?? '',
     [params, setParams] = useSearchParams(),
     query = useLibrary(org)
+  const [editor, setEditor] = useState<Editor>(null),
+    [reviewNote, setReviewNote] = useState(''),
+    [dragging, setDragging] = useState(false),
+    dropDepth = useRef(0),
+    fileInput = useRef<HTMLInputElement>(null)
   const saving = useContext(LibrarySaving),
     unsaved = useContext(LibraryUnsaved),
-    [editor, setEditor] = useState<Editor>(null)
+    action = useLibraryAction()
   const all = query.data?.collections ?? [],
     id = params.get('collection') ?? '',
-    collection = all.find((c) => c.id === id)
-  const view = (
-    ['published', 'contributions', 'review'].includes(params.get('view') ?? '')
-      ? params.get('view')
-      : 'published'
-  ) as LibraryView
-  const published = Boolean(
-    collection?.published &&
-      (params.get('mode') === 'published' || !collection.canSeeDraft),
-  )
-  const draft = Boolean(collection?.canSeeDraft && !published),
-    items = useLibraryItems(collection?.id ?? '', draft)
-  const display = published ? collection?.published : collection,
-    canEdit = Boolean(draft && collection?.canEdit),
+    collection = all.find((c) => c.id === id),
     admin = Boolean(query.data?.canManage)
-  const guided = Boolean(params.get('setup') && draft)
-  const setupStep = params.get('setup') === 'review' ? 'review' : 'content'
-  const contentReady = !items.isLoading && !items.isError && Boolean(items.data)
-  const toContributions = () => {
-    update({
-      collection: null,
-      item: null,
-      mode: null,
-      setup: null,
-      view: 'contributions',
-      q: null,
-      kind: null,
-      tag: null,
-    })
-    setEditor(null)
-    window.scrollTo(0, 0)
-  }
-  const finishDraft = () => {
-    toContributions()
-    toast.success('Draft saved. Continue building it from Contributions.')
-  }
-  const goSetup = (step: 'content' | 'review') => {
-    update({ setup: step })
-    window.scrollTo(0, 0)
-  }
+  const rawView = params.get('view'),
+    view: LibraryView =
+      rawView === 'contributions'
+        ? 'contributions'
+        : rawView === 'review' && admin
+          ? 'review'
+          : 'published'
+  const published = Boolean(
+      collection?.published &&
+      (params.get('mode') !== 'working' ||
+        !collection.canSeeDraft ||
+        collection.status === 'published'),
+    ),
+    draft = Boolean(collection?.canSeeDraft && !published),
+    items = useLibraryItems(collection?.id ?? '', draft),
+    display = published ? collection?.published : collection,
+    canEdit = Boolean(draft && collection?.canEdit),
+    contentReady = Boolean(items.data && !items.isLoading && !items.isError),
+    publication = usePublicationDate(id, published)
+  const uploads = useCollectionUpload(org, id, items.data?.length ?? 0),
+    busy = saving || unsaved
+  const dropFiles = useRef(uploads.add)
+  dropFiles.current = uploads.add
+  useEffect(() => {
+    const over = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes('Files') || e.defaultPrevented) return
+      e.preventDefault()
+      e.dataTransfer.dropEffect =
+        canEdit && !saving && !editor ? 'copy' : 'none'
+    }
+    const drop = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes('Files') || e.defaultPrevented) return
+      e.preventDefault()
+      if (canEdit && !saving && !editor)
+        dropFiles.current(Array.from(e.dataTransfer.files))
+    }
+    window.addEventListener('dragover', over)
+    window.addEventListener('drop', drop)
+    return () => {
+      window.removeEventListener('dragover', over)
+      window.removeEventListener('drop', drop)
+    }
+  }, [canEdit, saving, editor])
   const update = (values: Record<string, string | null>, replace = false) => {
     const next = new URLSearchParams(params)
+    next.set('org', org)
     for (const [key, value] of Object.entries(values)) {
       if (value) next.set(key, value)
       else next.delete(key)
     }
-    setParams(next, { preventScrollReset: true, replace })
+    setParams(next, { replace, preventScrollReset: true })
   }
-  const choose = (
-    nextId: string,
-    item?: string,
-    mode?: string,
-    setup?: 'content' | 'review',
-  ) => {
-    update({
-      collection: nextId || null,
-      setup: setup ?? null,
-      item: item ?? null,
-      mode: mode ?? (view === 'published' ? 'published' : 'working'),
-      ...(mode === 'working'
-        ? { view: 'contributions', q: null, kind: null, tag: null }
-        : {}),
-    })
+  const back = () => {
+    update({ collection: null, item: null, mode: null, setup: null })
     setEditor(null)
     window.scrollTo(0, 0)
   }
@@ -124,235 +138,335 @@ function LibraryPage() {
     if (unsaved && !window.confirm('Discard unsaved library changes?')) return
     setEditor(null)
   }
-  if (query.isLoading)
+  const transition = async (kind: string, note = '') => {
+    if (!collection) return false
+    const r = await action.run(() =>
+      planningRpc('transition_library_collection', {
+        p_collection_id: collection.id,
+        p_expected_version: collection.edit_version,
+        p_action: kind,
+        p_note: note,
+      }),
+    )
+    return r.ok
+  }
+  const revise = async () => {
+    if (!collection) return
+    if (collection.status !== 'published' || (await transition('revise'))) {
+      update({ mode: 'working', setup: null, view: 'contributions' })
+      setEditor(null)
+    }
+  }
+  const openSettings = (focus: string) => setEditor({ type: 'settings', focus })
+  const editorTitle =
+    editor?.type === 'create'
+      ? 'New collection'
+      : editor?.type === 'settings'
+        ? 'Collection settings'
+        : editor?.type === 'submit'
+          ? `Submit '${collection?.title}' for review?`
+          : editor?.type === 'delete'
+            ? 'Delete draft?'
+            : editor?.type === 'remove'
+              ? 'Remove item?'
+              : editor?.item
+                ? canEdit
+                  ? 'Edit item'
+                  : 'View item'
+                : editor?.intent === 'link'
+                  ? 'Add a link'
+                  : 'Write a note'
+  if (scope.isLoading || query.isLoading)
     return (
-      <p role="status" className="p-6">
+      <p className="library-page" role="status">
         Loading library…
       </p>
     )
-  if (query.isError)
+  if (scope.isError || query.isError || !org)
     return (
-      <div className="p-6">
-        <h1 className="text-2xl">Library unavailable</h1>
-        <p role="alert">
-          This library is for active organisation members. Check your
-          organisation access or try again.
-        </p>
-        <button className="auth-link" onClick={() => void query.refetch()}>
+      <div className="library-page">
+        <h1>Library unavailable</h1>
+        <p role="alert">Check your organisation access or try again.</p>
+        <button className="library-text" onClick={() => void query.refetch()}>
           Retry
         </button>
       </div>
     )
-  const back = () => {
-    update({ collection: null, item: null, mode: null, setup: null })
-    setEditor(null)
-    window.scrollTo(0, 0)
-  }
-  const editorTitle =
-    editor?.type === 'create'
-      ? 'Create a collection'
-      : editor?.type === 'settings'
-        ? 'Collection settings'
-        : editor?.type === 'upload'
-          ? 'Add files'
-          : editor?.item
-            ? 'Edit item'
-            : editor?.intent === 'note'
-              ? 'Write a note'
-              : 'Add a link'
   return (
-    <div className="lign-warm mx-auto max-w-6xl space-y-5 p-5 md:p-7">
+    <div
+      className={
+        'lign-warm library-page' +
+        (id ? ' library-collection-page' : '') +
+        (dragging ? ' library-dragging' : '')
+      }
+      onDragEnter={(e) => {
+        if (canEdit && !editor && e.dataTransfer.types.includes('Files')) {
+          e.preventDefault()
+          dropDepth.current++
+          setDragging(true)
+        }
+      }}
+      onDragLeave={(e) => {
+        if (e.dataTransfer.types.includes('Files')) {
+          dropDepth.current = Math.max(0, dropDepth.current - 1)
+          if (!dropDepth.current) setDragging(false)
+        }
+      }}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) {
+          e.preventDefault()
+          e.dataTransfer.dropEffect =
+            canEdit && !saving && !editor ? 'copy' : 'none'
+        }
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.types.includes('Files')) return
+        e.preventDefault()
+        setDragging(false)
+        dropDepth.current = 0
+        if (canEdit && !saving && !editor)
+          uploads.add(Array.from(e.dataTransfer.files))
+      }}
+    >
       {!id ? (
         <LibraryCatalog
-          key={view}
+          key={org + '-' + view}
           org={org}
           collections={all}
           admin={admin}
           view={view}
           setView={(v) => update({ view: v, tag: null })}
-          open={choose}
-          resume={(resumeId) =>
-            choose(resumeId, undefined, 'working', 'content')
-          }
-          resumeDrafts={() =>
-            update({ view: 'contributions', q: null, kind: null, tag: null })
-          }
           onNew={() => setEditor({ type: 'create' })}
-          initialSearch={params.get('q') ?? ''}
-          initialKind={params.get('kind') ?? 'all'}
-          initialTag={params.get('tag') ?? ''}
+          params={params}
           onFilters={(q, kind, tag) =>
-            update({ q, kind: kind === 'all' ? null : kind, tag }, true)
+            update(
+              {
+                q: q || null,
+                kind: kind === 'all' ? null : kind,
+                tag: tag || null,
+              },
+              true,
+            )
           }
         />
       ) : !collection || !display ? (
-        <section className={panel}>
-          <button className="auth-link" onClick={back}>
-            ← Back to Library
+        <section className="library-empty">
+          <button className="library-text" onClick={back}>
+            ← Library
           </button>
-          <h1 className="mt-4 text-xl font-semibold">Collection unavailable</h1>
-          <p className={'mt-2 ' + help}>
-            It may have been archived or you may not have access to this
-            version.
+          <h1>Collection unavailable</h1>
+          <p>
+            This collection may have been removed or you may not have access.
           </p>
         </section>
       ) : (
         <>
-          <button
-            className="auth-link inline-flex items-center gap-2 text-sm"
-            onClick={back}
+          <Link
+            className="library-back"
+            to={'/library?' + new URLSearchParams({ org, view }).toString()}
           >
-            <ArrowLeft size={16} aria-hidden="true" />
-            Back to Library
-          </button>
-          <header className="space-y-3">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs uppercase tracking-widest text-[#786b60]">
-                  {kindLabel(display.kind)}
-                </p>
-                <h1 className="auth-display mt-2 break-words text-3xl">
-                  {display.title}
-                </h1>
+            ← Library
+          </Link>
+          <header className="library-heading library-collection-heading">
+            <div>
+              <h1>{display.title}</h1>
+              <div className="library-meta">
+                {!published && (
+                  <>
+                    <span
+                      className={
+                        'library-status' +
+                        (collection.status === 'changes_requested'
+                          ? ' changes'
+                          : '')
+                      }
+                    >
+                      {statusLabel[collection.status]}
+                    </span>
+                    <span>·</span>
+                  </>
+                )}
+                <span>{libraryCategoryLabel(display.kind)}</span>
+                <span>·</span>
+                <span>{collection.authorName || 'Organisation member'}</span>
+                <span>·</span>
+                {published ? (
+                  <span>
+                    {publication.isError
+                      ? 'Publication date unavailable'
+                      : publication.data
+                        ? 'Published ' +
+                          new Date(publication.data).toLocaleDateString(
+                            undefined,
+                            { day: 'numeric', month: 'short', year: 'numeric' },
+                          )
+                        : 'Published'}
+                  </span>
+                ) : (
+                  <span role="status" className={busy ? '' : 'library-saved'}>
+                    {busy ? (
+                      'Saving…'
+                    ) : (
+                      <>
+                        <Check size={13} aria-hidden="true" /> Saved
+                      </>
+                    )}
+                  </span>
+                )}
               </div>
+            </div>
+            <div className="library-header-actions">
+              {(canEdit || (collection.canSeeDraft && published)) && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      className="library-icon"
+                      aria-label="Collection settings"
+                      disabled={busy}
+                    >
+                      <MoreHorizontal size={21} />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    className="lign-warm management-popover library-menu"
+                  >
+                    {canEdit ? (
+                      <>
+                        <DropdownMenuItem
+                          onSelect={() => openSettings('title')}
+                        >
+                          Rename
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => openSettings('kind')}>
+                          Change category
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onSelect={() => openSettings('description')}
+                        >
+                          Description & tags
+                        </DropdownMenuItem>
+                        {!collection.published && (
+                          <DropdownMenuItem
+                            onSelect={() => setEditor({ type: 'delete' })}
+                          >
+                            Delete draft
+                          </DropdownMenuItem>
+                        )}
+                      </>
+                    ) : (
+                      <DropdownMenuItem onSelect={() => void revise()}>
+                        {collection.status === 'published'
+                          ? 'Edit'
+                          : 'Open draft revision'}
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
               {canEdit && (
-                <button
-                  className="auth-link text-sm"
-                  onClick={() => setEditor({ type: 'settings' })}
+                <span
+                  title={
+                    !items.data?.length ? 'Add at least one item' : undefined
+                  }
                 >
-                  Collection settings
+                  <button
+                    className="library-primary"
+                    disabled={busy || !contentReady || !items.data?.length}
+                    onClick={() => {
+                      setReviewNote('')
+                      setEditor({ type: 'submit' })
+                    }}
+                  >
+                    Submit for review
+                  </button>
+                </span>
+              )}
+              {draft && collection.status === 'in_review' && (
+                <button
+                  className="library-text"
+                  disabled={busy}
+                  onClick={() => void transition('withdraw')}
+                >
+                  Withdraw
                 </button>
               )}
             </div>
-            {display.description && (
-              <p className="max-w-3xl whitespace-pre-wrap break-words text-sm text-[#786b60]">
-                {display.description}
-              </p>
-            )}
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-[#eee8df] px-3 py-1 text-xs font-semibold">
-                {published ? 'Published' : statusLabel[collection.status]}
-              </span>
-              <span className={help}>By {collection.authorName}</span>
-              {display.tags?.map((tag) => (
-                <span
-                  key={tag}
-                  className="rounded-full border border-[#e5ddd3] px-2 py-1 text-xs"
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
-            {collection.canSeeDraft && collection.published && (
-              <label className="block max-w-sm text-sm">
-                Collection view
-                <select
-                  aria-label="Collection view"
-                  className="auth-field mt-1 w-full"
-                  value={published ? 'published' : 'working'}
-                  onChange={(e) =>
-                    update({ mode: e.target.value, item: null, setup: null })
-                  }
-                >
-                  <option value="published">
-                    Published revision {collection.published.revision}
-                  </option>
-                  <option value="working">
-                    {collection.status === 'published'
-                      ? 'Manage approved collection'
-                      : 'Working submission'}
-                  </option>
-                </select>
-              </label>
-            )}
-            <p className={help}>
-              {published || collection.status === 'published'
-                ? 'Use this approved collection from a project’s Reference boards → Add from organisation library. Project copies and client feedback stay independent.'
-                : collection.status === 'in_review'
-                  ? 'Submitted for review. Content is locked until it is withdrawn or changes are requested.'
-                  : 'Working collection. Add content, check the details, then submit it for approval below.'}
-            </p>
           </header>
-          {guided && collection.canEdit ? (
-            <LibrarySetupGuide
-              collection={collection}
-              items={items.data ?? []}
-              step={setupStep}
-              ready={contentReady}
-              editDetails={() => setEditor({ type: 'settings' })}
-              setStep={goSetup}
-            />
-          ) : guided &&
-            (collection.status === 'in_review' ||
-              collection.status === 'published') ? (
-            <LibraryPublicationStatus
-              collection={collection}
-              org={org}
-              toContributions={toContributions}
-              toPublished={() => {
-                update({
-                  collection: null,
-                  item: null,
-                  mode: null,
-                  setup: null,
-                  view: 'published',
-                  q: null,
-                  kind: null,
-                  tag: null,
-                })
-                window.scrollTo(0, 0)
-              }}
-            />
-          ) : canEdit ? (
-            <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e5ddd3] bg-[#fffdf9] p-4">
+          {draft && collection.status === 'changes_requested' && (
+            <p className="library-feedback">
+              <strong>Changes requested</strong>
+              {collection.review_note && <> · {collection.review_note}</>}
+            </p>
+          )}
+          {published && display.description && (
+            <p className="library-description">{display.description}</p>
+          )}
+          {canEdit && (
+            <section
+              className="library-dropzone"
+              aria-label="Add collection content"
+            >
+              <Upload size={25} aria-hidden="true" />
+              <p>Drop files here or</p>
               <div>
-                <p className="text-sm font-semibold">
-                  Continue building your collection
-                </p>
-                <p className={help}>
-                  Add useful content, check the details, then submit it for
-                  approval.
-                </p>
+                <button
+                  className="library-secondary"
+                  disabled={saving || !contentReady}
+                  onClick={() => fileInput.current?.click()}
+                >
+                  Browse files
+                </button>
+                <button
+                  className="library-secondary"
+                  disabled={saving}
+                  onClick={() => setEditor({ type: 'item', intent: 'link' })}
+                >
+                  Add a link
+                </button>
+                <button
+                  className="library-secondary"
+                  disabled={saving}
+                  onClick={() => setEditor({ type: 'item', intent: 'note' })}
+                >
+                  Write a note
+                </button>
               </div>
-              <Button onClick={() => goSetup('content')}>
-                Resume collection
-              </Button>
+              <p className="library-muted">{whatToAdd(collection.kind)}</p>
+              <input
+                ref={fileInput}
+                type="file"
+                hidden
+                multiple
+                accept={planningFileAccept}
+                aria-label="Choose files"
+                onChange={(e) => {
+                  uploads.add(Array.from(e.target.files ?? []))
+                  e.target.value = ''
+                }}
+              />
             </section>
-          ) : null}
-          <LibraryContents
-            key={`${id}-${published}-${guided ? setupStep : 'detail'}`}
+          )}
+          <SaveError error={uploads.error || action.error} />
+          <LibraryItems
             items={items.data ?? []}
             loading={items.isLoading}
             error={items.isError}
             retry={() => void items.refetch()}
-            canEdit={canEdit && (!guided || setupStep === 'content')}
+            canEdit={canEdit}
             focusedId={params.get('item') ?? ''}
-            layout={libraryLayout(params.get('layout'))}
-            setLayout={(layout) => update({ layout }, true)}
-            edit={(item) => setEditor({ type: 'item', item })}
-            upload={() => setEditor({ type: 'upload' })}
-            add={(intent) => setEditor({ type: 'item', intent })}
+            tags={display.tags ?? []}
+            edit={(item, replace) => setEditor({ type: 'item', item, replace })}
+            remove={(item) => setEditor({ type: 'remove', item })}
+            uploads={uploads.entries}
+            retryUploads={uploads.retry}
+            removeUpload={uploads.remove}
+            busy={saving}
           />
-          {guided && collection.canEdit && (
-            <LibrarySetupFooter
-              step={setupStep}
-              ready={contentReady}
-              hasItems={Boolean(items.data?.length)}
-              finishLater={finishDraft}
-              setStep={goSetup}
-            />
-          )}
           {draft &&
-            (!guided ||
-              (setupStep === 'review' && contentReady) ||
-              !collection.canEdit) && (
-              <ReviewControls
-                key={id}
-                org={org}
-                collection={collection}
-                admin={admin}
-                onArchived={back}
-              />
+            collection.status === 'in_review' &&
+            collection.canSeeDraft && (
+              <ReviewControls collection={collection} busy={busy} />
             )}
         </>
       )}
@@ -362,316 +476,204 @@ function LibraryPage() {
           if (!open) close()
         }}
       >
-        <DialogContent className="lign-warm max-h-[90dvh] max-w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border-[#e5ddd3] bg-[#fffdf9]">
+        <DialogContent
+          className={
+            'lign-warm management-dialog library-dialog' +
+            (editor?.type === 'item' ? ' library-drawer' : '')
+          }
+          aria-describedby={
+            editor?.type === 'create' ? 'new-collection-description' : undefined
+          }
+        >
           <DialogTitle>{editorTitle}</DialogTitle>
-          <DialogDescription>
-            {editor?.type === 'create'
-              ? 'Start with one useful topic. Save a draft now or continue to add your own content.'
-              : editor?.type === 'upload'
-                ? 'Add several files to this collection in one step.'
-                : 'Saved changes stay in the working collection until owner/admin approval.'}
-          </DialogDescription>
           {editor?.type === 'create' ? (
-            <CollectionForm
-              org={org}
-              onSaved={(newId, continueSetup) => {
-                if (continueSetup)
-                  choose(newId, undefined, 'working', 'content')
-                else {
-                  finishDraft()
-                }
-              }}
-            />
+            <>
+              <DialogDescription
+                id="new-collection-description"
+                className="sr-only"
+              >
+                Choose a title and category for your draft collection.
+              </DialogDescription>
+              <CollectionForm
+                org={org}
+                onCancel={close}
+                onSaved={(newId) => {
+                  setEditor(null)
+                  update({
+                    collection: newId,
+                    view: 'contributions',
+                    mode: 'working',
+                    setup: null,
+                    item: null,
+                  })
+                  window.scrollTo(0, 0)
+                }}
+              />
+            </>
           ) : editor?.type === 'settings' && collection ? (
-            <CollectionForm
+            <CollectionSettings
               key={collection.id}
               org={org}
               collection={collection}
-              onSaved={(savedId) => (savedId ? setEditor(null) : back())}
-            />
-          ) : editor?.type === 'upload' && collection ? (
-            <LibraryUpload
-              org={org}
-              collectionId={collection.id}
-              onDone={() => setEditor(null)}
+              focus={editor.focus}
             />
           ) : editor?.type === 'item' && collection ? (
-            <ItemForm
-              key={editor.item?.id ?? 'new'}
-              org={org}
-              collectionId={collection.id}
-              item={editor.item}
-              intent={editor.intent}
-              onSaved={() => setEditor(null)}
+            canEdit ? (
+              <ItemForm
+                key={editor.item?.id ?? editor.intent}
+                org={org}
+                collection={collection}
+                item={
+                  items.data?.find((i) => i.id === editor.item?.id) ??
+                  editor.item
+                }
+                intent={editor.intent}
+                replace={editor.replace}
+                onSaved={() => setEditor(null)}
+                editTags={() => openSettings('description')}
+              />
+            ) : editor.item ? (
+              <ReadItem item={editor.item} />
+            ) : null
+          ) : editor?.type === 'submit' && collection ? (
+            <div className="library-form">
+              <p className="library-muted">
+                {items.data?.length ?? 0} items ·{' '}
+                {libraryCategoryLabel(collection.kind)}
+              </p>
+              <label>
+                Note for reviewer (optional)
+                <textarea
+                  aria-label="Note for reviewer"
+                  maxLength={3000}
+                  value={reviewNote}
+                  onChange={(e) => setReviewNote(e.target.value)}
+                  disabled={saving}
+                />
+              </label>
+              <SaveError error={action.error} />
+              <div className="library-form-footer">
+                <button
+                  className="library-text"
+                  disabled={saving}
+                  onClick={close}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="library-primary"
+                  disabled={busy}
+                  onClick={async () => {
+                    if (await transition('submit', reviewNote)) setEditor(null)
+                  }}
+                >
+                  Submit
+                </button>
+              </div>
+            </div>
+          ) : editor?.type === 'delete' && collection ? (
+            <Confirm
+              message={`Delete '${collection.title}' from your drafts?`}
+              busy={saving}
+              error={action.error}
+              cancel={close}
+              label="Delete draft"
+              confirm={async () => {
+                const r = await action.run(() =>
+                  planningRpc('save_library_collection', {
+                    p_organization_id: org,
+                    p_id: collection.id,
+                    p_expected_version: collection.edit_version,
+                    p_title: collection.title,
+                    p_kind: collection.kind,
+                    p_description: collection.description,
+                    p_archive: true,
+                  }),
+                )
+                if (r.ok) back()
+              }}
+            />
+          ) : editor?.type === 'remove' && collection && editor.item ? (
+            <Confirm
+              message={`Remove '${editor.item.title}' from this collection?`}
+              busy={saving}
+              error={action.error}
+              cancel={close}
+              label="Remove"
+              confirm={async () => {
+                const item =
+                  items.data?.find((i) => i.id === editor.item?.id) ??
+                  editor.item!
+                const r = await action.run(() =>
+                  planningRpc('save_library_item', {
+                    p_collection_id: collection.id,
+                    p_id: item.id,
+                    p_expected_version: item.edit_version,
+                    p_title: item.title,
+                    p_description: item.description,
+                    p_url: item.url,
+                    p_file_id: item.file_id,
+                    p_archive: true,
+                  }),
+                )
+                if (r.ok) setEditor(null)
+              }}
             />
           ) : null}
-          <button
-            className="auth-link justify-self-start text-sm"
-            disabled={saving}
-            onClick={close}
-          >
-            Cancel
-          </button>
         </DialogContent>
       </Dialog>
     </div>
   )
 }
-function LibraryContents({
-  items,
-  loading,
+function Confirm({
+  message,
+  busy,
   error,
-  retry,
-  canEdit,
-  focusedId,
-  layout,
-  setLayout,
-  edit,
-  upload,
-  add,
+  cancel,
+  label,
+  confirm,
 }: {
-  items: LibraryItem[]
-  loading: boolean
-  error: boolean
-  retry: () => void
-  canEdit: boolean
-  focusedId: string
-  layout: LibraryLayout
-  setLayout: (layout: LibraryLayout) => void
-  edit: (item: LibraryItem) => void
-  upload: () => void
-  add: (intent: 'link' | 'note') => void
+  message: string
+  busy: boolean
+  error: string
+  cancel: () => void
+  label: string
+  confirm: () => Promise<void>
 }) {
-  const [search, setSearch] = useState(''),
-    [format, setFormat] = useState('all')
-  const visible = items.filter(
-    (item) =>
-      (!search ||
-        (
-          item.title +
-          ' ' +
-          item.description +
-          ' ' +
-          (item.url ?? '') +
-          ' ' +
-          (item.file?.name ?? '')
-        )
-          .toLowerCase()
-          .includes(search.toLowerCase())) &&
-      (format === 'all' ||
-        (format === 'images'
-          ? item.file?.mime.startsWith('image/')
-          : format === 'documents'
-            ? Boolean(item.file && !item.file.mime.startsWith('image/'))
-            : format === 'links'
-              ? Boolean(item.url)
-              : !item.file && !item.url)),
-  )
-  useEffect(() => {
-    if (!focusedId || loading) return
-    const el = document.getElementById(`library-item-${focusedId}`)
-    if (el) {
-      el.scrollIntoView({ block: 'center' })
-      el.focus({ preventScroll: true })
-    }
-  }, [focusedId, loading, items])
   return (
-    <section className="space-y-4" aria-label="Collection content">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">
-            Collection content{' '}
-            <span className="text-[#786b60]">({items.length})</span>
-          </h2>
-          <p className={help}>
-            Files, source links and notes in this collection.
-          </p>
-        </div>
-        {canEdit && (
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={upload}>
-              <Upload size={16} aria-hidden="true" />
-              Add files
-            </Button>
-            <Button variant="secondary" onClick={() => add('link')}>
-              <FilePlus2 size={16} aria-hidden="true" />
-              Add a link
-            </Button>
-            <Button variant="secondary" onClick={() => add('note')}>
-              <StickyNote size={16} aria-hidden="true" />
-              Write a note
-            </Button>
-          </div>
-        )}
-      </div>
-      {items.length > 0 && (
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="min-w-0 flex-1 basis-60 text-sm">
-            Find in this collection
-            <input
-              className="auth-field mt-1 w-full"
-              type="search"
-              value={search}
-              placeholder="Item title, filename, details or link"
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </label>
-          <label className="text-sm">
-            Content format
-            <select
-              aria-label="Content format"
-              className="auth-field mt-1 w-full"
-              value={format}
-              onChange={(e) => setFormat(e.target.value)}
-            >
-              <option value="all">All formats</option>
-              <option value="images">Images</option>
-              <option value="documents">Documents</option>
-              <option value="links">Links</option>
-              <option value="notes">Notes</option>
-            </select>
-          </label>
-          <div
-            className="flex flex-wrap gap-1 pb-1"
-            aria-label="Content layout"
-          >
-            {(['grid', 'list', 'moodboard'] as const).map((value) => (
-              <button
-                key={value}
-                aria-pressed={layout === value}
-                className={`rounded-lg px-3 py-2 text-sm ${layout === value ? 'bg-[#3a332d] text-white' : 'border border-[#e5ddd3]'}`}
-                onClick={() => setLayout(value)}
-              >
-                {value === 'grid'
-                  ? 'Grid'
-                  : value === 'list'
-                    ? 'List'
-                    : 'Mood board'}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-      {layout === 'moodboard' && (
-        <p className={help}>
-          A visual arrangement of this collection’s items. Use it for any
-          category; files, links and notes stay together.
-        </p>
-      )}
-      {loading ? (
-        <p role="status">Loading content…</p>
-      ) : error ? (
-        <p role="alert">
-          Could not load content.{' '}
-          <button className="auth-link" onClick={retry}>
-            Retry
-          </button>
-        </p>
-      ) : !items.length ? (
-        <div className={`${panel} py-10 text-center`}>
-          <h3 className="font-semibold">This collection is empty</h3>
-          <p className={'mt-2 ' + help}>
-            {canEdit
-              ? 'Add files or a source link to get started. You can edit individual titles and details before submitting for approval.'
-              : 'No items are available in this version.'}
-          </p>
-          {canEdit && (
-            <Button className="mt-4" onClick={upload}>
-              Add your first files
-            </Button>
-          )}
-        </div>
-      ) : !visible.length ? (
-        <p className={panel}>
-          No items match.{' '}
-          <button
-            className="auth-link"
-            onClick={() => {
-              setSearch('')
-              setFormat('all')
-            }}
-          >
-            Clear filters
-          </button>
-        </p>
-      ) : (
-        <div
-          className={
-            layout === 'grid'
-              ? 'grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3'
-              : layout === 'moodboard'
-                ? 'columns-1 gap-4 sm:columns-2 xl:columns-3'
-                : 'space-y-3'
-          }
+    <div className="library-form">
+      <p>{message}</p>
+      <SaveError error={error} />
+      <div className="library-form-footer">
+        <button className="library-text" disabled={busy} onClick={cancel}>
+          Cancel
+        </button>
+        <button
+          className="library-primary"
+          disabled={busy}
+          onClick={() => void confirm()}
         >
-          {visible.map((item) => (
-            <article
-              key={item.id}
-              id={`library-item-${item.id}`}
-              tabIndex={-1}
-              className={`${panel} min-w-0 ${layout === 'moodboard' ? 'mb-4 break-inside-avoid' : ''} ${item.id === focusedId ? 'ring-2 ring-[#b64d24]' : ''}`}
-            >
-              {layout === 'moodboard' &&
-                item.file?.mime.startsWith('image/') && (
-                  <FilePreview file={item.file} />
-                )}
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h3 className="break-words text-base font-semibold">
-                    {item.title}
-                  </h3>
-                  <p className="mt-1 text-xs text-[#786b60]">
-                    {item.file
-                      ? item.file.mime.startsWith('image/')
-                        ? 'Image'
-                        : 'Document'
-                      : item.url
-                        ? 'Link'
-                        : 'Note'}
-                  </p>
-                </div>
-                {canEdit && (
-                  <button
-                    className="auth-link shrink-0 text-sm"
-                    onClick={() => edit(item)}
-                  >
-                    Edit item
-                  </button>
-                )}
-              </div>
-              {item.description && (
-                <p className="whitespace-pre-wrap break-words text-sm">
-                  {item.description}
-                </p>
-              )}
-              {item.file &&
-                !(
-                  layout === 'moodboard' && item.file.mime.startsWith('image/')
-                ) &&
-                (layout !== 'list' ? (
-                  <FilePreview file={item.file} />
-                ) : (
-                  <details>
-                    <summary className="auth-link cursor-pointer break-all text-sm">
-                      Preview & download · {item.file.name}
-                    </summary>
-                    <FilePreview file={item.file} />
-                  </details>
-                ))}{' '}
-              {item.url && (
-                <a
-                  className="auth-link block break-all text-sm"
-                  href={item.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {item.url} ↗
-                </a>
-              )}
-            </article>
-          ))}
-        </div>
+          {label}
+        </button>
+      </div>
+    </div>
+  )
+}
+function ReadItem({ item }: { item: LibraryItem }) {
+  return (
+    <div className="library-read-item">
+      {item.description && <p>{item.description}</p>}
+      {item.file && <FilePreview file={item.file} />}
+      {item.url && (
+        <a
+          className="library-text"
+          href={item.url}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {item.url} ↗
+        </a>
       )}
-    </section>
+    </div>
   )
 }

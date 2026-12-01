@@ -87,3 +87,39 @@ export const collectionExamples: Record<
     tags: ['review', 'checklist', 'team guide'],
   },
 }
+
+export const categoryHints: Record<LibraryCategory, string> = {
+  inspiration: 'Styles, palettes, examples',
+  materials_products: 'Finishes, products, specs',
+  details_solutions: 'Technical details, methods',
+  templates_guides: 'Documents, starting points',
+}
+export const categoryTints: Record<LibraryCategory, string> = {
+  inspiration: '#F3E1DA',
+  materials_products: '#EFE3D6',
+  details_solutions: '#E4E6E1',
+  templates_guides: '#ECE7F0',
+}
+// Reuse the existing category guidance rather than storing a second set of examples.
+export const whatToAdd = (kind: LibraryCategory) =>
+  'Good to add: ' +
+  collectionExamples[kind].items
+    .map((s) => s[0].toLowerCase() + s.slice(1))
+    .join(', ') +
+  '.'
+export const isMyDraft = (
+  c: { created_by?: string; status: string },
+  userId?: string,
+) =>
+  Boolean(
+    userId &&
+    c.created_by === userId &&
+    ['draft', 'changes_requested'].includes(c.status),
+  )
+export function sourceDomain(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return 'Source link'
+  }
+}

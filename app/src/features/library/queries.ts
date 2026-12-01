@@ -5,7 +5,11 @@ import { supabase } from '@/lib/supabase'
 import { humanizeError } from '@/features/shared/errors'
 import { planningRpc, type PlanningFile } from '@/features/planning/queries'
 import { LibraryActivity } from './LibraryActivity'
-import { libraryCategory, type LibraryCategory } from './libraryModel'
+import {
+  libraryCategory,
+  isMyDraft,
+  type LibraryCategory,
+} from './libraryModel'
 export interface Collection {
   id: string
   title: string
@@ -18,6 +22,7 @@ export interface Collection {
   canSeeDraft: boolean
   canEdit: boolean
   canReview: boolean
+  created_by?: string
   authorName: string
   review_note?: string
   published_revision_id?: string | null
@@ -39,6 +44,7 @@ function normalizeCollection<T extends Collection>(c: T): T {
   }
 }
 export interface LibraryItem {
+  created_at?: string
   id: string
   title: string
   description: string
@@ -101,6 +107,7 @@ export function useLibraryAction() {
             'library-catalog',
             'library-items',
             'library-history',
+            'library-publication',
             'reference-boards',
             'reference-board',
           ].map((key) => qc.invalidateQueries({ queryKey: [key] })),
@@ -180,22 +187,63 @@ export function useLibraryCatalog(
     queryKey: ['library-catalog', user?.id, org, filters],
     enabled: Boolean(org && user),
     refetchInterval: 30000,
-    queryFn: () =>
-      planningRpc<{
+    queryFn: async () => {
+      type Page = {
         collections: CatalogCollection[]
         total: number
         tags: string[]
-      }>('get_library_catalog', {
-        p_organization_id: org,
-        p_view: filters.view,
-        p_search: filters.search,
-        p_kind: filters.kind,
-        p_tag: filters.tag,
-        p_stage: filters.stage,
-        p_offset: filters.offset,
-      }).then((data) => ({
-        ...data,
-        collections: data.collections.map(normalizeCollection),
-      })),
+      }
+      const load = (offset: number) =>
+        planningRpc<Page>('get_library_catalog', {
+          p_organization_id: org,
+          p_view: filters.view,
+          p_search: filters.search,
+          p_kind: filters.kind,
+          p_tag: filters.tag,
+          p_stage: filters.stage,
+          p_offset: offset,
+        })
+      // The existing admin RPC includes everyone's drafts. Filter before paginating
+      // so My drafts remains personal even when an admin's own work is on a later page.
+      if (filters.view === 'contributions') {
+        const first = await load(0)
+        const rest = await Promise.all(
+          Array.from(
+            { length: Math.max(0, Math.ceil(first.total / 24) - 1) },
+            (_, i) => load((i + 1) * 24),
+          ),
+        )
+        const mine = [first, ...rest]
+          .flatMap((p) => p.collections)
+          .filter((c) => isMyDraft(c, user?.id))
+        return {
+          ...first,
+          total: mine.length,
+          collections: mine
+            .slice(filters.offset, filters.offset + 24)
+            .map(normalizeCollection),
+        }
+      }
+      const data = await load(filters.offset)
+      return { ...data, collections: data.collections.map(normalizeCollection) }
+    },
+  })
+}
+export function usePublicationDate(id: string, enabled: boolean) {
+  const { user } = useSession()
+  return useQuery({
+    queryKey: ['library-publication', user?.id, id],
+    enabled: Boolean(user && id && enabled),
+    queryFn: async () => {
+      const r = await supabase
+        .from('library_revisions')
+        .select('published_at')
+        .eq('collection_id', id)
+        .order('revision_number', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (r.error) throw r.error
+      return r.data?.published_at ?? null
+    },
   })
 }

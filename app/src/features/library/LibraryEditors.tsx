@@ -1,10 +1,5 @@
-import { useState } from 'react'
-import { Button } from '@/features/planning/PlanningButton'
-import {
-  planningRpc,
-  help,
-  planningFileAccept,
-} from '@/features/planning/queries'
+import { useRef, useState } from 'react'
+import { planningRpc, planningFileAccept } from '@/features/planning/queries'
 import {
   useLibraryAction,
   uploadLibrary,
@@ -12,385 +7,507 @@ import {
   type LibraryItem,
 } from './queries'
 import { useLibraryDirty } from './LibraryActivity'
-import { libraryCategories, collectionExamples } from './libraryModel'
-import { CollectionExample, LibrarySetupProgress } from './LibrarySetup'
+import { useLibraryAutosave } from './useLibraryAutosave'
+import {
+  libraryCategories,
+  categoryHints,
+  collectionExamples,
+} from './libraryModel'
+const tagsOf = (text: string) => [
+  ...new Set(
+    text
+      .split(',')
+      .map((t) => t.trim().toLowerCase())
+      .filter(Boolean),
+  ),
+]
+const validTags = (text: string) =>
+  tagsOf(text).length <= 12 && tagsOf(text).every((t) => t.length <= 40)
 export function CollectionForm({
   org,
-  collection,
   onSaved,
+  onCancel,
 }: {
   org: string
-  collection?: Collection
-  onSaved: (id: string, continueSetup?: boolean) => void
+  onSaved: (id: string) => void
+  onCancel: () => void
 }) {
-  const [title, setTitle] = useState(collection?.title ?? ''),
-    [kind, setKind] = useState(collection?.kind ?? 'inspiration'),
-    [description, setDescription] = useState(collection?.description ?? ''),
-    [tags, setTags] = useState(collection?.tags?.join(', ') ?? ''),
-    [version, setVersion] = useState(collection?.edit_version ?? 0),
+  const [title, setTitle] = useState(''),
+    [kind, setKind] = useState<Collection['kind'] | ''>(''),
     action = useLibraryAction()
-  const [initial] = useState(() =>
-    JSON.stringify([title, kind, description, tags]),
-  )
-  const clearDirty = useLibraryDirty(
-    JSON.stringify([title, kind, description, tags]) !== initial,
-  )
+  const clear = useLibraryDirty(Boolean(title || kind))
   return (
     <form
-      className="space-y-3"
+      className="library-form"
       onSubmit={async (e) => {
         e.preventDefault()
-        const continueSetup =
-          (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') !==
-          'draft'
+        if (!title.trim() || !kind) return
         const r = await action.run(() =>
           planningRpc<string>('save_library_draft', {
             p_organization_id: org,
-            p_title: title,
+            p_title: title.trim(),
             p_kind: kind,
-            p_description: description,
-            p_id: collection?.id ?? null,
-            p_expected_version: version,
-            p_tags: tags
-              .split(',')
-              .map((t) => t.trim())
-              .filter(Boolean),
+            p_description: '',
+            p_tags: [],
           }),
         )
         if (r.ok) {
-          clearDirty()
-          if (collection) setVersion((v) => v + 1)
-          if (!collection) {
-            setTitle('')
-            setDescription('')
-            setTags('')
-          }
-          onSaved(r.data, continueSetup)
+          clear()
+          onSaved(r.data)
         }
       }}
     >
-      {!collection && (
-        <>
-          <LibrarySetupProgress step={1} />
-          <p className="text-sm text-[#786b60]">
-            A collection groups related files, links and notes your team can
-            reuse across projects.
-          </p>
-        </>
-      )}
-      <label className="block text-sm">
-        Collection title
+      <label>
+        Title
         <input
-          className="auth-field mt-1 w-full"
+          autoFocus
           required
           maxLength={160}
-          placeholder={collectionExamples[kind].name}
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
           disabled={action.busy}
+          onChange={(e) => setTitle(e.target.value)}
         />
       </label>
-      <label className="block text-sm">
-        Collection category
-        <select
-          aria-label="Collection category"
-          className="auth-field mt-1 w-full"
-          value={kind}
-          onChange={(e) => setKind(e.target.value as Collection['kind'])}
+      <fieldset className="library-category-fieldset" disabled={action.busy}>
+        <legend>Category</legend>
+        <div className="library-category-options">
+          {libraryCategories.map((c) => (
+            <label
+              key={c.id}
+              className={
+                'library-category-option' + (kind === c.id ? ' selected' : '')
+              }
+            >
+              <input
+                type="radio"
+                name="category"
+                value={c.id}
+                checked={kind === c.id}
+                onChange={() => setKind(c.id)}
+                required
+              />
+              <span>
+                <strong>{c.label}</strong>
+                <small>{categoryHints[c.id]}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <p className="library-muted">
+        Next you'll add files, links and notes. Drafts save automatically. Only
+        you and organisation admins can see your draft until it's published.
+      </p>
+      <SaveError error={action.error} />
+      <div className="library-form-footer">
+        <button
+          type="button"
+          className="library-text"
           disabled={action.busy}
+          onClick={onCancel}
         >
-          {libraryCategories.map((category) => (
-            <option key={category.id} value={category.id}>
-              {category.label}
+          Cancel
+        </button>
+        <button
+          className="library-primary"
+          disabled={action.busy || !title.trim() || !kind}
+        >
+          {action.busy ? 'Creating…' : 'Create collection'}
+        </button>
+      </div>
+    </form>
+  )
+}
+export function SaveError({
+  error,
+  conflict,
+  retry,
+}: {
+  error?: string
+  conflict?: boolean
+  retry?: () => void
+}) {
+  return error || conflict ? (
+    <p role="alert" className="library-error">
+      {conflict
+        ? 'A newer version was saved elsewhere. Your edits are preserved. Close and reopen to load it.'
+        : error}
+      {!conflict && retry && (
+        <>
+          {' '}
+          <button className="library-text" type="button" onClick={retry}>
+            Retry save
+          </button>
+        </>
+      )}
+    </p>
+  ) : null
+}
+export function CollectionSettings({
+  org,
+  collection,
+  focus,
+}: {
+  org: string
+  collection: Collection
+  focus?: string
+}) {
+  const [value, setValue] = useState({
+    title: collection.title,
+    kind: collection.kind,
+    description: collection.description,
+    tags: (collection.tags ?? []).join(', '),
+  })
+  const save = useLibraryAutosave(
+    value,
+    Boolean(value.title.trim() && validTags(value.tags)),
+    collection.edit_version,
+    (v, version) =>
+      planningRpc('save_library_draft', {
+        p_organization_id: org,
+        p_id: collection.id,
+        p_expected_version: version,
+        p_title: v.title.trim(),
+        p_kind: v.kind,
+        p_description: v.description,
+        p_tags: tagsOf(v.tags),
+      }),
+  )
+  const field = (key: keyof typeof value, text: string) =>
+    setValue((v) => ({ ...v, [key]: text }))
+  return (
+    <div className="library-form">
+      <label>
+        Title
+        <input
+          autoFocus={focus === 'title'}
+          maxLength={160}
+          value={value.title}
+          onChange={(e) => field('title', e.target.value)}
+        />
+      </label>
+      <label>
+        Category
+        <select
+          autoFocus={focus === 'kind'}
+          value={value.kind}
+          onChange={(e) => field('kind', e.target.value)}
+        >
+          {libraryCategories.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.label}
             </option>
           ))}
         </select>
-        <span className={help}>
-          {
-            libraryCategories.find((category) => category.id === kind)
-              ?.description
-          }
-          . Use tags for style, discipline or application.
-        </span>
       </label>
-      {!collection && (
-        <CollectionExample kind={kind} onUseName={setTitle} compact />
-      )}
-      <details open={collection ? true : undefined} className="space-y-3">
-        <summary className="auth-link cursor-pointer text-sm">
-          Description and tags (optional)
-        </summary>
-        <label className="block text-sm">
-          Description (optional)
-          <textarea
-            aria-label="Description"
-            className="auth-field mt-1 w-full"
-            maxLength={3000}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            disabled={action.busy}
-          />
-        </label>
-        <label className="block text-sm">
-          Tags (optional)
-          <input
-            aria-label="Tags"
-            className="auth-field mt-1 w-full"
-            value={tags}
-            maxLength={500}
-            disabled={action.busy}
-            placeholder="e.g. timber, residential, minimal"
-            onChange={(e) => setTags(e.target.value)}
-          />
-          <span className={help}>Comma-separated; up to 12 tags.</span>
-        </label>
-      </details>
-      {collection && collection.edit_version !== version && (
-        <p role="alert" className="text-sm text-[#8a4a17]">
-          Saved collection details have changed. Your edits are preserved. Close
-          and reopen settings to load the latest version.
-        </p>
-      )}
-      <div
-        className={
-          collection
-            ? 'flex flex-wrap gap-2'
-            : 'sticky bottom-0 z-10 flex flex-wrap gap-2 border-t border-[#e5ddd3] bg-[#fffdf9] py-3'
-        }
-      >
-        <Button
-          className={!collection ? 'w-full sm:w-auto' : undefined}
-          disabled={
-            action.busy ||
-            Boolean(collection && collection.edit_version !== version)
-          }
-        >
-          {action.busy
-            ? 'Saving…'
-            : collection
-              ? 'Save collection'
-              : 'Continue to add content'}
-        </Button>
-        {!collection && (
-          <Button
-            type="submit"
-            variant="secondary"
-            className="w-full sm:w-auto"
-            value="draft"
-            disabled={action.busy}
-          >
-            Save draft & exit
-          </Button>
-        )}
-      </div>
-      {collection && !collection.published && (
-        <button
-          type="button"
-          className="auth-link ml-3 text-sm"
-          disabled={action.busy}
-          onClick={async () => {
-            if (
-              !window.confirm(
-                'Archive this collection? Existing project copies remain available.',
-              )
-            )
-              return
-            const r = await action.run(() =>
-              planningRpc('save_library_collection', {
-                p_organization_id: org,
-                p_id: collection.id,
-                p_title: collection.title,
-                p_kind: collection.kind,
-                p_description: collection.description,
-                p_expected_version: collection.edit_version,
-                p_archive: true,
-              }),
-            )
-            if (r.ok) {
-              clearDirty()
-              onSaved('')
+      <label>
+        Description
+        <textarea
+          aria-label="Description"
+          autoFocus={focus === 'description'}
+          maxLength={3000}
+          value={value.description}
+          onChange={(e) => field('description', e.target.value)}
+        />
+      </label>
+      <label>
+        Tags
+        <input
+          aria-label="Tags"
+          maxLength={500}
+          value={value.tags}
+          onChange={(e) => field('tags', e.target.value)}
+        />
+      </label>
+      <p className="library-muted">
+        Comma-separated; up to 12 tags, 40 characters each.
+      </p>
+      <div className="library-suggested-tags" aria-label="Suggested tags">
+        {collectionExamples[value.kind].tags.map((t) => (
+          <button
+            className="library-tag"
+            type="button"
+            key={t}
+            disabled={
+              tagsOf(value.tags).includes(t) || tagsOf(value.tags).length >= 12
             }
-          }}
-        >
-          Archive collection
-        </button>
+            onClick={() => field('tags', [...tagsOf(value.tags), t].join(', '))}
+          >
+            + {t}
+          </button>
+        ))}
+      </div>
+      {!value.title.trim() && (
+        <p className="library-error">A title is required.</p>
       )}
-      {action.error && (
-        <p role="alert" className="text-sm text-red-700">
-          {action.error}
-        </p>
+      {!validTags(value.tags) && (
+        <p className="library-error">Use up to 12 tags of 1–40 characters.</p>
       )}
-    </form>
+      <p
+        className={
+          save.status === '✓ Saved' ? 'library-saved' : 'library-muted'
+        }
+        role="status"
+      >
+        {save.status}
+      </p>
+      <SaveError {...save} />
+    </div>
   )
 }
 export function ItemForm({
   org,
-  collectionId,
+  collection,
   item,
+  intent,
+  onSaved,
+  editTags,
+  replace = false,
+}: {
+  org: string
+  collection: Collection
+  item?: LibraryItem
+  intent?: 'link' | 'note'
+  onSaved: () => void
+  editTags: () => void
+  replace?: boolean
+}) {
+  return item ? (
+    <ExistingItem
+      key={item.id}
+      org={org}
+      collection={collection}
+      item={item}
+      editTags={editTags}
+      replace={replace}
+    />
+  ) : (
+    <NewItem
+      org={org}
+      collection={collection}
+      intent={intent ?? 'note'}
+      onSaved={onSaved}
+    />
+  )
+}
+function NewItem({
+  org: _org,
+  collection,
   intent,
   onSaved,
 }: {
   org: string
-  collectionId: string
-  item?: LibraryItem
-  intent?: 'link' | 'note'
+  collection: Collection
+  intent: 'link' | 'note'
   onSaved: () => void
 }) {
-  const [title, setTitle] = useState(item?.title ?? ''),
-    [description, setDescription] = useState(item?.description ?? ''),
-    [url, setUrl] = useState(item?.url ?? ''),
-    [file, setFile] = useState<File | null>(null),
-    [remove, setRemove] = useState(false),
-    [version] = useState(item?.edit_version ?? 0),
-    action = useLibraryAction()
-  const [initial] = useState(() => JSON.stringify([title, description, url]))
-  const clearDirty = useLibraryDirty(
-    Boolean(file || remove) ||
-      JSON.stringify([title, description, url]) !== initial,
-  )
-  const save = (archive = false) =>
-    action.run(async () => {
-      const fileId =
-        !archive && file
-          ? await uploadLibrary(org, file)
-          : remove
-            ? null
-            : (item?.file_id ?? null)
-      return planningRpc('save_library_item', {
-        p_collection_id: collectionId,
-        p_title: title,
-        p_description: description,
-        p_url: url || null,
-        p_id: item?.id ?? null,
-        p_expected_version: version,
-        p_file_id: fileId,
-        p_archive: archive,
-      })
-    })
+  const [title, setTitle] = useState(''),
+    [description, setDescription] = useState(''),
+    [url, setUrl] = useState(''),
+    action = useLibraryAction(),
+    clear = useLibraryDirty(Boolean(title || description || url))
   return (
     <form
-      className="space-y-3"
+      className="library-form"
       onSubmit={async (e) => {
         e.preventDefault()
-        if ((await save()).ok) {
-          clearDirty()
-          if (!item) {
-            setTitle('')
-            setDescription('')
-            setUrl('')
-            setFile(null)
-            ;(e.target as HTMLFormElement).reset()
-          }
+        const r = await action.run(() =>
+          planningRpc('save_library_item', {
+            p_collection_id: collection.id,
+            p_title: title.trim(),
+            p_description: description,
+            p_url: url || null,
+          }),
+        )
+        if (r.ok) {
+          clear()
           onSaved()
         }
       }}
     >
-      <label className="block text-sm">
-        Item title
+      <label>
+        Title
         <input
-          className="auth-field mt-1 w-full"
+          autoFocus
           required
           maxLength={200}
           value={title}
-          disabled={action.busy}
           onChange={(e) => setTitle(e.target.value)}
-        />
-      </label>
-      <label className="block text-sm">
-        Item details
-        <textarea
-          aria-label="Item details"
-          className="auth-field mt-1 w-full"
-          maxLength={5000}
-          required={!item && intent === 'note'}
-          placeholder={
-            intent === 'note'
-              ? 'Explain how and when your team should use this guidance.'
-              : 'Explain why this item is useful and when to use it.'
-          }
-          value={description}
           disabled={action.busy}
-          onChange={(e) => setDescription(e.target.value)}
         />
       </label>
-      {(item || intent !== 'note') && (
-        <label className="block text-sm">
-          Source URL
+      <label>
+        Notes
+        <textarea
+          aria-label="Notes"
+          required={intent === 'note'}
+          maxLength={5000}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          disabled={action.busy}
+        />
+      </label>
+      {intent === 'link' && (
+        <label>
+          Source link
           <input
-            className="auth-field mt-1 w-full"
+            required
             type="url"
-            required={!item && intent === 'link'}
+            pattern="https?://.+"
             maxLength={2000}
             value={url}
-            disabled={action.busy}
             onChange={(e) => setUrl(e.target.value)}
+            disabled={action.busy}
           />
         </label>
       )}
-      {(item || !intent) && (
-        <>
-          <label className="block text-sm">
-            Image or document
-            <input
-              className="mt-2 block w-full text-sm"
-              type="file"
-              accept={planningFileAccept}
-              disabled={action.busy}
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            />
-          </label>
-          <p className={help}>
-            PNG, JPEG, WebP, PDF, text, Word or Excel. Up to 50 MB per file.
-          </p>
-        </>
+      <SaveError error={action.error} />
+      <button
+        className="library-primary"
+        disabled={action.busy || !title.trim()}
+      >
+        {action.busy ? 'Adding…' : intent === 'link' ? 'Add link' : 'Add note'}
+      </button>
+    </form>
+  )
+}
+function ExistingItem({
+  org,
+  collection,
+  item,
+  editTags,
+  replace,
+}: {
+  org: string
+  collection: Collection
+  item: LibraryItem
+  editTags: () => void
+  replace: boolean
+}) {
+  const [value, setValue] = useState({
+      title: item.title,
+      description: item.description,
+      url: item.url ?? '',
+      file_id: item.file_id,
+    }),
+    upload = useLibraryAction(),
+    fileInput = useRef<HTMLInputElement>(null)
+  const validUrl = !value.url || /^https?:\/\/[^\s]+$/.test(value.url)
+  const save = useLibraryAutosave(
+    value,
+    Boolean(value.title.trim() && validUrl),
+    item.edit_version,
+    (v, version) =>
+      planningRpc('save_library_item', {
+        p_collection_id: collection.id,
+        p_id: item.id,
+        p_expected_version: version,
+        p_title: v.title.trim(),
+        p_description: v.description,
+        p_url: v.url || null,
+        p_file_id: v.file_id,
+      }),
+  )
+  const field = (key: 'title' | 'description' | 'url', text: string) =>
+    setValue((v) => ({ ...v, [key]: text }))
+  return (
+    <div className="library-form">
+      <label>
+        Title
+        <input
+          autoFocus={!replace}
+          maxLength={200}
+          value={value.title}
+          onChange={(e) => field('title', e.target.value)}
+          disabled={upload.busy}
+        />
+      </label>
+      <label>
+        Notes
+        <textarea
+          aria-label="Notes"
+          maxLength={5000}
+          value={value.description}
+          onChange={(e) => field('description', e.target.value)}
+          disabled={upload.busy}
+        />
+      </label>
+      <label>
+        Source link
+        <input
+          type="url"
+          maxLength={2000}
+          value={value.url}
+          onChange={(e) => field('url', e.target.value)}
+          disabled={upload.busy}
+        />
+      </label>
+      {!value.title.trim() && (
+        <p className="library-error">A title is required.</p>
       )}
-      {item?.file && !file && (
-        <label className="block text-sm">
-          <input
-            type="checkbox"
-            checked={remove}
-            disabled={action.busy}
-            onChange={(e) => setRemove(e.target.checked)}
-          />{' '}
-          Remove current attachment
-        </label>
-      )}
-      {item && item.edit_version !== version && (
-        <p role="alert" className="text-sm text-[#8a4a17]">
-          A newer saved item is available. Your edits are preserved. Close and
-          reopen the editor to reload it.
+      {!validUrl && (
+        <p className="library-error">
+          Use a full http:// or https:// source link.
         </p>
       )}
-      <Button
-        disabled={action.busy || Boolean(item && item.edit_version !== version)}
-      >
-        {action.busy ? 'Saving…' : item ? 'Save item' : 'Add item'}
-      </Button>
-      {item && (
+      <div>
+        <p className="library-field-label">Tags · collection</p>
+        <div className="library-suggested-tags">
+          {collection.tags?.map((t) => (
+            <span className="library-tag" key={t}>
+              {t}
+            </span>
+          ))}
+        </div>
+        <p className="library-muted">Tags organise the whole collection.</p>
+        <button
+          className="library-text"
+          type="button"
+          onClick={editTags}
+          disabled={save.dirty || save.busy || upload.busy}
+        >
+          Edit collection tags
+        </button>
+      </div>
+      <label>
+        {item.file ? 'Replace file' : 'Attach a file'}
+        <input
+          autoFocus={replace}
+          ref={fileInput}
+          type="file"
+          accept={planningFileAccept}
+          disabled={save.dirty || save.busy || upload.busy}
+          onChange={async (e) => {
+            const file = e.target.files?.[0]
+            if (!file) return
+            const r = await upload.run(() => uploadLibrary(org, file))
+            if (r.ok) setValue((v) => ({ ...v, file_id: r.data }))
+            if (fileInput.current) fileInput.current.value = ''
+          }}
+        />
+      </label>
+      {value.file_id && (
         <button
           type="button"
-          className="auth-link ml-3 text-sm"
-          disabled={action.busy}
-          onClick={async () => {
-            if (
-              window.confirm(
-                'Archive this item? Existing project copies remain available.',
-              ) &&
-              (await save(true)).ok
-            ) {
-              clearDirty()
-              onSaved()
-            }
-          }}
+          className="library-text"
+          disabled={upload.busy}
+          onClick={() => setValue((v) => ({ ...v, file_id: null }))}
         >
-          Archive item
+          Remove attachment
         </button>
       )}
-      {action.error && (
-        <p role="alert" className="text-sm text-red-700">
-          {action.error}
-        </p>
-      )}
-    </form>
+      <p
+        role="status"
+        className={
+          save.status === '✓ Saved' && !upload.busy
+            ? 'library-saved'
+            : 'library-muted'
+        }
+      >
+        {upload.busy ? 'Uploading…' : save.status}
+      </p>
+      <SaveError {...save} />
+      <SaveError error={upload.error} />
+    </div>
   )
 }

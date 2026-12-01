@@ -1,11 +1,11 @@
-// Local-only customer journey: first useful collection -> saved draft -> resume -> review -> publication.
+// Local-only UI journey using the existing collection/item/review/storage APIs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-const { chromium } = await import(
-    process.env.PLAYWRIGHT_MODULE ?? 'playwright'
+import { signInLocal } from './helpers/local-browser-auth.mjs'
+const require = createRequire(
+    new URL('../../app/package.json', import.meta.url),
   ),
-  require = createRequire(new URL('../../app/package.json', import.meta.url)),
   { createClient } = require('@supabase/supabase-js')
 const cfg = JSON.parse(
     readFileSync(new URL('../../ops/.tmp/access-local.json', import.meta.url)),
@@ -17,32 +17,39 @@ const cfg = JSON.parse(
   )
 const host = new URL(cfg.API_URL)
 assert(
-  ['localhost', '127.0.0.1'].includes(host.hostname) && host.port === '58321',
+  ['127.0.0.1', 'localhost'].includes(host.hostname) && host.port === '58321',
 )
-const opts = { auth: { persistSession: false, autoRefreshToken: false } },
-  service = createClient(cfg.API_URL, cfg.SERVICE_ROLE_KEY, opts),
-  api = createClient(cfg.API_URL, cfg.ANON_KEY, opts),
+const options = { auth: { persistSession: false, autoRefreshToken: false } },
+  service = createClient(cfg.API_URL, cfg.SERVICE_ROLE_KEY, options),
+  authorApi = createClient(cfg.API_URL, cfg.ANON_KEY, options),
+  adminApi = createClient(cfg.API_URL, cfg.ANON_KEY, options),
+  memberApi = createClient(cfg.API_URL, cfg.ANON_KEY, options),
   ok = (r) => {
     assert.equal(r.error, null, r.error?.message)
     return r.data
   },
   stamp = Date.now()
-ok(
-  await api.auth.signInWithPassword({
-    email: f.people.reserve.email,
-    password: f.password,
-  }),
-)
+for (const [client, person] of [
+  [authorApi, f.people.reserve],
+  [adminApi, f.people.owner],
+  [memberApi, f.people.senior],
+])
+  ok(
+    await client.auth.signInWithPassword({
+      email: person.email,
+      password: f.password,
+    }),
+  )
 const org = ok(
   await service
     .from('organizations')
-    .insert({ name: 'Library setup ' + stamp, slug: 'library-setup-' + stamp })
+    .insert({ name: 'Library UI ' + stamp, slug: 'library-ui-' + stamp })
     .select('id')
     .single(),
 ).id
 for (const [person, role] of [
-  [f.people.owner, 'owner'],
   [f.people.reserve, 'member'],
+  [f.people.owner, 'owner'],
   [f.people.senior, 'member'],
 ])
   ok(
@@ -51,429 +58,484 @@ for (const [person, role] of [
       user_id: person.userId,
       role,
       status: 'active',
+      activated_at: new Date().toISOString(),
     }),
   )
-const base = 'http://127.0.0.1:5179',
-  url = `${base}/org/${org}/library`,
-  title = 'Useful timber finishes ' + stamp,
+// Place the admin's own draft beyond the first catalog page to verify personal filtering before pagination.
+ok(
+  await service.from('library_collections').insert(
+    Array.from({ length: 25 }, (_, i) => ({
+      organization_id: org,
+      created_by: f.people.reserve.userId,
+      title: 'A private draft ' + i,
+      kind: 'inspiration',
+    })),
+  ),
+)
+const own = ok(
+  await adminApi.rpc('save_library_draft', {
+    p_organization_id: org,
+    p_title: 'Z admin personal draft',
+    p_kind: 'templates_guides',
+  }),
+)
+const { chromium } = await import(
+    process.env.PLAYWRIGHT_MODULE ?? 'playwright'
+  ),
   browser = await chromium.launch({
     headless: true,
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH,
   }),
   contexts = [],
   errors = []
-async function login(person) {
+const base = 'http://127.0.0.1:5179',
+  url = `${base}/library?org=${org}`,
+  dialog = (p) => p.getByRole('dialog')
+async function login(person, touch = false) {
   const c = await browser.newContext({
-    viewport: { width: 1440, height: 1000 },
+    viewport: touch
+      ? { width: 768, height: 1024 }
+      : { width: 1440, height: 1000 },
+    hasTouch: touch,
   })
   contexts.push(c)
+  await c.route('**/*', (r) =>
+    new URL(r.request().url()).hostname.endsWith('supabase.co')
+      ? r.abort('blockedbyclient')
+      : r.continue(),
+  )
   const p = await c.newPage()
-  p.setDefaultTimeout(25000)
+  p.setDefaultTimeout(30000)
   p.on('pageerror', (e) => errors.push(e.message))
-  await p.goto(base + '/sign-in')
-  await p.getByLabel('Work email').fill(person.email)
-  await p.getByLabel('Password', { exact: true }).fill(f.password)
-  await p.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await p.waitForURL((u) => u.pathname !== '/sign-in')
+  await signInLocal(p, base, person.email, f.password)
   return p
 }
-const dialog = (p) => p.getByRole('dialog'),
-  list = async () =>
-    ok(await api.rpc('get_organization_library', { p_organization_id: org }))
-      .collections
+async function getCollection() {
+  return ok(
+    await authorApi.rpc('get_organization_library', { p_organization_id: org }),
+  ).collections.find((c) => c.title === title)
+}
+const title = 'Useful timber finishes ' + stamp
 try {
+  const admin = await login(f.people.owner)
+  await admin.goto(url)
+  await admin.getByRole('tab', { name: 'My drafts 1', exact: true }).click()
+  await admin
+    .getByRole('link', { name: 'Open Z admin personal draft', exact: true })
+    .waitFor()
+  assert.equal(await admin.locator('.library-card').count(), 1)
   const author = await login(f.people.reserve)
   await author.goto(url)
+  assert.equal(await author.getByRole('tab', { name: /To review/ }).count(), 0)
   await author
     .getByRole('button', { name: '+ New collection', exact: true })
     .click()
-  for (const [category, example] of [
-    ['inspiration', 'Calm natural palettes'],
-    ['materials_products', 'Warm timber finishes'],
-    ['details_solutions', 'Proven connection details'],
-    ['templates_guides', 'Design review checklist'],
-  ]) {
-    await dialog(author)
-      .getByLabel('Collection category', { exact: true })
-      .selectOption(category)
-    await dialog(author)
-      .getByRole('complementary', { name: 'Collection example' })
-      .getByText(example, { exact: true })
-      .waitFor()
-  }
-  await dialog(author)
-    .getByLabel('Collection category', { exact: true })
-    .selectOption('materials_products')
-  await dialog(author)
-    .getByRole('button', { name: 'Use example name', exact: true })
-    .click()
-  assert.equal(
-    await dialog(author)
-      .getByLabel('Collection title', { exact: true })
-      .inputValue(),
-    'Warm timber finishes',
-  )
-  assert.equal((await list()).length, 0)
-  await dialog(author)
-    .getByLabel('Collection title', { exact: true })
-    .fill(title)
-  await author.screenshot({
-    path: 'ops/.tmp/library-setup-name-desktop.png',
-    fullPage: true,
-  })
-  await author.setViewportSize({ width: 390, height: 844 })
+  await dialog(author).getByLabel('Title', { exact: true }).waitFor()
   assert(
-    await author.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
+    await dialog(author)
+      .getByLabel('Title', { exact: true })
+      .evaluate((el) => el === document.activeElement),
   )
-  await author.screenshot({
-    path: 'ops/.tmp/library-setup-name-mobile.png',
-    fullPage: true,
-  })
-  await author.setViewportSize({ width: 1440, height: 1000 })
-  await dialog(author)
-    .getByRole('button', { name: 'Save draft & exit', exact: true })
-    .click()
-  await author
-    .getByRole('button', { name: `Open ${title}`, exact: true })
-    .waitFor()
-  const first = (await list()).find((c) => c.title === title)
-  assert(first)
-  assert.equal(first.itemCount, 0)
-  assert.equal(first.status, 'draft')
-  await author.reload()
-  await author
-    .getByRole('button', { name: 'Resume collection', exact: true })
-    .click()
-  await author
-    .getByRole('heading', { name: 'Add useful content', exact: true })
-    .waitFor()
-  assert.equal(new URL(author.url()).searchParams.get('setup'), 'content')
   assert(
-    await author
-      .getByRole('button', { name: 'Continue to check & submit', exact: true })
+    await dialog(author)
+      .getByRole('button', { name: 'Create collection', exact: true })
       .isDisabled(),
   )
-  assert.equal(
+  await dialog(author).getByLabel('Title', { exact: true }).fill(title)
+  assert(
+    await dialog(author)
+      .getByRole('button', { name: 'Create collection', exact: true })
+      .isDisabled(),
+  )
+  await dialog(author)
+    .getByRole('radio', { name: /Materials & products/ })
+    .check()
+  await author.screenshot({ path: 'ops/.tmp/library-new-desktop.png' })
+  await author.keyboard.press('Tab')
+  assert(
+    await dialog(author).evaluate((el) => el.contains(document.activeElement)),
+  )
+  await dialog(author)
+    .getByRole('button', { name: 'Create collection', exact: true })
+    .click()
+  await author.getByRole('heading', { name: title, exact: true }).waitFor()
+  const collection = await getCollection()
+  assert.equal(collection.status, 'draft')
+  assert.equal(collection.itemCount, 0)
+  assert(
     await author
+      .getByRole('button', { name: 'Submit for review', exact: true })
+      .isDisabled(),
+  )
+  assert.equal(await author.locator('.library-items').count(), 0)
+  assert(
+    !/step|example|finish later|check & submit/i.test(
+      await author.locator('.library-page').innerText(),
+    ),
+  )
+  await author
+    .getByRole('button', { name: 'Write a note', exact: true })
+    .click()
+  await dialog(author).getByLabel('Title', { exact: true }).fill('Timber care')
+  await dialog(author)
+    .getByLabel('Notes', { exact: true })
+    .fill('Use in dry interior zones.')
+  await dialog(author)
+    .getByRole('button', { name: 'Add note', exact: true })
+    .click()
+  await author
+    .getByRole('button', { name: 'Edit Timber care', exact: true })
+    .waitFor()
+  await author
+    .getByRole('button', { name: 'Edit Timber care', exact: true })
+    .click()
+  await dialog(author)
+    .getByLabel('Title', { exact: true })
+    .fill('Timber care guide')
+  await dialog(author)
+    .getByLabel('Notes', { exact: true })
+    .fill('Use in dry interior zones. Protect from standing water.')
+  await dialog(author)
+    .getByRole('status')
+    .filter({ hasText: '✓ Saved' })
+    .waitFor()
+  await dialog(author)
+    .getByRole('button', { name: 'Close', exact: true })
+    .click()
+  await author
+    .getByRole('button', { name: 'Edit Timber care guide', exact: true })
+    .waitFor()
+  await author
+    .getByRole('button', { name: 'Collection settings', exact: true })
+    .click()
+  await author
+    .getByRole('menuitem', { name: 'Description & tags', exact: true })
+    .click()
+  await dialog(author)
+    .getByLabel('Description', { exact: true })
+    .fill('Finish guidance for residential projects.')
+  await dialog(author)
+    .getByRole('button', { name: '+ timber', exact: true })
+    .click()
+  await dialog(author)
+    .getByRole('status')
+    .filter({ hasText: '✓ Saved' })
+    .waitFor()
+  await dialog(author)
+    .getByRole('button', { name: 'Close', exact: true })
+    .click()
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGrsAAAAASUVORK5CYII=',
+    'base64',
+  )
+  await author.getByLabel('Choose files', { exact: true }).setInputFiles({
+    name: 'Timber swatch.png',
+    mimeType: 'image/png',
+    buffer: png,
+  })
+  await author
+    .getByRole('button', { name: 'Edit Timber swatch', exact: true })
+    .waitFor()
+  await author.getByRole('heading', { name: '2 items', exact: true }).waitFor()
+  assert.equal((await getCollection()).itemCount, 2)
+  await author.getByRole('button', { name: 'Add a link', exact: true }).click()
+  await dialog(author)
+    .getByLabel('Title', { exact: true })
+    .fill('Supplier catalog')
+  await dialog(author)
+    .getByLabel('Source link', { exact: true })
+    .fill('https://supplier.example/catalog')
+  await dialog(author)
+    .getByRole('button', { name: 'Add link', exact: true })
+    .click()
+  await author
+    .getByRole('button', { name: 'Edit Supplier catalog', exact: true })
+    .waitFor()
+  // The page gutter accepts file drops as well as the explicit drop zone.
+  await author.locator('.app-main').dispatchEvent('drop', {
+    dataTransfer: await author.evaluateHandle(() => {
+      const data = new DataTransfer()
+      data.items.add(
+        new File(['Care guide'], 'Cleaning guide.txt', { type: 'text/plain' }),
+      )
+      return data
+    }),
+  })
+  await author
+    .getByRole('button', { name: 'Edit Cleaning guide', exact: true })
+    .waitFor()
+  await author.screenshot({ path: 'ops/.tmp/library-draft-desktop.png' })
+  await author
+    .getByRole('button', { name: 'Submit for review', exact: true })
+    .click()
+  await dialog(author)
+    .getByLabel('Note for reviewer', { exact: true })
+    .fill('Please check suitable uses.')
+  await dialog(author)
+    .getByRole('button', { name: 'Submit', exact: true })
+    .click()
+  await author.getByRole('button', { name: 'Withdraw', exact: true }).waitFor()
+  assert.equal(await author.locator('.library-dropzone').count(), 0)
+  assert.equal((await getCollection()).status, 'in_review')
+  assert.equal(
+    ok(
+      await service
+        .from('library_review_events')
+        .select('note')
+        .eq('collection_id', collection.id)
+        .eq('action', 'submit')
+        .single(),
+    ).note,
+    'Please check suitable uses.',
+  )
+  await author.getByRole('button', { name: 'Withdraw', exact: true }).click()
+  await author
+    .getByRole('button', { name: 'Browse files', exact: true })
+    .waitFor()
+  await author
+    .getByRole('button', { name: 'Submit for review', exact: true })
+    .click()
+  await dialog(author)
+    .getByRole('button', { name: 'Submit', exact: true })
+    .click()
+  await author.getByRole('button', { name: 'Withdraw', exact: true }).waitFor()
+  await admin.goto(url)
+  await admin.getByRole('tab', { name: /To review/ }).click()
+  await admin.getByRole('link', { name: 'Open ' + title, exact: true }).click()
+  await admin
+    .getByLabel('Review feedback', { exact: true })
+    .fill('Add cleaning instructions.')
+  await admin
+    .getByRole('button', { name: 'Request changes', exact: true })
+    .click()
+  await admin
+    .getByText('Changes requested · Add cleaning instructions.', {
+      exact: true,
+    })
+    .waitFor()
+  await author.reload()
+  await author
+    .getByRole('button', { name: 'Browse files', exact: true })
+    .waitFor()
+  await author
+    .getByRole('button', { name: 'Submit for review', exact: true })
+    .click()
+  await dialog(author)
+    .getByRole('button', { name: 'Submit', exact: true })
+    .click()
+  await author.getByRole('button', { name: 'Withdraw', exact: true }).waitFor()
+  await admin.reload()
+  await admin
+    .getByRole('button', { name: 'Approve & publish', exact: true })
+    .click()
+  await admin
+    .getByRole('button', { name: 'Collection settings', exact: true })
+    .waitFor()
+  const member = await login(f.people.senior, true)
+  await member.goto(url)
+  await member
+    .getByRole('link', { name: 'Open ' + title, exact: true })
+    .waitFor()
+  assert.equal(
+    await member
+      .getByRole('link', { name: 'Open ' + title, exact: true })
+      .locator('img')
+      .count(),
+    1,
+  )
+  await member.getByRole('button', { name: 'timber', exact: true }).click()
+  assert.equal(new URL(member.url()).searchParams.get('tag'), 'timber')
+  await member.reload()
+  await member
+    .getByLabel('Search collections, files, tags', { exact: true })
+    .fill('Timber swatch.png')
+  await member
+    .getByRole('link', { name: 'Open ' + title, exact: true })
+    .waitFor()
+  await member
+    .getByLabel('Search collections, files, tags', { exact: true })
+    .fill('')
+  await member.getByRole('link', { name: 'Open ' + title, exact: true }).click()
+  assert.equal(
+    await member
       .getByRole('button', { name: 'Submit for review', exact: true })
       .count(),
     0,
   )
-  // Focused note editor requires real content and protects it from accidental dismissal.
-  await author
-    .getByRole('button', { name: 'Write a note', exact: true })
-    .click()
-  await dialog(author)
-    .getByLabel('Item title', { exact: true })
-    .fill('Where to use these finishes')
-  await dialog(author)
-    .getByRole('button', { name: 'Add item', exact: true })
-    .click()
   assert.equal(
-    ok(await api.rpc('get_library_draft_items', { p_collection_id: first.id }))
-      .length,
+    await member
+      .getByRole('button', { name: 'Collection settings', exact: true })
+      .count(),
     0,
   )
-  await dialog(author)
-    .getByLabel('Item details', { exact: true })
-    .fill(
-      'Use in dry indoor areas. Confirm care requirements with the supplier.',
-    )
-  author.once('dialog', (d) => d.dismiss())
-  await dialog(author)
+  assert(
+    await member
+      .locator('.library-meta')
+      .innerText()
+      .then((t) => t.includes('Published')),
+  )
+  await member
+    .getByRole('button', { name: 'View Timber care guide', exact: true })
+    .click()
+  await dialog(member)
+    .getByText('Use in dry interior zones. Protect from standing water.', {
+      exact: true,
+    })
+    .waitFor()
+  await dialog(member)
     .getByRole('button', { name: 'Close', exact: true })
     .click()
-  assert.match(
-    await dialog(author)
-      .getByLabel('Item details', { exact: true })
-      .inputValue(),
-    /dry indoor/,
-  )
-  await dialog(author)
-    .getByRole('button', { name: 'Add item', exact: true })
-    .click()
-  await author
-    .getByRole('heading', { name: 'Where to use these finishes', exact: true })
-    .waitFor()
-  // Link entry requires a URL; a failed save keeps the customer's typed details.
-  await author.getByRole('button', { name: 'Add a link', exact: true }).click()
-  await dialog(author)
-    .getByLabel('Item title', { exact: true })
-    .fill('Supplier care instructions')
-  await dialog(author)
-    .getByRole('button', { name: 'Add item', exact: true })
-    .click()
-  assert.equal(
-    ok(await api.rpc('get_library_draft_items', { p_collection_id: first.id }))
-      .length,
-    1,
-  )
-  await dialog(author)
-    .getByLabel('Source URL', { exact: true })
-    .fill('https://example.com/timber-care')
-  let fail = true
-  await author.route('**/rpc/save_library_item', async (route) => {
-    if (fail) {
-      fail = false
-      await route.fulfill({
-        status: 400,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          code: '22023',
-          message: 'Temporary save failure',
-        }),
-      })
-    } else await route.continue()
-  })
-  await dialog(author)
-    .getByRole('button', { name: 'Add item', exact: true })
-    .click()
-  await dialog(author).getByRole('alert').waitFor()
-  assert.equal(
-    await dialog(author).getByLabel('Source URL', { exact: true }).inputValue(),
-    'https://example.com/timber-care',
-  )
-  await dialog(author)
-    .getByRole('button', { name: 'Add item', exact: true })
-    .click()
-  await author
-    .getByRole('heading', { name: 'Supplier care instructions', exact: true })
-    .waitFor()
-  await author.unroute('**/rpc/save_library_item')
-  await author.getByRole('button', { name: 'Add files', exact: true }).click()
-  await dialog(author)
-    .getByLabel('Choose files', { exact: true })
-    .setInputFiles({
-      name: 'Timber swatch.png',
-      mimeType: 'image/png',
-      buffer: Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
-        'base64',
-      ),
-    })
-  await dialog(author)
-    .getByRole('button', { name: 'Add 1 files', exact: true })
-    .click()
-  await dialog(author)
-    .getByRole('button', { name: 'Done', exact: true })
-    .click()
-  await author
-    .getByRole('heading', { name: 'Timber swatch', exact: true })
-    .waitFor()
-  await author
-    .getByRole('button', { name: 'Save draft & finish later', exact: true })
-    .click()
-  await author
-    .getByRole('button', { name: `Open ${title}`, exact: true })
-    .waitFor()
-  await author.goto(url)
-  await author
-    .getByRole('button', { name: 'View unfinished collections', exact: true })
-    .click()
-  await author
-    .getByRole('button', { name: 'Resume collection', exact: true })
-    .click()
-  await author
-    .getByRole('heading', { name: 'Supplier care instructions', exact: true })
-    .waitFor()
-  const reader = await login(f.people.senior)
-  await reader.goto(`${url}?collection=${first.id}&mode=working&setup=review`)
-  await reader
-    .getByRole('heading', { name: 'Collection unavailable', exact: true })
-    .waitFor()
-  await author
-    .getByLabel('Content format', { exact: true })
-    .selectOption('notes')
-  assert.equal(
-    await author
-      .getByRole('heading', { name: 'Timber swatch', exact: true })
-      .count(),
-    0,
-  )
-  await author
-    .getByRole('button', { name: 'Continue to check & submit', exact: true })
-    .click()
-  await author
-    .getByRole('heading', { name: 'Timber swatch', exact: true })
-    .waitFor()
-  await author
-    .getByRole('heading', { name: 'Supplier care instructions', exact: true })
-    .waitFor()
-  await author
-    .getByRole('heading', {
-      name: 'Check your collection before submitting',
-      exact: true,
-    })
-    .waitFor()
-  assert.equal(
-    await author
-      .getByRole('button', { name: 'Edit item', exact: true })
-      .count(),
-    0,
-  )
-  await author
-    .getByRole('button', { name: 'Add description', exact: true })
-    .click()
-  await dialog(author)
-    .getByLabel('Description', { exact: true })
-    .fill('Choose and maintain warm timber finishes for indoor projects.')
-  await dialog(author)
-    .getByLabel('Tags', { exact: true })
-    .fill('timber, indoor')
-  await dialog(author)
-    .getByRole('button', { name: 'Save collection', exact: true })
-    .click()
-  await author
-    .getByRole('heading', {
-      name: 'Check your collection before submitting',
-      exact: true,
-    })
-    .waitFor()
-  await author.screenshot({
-    path: 'ops/.tmp/library-setup-review-desktop.png',
-    fullPage: true,
-  })
-  await author.setViewportSize({ width: 390, height: 844 })
   assert(
-    await author.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+    await member.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
     ),
   )
-  await author.screenshot({
-    path: 'ops/.tmp/library-setup-review-mobile.png',
-    fullPage: true,
-  })
-  await author.setViewportSize({ width: 1440, height: 1000 })
-  // Submission failure stays on review, and the retry uses the same saved collection.
-  let reject = true
-  await author.route('**/rpc/transition_library_collection', async (route) => {
-    if (reject) {
-      reject = false
-      await route.fulfill({
-        status: 400,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          code: 'PT409',
-          message: 'Temporary review conflict',
-        }),
-      })
-    } else await route.continue()
-  })
-  await author
-    .getByRole('button', { name: 'Submit for review', exact: true })
-    .click()
-  await author.getByRole('alert').waitFor()
-  assert.equal(new URL(author.url()).searchParams.get('setup'), 'review')
-  assert.equal((await list()).find((c) => c.id === first.id).status, 'draft')
-  await author
-    .getByRole('button', { name: 'Submit for review', exact: true })
-    .click()
-  await author
-    .getByRole('heading', {
-      name: 'Waiting for organisation admin approval',
-      exact: true,
-    })
-    .waitFor()
-  await author.unroute('**/rpc/transition_library_collection')
-  assert.equal(
-    await author
-      .getByRole('button', { name: 'Edit item', exact: true })
-      .count(),
-    0,
+  await member.screenshot({ path: 'ops/.tmp/library-published-ipad.png' })
+  await member.setViewportSize({ width: 1024, height: 768 })
+  assert(
+    await member.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
+    ),
   )
-  const owner = await login(f.people.owner)
-  await owner.goto(`${url}?collection=${first.id}&mode=working`)
-  await owner
-    .getByLabel('Review feedback', { exact: true })
-    .fill('Please verify the source.')
-  await owner
-    .getByRole('button', { name: 'Request changes', exact: true })
+  await admin
+    .getByRole('button', { name: 'Collection settings', exact: true })
     .click()
-  await owner
-    .getByRole('button', { name: 'Submit for review', exact: true })
+  await admin.getByRole('menuitem', { name: 'Edit', exact: true }).click()
+  await admin
+    .getByRole('button', { name: 'Browse files', exact: true })
     .waitFor()
-  await author.reload()
-  await author
-    .getByRole('button', { name: 'Back to content', exact: true })
+  assert.equal((await getCollection()).status, 'draft')
+  const publishedItems = ok(
+    await memberApi.rpc('get_library_items', {
+      p_collection_id: collection.id,
+    }),
+  )
+  assert.equal(publishedItems.length, 4)
+  await admin
+    .getByRole('button', { name: 'Actions for Supplier catalog', exact: true })
     .click()
-  await author
-    .getByText('Please verify the source.', { exact: false })
-    .first()
-    .waitFor()
-  await author
-    .getByRole('button', { name: 'Continue to check & submit', exact: true })
+  await admin.getByRole('menuitem', { name: 'Remove', exact: true }).click()
+  await dialog(admin)
+    .getByRole('button', { name: 'Remove', exact: true })
     .click()
-  await author
-    .getByRole('button', { name: 'Submit for review', exact: true })
+  await admin.getByRole('heading', { name: '3 items', exact: true }).waitFor()
+  assert.equal(
+    ok(
+      await memberApi.rpc('get_library_items', {
+        p_collection_id: collection.id,
+      }),
+    ).length,
+    4,
+  )
+  // Autosave must preserve local input and report a concurrent edit instead of overwriting it.
+  await admin
+    .getByRole('button', { name: 'Edit Timber care guide', exact: true })
     .click()
-  await author
-    .getByRole('heading', {
-      name: 'Waiting for organisation admin approval',
-      exact: true,
-    })
-    .waitFor()
-  await owner.reload()
-  await owner
-    .getByRole('button', { name: 'Approve & publish', exact: true })
+  const latest = ok(
+    await authorApi.rpc('get_library_draft_items', {
+      p_collection_id: collection.id,
+    }),
+  ).find((i) => i.title === 'Timber care guide')
+  ok(
+    await authorApi.rpc('save_library_item', {
+      p_collection_id: collection.id,
+      p_id: latest.id,
+      p_expected_version: latest.edit_version,
+      p_title: latest.title,
+      p_description: 'Latest guidance saved by another editor.',
+      p_url: latest.url,
+      p_file_id: latest.file_id,
+    }),
+  )
+  await dialog(admin)
+    .getByLabel('Notes', { exact: true })
+    .fill('My concurrent edit remains here.')
+  await dialog(admin).getByRole('alert').waitFor()
+  assert.equal(
+    await dialog(admin).getByLabel('Notes', { exact: true }).inputValue(),
+    'My concurrent edit remains here.',
+  )
+  assert.equal(
+    ok(
+      await authorApi.rpc('get_library_draft_items', {
+        p_collection_id: collection.id,
+      }),
+    ).find((i) => i.id === latest.id).description,
+    'Latest guidance saved by another editor.',
+  )
+  admin.once('dialog', (d) => d.accept())
+  await dialog(admin)
+    .getByRole('button', { name: 'Close', exact: true })
     .click()
-  await owner
-    .getByRole('button', { name: 'Start a revision', exact: true })
-    .waitFor()
-  await author.reload()
-  await author
-    .getByRole('heading', { name: 'Published and ready to reuse', exact: true })
-    .waitFor()
-  await author
-    .getByRole('link', {
-      name: 'Choose a workspace and project →',
-      exact: true,
-    })
-    .waitFor()
-  await author
-    .getByRole('button', { name: 'View published library', exact: true })
+  await admin.goto(`${url}&collection=${own}&mode=working`)
+  await admin
+    .getByRole('button', { name: 'Collection settings', exact: true })
     .click()
-  await author
-    .getByRole('button', { name: `Open ${title}`, exact: true })
-    .waitFor()
-  // Continue creates a draft and lands directly on step two; the empty draft is resumable.
-  await author
+  await admin
+    .getByRole('menuitem', { name: 'Delete draft', exact: true })
+    .click()
+  await dialog(admin)
+    .getByRole('button', { name: 'Delete draft', exact: true })
+    .click()
+  await admin.getByRole('heading', { name: 'Library', exact: true }).waitFor()
+  await member.setViewportSize({ width: 768, height: 1024 })
+  await member.goto(url)
+  await member
     .getByRole('button', { name: '+ New collection', exact: true })
     .click()
-  await dialog(author)
-    .getByLabel('Collection title', { exact: true })
-    .fill('Next collection ' + stamp)
-  await dialog(author)
-    .getByRole('button', { name: 'Continue to add content', exact: true })
-    .click()
-  await author
-    .getByRole('heading', { name: 'Add useful content', exact: true })
-    .waitFor()
-  assert.equal((await list()).length, 2)
-  assert.equal(
-    (await list()).find((c) => c.title === 'Next collection ' + stamp)
-      .itemCount,
-    0,
+  await dialog(member)
+    .getByLabel('Title', { exact: true })
+    .fill('iPad collection ' + stamp)
+  await dialog(member)
+    .getByRole('radio', { name: /Inspiration/ })
+    .check()
+  assert(
+    await member.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
+    ),
   )
+  await member.screenshot({ path: 'ops/.tmp/library-new-ipad.png' })
+  await dialog(member)
+    .getByRole('button', { name: 'Create collection', exact: true })
+    .click()
+  await member
+    .getByRole('button', { name: 'Write a note', exact: true })
+    .click()
+  await dialog(member).getByLabel('Title', { exact: true }).fill('iPad note')
+  await dialog(member)
+    .getByLabel('Notes', { exact: true })
+    .fill('Added from the tablet flow.')
+  await dialog(member)
+    .getByRole('button', { name: 'Add note', exact: true })
+    .click()
+  await member
+    .getByRole('button', { name: 'Edit iPad note', exact: true })
+    .click()
+  await dialog(member)
+    .getByLabel('Notes', { exact: true })
+    .fill('Updated from the tablet flow.')
+  await dialog(member)
+    .getByRole('status')
+    .filter({ hasText: '✓ Saved' })
+    .waitFor()
+  const box = await dialog(member).boundingBox()
+  assert(box.x >= 0 && box.x + box.width <= 768 + 1)
+  await member.screenshot({ path: 'ops/.tmp/library-editor-ipad.png' })
+  await dialog(member)
+    .getByRole('button', { name: 'Close', exact: true })
+    .click()
   assert.deepEqual(errors, [])
   console.log(
-    'PASS category examples, draft exit/resume, required note/link content, failed-save retention, file upload, review guidance/editing, failed submission retry, changes requested, publishing/reuse guidance and desktop/mobile',
+    'PASS desktop/iPad library modal, personal drafts across pages, inline uploads, autosave, tags/search, submit/withdraw/changes/publish, immutable published revision and draft deletion',
   )
 } catch (e) {
-  for (let i = 0; i < contexts.length; i++) {
-    const p = contexts[i].pages()[0]
-    console.log(
-      'Failure',
-      i,
-      new URL(p.url()).pathname,
-      (await p.locator('body').innerText()).slice(-3200),
-    )
-    await p.screenshot({
-      path: `ops/.tmp/library-setup-failure-${i}.png`,
-      fullPage: true,
-    })
-  }
+  for (const c of contexts)
+    for (const p of c.pages()) {
+      console.log(p.url(), (await p.locator('body').innerText()).slice(-5000))
+      await p.screenshot({
+        path: 'ops/.tmp/library-ui-failure-' + contexts.indexOf(c) + '.png',
+      })
+    }
   throw e
 } finally {
   await browser.close()
