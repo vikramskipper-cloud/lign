@@ -9,7 +9,7 @@ export function NotificationBell() {
   const { organizationId } = useNavigationContext()
   const query = useOrganizationBadge(organizationId)
   const navigate = useNavigate()
-  const to = organizationId ? `/org/${organizationId}/inbox` : '/my-work'
+  const to = organizationId ? `/inbox?org=${organizationId}` : '/inbox'
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== 'n' || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return

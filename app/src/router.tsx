@@ -172,6 +172,7 @@ export const router = createBrowserRouter([
               {path:'/projects',lazy:()=>import('@/shell/WorkspaceDirectory')},
               {path:'/settings',element:<Alias to="/settings/organisation"/>},
               {path:'/settings/:settings_tab',lazy:()=>import('@/features/organization/SettingsScreen')},
+              { path: '/inbox', lazy: () => import('@/features/notifications/OrganizationInbox') },
               { path: '/org/:org_id/inbox', lazy: () => import('@/features/notifications/OrganizationInbox') },
               { path: '/org/:org_id/overview', lazy: () => import('@/features/oversight/overview.route'), handle: { crumb: 'Studio overview' } },
               { path: '/org/:org_id/access', lazy: () => import('@/features/access/directory.route'), handle: { crumb: 'Access directory' } },
