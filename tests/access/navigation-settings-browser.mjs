@@ -158,12 +158,8 @@ try {
   await p.getByRole('button', { name: 'New project', exact: true }).click()
   await p
     .getByRole('dialog')
-    .getByRole('combobox', { name: 'Project workspace', exact: true })
+    .getByRole('combobox', { name: 'Workspace', exact: true })
     .selectOption(first)
-  await p
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Continue', exact: true })
-    .click()
   await p.getByLabel('Project name', { exact: false }).waitFor()
   await p.keyboard.press('Escape')
   for (const url of [

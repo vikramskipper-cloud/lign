@@ -30,6 +30,7 @@ export interface CreateProjectResult {
   slug: string
   code: string | null
   invites: CreatedInvite[]
+  queuedInviteCount: number
 }
 
 export interface CreateProjectInput extends ClientDetails {
@@ -60,7 +61,9 @@ export class PermissionError extends Error {
 export function useCreateProject(workspaceId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (input: CreateProjectInput): Promise<CreateProjectResult> => {
+    mutationFn: async (
+      input: CreateProjectInput,
+    ): Promise<CreateProjectResult> => {
       const { data, error } = await supabase.rpc('create_project_with_client', {
         p_workspace_id: workspaceId,
         p_name: input.name,
@@ -68,14 +71,24 @@ export function useCreateProject(workspaceId: string) {
         p_description: input.description,
         p_lead_member_id: input.leadMemberId,
         p_client_emails: input.clientEmails,
-        p_client_company: input.clientCompany, p_client_contact_name: input.clientContactName,
-        p_client_email: input.clientEmail, p_client_phone: input.clientPhone,
+        p_client_company: input.clientCompany,
+        p_client_contact_name: input.clientContactName,
+        p_client_email: input.clientEmail,
+        p_client_phone: input.clientPhone,
       })
       if (error) {
         // The server distinguishes these two by errcode. Everything else is
         // surfaced as an unknown failure rather than as a raw database string.
-        if (error.code === '23505' && (error.message?.includes('PROJECT_CODE_TAKEN') || error.message?.includes('projects_workspace_code_active_key'))) {
-          throw new CodeTakenError(error.message?.includes('PROJECT_CODE_TAKEN') ? error.details ?? null : null)
+        if (
+          error.code === '23505' &&
+          (error.message?.includes('PROJECT_CODE_TAKEN') ||
+            error.message?.includes('projects_workspace_code_active_key'))
+        ) {
+          throw new CodeTakenError(
+            error.message?.includes('PROJECT_CODE_TAKEN')
+              ? (error.details ?? null)
+              : null,
+          )
         }
         if (error.code === '42501') throw new PermissionError()
         throw error
@@ -89,12 +102,15 @@ export function useCreateProject(workspaceId: string) {
       const invites = row.out_invites ?? []
       // Post-commit, per APP 023 and the APP 014 brief. Queued one by one so
       // a single bad address cannot stop the rest.
-      await queueInvitationEmails(invites.map((i) => i.token))
+      const queuedInviteCount = await queueInvitationEmails(
+        invites.map((i) => i.token),
+      )
       return {
         projectId: row.out_project_id,
         slug: row.out_slug,
         code: row.out_code,
         invites,
+        queuedInviteCount,
       }
     },
     onSuccess: () => {
@@ -118,7 +134,10 @@ export function useCodeAvailability(workspaceId: string, code: string) {
     enabled: Boolean(workspaceId) && probe.length > 0,
     staleTime: 30_000,
     retry: false,
-    queryFn: async (): Promise<{ available: boolean; conflictName: string | null }> => {
+    queryFn: async (): Promise<{
+      available: boolean
+      conflictName: string | null
+    }> => {
       const { data, error } = await supabase.rpc('check_project_code', {
         p_workspace_id: workspaceId,
         p_code: probe,
@@ -128,7 +147,10 @@ export function useCodeAvailability(workspaceId: string, code: string) {
         out_available: boolean
         out_conflict_name: string | null
       }
-      return { available: row.out_available, conflictName: row.out_conflict_name }
+      return {
+        available: row.out_available,
+        conflictName: row.out_conflict_name,
+      }
     },
   })
 }
@@ -142,7 +164,9 @@ export function useWorkspaceMemberOptions(workspaceId: string | undefined) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('workspace_members')
-        .select('id, user_id, role, profile:profiles!workspace_members_user_id_fkey(display_name, email)')
+        .select(
+          'id, user_id, role, profile:profiles!workspace_members_user_id_fkey(display_name, email)',
+        )
         .eq('workspace_id', workspaceId as string)
         .eq('status', 'active')
       if (error) throw error
@@ -164,24 +188,62 @@ export function useWorkspaceMemberOptions(workspaceId: string | undefined) {
   })
 }
 
-/**
- * Uppercase initials of the first three words: "Northgate Flagship" -> NGF.
- *
- * The codebase had no project-code convention to follow — projects.slug is the
- * URL identifier and is lowercase-hyphenated, which is a different thing — so
- * this is the initials rule from the brief.
- */
+/** Short initialism; directional place names such as Northgate read as North Gate. */
 export function deriveCode(name: string): string {
   const words = name
-    .trim()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\b(north|south|east|west)(?=[a-z])/gi, '$1 ')
     .split(/[\s\-_/]+/)
-    .filter((w) => /[a-z0-9]/i.test(w))
-  if (words.length === 0) return ''
+    .map((w) => w.replace(/[^a-z]/gi, ''))
+    .filter(Boolean)
+  if (!name.trim()) return ''
+  if (!words.length) return 'PRJ'
   const letters =
     words.length === 1
-      ? words[0]!.replace(/[^a-z0-9]/gi, '').slice(0, 3)
-      : words.slice(0, 3).map((w) => w.replace(/[^a-z0-9]/gi, '')[0] ?? '').join('')
-  return letters.toUpperCase().slice(0, 16)
+      ? words[0].slice(0, 3)
+      : words
+          .slice(0, 4)
+          .map((w) => w[0])
+          .join('')
+  return letters.toUpperCase().padEnd(2, letters[0].toUpperCase())
+}
+
+/** Advisory allocation using the existing workspace-scoped uniqueness RPC. */
+export async function availableProjectCode(
+  workspaceId: string,
+  requested: string,
+  signal?: AbortSignal,
+) {
+  let code = requested
+  for (let attempt = 0; attempt < 200; attempt++) {
+    let call = supabase.rpc('check_project_code', {
+      p_workspace_id: workspaceId,
+      p_code: code,
+    })
+    if (signal) call = call.abortSignal(signal)
+    const { data, error } = await call
+    if (error) throw error
+    const row = Array.isArray(data) ? data[0] : data
+    if (row?.out_available) return { requested, code }
+    code = suggestCode(code)
+  }
+  throw new Error(
+    'Choose a different project code; this prefix is already heavily used.',
+  )
+}
+export function useSuggestedProjectCode(
+  workspaceId: string,
+  requested: string,
+) {
+  return useQuery({
+    queryKey: ['project-code-suggestion', workspaceId, requested],
+    enabled: Boolean(workspaceId && CODE_RE.test(requested)),
+    staleTime: 0,
+    retry: false,
+    queryFn: ({ signal }) =>
+      availableProjectCode(workspaceId, requested, signal),
+  })
 }
 
 export const CODE_RE = /^[A-Z0-9][A-Z0-9-]{0,15}$/
@@ -190,6 +252,6 @@ export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 /** "NGF" taken -> "NGF2"; "NGF2" taken -> "NGF3". */
 export function suggestCode(code: string): string {
   const m = code.match(/^(.*?)(\d+)$/)
-  if (m) return `${m[1]}${Number(m[2]) + 1}`.slice(0, 16)
-  return `${code}2`.slice(0, 16)
+  const suffix = m ? String(Number(m[2]) + 1) : '2'
+  return `${(m ? m[1] : code).slice(0, 16 - suffix.length)}${suffix}`
 }

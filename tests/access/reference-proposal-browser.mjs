@@ -86,11 +86,12 @@ try {
   await dialog
     .getByLabel('Project name', { exact: true })
     .fill('Visual proposal browser ' + stamp)
+  await dialog.getByRole('button',{name:'Edit',exact:true}).click()
   await dialog
     .getByLabel('Project code', { exact: true })
     .fill('V' + String(stamp).slice(-10))
   await dialog
-    .getByRole('button', { name: 'Create project', exact: true })
+    .getByRole('button', { name: 'Create and write brief', exact: true })
     .click()
   await owner.waitForURL((u) => u.pathname.endsWith('/brief'))
   const id = new URL(owner.url()).pathname.split('/project/')[1].split('/')[0],

@@ -27,10 +27,10 @@ try{
   await owner.getByRole('button',{name:'New project',exact:true}).click()
   const dialog=owner.getByRole('dialog')
   await dialog.getByLabel('Project name',{exact:true}).fill(`${industry} brief ${Date.now()}`)
-  await dialog.getByLabel('Project code').fill(`B${Date.now().toString(36).toUpperCase()}${created.length}`)
-  await dialog.getByLabel('Project lead',{exact:true}).selectOption({label:'Studio senior'})
+  await dialog.getByRole('button',{name:'Edit',exact:true}).click();await dialog.getByLabel('Project code').fill(`B${Date.now().toString(36).toUpperCase()}${created.length}`)
+  await dialog.getByLabel('Lead',{exact:true}).selectOption({label:'Studio senior'})
   const creation=owner.waitForResponse(r=>r.url().endsWith('/rpc/create_project_with_client'))
-  await dialog.getByRole('button',{name:'Create project',exact:true}).click()
+  await dialog.getByRole('button',{name:'Create and write brief',exact:true}).click()
   const creationResponse=await creation
   assert.equal(creationResponse.status(),200,await creationResponse.text())
   await owner.waitForURL(u=>/\/project\/[^/]+\/brief$/.test(u.pathname))

@@ -154,14 +154,6 @@ try {
   assert(settings.y + settings.height > 940)
   await page.getByRole('button', { name: 'New project', exact: true }).click()
   await page.getByRole('dialog').waitFor()
-  if (
-    await page.getByRole('combobox', { name: 'Project workspace' }).isVisible()
-  ) {
-    await page
-      .getByRole('combobox', { name: 'Project workspace' })
-      .selectOption({ index: 1 })
-    await page.getByRole('button', { name: 'Continue', exact: true }).click()
-  }
   await page.getByLabel('Project name', { exact: false }).waitFor()
   await page.keyboard.press('Escape')
   await page.getByRole('link', { name: 'All projects', exact: true }).click()
