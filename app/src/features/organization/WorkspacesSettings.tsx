@@ -179,7 +179,7 @@ export default function WorkspacesSettings({ orgId }: { orgId: string }) {
                           Change lead
                         </DropdownMenuItem>
                         <DropdownMenuItem asChild>
-                          <Link to={`/org/${orgId}/access?workspace=${w.id}`}>
+                          <Link to={`/people?org=${orgId}&workspace=${w.id}`}>
                             Manage members
                           </Link>
                         </DropdownMenuItem>
@@ -498,7 +498,7 @@ function WorkspaceEditor({
           </section>
           <Link
             className="workspace-editor-link"
-            to={`/org/${orgId}/access?workspace=${w.id}`}
+            to={`/people?org=${orgId}&workspace=${w.id}`}
             onClick={onClose}
           >
             Manage members

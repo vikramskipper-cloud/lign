@@ -12,11 +12,6 @@ const WorkspacesSettings = lazy(() => import('./WorkspacesSettings'))
 const OrganizationSettings = lazy(() =>
   import('./OrganizationSettings').then((m) => ({ default: m.Component })),
 )
-const MembersSettings = lazy(() =>
-  import('@/features/workspaces/OrgPeopleScreen').then((m) => ({
-    default: m.OrgPeopleScreen,
-  })),
-)
 export function Component() {
   const context = useNavigationContext(),
     { settings_tab: tab = 'organisation' } = useParams(),
@@ -39,10 +34,10 @@ export function Component() {
     tabs = [
       { id: 'organisation', label: 'Organisation' },
       ...(context.isAdmin ? [{ id: 'workspaces', label: 'Workspaces' }] : []),
-      { id: 'members', label: 'Members & access' },
       { id: 'billing', label: 'Billing' },
     ]
-  if (!['organisation', 'workspaces', 'members', 'billing'].includes(tab))
+  if (tab === 'members') return <Navigate replace to={`/people?org=${org}`} />
+  if (!['organisation', 'workspaces', 'billing'].includes(tab))
     return <Navigate replace to={`/settings/organisation?org=${org}`} />
   if (tab === 'workspaces' && !context.isAdmin)
     return (
@@ -120,8 +115,6 @@ export function Component() {
             <WorkspacesSettings key={org} orgId={org} />
           ) : tab === 'organisation' ? (
             <OrganizationSettings organizationId={org} embedded />
-          ) : tab === 'members' ? (
-            <MembersSettings organizationId={org} embedded />
           ) : (
             <div className="management-card management-empty">
               <h2>Billing</h2>

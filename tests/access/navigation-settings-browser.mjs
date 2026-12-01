@@ -276,11 +276,11 @@ try {
     .getByRole('heading', { name: 'Organisation settings', exact: true })
     .waitFor()
   assert.equal(await p.getByRole('heading', { level: 1 }).count(), 1)
-  await p.getByRole('tab', { name: 'Members & access', exact: true }).click()
-  await p
-    .getByRole('heading', { name: 'Members & access', exact: true })
-    .waitFor()
-  assert.equal(await p.getByRole('heading', { level: 1 }).count(), 1)
+  assert.equal(await p.getByRole('tab', {name:'Members & access',exact:true}).count(),0)
+  await p.goto(`${base}/settings/members?org=${org}`)
+  await p.waitForURL(u=>u.pathname==='/people')
+  await p.getByRole('heading', {name:'People',exact:true}).waitFor()
+  await p.goto(`${base}/settings/organisation?org=${org}`)
   await p.getByRole('tab', { name: 'Billing', exact: true }).click()
   await p
     .getByText('Billing management is not available during the beta.', {
@@ -295,7 +295,7 @@ try {
     .click()
   await p.waitForURL(
     (u) =>
-      u.pathname === `/org/${org}/access` &&
+      u.pathname === '/people' &&
       u.searchParams.get('workspace') === first,
   )
   await p.getByLabel('Workspace', { exact: true }).waitFor()

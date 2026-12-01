@@ -1,0 +1,651 @@
+import { useEffect, useState } from 'react'
+import * as Drawer from '@radix-ui/react-dialog'
+import { Link } from 'react-router'
+import { toast } from 'sonner'
+import { X, ChevronDown } from 'lucide-react'
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from '@/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from '@/ui/dropdown-menu'
+import { humanizeError } from '@/features/shared/errors'
+import {
+  peopleRpc,
+  usePeopleAction,
+  type PeoplePermissions,
+} from './peopleQueries'
+import {
+  addPersonToProject,
+  invitationLink,
+  type PreparedInvite,
+} from './peopleInvites'
+import {
+  initials,
+  personProjects,
+  projectLabels,
+  studioLabels,
+  workspaceLabels,
+  type Person,
+  type PeopleData,
+} from './peopleModel'
+import type { ProjectRole } from './queries'
+export function PeoplePanel({
+  person,
+  data,
+  admin,
+  owner,
+  userId,
+  permissions,
+  onClose,
+}: {
+  person: Person
+  data: PeopleData
+  org: string
+  admin: boolean
+  owner: boolean
+  userId: string
+  permissions: PeoplePermissions
+  onClose: () => void
+}) {
+  const [narrow, setNarrow] = useState(
+      () => window.matchMedia('(max-width:1199px)').matches,
+    ),
+    [roles, setRoles] = useState(false),
+    [assign, setAssign] = useState(false),
+    [remove, setRemove] = useState(false),
+    [error, setError] = useState(''),
+    action = usePeopleAction()
+  useEffect(() => {
+    const media = window.matchMedia('(max-width:1199px)'),
+      change = () => setNarrow(media.matches)
+    media.addEventListener('change', change)
+    return () => media.removeEventListener('change', change)
+  }, [])
+  const lastOwner =
+      person.studioRole === 'owner' &&
+      data.people.filter((p) => p.studioRole === 'owner').length <= 1,
+    self = person.userId === userId
+  const editable =
+    admin && !self && !lastOwner && (person.studioRole !== 'owner' || owner)
+  const lastWorkspaceOwner =
+    !person.orgMemberId &&
+    person.workspaces.some(
+      (w) =>
+        w.role === 'owner' &&
+        data.people.filter((p) =>
+          p.workspaces.some(
+            (m) => m.workspaceId === w.workspaceId && m.role === 'owner',
+          ),
+        ).length <= 1,
+    )
+  const removable =
+    !self &&
+    !lastOwner &&
+    !lastWorkspaceOwner &&
+    (person.orgMemberId
+      ? admin && (person.studioRole !== 'owner' || owner)
+      : [
+          ...person.workspaces.map((w) => w.workspaceId),
+          ...person.externalIds.map((w) => w.workspaceId),
+        ].length > 0 &&
+        [
+          ...person.workspaces.map((w) => w.workspaceId),
+          ...person.externalIds.map((w) => w.workspaceId),
+        ].every((id) => permissions.workspaces[id]))
+  const run = async (operation: () => Promise<unknown>) => {
+    setError('')
+    try {
+      await action.mutateAsync(operation)
+      return true
+    } catch (e) {
+      setError(humanizeError(e))
+      return false
+    }
+  }
+  const projects = personProjects(person, data.projects).sort((a, b) =>
+    a.name.localeCompare(b.name),
+  )
+  const content = (
+    <Drawer.Content
+      className={
+        'lign-warm people-panel' + (narrow ? ' people-panel-drawer' : '')
+      }
+      aria-describedby={undefined}
+      onCloseAutoFocus={(e) => {
+        e.preventDefault()
+        document.getElementById('people-person-' + person.id)?.focus()
+      }}
+      onInteractOutside={(e) => {
+        if (action.isPending || roles || assign || remove) e.preventDefault()
+      }}
+      onEscapeKeyDown={(e) => {
+        if (action.isPending || roles || assign || remove) e.preventDefault()
+      }}
+    >
+      <header>
+        <span className="people-avatar large">{initials(person.name)}</span>
+        <div>
+          <Drawer.Title>{person.name}</Drawer.Title>
+          <p>{person.email}</p>
+          {person.company && <p>{person.company}</p>}
+        </div>
+        <button
+          className="people-icon"
+          aria-label="Close"
+          disabled={action.isPending}
+          onClick={onClose}
+        >
+          <X size={18} />
+        </button>
+      </header>
+      {(person.orgMemberId || person.workspaces.length > 0) && (
+        <section>
+          <h3>Studio role</h3>
+          {person.studioRole ? (
+            editable ? (
+              <label className="people-sr-only-label">
+                Studio role
+                <select
+                  aria-label="Studio role"
+                  value={person.studioRole}
+                  disabled={action.isPending}
+                  onChange={(e) => {
+                    const role = e.currentTarget.value
+                    void run(() =>
+                      peopleRpc('change_org_member_role', {
+                        p_organization_member_id: person.orgMemberId,
+                        p_role: role,
+                      }),
+                    )
+                  }}
+                >
+                  {Object.entries(studioLabels).map(([id, label]) => (
+                    <option
+                      key={id}
+                      value={id}
+                      disabled={id === 'owner' && !owner}
+                    >
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <span className="people-pill">
+                {studioLabels[person.studioRole]}
+              </span>
+            )
+          ) : (
+            <span className="people-pill">Workspace membership</span>
+          )}
+          <p className="people-muted">
+            Owners and admins can manage every workspace and project.
+          </p>
+        </section>
+      )}
+      {data.workspaces.length > 1 && (
+        <section>
+          <h3>Workspaces</h3>
+          <ul className="people-access-list">
+            {data.workspaces
+              .filter(
+                (w) =>
+                  person.workspaces.some((m) => m.workspaceId === w.id) ||
+                  person.externalIds.some((s) => s.workspaceId === w.id) ||
+                  projects.some((p) => p.workspaceId === w.id),
+              )
+              .map((w) => {
+                const member = person.workspaces.find(
+                  (m) => m.workspaceId === w.id,
+                )
+                return (
+                  <li key={w.id}>
+                    <span>{w.name}</span>
+                    <span className="people-pill">
+                      {member
+                        ? workspaceLabels[member.role]
+                        : person.studioRole === 'owner' ||
+                            person.studioRole === 'admin'
+                          ? studioLabels[person.studioRole]
+                          : 'Project access'}
+                    </span>
+                  </li>
+                )
+              })}
+          </ul>
+        </section>
+      )}
+      <section>
+        <h3>Project access</h3>
+        {!projects.length && (
+          <p className="people-muted">No project assignments.</p>
+        )}
+        <ul className="people-access-list">
+          {projects.map((p) => {
+            const edit = Boolean(
+                permissions.workspaces[p.workspaceId] && p.access,
+              ),
+              role = p.access
+                ? projectLabels[p.access.role]
+                : (p.inherited ?? 'Member')
+            return (
+              <li key={p.id}>
+                <Link
+                  to={`/workspace/${p.workspaceId}/project/${p.id}/overview`}
+                  className="people-project-link"
+                >
+                  {p.name}
+                </Link>
+                {edit ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        className="people-role-button"
+                        aria-label={'Project role for ' + p.name}
+                        disabled={action.isPending}
+                      >
+                        {role}
+                        <ChevronDown size={12} />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                      align="end"
+                      className="lign-warm management-popover people-menu"
+                    >
+                      {Object.entries(projectLabels).map(([key, label]) => (
+                        <DropdownMenuItem
+                          key={key}
+                          onSelect={() =>
+                            void run(() =>
+                              peopleRpc('change_project_participant_role', {
+                                p_participant_id: p.access!.id,
+                                p_role: key,
+                              }),
+                            )
+                          }
+                        >
+                          {label}
+                        </DropdownMenuItem>
+                      ))}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        disabled={self}
+                        onSelect={() => {
+                          if (
+                            window.confirm(
+                              p.inherited
+                                ? 'Remove the project role? Inherited administration remains.'
+                                : 'Remove this person’s access to ' +
+                                    p.name +
+                                    '?',
+                            )
+                          )
+                            void run(() =>
+                              peopleRpc('remove_project_participant', {
+                                p_participant_id: p.access!.id,
+                              }),
+                            )
+                        }}
+                      >
+                        {p.inherited ? 'Remove assignment' : 'Remove access'}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : (
+                  <span className="people-pill">{role}</span>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+        {data.projects.some(
+          (p) =>
+            permissions.projects[p.id] &&
+            !person.projects.some((a) => a.projectId === p.id),
+        ) && (
+          <button
+            className="people-text"
+            id={'people-add-project-' + person.id}
+            onClick={() => setAssign(true)}
+            disabled={action.isPending}
+          >
+            Add to a project
+          </button>
+        )}
+      </section>
+      {error && (
+        <p role="alert" className="people-error">
+          {error}
+        </p>
+      )}
+      <footer>
+        <button
+          className="people-text"
+          id={'people-role-help-' + person.id}
+          onClick={() => setRoles(true)}
+        >
+          What can each role do?
+        </button>
+        <button
+          className="people-remove"
+          disabled={!removable || action.isPending}
+          title={
+            lastOwner || lastWorkspaceOwner
+              ? 'The last owner cannot be removed'
+              : undefined
+          }
+          onClick={() => setRemove(true)}
+        >
+          Remove from studio
+        </button>
+      </footer>
+    </Drawer.Content>
+  )
+  return (
+    <>
+      <Drawer.Root
+        open
+        modal={narrow}
+        onOpenChange={(open) => {
+          if (!open && !action.isPending && !roles && !assign && !remove)
+            onClose()
+        }}
+      >
+        {narrow ? (
+          <Drawer.Portal>
+            <Drawer.Overlay className="people-panel-overlay" />
+            {content}
+          </Drawer.Portal>
+        ) : (
+          content
+        )}
+      </Drawer.Root>
+      {roles && (
+        <RolesModal
+          close={() => setRoles(false)}
+          returnFocus={() =>
+            document.getElementById('people-role-help-' + person.id)?.focus()
+          }
+        />
+      )}
+      {assign && (
+        <ProjectAssignment
+          person={person}
+          data={data}
+          permissions={permissions}
+          close={() => setAssign(false)}
+        />
+      )}
+      <Dialog
+        open={remove}
+        onOpenChange={(value) => {
+          if (!action.isPending) setRemove(value)
+        }}
+      >
+        <DialogContent className="lign-warm management-dialog people-dialog">
+          <DialogTitle>Remove {person.name}?</DialogTitle>
+          <DialogDescription>
+            {person.orgMemberId
+              ? 'This removes studio membership. Separate workspace and project assignments remain.'
+              : 'This removes their visible workspace access and its project assignments. Existing activity and decisions remain in the record.'}
+          </DialogDescription>
+          {error && (
+            <p role="alert" className="people-error">
+              {error}
+            </p>
+          )}
+          <div className="people-dialog-footer">
+            <button
+              className="people-text"
+              disabled={action.isPending}
+              onClick={() => setRemove(false)}
+            >
+              Cancel
+            </button>
+            <button
+              className="people-primary"
+              disabled={action.isPending || !removable}
+              onClick={async () => {
+                const success = await run(async () => {
+                  if (person.orgMemberId)
+                    await peopleRpc('remove_org_member', {
+                      p_organization_member_id: person.orgMemberId,
+                    })
+                  else {
+                    for (const w of person.workspaces)
+                      await peopleRpc('remove_workspace_member', {
+                        p_workspace_member_id: w.id,
+                      })
+                    for (const s of person.externalIds)
+                      await peopleRpc('revoke_stakeholder', {
+                        p_stakeholder_id: s.id,
+                      })
+                  }
+                })
+                if (success) {
+                  setRemove(false)
+                  onClose()
+                }
+              }}
+            >
+              Remove
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+function ProjectAssignment({
+  person,
+  data,
+  permissions,
+  close,
+}: {
+  person: Person
+  data: PeopleData
+  permissions: PeoplePermissions
+  close: () => void
+}) {
+  const [project, setProject] = useState(''),
+    [role, setRole] = useState<ProjectRole>('contributor'),
+    [error, setError] = useState(''),
+    action = usePeopleAction()
+  const external = !person.orgMemberId && !person.workspaces.length,
+    projects = data.projects.filter(
+      (p) =>
+        permissions.projects[p.id] &&
+        !person.projects.some((a) => a.projectId === p.id) &&
+        (external ||
+          person.workspaces.some((w) => w.workspaceId === p.workspaceId) ||
+          (person.orgMemberId && permissions.workspaces[p.workspaceId])),
+    )
+  const selected = projects.find((p) => p.id === project),
+    roles: ProjectRole[] = external
+      ? selected && permissions.workspaces[selected.workspaceId]
+        ? ['approver', 'reviewer', 'observer']
+        : ['approver', 'reviewer']
+      : ['lead', 'contributor', 'reviewer', 'approver', 'observer'],
+    effective = roles.includes(role) ? role : roles[0]
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !action.isPending) close()
+      }}
+    >
+      <DialogContent
+        className="lign-warm management-dialog people-dialog"
+        aria-describedby={undefined}
+        onCloseAutoFocus={(e) => {
+          e.preventDefault()
+          ;(
+            document.getElementById('people-add-project-' + person.id) ??
+            document.querySelector<HTMLElement>(
+              '.people-panel [aria-label="Close"]',
+            )
+          )?.focus()
+        }}
+      >
+        <DialogTitle>Add to a project</DialogTitle>
+        <form
+          className="people-form"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            if (!selected) return
+            setError('')
+            try {
+              const result = (await action.mutateAsync(() =>
+                addPersonToProject(person, project, effective, data),
+              )) as PreparedInvite | null
+              if (result?.token)
+                toast.info('Invitation link ready to share.', {
+                  duration: 20000,
+                  action: {
+                    label: 'Copy link',
+                    onClick: () => {
+                      const link = invitationLink(result)
+                      if (link) void navigator.clipboard?.writeText(link)
+                    },
+                  },
+                })
+              close()
+            } catch (e) {
+              setError(humanizeError(e))
+            }
+          }}
+        >
+          <label>
+            Project
+            <select
+              aria-label="Project"
+              autoFocus
+              value={project}
+              required
+              onChange={(e) => setProject(e.target.value)}
+              disabled={action.isPending}
+            >
+              <option value="">Choose a project</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Project role
+            <select
+              aria-label="Project role"
+              value={effective}
+              onChange={(e) => setRole(e.target.value as ProjectRole)}
+              disabled={action.isPending}
+            >
+              {roles.map((r) => (
+                <option key={r} value={r}>
+                  {projectLabels[r]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {error && (
+            <p role="alert" className="people-error">
+              {error}
+            </p>
+          )}
+          <footer>
+            <button
+              className="people-text"
+              type="button"
+              disabled={action.isPending}
+              onClick={close}
+            >
+              Cancel
+            </button>
+            <button
+              className="people-primary"
+              disabled={action.isPending || !selected}
+            >
+              Add to project
+            </button>
+          </footer>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+export function RolesModal({
+  close,
+  returnFocus,
+}: {
+  close: () => void
+  returnFocus?: () => void
+}) {
+  const rows = [
+    [
+      'Studio owner',
+      'Manage all workspaces and projects, and studio ownership.',
+    ],
+    ['Studio admin', 'Manage all workspaces and projects.'],
+    ['Studio member', 'Access assigned workspaces and projects.'],
+    ['Workspace owner / admin', 'Manage that workspace and its projects.'],
+    ['Workspace member', 'Access assigned projects in that workspace.'],
+    [
+      'Lead',
+      'Manage a project and invite external reviewers and approvers. Invitation records are managed by workspace admins.',
+    ],
+    ['Contributor', 'Create design work and coordinate reviews and releases.'],
+    ['Reviewer', 'Review assigned work, comment and annotate.'],
+    ['Approver', 'Respond to assigned approval requests for shared releases.'],
+    ['Observer', 'Read-only access to work shared with them.'],
+  ]
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close()
+      }}
+    >
+      <DialogContent
+        className="lign-warm management-dialog people-dialog people-roles-dialog"
+        onCloseAutoFocus={(e) => {
+          if (returnFocus) {
+            e.preventDefault()
+            returnFocus()
+          }
+        }}
+      >
+        <DialogTitle>What can each role do?</DialogTitle>
+        <DialogDescription>
+          Studio and workspace administration inherit access. Project roles
+          grant creative and review abilities; individual assignments and
+          sharing rules still apply.
+        </DialogDescription>
+        <table>
+          <thead>
+            <tr>
+              <th>Role</th>
+              <th>Abilities</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([role, abilities]) => (
+              <tr key={role}>
+                <td>{role}</td>
+                <td>{abilities}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </DialogContent>
+    </Dialog>
+  )
+}
