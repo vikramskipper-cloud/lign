@@ -1,6 +1,6 @@
 import * as React from 'react'
 import type { RealtimeChannel, RealtimePostgresChangesPayload } from '@supabase/supabase-js'
-import { useParams } from 'react-router'
+import { useRouteWorkspaceId } from '@/shell/useRouteWorkspaceId'
 import { useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { useSession } from '@/auth/SessionProvider'
@@ -25,7 +25,7 @@ const RealtimeContext = React.createContext<RealtimeStatus>('idle')
  * cache. It only invalidates. See handlers.ts.
  */
 export function RealtimeProvider({ children }: { children: React.ReactNode }) {
-  const { ws_id: wsId } = useParams<{ ws_id?: string }>()
+  const wsId=useRouteWorkspaceId()
   const { session } = useSession()
   const qc = useQueryClient()
   const [status, setStatus] = React.useState<RealtimeStatus>('idle')

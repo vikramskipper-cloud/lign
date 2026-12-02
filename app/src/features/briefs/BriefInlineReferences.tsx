@@ -1,4 +1,5 @@
-import { useContext, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useSession } from '@/auth/SessionProvider'
 import {
@@ -40,11 +41,16 @@ function References({
   workspaceId: string
   snapshot?: ReferenceCard[]
 }) {
+  const [params] = useSearchParams()
   const { user } = useSession(),
     boards = useReferenceBoards(projectId, !snapshot),
-    [selected, setSelected] = useState(''),
+    [selected, setSelected] = useState(params.get('board') ?? ''),
     [adding, setAdding] = useState(false),
     activity = useContext(ReferenceActivity)
+  const requestedBoard = params.get('board')
+  useEffect(() => {
+    if (requestedBoard) setSelected(requestedBoard)
+  }, [requestedBoard])
   const board =
     boards.data?.boards.find((b) => b.id === selected) ?? boards.data?.boards[0]
   const cards = useInfiniteQuery({
@@ -141,7 +147,7 @@ function References({
               key={board.id}
               boardId={board.id}
               projectId={projectId}
-              open={false}
+              open={params.get('add') === '1'}
             />
           )}
           {cards.isLoading ? (

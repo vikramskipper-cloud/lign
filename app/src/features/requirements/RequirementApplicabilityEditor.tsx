@@ -138,7 +138,8 @@ export function RequirementApplicabilityEditor({
         )}
       </div>
       <Input
-        placeholder="Search assets"
+        placeholder="Search designs"
+        aria-label="Search designs"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />
@@ -164,6 +165,8 @@ export function RequirementApplicabilityEditor({
                 onClick={() => toggle(a.id)}
                 aria-checked={isSel}
                 role="checkbox"
+                tabIndex={canEdit?0:undefined}
+                onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle(a.id)}}}
               >
                 <span
                   className={

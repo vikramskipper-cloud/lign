@@ -28,12 +28,17 @@ export function RequirementDiscussionsPanel({
 
   const submit = async () => {
     if (!body.trim()) return
-    await create.mutateAsync({
-      workspaceId,
-      requirementId,
-      body: body.trim(),
-    })
-    setBody('')
+    const submitted = body
+    try {
+      await create.mutateAsync({
+        workspaceId,
+        requirementId,
+        body: submitted.trim(),
+      })
+      setBody((current) => (current === submitted ? '' : current))
+    } catch {
+      /* Keep the draft; the existing mutation displays the access error. */
+    }
   }
 
   const rows = q.data ?? []
@@ -42,9 +47,17 @@ export function RequirementDiscussionsPanel({
     <div className="space-y-3 p-3">
       {canComment && (
         <div className="space-y-2">
+          <label
+            className="sr-only"
+            htmlFor={`requirement-comment-${requirementId}`}
+          >
+            Comment on this requirement
+          </label>
           <textarea
+            id={`requirement-comment-${requirementId}`}
             className="min-h-16 w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm outline-none focus-visible:ring-1 focus-visible:ring-[--color-border-strong]"
             placeholder="Discuss this requirement…"
+            disabled={create.isPending}
             value={body}
             onChange={(e) => setBody(e.target.value)}
           />

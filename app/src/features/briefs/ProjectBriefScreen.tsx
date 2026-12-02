@@ -1,5 +1,11 @@
 import * as React from 'react'
-import { useBlocker, useParams, useSearchParams } from 'react-router'
+import {
+  Link,
+  useNavigate,
+  useBlocker,
+  useParams,
+  useSearchParams,
+} from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
@@ -16,7 +22,15 @@ import {
 } from '@/ui/dialog'
 import { Check, Circle, ChevronDown } from 'lucide-react'
 import { BriefQuestion } from './BriefQuestion'
-import BriefTrackedRequirements from './BriefTrackedRequirements'
+import {
+  briefUrl,
+  requirementsUrl,
+  splitRequirementCheck,
+} from '@/features/project-requirements/model'
+import {
+  useSpaceRequirements,
+  useRequirementMetadata,
+} from '@/features/project-requirements/queries'
 import { BriefAskDialog, BriefOpenQuestions } from './BriefOpenQuestions'
 import {
   questionSections,
@@ -62,7 +76,7 @@ import { briefReadiness, type ReadinessTarget } from './readiness'
 const BriefInlineReferences = React.lazy(
   () => import('./BriefInlineReferences'),
 )
-const AreaManager = React.lazy(() => import('@/features/areas/AreaManager'))
+
 const panel =
   'space-y-4 rounded-xl border border-[--color-border] bg-[--color-surface] p-5'
 const help = 'text-xs leading-relaxed text-[--color-text-muted]'
@@ -133,10 +147,12 @@ function ReferenceDownload({ file }: { file: BriefFile }) {
 }
 
 export function ProjectBriefScreen() {
-  const { ws_id: workspaceId, proj_id: projectId } = useParams<{
+  const { ws_id: routeWorkspaceId, proj_id: projectId } = useParams<{
     ws_id: string
     proj_id: string
   }>()
+  const projectContext = useProjectPage()
+  const workspaceId = routeWorkspaceId ?? projectContext.project.workspace_id
   const query = useProjectBrief(projectId)
   if (query.isLoading) return <FullPageLoader label="Loading project brief" />
   if (!query.data || query.isError || !projectId || !workspaceId)
@@ -217,7 +233,6 @@ function BriefEditor({
   const [customising, setCustomising] = React.useState(false)
   const [activeSection, setActiveSection] = React.useState('goals')
   const [askId, setAskId] = React.useState<string | null>(null)
-  const [spacesOpen, setSpacesOpen] = React.useState(false)
   const [referencesOpen, setReferencesOpen] = React.useState(false)
   const [referenceDirty, setReferenceDirty] = React.useState(false)
   const [sendOpen, setSendOpen] = React.useState(false)
@@ -229,9 +244,30 @@ function BriefEditor({
   const latest = React.useRef({ document, respondent })
   latest.current = { document, respondent }
   const projectContext = useProjectPage()
+  const navigate = useNavigate()
+  const operationalRequirements = useSpaceRequirements(
+    projectId,
+    'all',
+    Boolean(projectContext.caps['requirement.view']),
+  )
+  const operationalMetadata = useRequirementMetadata(
+    projectId,
+    operationalRequirements.data,
+  )
+  const activeChecksReady =
+    operationalRequirements.isSuccess &&
+    operationalMetadata.isSuccess &&
+    operationalRequirements.data
+      .filter((r) => r.status === 'active')
+      .every((r) =>
+        Boolean(
+          operationalMetadata.data[r.id] &&
+          splitRequirementCheck(operationalMetadata.data[r.id].description)
+            .check,
+        ),
+      )
   const goSection = (id: string) => {
     if (id === 'references') setReferencesOpen(true)
-    if (id === 'spaces') setSpacesOpen(true)
     if (id === 'agreement') setReviewOpen(true)
     requestAnimationFrame(() =>
       window.document
@@ -265,7 +301,7 @@ function BriefEditor({
   const [decisionComment, setDecisionComment] = React.useState('')
   const [confirmedRevision, setConfirmedRevision] = React.useState('')
   const [uploading, setUploading] = React.useState(false)
-  const [areaDraftDirty, setAreaDraftDirty] = React.useState(false)
+  const [areaDraftDirty] = React.useState(false)
   const [readinessFocus, setReadinessFocus] = React.useState<{
     target: ReadinessTarget
     nonce: number
@@ -603,7 +639,7 @@ function BriefEditor({
   const copyAgreementLink = async () => {
     try {
       await navigator.clipboard.writeText(
-        `${window.location.origin}/workspace/${workspaceId}/project/${projectId}/brief?step=agreement`,
+        `${window.location.origin}${briefUrl(projectId)}?step=agreement`,
       )
       toast.success('Agreement link copied')
     } catch {
@@ -820,9 +856,7 @@ function BriefEditor({
     {
       id: 'requirements',
       label: 'Requirements have clear checks',
-      done:
-        commitments.length > 0 &&
-        commitments.every((i) => i.title.trim() && i.acceptance.trim()),
+      done: activeChecksReady,
     },
     ...(data.canManage
       ? [
@@ -1144,16 +1178,6 @@ function BriefEditor({
                       Add requirement
                     </button>
                   )}
-                  <BriefTrackedRequirements
-                    projectId={projectId}
-                    workspaceId={workspaceId}
-                    enabled={Boolean(projectContext.caps['requirement.view'])}
-                    canCreate={
-                      !history &&
-                      !canEditDocument &&
-                      Boolean(projectContext.caps['requirement.create'])
-                    }
-                  />
                 </div>
               ) : (
                 shownDocument.fields
@@ -1208,36 +1232,29 @@ function BriefEditor({
             <h2>Spaces</h2>
             <span className="brief-muted">Optional</span>
           </div>
-          {!history ? (
-            <>
-              <div className="brief-dashed">
-                <p>
-                  Break the project into spaces (e.g. front of house, kitchen,
-                  washrooms)
-                </p>
-                <button
-                  className="brief-secondary"
-                  onClick={() => setSpacesOpen((v) => !v)}
-                >
-                  {spacesOpen ? 'Hide editor' : 'Add spaces'}
-                </button>
-              </div>
-              {(spacesOpen || Boolean(reviewAreas.data?.areas.length)) && (
-                <React.Suspense fallback={<p>Loading spaces…</p>}>
-                  <AreaManager
-                    projectId={projectId}
-                    embedded
-                    disabled={busy || saving}
-                    onDraftChange={setAreaDraftDirty}
-                  />
-                </React.Suspense>
-              )}
-            </>
-          ) : (
-            <p className="brief-muted">
-              Space labels are preserved on the requirements in this revision.
-            </p>
-          )}
+          <div className="brief-space-summary">
+            {(packageRevision
+              ? Array.from(
+                  new Map(
+                    packageRevision.document.items
+                      .flatMap((i) => i.areaSnapshot ?? [])
+                      .map((a) => [a.id, { id: a.id, path: a.path }]),
+                  ).values(),
+                )
+              : (reviewAreas.data?.areas.filter((a) => !a.archived) ?? [])
+            ).map((a) => (
+              <Link
+                key={a.id}
+                className="brief-link"
+                to={requirementsUrl(projectId) + '?space=' + a.id}
+              >
+                {a.path}
+              </Link>
+            ))}
+            <Link className="brief-secondary" to={requirementsUrl(projectId)}>
+              Manage spaces and requirements
+            </Link>
+          </div>
         </section>
         <section
           id="brief-section-references"
@@ -1693,6 +1710,10 @@ function BriefEditor({
               <button
                 aria-pressed={'review' in c ? c.done : undefined}
                 onClick={() => {
+                  if (c.id === 'requirements') {
+                    navigate(requirementsUrl(projectId))
+                    return
+                  }
                   if ('review' in c && data.canManage && !dirty && !saving) {
                     setLeadReviewed((v) => !v)
                     setReviewOpen(true)
@@ -1750,8 +1771,6 @@ function BriefEditor({
                     ![
                       'objective',
                       'deliverables',
-                      'commitments',
-                      'acceptance',
                       'questions',
                       'approver',
                       'saved',

@@ -1,1 +1,1 @@
-export { ProjectBriefScreen as Component } from './ProjectBriefScreen'
+export { Component } from '@/features/project-requirements/LegacyBriefRedirect'

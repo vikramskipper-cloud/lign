@@ -15,6 +15,7 @@ import {
 } from '@/ui/dropdown-menu'
 import type { CapabilityKey } from '@/types/capabilities'
 import type { ProjectPageContext } from './projectPageContext'
+import { briefUrl } from '@/features/project-requirements/model'
 import { stageState, projectStatusLabels } from './projectOverviewModel'
 export const projectNavGroups: {
   key: string
@@ -36,18 +37,11 @@ export const projectNavGroups: {
     key: 'brief',
     label: 'Brief',
     items: [
-      { path: 'brief', label: 'Brief', cap: 'project.view' },
       {
-        path: 'requirements/areas',
-        label: 'Spaces & zones',
-        cap: 'requirement.view',
-      },
-      { path: 'references', label: 'Reference boards', cap: 'project.view' },
-      {
-        path: 'requirements',
-        label: 'Requirements tracker',
-        cap: 'requirement.view',
-        aliases: ['requirement'],
+        path: 'brief',
+        label: 'Brief',
+        cap: 'project.view',
+        aliases: ['requirements', 'requirement', 'references'],
       },
     ],
   },
@@ -135,7 +129,9 @@ export function ProjectHeader({
     } = context,
     { pathname } = useLocation(),
     base = `/workspace/${p.workspace_id}/project/${p.id}/`,
-    part = pathname.slice(base.length),
+    part = pathname.startsWith(`/projects/${p.id}/`)
+      ? pathname.slice(`/projects/${p.id}/`.length)
+      : pathname.slice(base.length),
     returnFocus = useRef<HTMLAnchorElement | null>(null),
     [locked, setLocked] = useState<'brief' | 'design' | 'checking' | null>(null)
   const groups = projectNavGroups
@@ -187,7 +183,7 @@ export function ProjectHeader({
         return (
           <Link
             key={item.key}
-            to={base + item.path}
+            to={item.path === 'brief' ? briefUrl(p.id) : base + item.path}
             aria-current={selected === item.key ? 'page' : undefined}
             className={blocked ? 'is-locked' : ''}
             title={blocked ? lockText(blocked) : undefined}

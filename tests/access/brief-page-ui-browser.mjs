@@ -336,17 +336,22 @@ try {
   await questions.getByRole('button', { name: 'Resolve', exact: true }).click()
   await questions.getByText('Resolved', { exact: true }).waitFor()
   console.log('PASS templates and clarification replies/resolution')
-  // Inline spaces retain their own save transaction and navigation guard.
-  await owner.getByRole('button', { name: 'Add spaces', exact: true }).click()
-  await owner.getByText('Add a space or zone', { exact: true }).click()
-  await owner.getByLabel('Area name', { exact: true }).fill('Front of house')
-  await owner.getByRole('button', { name: 'Add area', exact: true }).click()
+  // Space management now lives in the combined Requirements view.
   await owner
-    .locator('#brief-section-spaces')
-    .getByRole('listitem')
-    .filter({ hasText: 'Front of house' })
+    .getByRole('link', { name: 'Manage spaces and requirements', exact: true })
+    .click()
+  await owner.getByRole('button', { name: 'Add a space', exact: true }).click()
+  await owner.getByLabel('Space name', { exact: true }).fill('Front of house')
+  await owner.getByLabel('Space name', { exact: true }).press('Enter')
+  await owner
+    .locator('.requirements-space-header h2')
+    .getByText('Front of house', { exact: true })
     .waitFor()
-  console.log('PASS inline space creation')
+  await owner.goto(`${base}/projects/${fresh}/brief`)
+  await owner
+    .getByRole('navigation', { name: 'Brief sections', exact: true })
+    .waitFor()
+  console.log('PASS combined space management and return to the brief')
   // References are prepared and added without leaving the brief.
   await owner
     .getByRole('button', { name: 'Add references', exact: true })
@@ -546,9 +551,7 @@ try {
   // Legacy tracker URL resolves to the integrated Requirements section.
   await owner.goto(project(fresh) + '/requirements')
   await owner.waitForURL(
-    (u) =>
-      u.pathname.endsWith('/brief') &&
-      u.searchParams.get('step') === 'requirements',
+    (u) => u.pathname === `/projects/${fresh}/brief/requirements`,
   )
   assert.deepEqual(errors, [])
   console.log(

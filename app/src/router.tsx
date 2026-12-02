@@ -170,6 +170,12 @@ export const router = createBrowserRouter([
               { path: '/my-work', element:<Alias to="/overview"/> },
               {path:'/overview',lazy:()=>import('@/features/oversight/OrganizationHome').then(m=>({Component:m.default}))},
               {path:'/projects',lazy:()=>import('@/shell/WorkspaceDirectory')},
+              {path:'/projects/:proj_id',lazy:()=>import('@/shell/ProjectLayout'),handle:{navMode:'project'},children:[
+                {path:'brief',lazy:()=>import('@/features/project-requirements/BriefViewLayout'),children:[
+                  {index:true,lazy:()=>import('@/features/briefs/ProjectBriefScreen').then(m=>({Component:m.ProjectBriefScreen}))},
+                  {path:'requirements',lazy:()=>import('@/features/project-requirements/RequirementsView')},
+                ]},
+              ]},
               {path:'/settings',element:<Alias to="/settings/organisation"/>},
               {path:'/settings/:settings_tab',lazy:()=>import('@/features/organization/SettingsScreen')},
               { path: '/inbox', lazy: () => import('@/features/notifications/OrganizationInbox') },
@@ -221,7 +227,7 @@ export const router = createBrowserRouter([
                     children: [
                       { index: true, element: <Navigate to="overview" replace /> },
                       { path: 'overview', element: <ProjectOverviewScreen />, handle: ProjectOverviewHandle },
-                      { path: 'references', lazy: () => import('@/features/planning/ReferenceBoardsScreen'), handle: { crumb: 'Reference boards' } },
+                      { path: 'references', lazy: () => import('@/features/project-requirements/LegacyBriefRedirect'), handle: { crumb: 'Reference boards' } },
                       { path: 'proposal', lazy: () => import('@/features/planning/ProposalScreen'), handle: { crumb: 'Design proposal' } },
                       { path: 'brief', lazy: () => import('@/features/briefs/brief.route'), handle: { crumb: 'Project brief' } },
                       { path: 'deliverables', lazy: () => import('@/features/deliverables/deliverables.route'), handle: { crumb: 'Deliverables' } },
@@ -232,7 +238,7 @@ export const router = createBrowserRouter([
                       { path: 'review/:review_id/round/:round_number', lazy: () => import('@/features/reviews/review-detail.route') },
                       { path: 'approvals', element: <ProjectApprovalsScreen />, handle: ProjectApprovalsHandle },
                       { path: 'approval/:approval_id', lazy: () => import('@/features/approvals/approval-detail.route') },
-                      { path: 'requirements/areas', lazy: () => import('@/features/areas/StructureScreen'), handle: { crumb: 'Spaces and zones' } },
+                      { path: 'requirements/areas', lazy: () => import('@/features/project-requirements/LegacyBriefRedirect'), handle: { crumb: 'Spaces and zones' } },
                       { path: 'requirements', element: <ProjectRequirementsScreen />, handle: ProjectRequirementsHandle },
                       { path: 'requirement/:requirement_id', lazy: () => import('@/features/requirements/requirement-detail.route') },
                       { path: 'asset/:asset_id', lazy: () => import('@/features/design-workspace/route') },

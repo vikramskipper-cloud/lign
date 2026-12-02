@@ -12,6 +12,7 @@ import {
 } from 'react-router'
 import { LoadingPage } from '@/ui/loading-page'
 import { useProject } from '@/shell/queries'
+import { useRouteWorkspaceId } from './useRouteWorkspaceId'
 import { useProjectCapabilities } from '@/lib/capabilities'
 import { useWorkspace } from './queries'
 import { ProjectHeader } from '@/features/projects/ProjectHeader'
@@ -47,7 +48,11 @@ import { AccessDeniedPage } from '@/shell/AccessDenied'
  *   2. caller has `project.view` (the entry-level capability)
  */
 export function ProjectLayout() {
-  const { ws_id, proj_id } = useParams<{ ws_id: string; proj_id: string }>()
+  const { ws_id: routeWorkspaceId, proj_id } = useParams<{
+    ws_id: string
+    proj_id: string
+  }>()
+  const ws_id = useRouteWorkspaceId()
 
   const qc = useQueryClient(),
     navigate = useNavigate()
@@ -58,7 +63,10 @@ export function ProjectLayout() {
   const caps = useProjectCapabilities(proj_id ?? '', ws_id ?? '')
 
   const section =
-    location.pathname.split(`/project/${proj_id}/`)[1]?.split('/')[0] ?? ''
+    (
+      location.pathname.split(`/project/${proj_id}/`)[1] ??
+      location.pathname.split(`/projects/${proj_id}/`)[1]
+    )?.split('/')[0] ?? ''
   const designSection = [
     'designs',
     'asset',
@@ -153,9 +161,19 @@ export function ProjectLayout() {
         queryKey: ['project', proj_id, 'capabilities'],
       })
   }, [ready.data?.designReady, proj_id, qc])
-  if (project.isLoading || caps.isLoading) return <LoadingPage />
+  if (
+    project.isLoading ||
+    caps.isLoading ||
+    (!routeWorkspaceId && workspace.isLoading)
+  )
+    return <LoadingPage />
   if (project.isError || !project.data)
-    return <Navigate to={`/workspace/${ws_id}/projects`} replace />
+    return (
+      <Navigate
+        to={routeWorkspaceId ? `/workspace/${ws_id}/projects` : '/projects'}
+        replace
+      />
+    )
 
   // Workspace mismatch (e.g. someone hand-typed a wrong ws_id for a real project id)
   if (project.data.workspace_id !== ws_id) {
@@ -167,7 +185,7 @@ export function ProjectLayout() {
     )
   }
 
-  if (!caps.data?.['project.view']) {
+  if ((!routeWorkspaceId && !workspace.data) || !caps.data?.['project.view']) {
     return <AccessDeniedPage capability="project.view" />
   }
 
