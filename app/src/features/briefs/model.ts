@@ -9,6 +9,8 @@ export interface BriefItem {
   acceptance: string; appliesTo: string; ownerProfileId: string; resolution: string
 }
 export interface BriefDocument {
+  approverIds?: string[]
+  spaces?: {id:string;parentId:string|null;name:string;path:string;area:number|null;unit:string|null;dimensions:string;notes:string}[]
   referenceSelection?: import('@/features/planning/queries').ReferenceCard[]
   disciplines: string[]; fields: BriefField[]; items: BriefItem[]
   references: { id: string; label: string; url: string }[]

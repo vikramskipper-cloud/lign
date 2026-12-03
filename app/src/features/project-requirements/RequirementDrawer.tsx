@@ -1,3 +1,4 @@
+import RequirementBaselinePanel from './RequirementBaselinePanel'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import {
@@ -292,6 +293,15 @@ function DrawerForm({
               />
             )}
           </section>
+          <RequirementBaselinePanel
+            projectId={projectId}
+            requirementId={r.id}
+            root={!r.parent_requirement_id}
+            brief={brief.data}
+            busy={busy || dirty}
+            onApplied={close}
+            run={run}
+          />
           <section>
             <h3>Linked brief question</h3>
             {item && revision ? (
@@ -313,14 +323,10 @@ function DrawerForm({
           )}
           <section>
             <h3>Comments</h3>
-            <p className="requirements-muted">
-              Comments are currently read-only.
-            </p>
-            {/* The existing comment insert policy resolves design targets, not requirement targets. */}
             <RequirementDiscussionsPanel
               workspaceId={workspaceId}
               requirementId={r.id}
-              canComment={false}
+              canComment={Boolean(caps['comment.create'])}
             />
           </section>
           {actionError && (

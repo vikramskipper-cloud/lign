@@ -4,7 +4,6 @@ import { Plus, MoreHorizontal } from 'lucide-react'
 import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
-import { useSession } from '@/auth/SessionProvider'
 import { useProjectPage } from '@/features/projects/projectPageContext'
 import { useProjectAreas } from '@/features/areas/queries'
 import { useCreateRequirement } from '@/features/requirements/mutations'
@@ -20,6 +19,8 @@ import {
   useSpaceRequirements,
   useRequirementMetadata,
   useRefreshRequirements,
+  useRequirementBaselines,
+  baselineLabel,
 } from './queries'
 import {
   ownRequirements,
@@ -38,18 +39,21 @@ export function Component() {
 }
 function RequirementsView() {
   const { project, caps } = useProjectPage(),
-    { user } = useSession(),
     [params, setParams] = useSearchParams(),
     areaQuery = useProjectAreas(project.id),
     canView = Boolean(caps['requirement.view']),
     all = useSpaceRequirements(project.id, 'all', canView),
     metadata = useRequirementMetadata(project.id, all.data),
+    baselines = useRequirementBaselines(project.id, canView),
     areas = areaQuery.data?.areas ?? []
   const selected =
       params.get('space') ??
       (params.get('area') === 'all' ? 'project' : params.get('area')) ??
       'project',
-    space = areas.find((a) => a.id === selected && !a.archived),
+    space = areas.find(
+      (a) =>
+        a.id === selected && (!a.archived || params.get('show') === 'retired'),
+    ),
     valid = selected === 'project' || Boolean(space),
     selectedRows = useSpaceRequirements(
       project.id,
@@ -66,35 +70,33 @@ function RequirementsView() {
     quickAdd = useRef<HTMLInputElement>(null),
     refresh = useRefreshRequirements(),
     create = useCreateRequirement(project.workspace_id, project.id)
-  const orderKey = 'lign-space-order:' + user?.id + ':' + project.id
-  const [order, setOrderState] = useState<string[]>(() => {
-    try {
-      const v = JSON.parse(localStorage.getItem(orderKey) ?? '[]')
-      return Array.isArray(v) && v.every((x) => typeof x === 'string') ? v : []
-    } catch {
-      return []
-    }
-  })
+  const order = areas.filter((a) => !a.archived).map((a) => a.id)
   const setOrder = (ids: string[]) => {
-    setOrderState(ids)
-    try {
-      localStorage.setItem(orderKey, JSON.stringify(ids))
-    } catch {
-      toast.info('Display order will last for this visit.')
-    }
+    void run(async () => {
+      const r = await supabase.rpc('reorder_project_spaces', {
+        p_project_id: project.id,
+        p_area_ids: ids,
+      })
+      if (r.error) throw r.error
+      return true
+    })
   }
   const mutation = useMutation({
-    mutationFn: async (action: () => Promise<unknown>) => action(),
+    mutationFn: async (action: () => Promise<unknown>) => {
+      try {
+        return await action()
+      } finally {
+        await refresh()
+      }
+    },
   })
   const run = async <T,>(action: () => Promise<T>): Promise<T | undefined> => {
     setError('')
     try {
       const result = await mutation.mutateAsync(action)
-      await refresh()
       return result as T
     } catch (e) {
       setError(humanizeError(e))
-      await refresh()
       return undefined
     }
   }
@@ -218,6 +220,17 @@ function RequirementsView() {
               'Check unavailable'
             )}
           </small>
+          {!inheritedRow && (
+            <small className="requirement-baseline-label">
+              {baselines.isLoading
+                ? 'Checking brief agreement…'
+                : baselines.isError
+                  ? 'Agreement record unavailable'
+                  : baselineLabel(
+                      baselines.data?.find((b) => b.requirementId === row.id),
+                    )}
+            </small>
+          )}
           {source && <small>From {source.name}</small>}
         </button>
         {!inheritedRow &&
@@ -293,11 +306,11 @@ function RequirementsView() {
           <SpacesTree
             projectId={project.id}
             areas={areas}
+            showArchived={filter === 'retired'}
             selected={selected}
             select={select}
             rows={(all.data ?? []).filter(matches)}
             canManage={Boolean(areaQuery.data?.canManage)}
-            canMoveRequirements={Boolean(caps['requirement.edit'])}
             busy={busy}
             run={run}
             order={order}
@@ -335,6 +348,20 @@ function RequirementsView() {
                 </select>
               </label>
             </header>
+            {space &&
+              (space.area_value != null ||
+                space.dimensions ||
+                space.description) && (
+                <div className="requirements-space-summary">
+                  {space.area_value != null && (
+                    <span>
+                      {space.area_value} {space.area_unit}
+                    </span>
+                  )}
+                  {space.dimensions && <span>{space.dimensions}</span>}
+                  {space.description && <p>{space.description}</p>}
+                </div>
+              )}
             {error && (
               <p role="alert" className="requirements-error">
                 {error}

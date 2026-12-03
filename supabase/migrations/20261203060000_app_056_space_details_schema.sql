@@ -1,0 +1,2 @@
+alter table public.project_areas add column area_value numeric check(area_value>0 and area_value not in ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric)),add column area_unit text check(area_unit in ('m²','ft²')),add column dimensions text not null default '' check(length(dimensions)<=500),add column sort_order bigint not null default 0;
+alter table public.project_areas add constraint project_areas_measurement_pair check((area_value is null)=(area_unit is null));

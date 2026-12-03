@@ -228,7 +228,6 @@ function BriefEditor({
       : '',
   )
   const [error, setError] = React.useState<string | null>(null)
-  const [leadReviewed, setLeadReviewed] = React.useState(false)
   const [reviewOpen, setReviewOpen] = React.useState(false)
   const [customising, setCustomising] = React.useState(false)
   const [activeSection, setActiveSection] = React.useState('goals')
@@ -308,7 +307,6 @@ function BriefEditor({
   } | null>(null)
   const saveInFlight = React.useRef(false)
   const currentVersion = data.brief?.edit_version ?? 0
-  React.useEffect(() => setLeadReviewed(false), [currentVersion])
   const confirmationId = data.brief?.current_revision_id ?? ''
   const confirmed =
     confirmedRevision !== '' && confirmedRevision === confirmationId
@@ -485,7 +483,6 @@ function BriefEditor({
   }, [readinessFocus, tab])
 
   const mutateDocument = (fn: (doc: BriefDocument) => BriefDocument) => {
-    setLeadReviewed(false)
     editGeneration.current++
     setSaveFailed(false)
     setDocument(fn)
@@ -526,11 +523,13 @@ function BriefEditor({
     setError(null)
     try {
       await qc.cancelQueries({ queryKey: ['project-brief'] })
-      const result = await supabase.rpc('save_project_brief', {
+      const result = await supabase.rpc('save_project_brief_with_approvers', {
         p_project_id: projectId,
         p_document: snapshot.document,
         p_expected_version: versionRef.current,
-        p_respondent_participant_id: snapshot.respondent || null,
+        p_approver_ids:
+          snapshot.document.approverIds ??
+          (snapshot.respondent ? [snapshot.respondent] : []),
       })
       if (result.error) throw result.error
       versionRef.current = Number(result.data)
@@ -781,10 +780,11 @@ function BriefEditor({
     })
     return r.ok
   }
-  const assign = (id: string) => {
-    setLeadReviewed(false)
+  const assign = (ids: string[]) => {
+    const selected = [...ids].sort()
     editGeneration.current++
-    setRespondent(id)
+    setRespondent(selected[0] ?? '')
+    setDocument((d) => ({ ...d, approverIds: selected }))
     setDirty(true)
     setSaveFailed(false)
   }
@@ -841,10 +841,11 @@ function BriefEditor({
     },
     {
       id: 'decision-makers',
-      label: 'Brief approver chosen',
+      label: 'Client approvers chosen',
       done: packageRevision
         ? Boolean(packageRevision.respondent_participant_id)
         : readinessContext.data?.approver?.available === true &&
+          readinessContext.data?.allApproversReady === true &&
           !readinessContext.data?.approver?.pending &&
           (!data.canManage || !readinessContext.data?.approver?.isRequester),
     },
@@ -866,7 +867,7 @@ function BriefEditor({
             done:
               data.brief?.status === 'awaiting_agreement' ||
               data.brief?.status === 'agreed' ||
-              leadReviewed,
+              readinessContext.data?.leadReviewed === true,
             review: true,
           },
         ]
@@ -885,7 +886,12 @@ function BriefEditor({
     ? `Revision ${history.number}`
     : data.brief?.status === 'awaiting_agreement'
       ? 'Waiting on ' +
-        (data.approvers.find((a) => a.id === respondent)?.name ?? 'approver')
+        (currentRevision?.approvals
+          ?.filter((a) => !a.decision)
+          .map((a) => a.name)
+          .join(', ') ||
+          data.approvers.find((a) => a.id === respondent)?.name ||
+          'client approvers')
       : data.brief?.status === 'agreed'
         ? 'Agreed'
         : data.brief?.status === 'submitted'
@@ -1101,22 +1107,107 @@ function BriefEditor({
               </div>
               {s.id === 'decision-makers' && (
                 <div className="brief-approver-field">
-                  <label htmlFor="brief-approver">Who agrees the brief?</label>
-                  <select
+                  <fieldset
                     id="brief-approver"
-                    value={history?.respondent_participant_id ?? respondent}
                     disabled={!editable || !data.canManage}
-                    onChange={(e) => assign(e.target.value)}
-                    onBlur={saveOnBlur}
                   >
-                    <option value="">Choose a project approver</option>
-                    {data.approvers.map((a) => (
-                      <option key={a.id} value={a.id}>
+                    <legend>Who agrees the brief?</legend>
+                    <p className="brief-muted">
+                      Every selected person must agree.
+                    </p>
+                    {[
+                      ...data.approvers,
+                      ...(
+                        shownDocument.approverIds ??
+                        (respondent ? [respondent] : [])
+                      )
+                        .filter(
+                          (id) => !data.approvers.some((a) => a.id === id),
+                        )
+                        .map((id) => ({
+                          id,
+                          name:
+                            (packageRevision?.approvals?.find(
+                              (a) => a.participantId === id,
+                            )?.name ?? 'Previously selected approver') +
+                            ' (unavailable)',
+                          pending: false,
+                        })),
+                    ].map((a) => (
+                      <label key={a.id} className="brief-approver-choice">
+                        <input
+                          type="checkbox"
+                          checked={(
+                            shownDocument.approverIds ??
+                            (history?.respondent_participant_id
+                              ? [history.respondent_participant_id]
+                              : respondent
+                                ? [respondent]
+                                : [])
+                          ).includes(a.id)}
+                          onChange={(e) =>
+                            assign(
+                              e.target.checked
+                                ? [
+                                    ...(document.approverIds ??
+                                      (respondent ? [respondent] : [])),
+                                    a.id,
+                                  ]
+                                : (
+                                    document.approverIds ??
+                                    (respondent ? [respondent] : [])
+                                  ).filter((id) => id !== a.id),
+                            )
+                          }
+                        />
                         {a.name}
                         {a.pending ? ' (invitation pending)' : ''}
-                      </option>
+                      </label>
                     ))}
-                  </select>
+                    {!data.approvers.length && (
+                      <p className="brief-muted">
+                        Invite a client approver to this project.
+                      </p>
+                    )}
+                  </fieldset>
+                  {(packageRevision ?? currentRevision)?.approvals && (
+                    <div className="brief-approval-progress">
+                      <p className="font-medium">
+                        {
+                          (packageRevision ??
+                            currentRevision)!.approvals!.filter(
+                            (a) => a.decision === 'agreed',
+                          ).length
+                        }{' '}
+                        of{' '}
+                        {
+                          (packageRevision ?? currentRevision)!.approvals!
+                            .length
+                        }{' '}
+                        agreed
+                      </p>
+                      {(packageRevision ?? currentRevision)!.approvals!.map(
+                        (a) => (
+                          <p key={a.participantId}>
+                            {a.name} ·{' '}
+                            {a.decision === 'agreed'
+                              ? 'Agreed'
+                              : a.decision === 'changes_requested'
+                                ? 'Changes requested'
+                                : 'Waiting'}
+                            {a.at
+                              ? ' · ' + new Date(a.at).toLocaleDateString()
+                              : ''}
+                            {a.note && (
+                              <span className="block brief-muted">
+                                {a.note}
+                              </span>
+                            )}
+                          </p>
+                        ),
+                      )}
+                    </div>
+                  )}
                   {canEditDocument && projectContext.canInvite && (
                     <button
                       className="brief-link"
@@ -1667,7 +1758,7 @@ function BriefEditor({
                       <p className={help}>
                         {shownRevision.id === data.brief?.current_revision_id &&
                         data.brief.status === 'awaiting_agreement'
-                          ? 'Waiting for the assigned approver.'
+                          ? 'Waiting for the remaining selected approvers.'
                           : 'This request is no longer current.'}
                       </p>
                     )}
@@ -1715,8 +1806,15 @@ function BriefEditor({
                     return
                   }
                   if ('review' in c && data.canManage && !dirty && !saving) {
-                    setLeadReviewed((v) => !v)
-                    setReviewOpen(true)
+                    void run('review_project_brief', {
+                      p_project_id: projectId,
+                      p_expected_version: currentVersion,
+                    }).then((r) => {
+                      if (r.ok) {
+                        setReviewOpen(true)
+                        void readinessContext.refetch()
+                      }
+                    })
                   }
                   goSection(c.id)
                 }}
@@ -1864,9 +1962,13 @@ function BriefEditor({
           <DialogTitle>Send for agreement</DialogTitle>
           <DialogDescription>
             Review this saved brief, then request agreement from{' '}
-            {data.approvers.find((a) => a.id === respondent)?.name ??
-              'the assigned approver'}
-            . Sending records your leadership review.
+            {data.approvers
+              .filter((a) =>
+                (document.approverIds ?? [respondent]).includes(a.id),
+              )
+              .map((a) => a.name)
+              .join(', ') || 'the selected approvers'}
+            . Every selected person must agree to this saved revision.
           </DialogDescription>
           <label htmlFor="brief-send-message">Optional message</label>
           <textarea

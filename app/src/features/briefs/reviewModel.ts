@@ -4,6 +4,13 @@ import type { ReferenceCard } from '@/features/planning/queries'
 export interface ReviewArea {
   id: string
   path: string
+  parent_area_id?: string | null
+  name?: string
+  archived?: boolean
+  area_value?: number | null
+  area_unit?: string | null
+  dimensions?: string
+  description?: string
 }
 export function reviewGroups(
   items: BriefItem[],
@@ -49,6 +56,18 @@ export function withCurrentAreaLabels(
 ): BriefDocument {
   return {
     ...document,
+    spaces: areas
+      .filter((a) => !a.archived)
+      .map((a) => ({
+        id: a.id,
+        parentId: a.parent_area_id ?? null,
+        name: a.name ?? a.path,
+        path: a.path,
+        area: a.area_value ?? null,
+        unit: a.area_unit ?? null,
+        dimensions: a.dimensions ?? '',
+        notes: a.description ?? '',
+      })),
     items: document.items.map((item) => ({
       ...item,
       areaSnapshot: [
@@ -86,7 +105,8 @@ const itemText = (i: BriefItem, owners: { id: string; name: string }[]) =>
     `Scope: ${[...(i.areaSnapshot?.map((a) => a.path) ?? i.areaIds ?? [])].sort().join(', ') || 'Project-wide'}`,
     i.appliesTo && `Applies to: ${i.appliesTo}`,
     i.acceptance && `Acceptance check: ${i.acceptance}`,
-    i.dependencyIds?.length && `Dependencies: ${[...i.dependencyIds].sort().join(', ')}`,
+    i.dependencyIds?.length &&
+      `Dependencies: ${[...i.dependencyIds].sort().join(', ')}`,
     i.resolution && `Answer: ${i.resolution}`,
   ]
     .filter(Boolean)

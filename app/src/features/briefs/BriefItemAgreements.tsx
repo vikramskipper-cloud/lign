@@ -6,6 +6,15 @@ import { Button } from '@/ui/button'
 import { humanizeError } from '@/features/shared/errors'
 import type { BriefItem } from './model'
 type Row = {
+  approvals?: {
+    participantId: string
+    name: string
+    decision: string | null
+    note: string | null
+  }[]
+  myDecision?: string | null
+  approverCount?: number
+  agreedApprovers?: number
   item: BriefItem
   sequence: number
   fingerprint: string
@@ -294,6 +303,35 @@ function AgreementRow({
           </p>
         )}
         {r.note && <p className="whitespace-pre-wrap text-sm">{r.note}</p>}
+        {Boolean(r.approverCount && r.approverCount > 1) && (
+          <p className={help}>
+            {r.status === 'agreed' ? r.approverCount : r.agreedApprovers} of{' '}
+            {r.approverCount} approvers agreed
+            {r.myDecision === 'agreed' && r.status !== 'agreed'
+              ? ' · You agreed'
+              : ''}
+          </p>
+        )}
+        {Boolean(r.approvals && r.approvals.length > 1) && (
+          <details>
+            <summary className="auth-link cursor-pointer text-sm">
+              Client responses
+            </summary>
+            {r.approvals?.map((a) => (
+              <p key={a.participantId} className={help}>
+                {a.name} ·{' '}
+                {a.decision === 'agreed'
+                  ? 'Agreed'
+                  : a.decision === 'changes_requested'
+                    ? 'Changes requested'
+                    : r.origin === 'carry' && r.status === 'agreed'
+                      ? 'Agreed in previous revision'
+                      : 'Waiting'}
+                {a.note && <span className="block">{a.note}</span>}
+              </p>
+            ))}
+          </details>
+        )}
         {d.canDecide && (
           <div className="space-y-3">
             <label className="block text-sm">
@@ -319,7 +357,12 @@ function AgreementRow({
             </label>
             <div className="flex flex-wrap gap-2">
               <Button
-                disabled={disabled || !context || r.status === 'agreed'}
+                disabled={
+                  disabled ||
+                  !context ||
+                  r.status === 'agreed' ||
+                  r.myDecision === 'agreed'
+                }
                 onClick={() => void decide('agreed')}
               >
                 Agree item

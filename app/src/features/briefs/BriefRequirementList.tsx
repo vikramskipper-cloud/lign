@@ -1,3 +1,5 @@
+import { Link } from 'react-router'
+import { requirementsUrl } from '@/features/project-requirements/model'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { ItemCard } from './ClarifyRequirementsStep'
@@ -25,6 +27,11 @@ export default function BriefRequirementList({
   hasAreas: boolean
 }) {
   const [expanded, setExpanded] = useState<string | null>(null)
+  const baselines = {
+    data: data.linkedRequirementItems,
+    isPending: data.linkedRequirementItems === undefined,
+    isError: false,
+  }
   return (
     <div className="brief-item-list">
       {document.items
@@ -55,7 +62,10 @@ export default function BriefRequirementList({
                   : 'Needs a check'}
               </span>
             </div>
-            {canEdit ? (
+            {canEdit &&
+            !baselines.isPending &&
+            !baselines.isError &&
+            !baselines.data?.some((b) => b.itemId === item.id && b.included) ? (
               <>
                 <label htmlFor={'item-title-' + item.id}>Requirement</label>
                 <input
@@ -90,6 +100,24 @@ export default function BriefRequirementList({
                 {item.acceptance && <p>{item.acceptance}</p>}
               </>
             )}
+            {(data.canManage || data.canGenerate) &&
+              baselines.data?.find(
+                (b) => b.itemId === item.id && b.included,
+              ) && (
+                <Link
+                  className="brief-link"
+                  to={
+                    requirementsUrl(projectId) +
+                    '?space=' +
+                    (item.areaIds?.[0] ?? 'project') +
+                    '&requirement=' +
+                    baselines.data.find((b) => b.itemId === item.id)!
+                      .requirementId
+                  }
+                >
+                  Edit in Requirements
+                </Link>
+              )}
             <button
               className="brief-link"
               onClick={() =>
@@ -99,6 +127,65 @@ export default function BriefRequirementList({
             >
               Details and responsibility
             </button>
+            {canEdit &&
+              data.canManage &&
+              baselines.data?.some(
+                (b) => b.itemId === item.id && b.included,
+              ) && (
+                <button
+                  className="brief-link"
+                  disabled={busy}
+                  onClick={() => remove(item.id)}
+                >
+                  Remove from draft brief
+                </button>
+              )}
+            {expanded === item.id &&
+              canEdit &&
+              data.canManage &&
+              baselines.data?.some(
+                (b) => b.itemId === item.id && b.included,
+              ) && (
+                <fieldset disabled={busy}>
+                  <legend>Depends on</legend>
+                  {document.items
+                    .filter(
+                      (i) =>
+                        i.id !== item.id &&
+                        ['mandatory', 'preference'].includes(i.kind),
+                    )
+                    .map((other) => (
+                      <label className="brief-approver-choice" key={other.id}>
+                        <input
+                          type="checkbox"
+                          checked={
+                            item.dependencyIds?.includes(other.id) ?? false
+                          }
+                          onChange={(e) =>
+                            change(item.id, {
+                              dependencyIds: e.target.checked
+                                ? [...(item.dependencyIds ?? []), other.id]
+                                : (item.dependencyIds ?? []).filter(
+                                    (id) => id !== other.id,
+                                  ),
+                            })
+                          }
+                          onBlur={save}
+                        />
+                        {other.title}
+                      </label>
+                    ))}
+                  {document.items.filter(
+                    (i) =>
+                      i.id !== item.id &&
+                      ['mandatory', 'preference'].includes(i.kind),
+                  ).length === 0 && (
+                    <p className="brief-muted">
+                      No other requirements to depend on.
+                    </p>
+                  )}
+                </fieldset>
+              )}
             {expanded === item.id && (
               <ItemCard
                 items={document.items}
@@ -106,7 +193,14 @@ export default function BriefRequirementList({
                 index={document.items.indexOf(item)}
                 projectId={projectId}
                 owners={data.owners}
-                canEdit={canEdit}
+                canEdit={
+                  canEdit &&
+                  !baselines.isPending &&
+                  !baselines.isError &&
+                  !baselines.data?.some(
+                    (b) => b.itemId === item.id && b.included,
+                  )
+                }
                 busy={busy}
                 open
                 onOpen={() => {}}

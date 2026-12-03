@@ -1,6 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { Plus, ChevronRight, ChevronDown, MoreHorizontal } from 'lucide-react'
-import { toast } from 'sonner'
 import {
   Dialog,
   DialogContent,
@@ -19,12 +18,12 @@ import { orderedChildren } from './model'
 import { supabase } from '@/lib/supabase'
 interface Props {
   projectId: string
+  showArchived: boolean
   areas: Area[]
   selected: string
   select: (id: string) => void
   rows: SpaceRequirement[]
   canManage: boolean
-  canMoveRequirements: boolean
   busy: boolean
   run: <T>(action: () => Promise<T>) => Promise<T | undefined>
   order: string[]
@@ -33,12 +32,12 @@ interface Props {
 }
 export default function SpacesTree({
   projectId,
+  showArchived,
   areas,
   selected,
   select,
   rows,
   canManage,
-  canMoveRequirements,
   busy,
   run,
   order,
@@ -53,6 +52,12 @@ export default function SpacesTree({
     } | null>(null),
     [remove, setRemove] = useState<Area | null>(null),
     [moving, setMoving] = useState<Area | null>(null),
+    [parent, setParent] = useState(''),
+    [details, setDetails] = useState<Area | null>(null),
+    [measurement, setMeasurement] = useState(''),
+    [unit, setUnit] = useState('m²'),
+    [dimensions, setDimensions] = useState(''),
+    [notes, setNotes] = useState(''),
     nav = useRef<HTMLDivElement>(null)
   const active = areas.filter((a) => !a.archived)
   const toggle = (id: string) =>
@@ -109,9 +114,7 @@ export default function SpacesTree({
       b = active.find((x) => x.id === to)
     if (!a || !b || from === to) return
     if (a.parent_area_id !== b.parent_area_id) {
-      toast.info(
-        'Existing project rules keep each space under its original parent.',
-      )
+      void move(a, b.id)
       return
     }
     const ids = orderedChildren(active, a.parent_area_id, order).map(
@@ -256,14 +259,26 @@ export default function SpacesTree({
                   >
                     Add sub-space
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setMoving(area)}>
-                    Move
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      setDetails(area)
+                      setMeasurement(area.area_value?.toString() ?? '')
+                      setUnit(area.area_unit ?? 'm²')
+                      setDimensions(area.dimensions ?? '')
+                      setNotes(area.description)
+                    }}
+                  >
+                    Edit details
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    disabled={children}
-                    title={children ? 'Delete child spaces first' : undefined}
-                    onSelect={() => setRemove(area)}
+                    onSelect={() => {
+                      setMoving(area)
+                      setParent(area.parent_area_id ?? '')
+                    }}
                   >
+                    Move
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setRemove(area)}>
                     Delete
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -280,57 +295,27 @@ export default function SpacesTree({
     if (!remove) return
     const target = remove
     const result = await run(async () => {
-      // Re-read current assignments before composing existing checked APIs. An
-      // interrupted move leaves the space intact; each completed move is reported.
-      const { listSpaceRequirements } = await import('./queries')
-      const current = await listSpaceRequirements(projectId, 'all')
-      const roots = current.filter(
-        (r) =>
-          !r.parent_requirement_id &&
-          ['draft', 'active'].includes(r.status) &&
-          r.areas.some((a) => a.id === target.id),
-      )
-      if (roots.length && !canMoveRequirements)
-        throw new Error(
-          'Requirement editing permission is needed to move this space’s requirements.',
-        )
-      let moved = 0
-      try {
-        for (const r of roots) {
-          const ids = target.parent_area_id
-            ? Array.from(
-                new Set([
-                  ...r.areas.filter((a) => a.id !== target.id).map((a) => a.id),
-                  target.parent_area_id,
-                ]),
-              )
-            : []
-          const changed = await supabase.rpc('set_requirement_areas', {
-            p_requirement_id: r.id,
-            p_area_ids: ids,
-          })
-          if (changed.error) throw changed.error
-          moved++
-        }
-        const archived = await supabase.rpc('archive_project_area', {
-          p_area_id: target.id,
-        })
-        if (archived.error) throw archived.error
-      } catch (error) {
-        throw new Error(
-          (moved
-            ? `${moved} requirement${moved === 1 ? '' : 's'} moved. The space is still present. `
-            : '') +
-            ((error as { message?: string }).message ??
-              'Could not delete the space.'),
-        )
-      }
+      const r = await supabase.rpc('delete_project_space', {
+        p_area_id: target.id,
+      })
+      if (r.error) throw r.error
       return true
     })
     if (result) {
       setRemove(null)
       select(target.parent_area_id ?? 'project')
     }
+  }
+  const move = async (area: Area, parentId: string | null) => {
+    const result = await run(async () => {
+      const r = await supabase.rpc('move_project_space', {
+        p_area_id: area.id,
+        p_parent_id: parentId,
+      })
+      if (r.error) throw r.error
+      return true
+    })
+    if (result) setMoving(null)
   }
   return (
     <aside className="requirements-spaces-card">
@@ -367,6 +352,24 @@ export default function SpacesTree({
           </button>
         </div>
         {branch(null, 0)}
+        {showArchived && areas.some((a) => a.archived) && (
+          <div className="requirements-archived-spaces">
+            <p className="requirements-muted">Deleted spaces</p>
+            {areas
+              .filter((a) => a.archived)
+              .map((a) => (
+                <button
+                  key={a.id}
+                  className="requirements-tree-name"
+                  data-space={a.id}
+                  aria-current={selected === a.id ? 'true' : undefined}
+                  onClick={() => select(a.id)}
+                >
+                  {a.path}
+                </button>
+              ))}
+          </div>
+        )}
         {draft && !draft.id && !draft.parent && inline()}
       </div>
       {canManage && (
@@ -387,7 +390,7 @@ export default function SpacesTree({
         <DialogContent className="lign-warm requirements-dialog">
           <DialogTitle>Delete {remove?.name}?</DialogTitle>
           <DialogDescription>
-            Its active and draft requirements will move to{' '}
+            Its child spaces and active and draft requirements will move to{' '}
             {active.find((a) => a.id === remove?.parent_area_id)?.name ??
               'Whole project'}
             . Saved agreement snapshots and retired records keep their history.
@@ -420,14 +423,45 @@ export default function SpacesTree({
         <DialogContent className="lign-warm requirements-dialog">
           <DialogTitle>Move {moving?.name}</DialogTitle>
           <DialogDescription>
-            Project rules keep spaces under their original parent. You can
-            change their display order within that group; this order is saved
-            for you.
+            Choose the parent space. Its sub-spaces move with it.
           </DialogDescription>
+          <label htmlFor="move-space-parent">Parent space</label>
+          <select
+            id="move-space-parent"
+            value={parent}
+            onChange={(e) => setParent(e.target.value)}
+            disabled={busy}
+          >
+            <option value="">Whole project</option>
+            {active
+              .filter(
+                (a) =>
+                  a.id !== moving?.id &&
+                  !a.path.startsWith((moving?.path ?? '') + ' / '),
+              )
+              .map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.path}
+                </option>
+              ))}
+          </select>
+          {error && (
+            <p role="alert" className="requirements-error">
+              {error}
+            </p>
+          )}
+          <button
+            className="requirements-primary"
+            disabled={busy}
+            onClick={() => moving && void move(moving, parent || null)}
+          >
+            Move space
+          </button>
           <div className="requirements-dialog-actions">
             {[-1, 1].map((delta) => (
               <button
                 key={delta}
+                disabled={busy}
                 onClick={() => {
                   if (!moving) return
                   const siblings = orderedChildren(
@@ -447,6 +481,85 @@ export default function SpacesTree({
                 Move {delta < 0 ? 'up' : 'down'}
               </button>
             ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={Boolean(details)}
+        onOpenChange={(open) => {
+          if (!open && !busy) setDetails(null)
+        }}
+      >
+        <DialogContent className="lign-warm requirements-dialog">
+          <DialogTitle>{details?.name} details</DialogTitle>
+          <DialogDescription>
+            Optional measurements and notes for this space.
+          </DialogDescription>
+          <label htmlFor="space-area-value">Area</label>
+          <input
+            id="space-area-value"
+            type="number"
+            min="0.0001"
+            step="any"
+            value={measurement}
+            onChange={(e) => setMeasurement(e.target.value)}
+            disabled={busy}
+          />
+          <label htmlFor="space-area-unit">Unit</label>
+          <select
+            id="space-area-unit"
+            value={unit}
+            onChange={(e) => setUnit(e.target.value)}
+            disabled={busy}
+          >
+            <option>m²</option>
+            <option>ft²</option>
+          </select>
+          <label htmlFor="space-dimensions">Dimensions</label>
+          <input
+            id="space-dimensions"
+            value={dimensions}
+            maxLength={500}
+            onChange={(e) => setDimensions(e.target.value)}
+            disabled={busy}
+          />
+          <label htmlFor="space-notes">Notes</label>
+          <textarea
+            id="space-notes"
+            value={notes}
+            maxLength={2000}
+            onChange={(e) => setNotes(e.target.value)}
+            disabled={busy}
+          />
+          {error && (
+            <p role="alert" className="requirements-error">
+              {error}
+            </p>
+          )}
+          <div className="requirements-dialog-actions">
+            <button disabled={busy} onClick={() => setDetails(null)}>
+              Cancel
+            </button>
+            <button
+              className="requirements-primary"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  const r = await supabase.rpc('save_project_space_details', {
+                    p_area_id: details!.id,
+                    p_area_value: measurement ? Number(measurement) : null,
+                    p_area_unit: measurement ? unit : null,
+                    p_dimensions: dimensions,
+                    p_notes: notes,
+                  })
+                  if (r.error) throw r.error
+                  setDetails(null)
+                  return true
+                })
+              }
+            >
+              Save details
+            </button>
           </div>
         </DialogContent>
       </Dialog>

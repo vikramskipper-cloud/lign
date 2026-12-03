@@ -60,6 +60,12 @@ export async function ensureAgreedBrief(
     }),
   )
   ok(
+    await lead.rpc('review_project_brief', {
+      p_project_id: projectId,
+      p_expected_version: (await read()).brief.edit_version,
+    }),
+  )
+  ok(
     await lead.rpc('transition_project_brief', {
       p_project_id: projectId,
       p_expected_version: (await read()).brief.edit_version,

@@ -11,6 +11,13 @@ export interface BriefFile {
   created_at: string
 }
 export interface BriefRevision {
+  approvals?: {
+    participantId: string
+    name: string
+    decision: 'agreed' | 'changes_requested' | null
+    note: string | null
+    at: string | null
+  }[]
   id: string
   number: number
   document: BriefDocument
@@ -27,6 +34,11 @@ export interface BriefRevision {
   generatedCount: number
 }
 export interface ProjectBriefData {
+  linkedRequirementItems?: {
+    itemId: string
+    requirementId: string
+    included: boolean
+  }[]
   organizationDisciplines?: string[]
   brief: {
     id: string
@@ -88,6 +100,10 @@ export function useBriefProposalAccess(projectId: string, enabled: boolean) {
 }
 
 export interface BriefReadinessContext {
+  allApproversReady?: boolean
+  openClarifications?: number
+  activeChecksReady?: boolean
+  leadReviewed?: boolean
   version: number
   respondentId: string | null
   people: { id: string; name: string; role: 'lead' | 'contributor' }[]

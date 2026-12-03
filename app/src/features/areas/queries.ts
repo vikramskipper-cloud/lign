@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
-export interface Area {id:string;parent_area_id:string|null;name:string;path:string;kind:string;depth:number;archived:boolean;description:string}
+export interface Area {id:string;parent_area_id:string|null;name:string;path:string;kind:string;depth:number;archived:boolean;description:string;area_value?:number|null;area_unit?:string|null;dimensions?:string;sort_order?:number}
 export interface AreaSnapshot {id:string;path:string;kind?:string;archived?:boolean}
 export function useProjectAreas(projectId:string,enabled=true){
  const {user}=useSession()

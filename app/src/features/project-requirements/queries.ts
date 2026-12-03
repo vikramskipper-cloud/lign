@@ -85,6 +85,9 @@ export function useRefreshRequirements() {
   return async () => {
     await Promise.all(
       [
+        'requirement-brief-baselines',
+        'brief-reconciliation',
+        'brief-item-agreements',
         'project-space-requirements',
         'project-space-metadata',
         'project-areas',
@@ -98,4 +101,42 @@ export function useRefreshRequirements() {
       ].map((key) => qc.invalidateQueries({ queryKey: [key] })),
     )
   }
+}
+export interface RequirementBaseline {
+  requirementId: string
+  itemId: string
+  included: boolean
+  revisionId: string | null
+  revisionNumber: number | null
+  agreed: boolean
+  eligible: boolean
+  applied: boolean
+  changed: boolean
+  token: string
+}
+export function useRequirementBaselines(projectId: string, enabled = true) {
+  const { user } = useSession()
+  return useQuery({
+    queryKey: ['requirement-brief-baselines', user?.id, projectId],
+    enabled: Boolean(user && projectId && enabled),
+    refetchInterval: 15000,
+    queryFn: async () => {
+      const r = await supabase.rpc('get_requirement_brief_baselines', {
+        p_project_id: projectId,
+      })
+      if (r.error) throw r.error
+      return (r.data ?? []) as RequirementBaseline[]
+    },
+  })
+}
+export function baselineLabel(row: RequirementBaseline | undefined) {
+  if (!row) return 'Not in brief'
+  if (row.changed)
+    return 'Changed since ' + (row.agreed ? 'agreement' : 'request')
+  if (row.agreed && !row.eligible)
+    return 'Previously agreed · review current brief'
+  if (row.agreed && row.applied) return 'Agreed in brief'
+  if (row.agreed) return 'Agreed · review activation'
+  if (row.revisionId) return 'Awaiting agreement'
+  return row.included ? 'Proposed in brief' : 'Not in current brief'
 }

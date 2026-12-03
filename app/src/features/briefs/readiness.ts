@@ -78,8 +78,8 @@ export function briefReadiness({
   const known = Boolean(metadata),
     mismatch = Boolean(
       metadata &&
-        metadata.version !== data.brief?.edit_version &&
-        !(metadata.version === 0 && !data.brief),
+      metadata.version !== data.brief?.edit_version &&
+      !(metadata.version === 0 && !data.brief),
     ),
     targetMatches = Boolean(metadata && metadata.respondentId === respondent)
   const fresh = known && !metadataError && !mismatch
@@ -265,6 +265,45 @@ export function briefReadiness({
     responsible: 'Project team',
     actions: itemActions(open, 'resolution', 'Resolve'),
   })
+  if (metadata?.openClarifications)
+    checks.push({
+      id: 'clarifications',
+      title: 'Resolve open clarification questions',
+      detail: `${metadata.openClarifications} clarification question(s) still need an answer.`,
+      state: 'block',
+      responsible: 'Project team',
+      actions: [
+        {
+          label: 'Open questions',
+          target: { kind: 'field', id: 'open-questions' },
+          permission: 'view',
+        },
+      ],
+    })
+  if (metadata?.activeChecksReady === false)
+    checks.push({
+      id: 'active-checks',
+      title: 'Add checks to active requirements',
+      detail: 'Every active requirement needs a clear acceptance check.',
+      state: 'block',
+      responsible: 'Project team',
+    })
+  if (metadata?.allApproversReady === false)
+    checks.push({
+      id: 'selected-approvers',
+      title: 'Check every selected client approver',
+      detail:
+        'Each approver must accept their invitation and be a different person from the requester.',
+      state: 'block',
+      responsible: 'Project leadership',
+      actions: [
+        {
+          label: 'Review client approvers',
+          target: { kind: 'approver' },
+          permission: 'edit',
+        },
+      ],
+    })
   if (!fresh || checking || (!targetMatches && respondent)) {
     checks.push({
       id: 'context',
@@ -353,10 +392,10 @@ export function briefReadiness({
       matched = targetMatches && a?.id === respondent
     const ready = Boolean(
       respondent &&
-        matched &&
-        a?.available &&
-        !a.pending &&
-        !(data.canManage && a.isRequester),
+      matched &&
+      a?.available &&
+      !a.pending &&
+      !(data.canManage && a.isRequester),
     )
     checks.push({
       id: 'approver',

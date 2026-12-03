@@ -473,3 +473,11 @@ All three names are locked by APP 010 Wave 1. Zero emitters exist in APP 010 v1;
 APP 050 adds `brief.item_decided`: an assigned independent approver records an exact-content decision on a requirement or preference. Payload contains revision ID, item ID and decision. Item decisions and carry-forward lineage are immutable in `brief_item_decisions`; shared-context or dependency changes invalidate acceptance. Partial activation uses the existing `brief.requirements_prepared` / `brief.requirement_change_applied` events and records immutable activation evidence. It does not emit whole-brief agreement or retire unresolved scope. APP 051 preserves the existing proposal review/acceptance events and pins partial design assets to their accepted proposal and requirement scope.
 
 APP 052 adds `workspace.settings_saved` and `workspace.archived_from_settings`. Both require organisation administration plus existing workspace management access. Settings writes preserve unrelated JSON settings; default workspace selection uses `organizations.settings.default_workspace_id` with the oldest active workspace as the initial fallback. Lead selection uses existing workspace membership assignment and records the preferred lead in `workspaces.settings.lead_user_id`; it does not remove former leads or change project participants. Archive is confirmed, version checked and rejects the organisation default. No table shape or membership policy changes are introduced.
+
+APP 054 adds `brief.reviewed`: leadership reviews the exact saved draft and its
+supporting context. APP 057 adds `brief.approver_responded`: a selected client
+agrees while other selected clients are still pending. `brief.agreed` is emitted
+only after every selected approver agrees; `brief.changes_requested` retains its
+existing meaning and reopens the draft. Individual responses and item votes are
+immutable. `brief.item_decided` continues to identify each actual deciding actor;
+its aggregate accepted scope requires every selected client.

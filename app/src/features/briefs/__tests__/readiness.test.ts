@@ -79,6 +79,17 @@ function fixture(): ReadinessInput {
   } as ReadinessInput)
 }
 describe('brief readiness matches the review/agreement boundary', () => {
+  it('blocks sending when server readiness reports open clarifications, missing active checks or an unavailable selected approver', () => {
+    for (const patch of [
+      { openClarifications: 1 },
+      { activeChecksReady: false },
+      { allApproversReady: false },
+    ]) {
+      const f = fixture()
+      Object.assign(f.metadata!, patch)
+      expect(briefReadiness(f).clientReady).toBe(false)
+    }
+  })
   it('blocks agreement but permits team review when selected reference preview fails', () => {
     const f = fixture()
     f.previewError = true

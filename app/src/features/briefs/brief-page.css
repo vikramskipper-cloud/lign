@@ -616,3 +616,24 @@
 .brief-page article {
   border-color: #e7e1d7;
 }
+
+.brief-approver-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  font-size: 14px;
+}
+.brief-approver-choice input {
+  width: 18px;
+  height: 18px;
+  accent-color: #c2410c;
+}
+.brief-approval-progress {
+  padding: 12px;
+  border: 1px solid #e7e1d7;
+  border-radius: 8px;
+  font-size: 14px;
+  display: grid;
+  gap: 8px;
+}

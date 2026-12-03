@@ -113,7 +113,18 @@ export default function BriefReviewPackage({
           </p>
         </>
       )}
-      {Boolean(item.dependencyIds?.length)&&<p className="text-sm"><strong>Depends on:</strong> {item.dependencyIds?.map(id=>document.items.find(i=>i.id===id)?.title??'Previously assigned item').join(' · ')}</p>}
+      {Boolean(item.dependencyIds?.length) && (
+        <p className="text-sm">
+          <strong>Depends on:</strong>{' '}
+          {item.dependencyIds
+            ?.map(
+              (id) =>
+                document.items.find((i) => i.id === id)?.title ??
+                'Previously assigned item',
+            )
+            .join(' · ')}
+        </p>
+      )}
       {item.kind === 'question' && (
         <p className="whitespace-pre-wrap break-words text-sm">
           <strong>Answer:</strong> {item.resolution || 'Still open'}
@@ -177,6 +188,23 @@ export default function BriefReviewPackage({
           ))}
         </nav>
       </header>
+      {Boolean(document.spaces?.length) && (
+        <section className={panel} aria-label="Spaces and measurements">
+          <h3 className="font-semibold">Spaces</h3>
+          {document.spaces?.map((s) => (
+            <div key={s.id}>
+              <p className="font-medium">{s.path}</p>
+              {s.area != null && (
+                <p>
+                  {s.area} {s.unit}
+                </p>
+              )}
+              {s.dimensions && <p>{s.dimensions}</p>}
+              {s.notes && <p className="whitespace-pre-wrap">{s.notes}</p>}
+            </div>
+          ))}
+        </section>
+      )}
       <section
         id="brief-review-overall"
         className={panel}

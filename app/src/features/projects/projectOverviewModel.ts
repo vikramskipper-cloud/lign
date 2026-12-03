@@ -205,6 +205,8 @@ export function projectActivitySentence(
     'brief.saved': 'updated the project brief',
     'brief.submitted': 'submitted the brief for review',
     'brief.agreement_requested': 'sent the brief for agreement',
+    'brief.reviewed': 'reviewed the project brief',
+    'brief.approver_responded': 'responded to the project brief',
     'brief.agreed': 'agreed the project brief',
     'brief.changes_requested': 'requested changes to the brief',
     'proposal.saved': 'updated the design proposal',

@@ -146,14 +146,22 @@ const save = async () =>
         p_respondent_participant_id: participant,
       }),
     ),
-  stage = async (action) =>
-    ok(
+  stage = async (action) => {
+    if (action === 'request_agreement')
+      ok(
+        await owner.rpc('review_project_brief', {
+          p_project_id: project,
+          p_expected_version: (await read()).brief.edit_version,
+        }),
+      )
+    return ok(
       await owner.rpc('transition_project_brief', {
         p_project_id: project,
         p_expected_version: (await read()).brief.edit_version,
         p_action: action,
       }),
     )
+  }
 document.items = [
   make('a', 'Accepted independent need'),
   make('b', 'Need rework'),
@@ -412,7 +420,11 @@ assert.equal(
   (await items()).rows.find((r) => r.item.id === 'a').origin,
   'carry',
 )
-assert.equal((await items()).rows.find((r) => r.item.id === 'a').existing, null)
+// Linked canonical requirements are visible immediately in the new revision.
+assert.equal(
+  (await items()).rows.find((r) => r.item.id === 'a').existing.id,
+  req,
+)
 assert((await activate('a')).error)
 const req2 = ok(
   await activate('a', owner, {
