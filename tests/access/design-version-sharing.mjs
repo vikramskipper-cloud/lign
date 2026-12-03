@@ -71,8 +71,55 @@ assert.equal(await v1Approved(owner), true)
 assert.equal(await v1Approved(client), true)
 assert.equal(await v1Approved(other), false)
 assert.equal((await finalReadiness()).can_publish, true)
+const organization = ok(await service.from('workspaces').select('organization_id').eq('id', f.wsA).single()).organization_id
+async function deliveryLeader(label, organizationRole, workspaceId) {
+  const email = `release-${label}-${stamp}@example.test`
+  const user = ok(await service.auth.admin.createUser({ email, password: f.password, email_confirm: true })).user
+  ok(await service.from('organization_members').insert({
+    organization_id: organization, user_id: user.id, role: organizationRole, status: 'active',
+    activated_at: new Date().toISOString(),
+  }))
+  if (workspaceId) {
+    ok(await service.from('workspace_members').insert({
+      workspace_id: workspaceId, user_id: user.id, role: 'admin', status: 'active',
+      activated_at: new Date().toISOString(),
+    }))
+  }
+  const api = await login({ email })
+  assert.equal(ok(await api.rpc('lign_project_role', { p_project_id: project })), null)
+  return { api, id: user.id }
+}
+const otherWorkspace = ok(await owner.rpc('create_workspace_team', {
+  p_organization_id: organization, p_name: 'Delivery permissions workspace ' + stamp,
+}))
+const studioOwner = await deliveryLeader('owner', 'owner')
+const workspaceLead = await deliveryLeader('workspace-lead', 'member', f.wsA)
+const elsewhereLead = await deliveryLeader('other-workspace', 'member', otherWorkspace)
+const canPublishDelivery = async (api, workspaceId = f.wsA) => ok(await api.rpc('lign_has_capability', {
+  p_project_id: project, p_workspace_id: workspaceId, p_capability_key: 'release.finalize',
+}))
+assert.equal(await canPublishDelivery(studioOwner.api), true)
+assert.equal(await canPublishDelivery(workspaceLead.api), true)
+assert.equal(await canPublishDelivery(lead), true)
+assert.equal(await canPublishDelivery(workspaceLead.api, otherWorkspace), false)
+assert.equal(await canPublishDelivery(elsewhereLead.api), false)
+assert.equal(await canPublishDelivery(contributor), false)
+assert.equal(await canPublishDelivery(client), false)
+
 const publishedDelivery = await makeFinalDelivery('Verified final drawing')
-ok(await lead.rpc('publish_release', { p_release_id: publishedDelivery, p_release_type: 'final' }))
+const publishPackage = (api, id) => api.rpc('publish_release', { p_release_id: id, p_release_type: 'final' })
+deny(await publishPackage(elsewhereLead.api, publishedDelivery), '42501')
+deny(await publishPackage(contributor, publishedDelivery), '42501')
+deny(await publishPackage(client, publishedDelivery), '42501')
+ok(await publishPackage(studioOwner.api, publishedDelivery))
+const workspaceDelivery = await makeFinalDelivery('Delivery published by workspace leadership')
+ok(await publishPackage(workspaceLead.api, workspaceDelivery))
+for (const [id, actor] of [[publishedDelivery, studioOwner], [workspaceDelivery, workspaceLead]]) {
+  const release = ok(await service.from('releases').select('status,published_by_profile_id').eq('id', id).single())
+  assert.equal(release.status, 'released')
+  assert.equal(release.published_by_profile_id, actor.id)
+}
+console.log('PASS inherited owners and workspace leads publish with their own audit identity; unrelated leaders, contributors and clients cannot publish')
 
 const rejected = ok(await draftApproval())
 ok(await lead.rpc('send_approval_request', { p_approval_request_id: rejected }))
@@ -84,7 +131,7 @@ ok(await client.rpc('respond_to_approval', {
 const blockedDelivery = await makeFinalDelivery('Delivery must follow latest decision')
 assert.equal((await finalReadiness()).can_publish, false)
 assert.equal(await v1Approved(owner), false)
-deny(await lead.rpc('publish_release', { p_release_id: blockedDelivery, p_release_type: 'final' }), '23514')
+deny(await publishPackage(studioOwner.api, blockedDelivery), '23514')
 deny(await lead.rpc('finalize_release', { p_release_id: blockedDelivery, p_release_type: 'final' }), '23514')
 
 const prepared = ok(await draftApproval())
@@ -97,7 +144,7 @@ assert((await clientActions()).some((action) => action.id === `approval-${pendin
 const next=await draft(),nextFile=await upload(next,'Unshared revision '+stamp);assert.equal(ok(await client.from('asset_versions').select('id').eq('design_asset_id',asset)).length,1);assert((await client.storage.from(nextFile.out_bucket).download(nextFile.out_object_path)).error)
 assert(!(await clientActions()).some((action) => action.id === `approval-${pending}`))
 assert((await finalReadiness()).blocking_conditions.some((blocker) => blocker.code === 'outdated_delivery_revision'))
-const blockedPublish = await lead.rpc('publish_release', { p_release_id: blockedDelivery, p_release_type: 'final' })
+const blockedPublish = await publishPackage(workspaceLead.api, blockedDelivery)
 deny(blockedPublish, '23514')
 assert.match(blockedPublish.error.message, /outdated_delivery_revision/)
 assert.equal(ok(await service.from('releases').select('status').eq('id', publishedDelivery).single()).status, 'released')
