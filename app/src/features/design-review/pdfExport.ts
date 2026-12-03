@@ -1,9 +1,12 @@
 import {
+  concatTransformationMatrix,
   degrees,
   EncryptedPDFError,
   LineCapStyle,
   PDFDocument,
   PDFName,
+  popGraphicsState,
+  pushGraphicsState,
   rgb,
   StandardFonts,
   type PDFPage,
@@ -26,7 +29,6 @@ import {
 } from './model'
 
 const ink = rgb(0.1, 0.09, 0.08)
-const muted = rgb(0.37, 0.35, 0.31)
 const white = rgb(1, 1, 1)
 
 export async function exportReviewPdf(
@@ -76,30 +78,11 @@ export async function exportReviewPdf(
   const supported = new Set(font.getCharacterSet())
   const context = window.document.createElement('canvas').getContext('2d')
   if (!context)
-    throw new Error('This browser could not prepare the notes pages.')
-  let notesPage: PDFPage | undefined
-  let y = 0
-  const ensureRoom = (height: number) => {
-    if (notesPage && y >= 48 + height) return notesPage
-    notesPage = document.addPage([595, 842])
-    notesPage.drawText('Review notes', {
-      font: bold,
-      size: 22,
-      x: 42,
-      y: 790,
-      color: ink,
-    })
-    notesPage.drawText('Numbers match the marks on the drawing pages.', {
-      font,
-      size: 11,
-      x: 42,
-      y: 768,
-      color: muted,
-    })
-    y = 736
-    return notesPage
-  }
+    throw new Error('This browser could not prepare the review notes.')
   const size = 11
+  const lineHeight = 16
+  const padding = 24
+  const marginWidth = 320
   const isEncodable = (text: string) =>
     [...text].every((character) => supported.has(character.codePointAt(0)!))
   const measure = (text: string) => {
@@ -108,28 +91,28 @@ export async function exportReviewPdf(
       ? font.widthOfTextAtSize(text, size)
       : context.measureText(text).width
   }
-  const drawNote = async (text: string, isReply: boolean) => {
-    const x = isReply ? 62 : 48
-    for (const line of wrapLines(text, 595 - x - 48, measure)) {
-      const page = ensureRoom(16)
-      if (line && isEncodable(line)) {
-        page.drawText(line, { font, size, x, y, color: ink })
-      } else if (line) {
-        // Preserve scripts and symbols that the standard PDF font cannot encode.
-        const width = Math.ceil(measure(line)) + 5
-        const canvas = context.canvas
-        canvas.width = width * 3
-        canvas.height = 18 * 3
-        context.scale(3, 3)
-        context.font = `${size}px sans-serif`
-        context.fillStyle = '#1A1916'
-        context.fillText(line, 1, 13)
-        const image = await document.embedPng(canvas.toDataURL('image/png'))
-        page.drawImage(image, { x, y: y - 5, width, height: 18 })
-      }
-      y -= 16
+  const drawNoteLine = async (
+    page: PDFPage,
+    text: string,
+    x: number,
+    y: number,
+  ) => {
+    if (!text) return
+    if (isEncodable(text)) {
+      page.drawText(text, { font, size, x, y, color: ink })
+      return
     }
-    y -= 6
+    // Preserve scripts and symbols outside the standard PDF font.
+    const width = Math.ceil(measure(text)) + 5
+    const canvas = context.canvas
+    canvas.width = width * 3
+    canvas.height = 18 * 3
+    context.scale(3, 3)
+    context.font = `${size}px sans-serif`
+    context.fillStyle = '#1A1916'
+    context.fillText(text, 1, 13)
+    const image = await document.embedPng(canvas.toDataURL('image/png'))
+    page.drawImage(image, { x, y: y - 5, width, height: 18 })
   }
   const replies = new Map<string, CommentRow[]>()
   const roots = new Map<string, CommentRow[]>()
@@ -142,53 +125,128 @@ export async function exportReviewPdf(
     group.set(key, thread)
   }
 
-  let sheetNumber = 0
-  let sourcePage: PDFPage
-  let sourceViewport: ReturnType<PDFPageProxy['getViewport']>
+  const byPage = new Map<number, typeof marks>()
   for (const mark of marks) {
-    if (sheetNumber !== mark.page) {
-      sheetNumber = mark.page
-      sourcePage = document.getPage(sheetNumber - 1)
-      sourceViewport = (await pdf.getPage(sheetNumber)).getViewport({
-        scale: 1,
+    const sheet = byPage.get(mark.page) ?? []
+    sheet.push(mark)
+    byPage.set(mark.page, sheet)
+  }
+  for (const [number, sheet] of byPage) {
+    const page = document.getPage(number - 1)
+    const view = (await pdf.getPage(number)).getViewport({ scale: 1 })
+    const notes = sheet.map((mark) => {
+      const thread = roots.get(mark.id) ?? []
+      const resolved =
+        mark.status === 'resolved' ||
+        (thread.length > 0 && thread.every((comment) => comment.resolved_at))
+      const heading = `#${mark.number}${resolved ? '  |  Resolved' : ''}${mark.audience === 'internal' ? '  |  Internal' : ''}`
+      const entries = thread.flatMap((root) =>
+        [root, ...(replies.get(root.id) ?? [])].map((comment) => ({
+          x: comment === root ? 0 : 14,
+          body: `${comment.author?.display_name ?? 'Project participant'}${comment.audience === 'internal' ? ' (Internal)' : ''}: ${comment.body}`,
+        })),
+      )
+      if (entries.length === 0) entries.push({ x: 0, body: 'No visible note.' })
+      const paragraphs = entries.map(({ x, body }) => ({
+        x,
+        lines: wrapLines(body, marginWidth - padding * 2 - x, measure),
+      }))
+      return { mark, heading, paragraphs }
+    })
+    const notesHeight = notes.reduce(
+      (height, { paragraphs }) =>
+        height +
+        34 +
+        paragraphs.reduce(
+          (sum, { lines }) => sum + lineHeight * lines.length + 6,
+          0,
+        ),
+      64 + padding,
+    )
+    const width = view.width + marginWidth
+    const height = Math.max(view.height, notesHeight)
+    const [x1, y1] = view.convertToPdfPoint(0, 0)
+    const [x2, y2] = view.convertToPdfPoint(width, height)
+    const box = [
+      Math.min(x1, x2),
+      Math.min(y1, y2),
+      Math.abs(x2 - x1),
+      Math.abs(y2 - y1),
+    ] as const
+    page.setMediaBox(...box)
+    page.setCropBox(...box)
+    page.setTrimBox(...box)
+    // Draw in the upright viewport coordinate system even when the original
+    // sheet has an intrinsic rotation, a cropped origin, or custom user units.
+    const [rightX, rightY] = view.convertToPdfPoint(1, 0)
+    const [upX, upY] = view.convertToPdfPoint(0, -1)
+    const marksByNote = notes.map(({ mark }) =>
+      drawMark(page, view, mark.position, mark.number, bold),
+    )
+    page.pushOperators(
+      pushGraphicsState(),
+      concatTransformationMatrix(
+        rightX - x1,
+        rightY - y1,
+        upX - x1,
+        upY - y1,
+        x1,
+        y1,
+      ),
+    )
+    if (height > view.height) {
+      page.drawRectangle({
+        x: 0,
+        y: -height,
+        width: view.width,
+        height: height - view.height,
+        color: white,
       })
     }
-    const thread = roots.get(mark.id) ?? []
-    const resolved =
-      mark.status === 'resolved' ||
-      (thread.length > 0 && thread.every((comment) => comment.resolved_at))
-    const destination = ensureRoom(48)
-    const heading = y
-    destination.drawText(
-      `#${mark.number}  |  PDF page ${mark.page}${resolved ? '  |  Resolved' : ''}${mark.audience === 'internal' ? '  |  Internal' : ''}`,
-      { font: bold, size: 12, x: 42, y, color: ink },
-    )
-    y -= 20
-    if (!thread.length) await drawNote('No visible note.', false)
-    for (const root of thread) {
-      const entries = [root, ...(replies.get(root.id) ?? [])]
-      for (const entry of entries) {
-        const author = entry.author?.display_name ?? 'Project participant'
-        const audience = entry.audience === 'internal' ? ' (Internal)' : ''
-        await drawNote(`${author}${audience}: ${entry.body}`, entry !== root)
-      }
-    }
-    y -= 10
-    const rect = drawMark(
-      sourcePage!,
-      sourceViewport!,
-      mark.position,
-      mark.number,
-      bold,
-    )
-    const link = document.context.obj({
-      Type: 'Annot',
-      Subtype: 'Link',
-      Rect: rect,
-      Border: [0, 0, 0],
-      Dest: [destination.ref, PDFName.of('XYZ'), null, heading + 28, null],
+    page.drawRectangle({
+      x: view.width,
+      y: -height,
+      width: marginWidth,
+      height,
+      color: rgb(0.98, 0.97, 0.95),
     })
-    sourcePage!.node.addAnnot(document.context.register(link))
+    const left = view.width + padding
+    page.drawText('Review notes', {
+      font: bold,
+      size: 19,
+      x: left,
+      y: -34,
+      color: ink,
+    })
+    let y = -64
+    for (const [index, { heading, paragraphs }] of notes.entries()) {
+      page.drawText(heading, { font: bold, size: 12, x: left, y, color: ink })
+      const [targetX, targetY] = view.convertToPdfPoint(0, -y - 34)
+      const link = document.context.obj({
+        Type: 'Annot',
+        Subtype: 'Link',
+        Rect: marksByNote[index],
+        Border: [0, 0, 0],
+        Dest: [page.ref, PDFName.of('XYZ'), targetX, targetY, null],
+      })
+      page.node.addAnnot(document.context.register(link))
+      y -= 19
+      for (const { x, lines } of paragraphs) {
+        for (const line of lines) {
+          await drawNoteLine(page, line, left + x, y)
+          y -= lineHeight
+        }
+        y -= 6
+      }
+      page.drawLine({
+        start: { x: left, y: y + 2 },
+        end: { x: width - padding, y: y + 2 },
+        thickness: 0.7,
+        color: rgb(0.87, 0.84, 0.8),
+      })
+      y -= 15
+    }
+    page.pushOperators(popGraphicsState())
   }
   return document.save()
 }
