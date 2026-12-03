@@ -46,21 +46,30 @@ const SELECT = `
   created_at, updated_at
 `
 
+export async function fetchVersionAnnotations(versionId: string): Promise<AnnotationRow[]> {
+  const annotations: AnnotationRow[] = []
+  const pageSize = 500
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from('annotations')
+      .select(SELECT)
+      .eq('asset_version_id', versionId)
+      .order('created_at', { ascending: true })
+      .order('id')
+      .range(offset, offset + pageSize - 1)
+    if (error) throw error
+    annotations.push(...((data ?? []) as AnnotationRow[]))
+    if (!data || data.length < pageSize) return annotations
+  }
+}
+
 export function useAnnotationsForVersion(versionId: string | undefined) {
   return useQuery({
     queryKey: versionId
       ? qk.annotationsForVersion(versionId)
       : ['asset-version', 'none', 'annotations'],
     enabled: Boolean(versionId),
-    queryFn: async (): Promise<AnnotationRow[]> => {
-      const { data, error } = await supabase
-        .from('annotations')
-        .select(SELECT)
-        .eq('asset_version_id', versionId as string)
-        .order('created_at', { ascending: true })
-      if (error) throw error
-      return (data ?? []) as AnnotationRow[]
-    },
+    queryFn: () => fetchVersionAnnotations(versionId as string),
   })
 }
 

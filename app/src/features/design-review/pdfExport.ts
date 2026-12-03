@@ -1,0 +1,323 @@
+import {
+  degrees,
+  EncryptedPDFError,
+  LineCapStyle,
+  PDFDocument,
+  PDFName,
+  rgb,
+  StandardFonts,
+  type PDFPage,
+} from 'pdf-lib'
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
+import {
+  fetchVersionAnnotations,
+  type PointPosition,
+} from '@/features/annotations/queries'
+import { computeNumbering } from '@/features/annotations/numbering'
+import {
+  fetchAnnotationComments,
+  type CommentRow,
+} from '@/features/comments/queries'
+import {
+  isRenderablePosition,
+  markColour,
+  type MarkPosition,
+  type ReviewContext,
+} from './model'
+
+const ink = rgb(0.1, 0.09, 0.08)
+const muted = rgb(0.37, 0.35, 0.31)
+const white = rgb(1, 1, 1)
+
+export async function exportReviewPdf(
+  pdf: PDFDocumentProxy,
+  review: ReviewContext,
+) {
+  const annotations = await fetchVersionAnnotations(review.versionId)
+  const numbering = computeNumbering(annotations)
+  const marks = annotations
+    .flatMap((mark) => {
+      const { anchor_kind: anchor, page_number: page, position } = mark
+      if (
+        mark.version_file_id !== review.versionFileId ||
+        mark.status === 'archived' ||
+        !page ||
+        page < 1 ||
+        page > pdf.numPages ||
+        !['page_point', 'page_region'].includes(anchor) ||
+        !isRenderablePosition(position, anchor === 'page_region')
+      )
+        return []
+      return [
+        {
+          id: mark.id,
+          page,
+          position,
+          number: numbering.numberFor(mark.id)!,
+          status: mark.status,
+          audience: mark.audience,
+        },
+      ]
+    })
+    .sort((a, b) => a.page - b.page || a.number - b.number)
+  if (!marks.length) throw new Error('This PDF has no saved markups.')
+  const [bytes, comments] = await Promise.all([
+    pdf.getData(),
+    fetchAnnotationComments(marks.map((mark) => mark.id)),
+  ])
+  const document = await PDFDocument.load(bytes).catch((error: unknown) => {
+    if (error instanceof EncryptedPDFError) {
+      throw new Error('Marked-up download requires an unencrypted PDF.')
+    }
+    throw error
+  })
+  const font = await document.embedFont(StandardFonts.Helvetica)
+  const bold = await document.embedFont(StandardFonts.HelveticaBold)
+  const supported = new Set(font.getCharacterSet())
+  const context = window.document.createElement('canvas').getContext('2d')
+  if (!context)
+    throw new Error('This browser could not prepare the notes pages.')
+  let notesPage: PDFPage | undefined
+  let y = 0
+  const ensureRoom = (height: number) => {
+    if (notesPage && y >= 48 + height) return notesPage
+    notesPage = document.addPage([595, 842])
+    notesPage.drawText('Review notes', {
+      font: bold,
+      size: 22,
+      x: 42,
+      y: 790,
+      color: ink,
+    })
+    notesPage.drawText('Numbers match the marks on the drawing pages.', {
+      font,
+      size: 11,
+      x: 42,
+      y: 768,
+      color: muted,
+    })
+    y = 736
+    return notesPage
+  }
+  const size = 11
+  const isEncodable = (text: string) =>
+    [...text].every((character) => supported.has(character.codePointAt(0)!))
+  const measure = (text: string) => {
+    context.font = `${size}px sans-serif`
+    return isEncodable(text)
+      ? font.widthOfTextAtSize(text, size)
+      : context.measureText(text).width
+  }
+  const drawNote = async (text: string, isReply: boolean) => {
+    const x = isReply ? 62 : 48
+    for (const line of wrapLines(text, 595 - x - 48, measure)) {
+      const page = ensureRoom(16)
+      if (line && isEncodable(line)) {
+        page.drawText(line, { font, size, x, y, color: ink })
+      } else if (line) {
+        // Preserve scripts and symbols that the standard PDF font cannot encode.
+        const width = Math.ceil(measure(line)) + 5
+        const canvas = context.canvas
+        canvas.width = width * 3
+        canvas.height = 18 * 3
+        context.scale(3, 3)
+        context.font = `${size}px sans-serif`
+        context.fillStyle = '#1A1916'
+        context.fillText(line, 1, 13)
+        const image = await document.embedPng(canvas.toDataURL('image/png'))
+        page.drawImage(image, { x, y: y - 5, width, height: 18 })
+      }
+      y -= 16
+    }
+    y -= 6
+  }
+  const replies = new Map<string, CommentRow[]>()
+  const roots = new Map<string, CommentRow[]>()
+  for (const comment of comments) {
+    const key = comment.parent_comment_id ?? comment.target_annotation_id
+    if (!key) continue
+    const group = comment.parent_comment_id ? replies : roots
+    const thread = group.get(key) ?? []
+    thread.push(comment)
+    group.set(key, thread)
+  }
+
+  let sheetNumber = 0
+  let sourcePage: PDFPage
+  let sourceViewport: ReturnType<PDFPageProxy['getViewport']>
+  for (const mark of marks) {
+    if (sheetNumber !== mark.page) {
+      sheetNumber = mark.page
+      sourcePage = document.getPage(sheetNumber - 1)
+      sourceViewport = (await pdf.getPage(sheetNumber)).getViewport({
+        scale: 1,
+      })
+    }
+    const thread = roots.get(mark.id) ?? []
+    const resolved =
+      mark.status === 'resolved' ||
+      (thread.length > 0 && thread.every((comment) => comment.resolved_at))
+    const destination = ensureRoom(48)
+    const heading = y
+    destination.drawText(
+      `#${mark.number}  |  PDF page ${mark.page}${resolved ? '  |  Resolved' : ''}${mark.audience === 'internal' ? '  |  Internal' : ''}`,
+      { font: bold, size: 12, x: 42, y, color: ink },
+    )
+    y -= 20
+    if (!thread.length) await drawNote('No visible note.', false)
+    for (const root of thread) {
+      const entries = [root, ...(replies.get(root.id) ?? [])]
+      for (const entry of entries) {
+        const author = entry.author?.display_name ?? 'Project participant'
+        const audience = entry.audience === 'internal' ? ' (Internal)' : ''
+        await drawNote(`${author}${audience}: ${entry.body}`, entry !== root)
+      }
+    }
+    y -= 10
+    const rect = drawMark(
+      sourcePage!,
+      sourceViewport!,
+      mark.position,
+      mark.number,
+      bold,
+    )
+    const link = document.context.obj({
+      Type: 'Annot',
+      Subtype: 'Link',
+      Rect: rect,
+      Border: [0, 0, 0],
+      Dest: [destination.ref, PDFName.of('XYZ'), null, heading + 28, null],
+    })
+    sourcePage!.node.addAnnot(document.context.register(link))
+  }
+  return document.save()
+}
+
+function wrapLines(
+  text: string,
+  width: number,
+  measure: (line: string) => number,
+) {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .replace(/\t/g, '    ')
+    .split('\n')
+    .flatMap((paragraph) => {
+      let line = ''
+      const lines: string[] = []
+      for (const word of paragraph.match(/\S+| +/g) ?? []) {
+        if (measure(line + word) <= width) {
+          line += word
+          continue
+        }
+        if (line.trim()) lines.push(line.trimEnd())
+        line = ''
+        if (!word.trim()) continue
+        for (const character of word) {
+          if (line && measure(line + character) > width) {
+            lines.push(line)
+            line = ''
+          }
+          line += character
+        }
+      }
+      return [...lines, line.trimEnd()]
+    })
+}
+
+function drawMark(
+  page: PDFPage,
+  view: ReturnType<PDFPageProxy['getViewport']>,
+  position: MarkPosition,
+  number: number,
+  font: Awaited<ReturnType<PDFDocument['embedFont']>>,
+) {
+  const map = (x: number, y: number) => {
+    const [pdfX, pdfY] = view.convertToPdfPoint(x, y)
+    return { x: pdfX, y: pdfY }
+  }
+  const bounds = (left: PointPosition, right: PointPosition) => ({
+    x: Math.min(left.x, right.x),
+    y: Math.min(left.y, right.y),
+    width: Math.abs(right.x - left.x),
+    height: Math.abs(right.y - left.y),
+  })
+  const hex = markColour(position)
+  const color = rgb(
+    ...([1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [
+      number,
+      number,
+      number,
+    ]),
+  )
+  const thickness = [1, 2, 4, 6].includes(position.strokeWidth ?? 0)
+    ? position.strokeWidth!
+    : 2
+  const line = (start: PointPosition, end: PointPosition) =>
+    page.drawLine({ start, end, color, thickness, lineCap: LineCapStyle.Round })
+  const x = position.x * view.width
+  const y = position.y * view.height
+  const end = map(
+    x + (position.w ?? 0) * view.width,
+    y + (position.h ?? 0) * view.height,
+  )
+  const box = bounds(map(x, y), end)
+  if (position.tool === 'pen' || position.tool === 'arrow') {
+    const points =
+      position.points?.map((point) =>
+        map(point.x * view.width, point.y * view.height),
+      ) ?? []
+    for (let i = 1; i < points.length; i++) line(points[i - 1], points[i])
+    if (position.tool === 'arrow' && points.length >= 2) {
+      const tip = points.at(-1)!
+      const start = points.at(-2)!
+      const angle = Math.atan2(tip.y - start.y, tip.x - start.x)
+      for (const offset of [-0.5, 0.5]) {
+        line(tip, {
+          x: tip.x - 10 * Math.cos(angle + offset),
+          y: tip.y - 10 * Math.sin(angle + offset),
+        })
+      }
+    }
+  } else if (position.tool === 'ellipse') {
+    page.drawEllipse({
+      x: box.x + box.width / 2,
+      y: box.y + box.height / 2,
+      xScale: box.width / 2,
+      yScale: box.height / 2,
+      borderColor: color,
+      borderWidth: thickness,
+    })
+  } else if (position.tool === 'highlight') {
+    page.drawRectangle({ ...box, color, opacity: 0.25 })
+  } else if (position.w !== undefined && position.h !== undefined) {
+    page.drawRectangle({ ...box, borderColor: color, borderWidth: thickness })
+  }
+  const label = String(number)
+  const size = 10
+  const labelWidth = font.widthOfTextAtSize(label, size)
+  const radius = Math.max(10, labelWidth / 2 + 4)
+  const margin = radius + 1
+  const cx = Math.max(margin, Math.min(view.width - margin, x))
+  const cy = Math.max(margin, Math.min(view.height - margin, y))
+  const badge = bounds(
+    map(cx - radius, cy - radius),
+    map(cx + radius, cy + radius),
+  )
+  page.drawEllipse({
+    ...map(cx, cy),
+    xScale: badge.width / 2,
+    yScale: badge.height / 2,
+    color,
+    borderColor: white,
+    borderWidth: 1,
+  })
+  page.drawText(label, {
+    ...map(cx - labelWidth / 2, cy + 3.5),
+    font,
+    size,
+    color: white,
+    rotate: degrees(view.rotation),
+  })
+  return [badge.x, badge.y, badge.x + badge.width, badge.y + badge.height]
+}

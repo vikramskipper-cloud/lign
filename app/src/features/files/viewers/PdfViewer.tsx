@@ -9,12 +9,17 @@ import {
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { useSearchParams } from 'react-router'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { toast } from 'sonner'
+import { humanizeError } from '@/features/shared/errors'
 import { MarkupLayer } from '@/features/design-review/MarkupLayer'
 import {
   ReviewToolbar,
   type Zoom,
 } from '@/features/design-review/ReviewToolbar'
-import type { ReviewContext } from '@/features/design-review/model'
+import {
+  isRenderablePosition,
+  type ReviewContext,
+} from '@/features/design-review/model'
 import { useAnnotationsForVersion } from '@/features/annotations/queries'
 import { useReviewFullscreen } from '@/features/design-review/useReviewFullscreen'
 import '@/features/design-review/review.css'
@@ -34,6 +39,7 @@ export function PdfViewer({
     scroll = useRef<HTMLDivElement>(null),
     [pdf, setPdf] = useState<PDFDocumentProxy | null>(null),
     [error, setError] = useState(''),
+    [exportingMarkup, setExportingMarkup] = useState(false),
     [zoom, setZoom] = useState<Zoom>('fit'),
     [rotation, setRotation] = useState(0),
     [size, setSize] = useState({ width: 800, height: 700 }),
@@ -187,6 +193,43 @@ export function PdfViewer({
       cancelAnimationFrame(frame)
     }
   }, [pdf, rotation, zoom])
+  const hasMarkup =
+    review &&
+    pdf &&
+    annotations.data?.some(
+      (mark) =>
+        mark.version_file_id === review.versionFileId &&
+        mark.status !== 'archived' &&
+        mark.page_number &&
+        mark.page_number <= pdf.numPages &&
+        ['page_point', 'page_region'].includes(mark.anchor_kind) &&
+        isRenderablePosition(mark.position, mark.anchor_kind === 'page_region'),
+    )
+  const downloadMarkup = async () => {
+    if (!pdf || !review || exportingMarkup) return
+    setExportingMarkup(true)
+    try {
+      const { exportReviewPdf } =
+        await import('@/features/design-review/pdfExport')
+      const bytes = await exportReviewPdf(pdf, review)
+      const url = URL.createObjectURL(
+        new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }),
+      )
+      const link = document.createElement('a')
+      link.href = url
+      link.download = title.replace(/\.pdf$/i, '') + ' - with notes.pdf'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch (error) {
+      toast.error('Could not download the marked-up PDF', {
+        description: humanizeError(error),
+      })
+    } finally {
+      setExportingMarkup(false)
+    }
+  }
   return (
     <div
       ref={root}
@@ -208,6 +251,8 @@ export function PdfViewer({
         fullscreenActive={fullscreen.active}
         thumbnails={thumbnails}
         toggleThumbnails={() => setThumbnails((v) => !v)}
+        onDownloadMarkup={hasMarkup ? () => void downloadMarkup() : undefined}
+        exportingMarkup={exportingMarkup}
       />
       {password ? (
         <form

@@ -59,23 +59,12 @@ export function useCommentsForVersion(
           .eq('target_version_id', versionId as string)
           .is('deleted_at', null)
           .order('created_at', { ascending: true }),
-        annotationIds.length > 0
-          ? supabase
-              .from('comments')
-              .select(SELECT)
-              .in('target_annotation_id', annotationIds)
-              .is('deleted_at', null)
-              .order('created_at', { ascending: true })
-          : Promise.resolve({ data: [], error: null } as {
-              data: unknown[]
-              error: null
-            }),
+        fetchAnnotationComments(annotationIds),
       ])
       if (versionScoped.error) throw versionScoped.error
-      if (annotationScoped.error) throw annotationScoped.error
       const merged = [
         ...((versionScoped.data ?? []) as unknown as CommentRow[]),
-        ...((annotationScoped.data ?? []) as unknown as CommentRow[]),
+        ...annotationScoped,
       ]
       // De-dup on the off chance PostgREST returns overlap (shouldn't).
       const seen = new Set<string>()
@@ -86,6 +75,29 @@ export function useCommentsForVersion(
       })
     },
   })
+}
+
+export async function fetchAnnotationComments(annotationIds: string[]): Promise<CommentRow[]> {
+  const comments: CommentRow[] = []
+  const pageSize = 500
+  // Keep the PostgREST URL short even for sheets with many marks.
+  for (let start = 0; start < annotationIds.length; start += 60) {
+    const batch = annotationIds.slice(start, start + 60)
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await supabase
+        .from('comments')
+        .select(SELECT)
+        .in('target_annotation_id', batch)
+        .is('deleted_at', null)
+        .order('created_at', { ascending: true })
+        .order('id')
+        .range(offset, offset + pageSize - 1)
+      if (error) throw error
+      comments.push(...((data ?? []) as unknown as CommentRow[]))
+      if (!data || data.length < pageSize) break
+    }
+  }
+  return comments
 }
 
 export function useComment(id: string | undefined) {

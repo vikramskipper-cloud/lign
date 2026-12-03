@@ -10,6 +10,7 @@ import {
   RotateCw,
   Maximize,
   Download,
+  FileDown,
   PanelLeft,
 } from 'lucide-react'
 import { COLORS, type ReviewContext } from './model'
@@ -29,6 +30,8 @@ export function ReviewToolbar({
   fullscreenActive,
   thumbnails,
   toggleThumbnails,
+  onDownloadMarkup,
+  exportingMarkup,
 }: {
   review?: ReviewContext
   zoom: Zoom
@@ -44,6 +47,8 @@ export function ReviewToolbar({
   fullscreenActive?: boolean
   thumbnails?: boolean
   toggleThumbnails?: () => void
+  onDownloadMarkup?: () => void
+  exportingMarkup?: boolean
 }) {
   const id = useId()
   return (
@@ -154,6 +159,25 @@ export function ReviewToolbar({
         >
           <Maximize size={18} />
         </button>
+        {onDownloadMarkup && (
+          <button
+            type="button"
+            aria-label={
+              exportingMarkup
+                ? 'Preparing marked-up PDF'
+                : 'Download marked-up PDF'
+            }
+            title="Download PDF with pins, redlines and notes"
+            aria-busy={exportingMarkup}
+            disabled={exportingMarkup}
+            onClick={onDownloadMarkup}
+          >
+            <FileDown size={18} />
+            <span>
+              {exportingMarkup ? 'Preparing PDF…' : 'Download with notes'}
+            </span>
+          </button>
+        )}
         <a
           aria-label="Download original file"
           title="Download original file"
