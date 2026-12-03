@@ -363,6 +363,7 @@ export function DesignWorkspaceScreen() {
                 canResolveComment={Boolean(caps.data?.['comment.resolve'])}
                 canEditOwnComment={Boolean(caps.data?.['comment.edit_own'])}
                 canCreateReview={Boolean(caps.data?.['review.create'])}
+                canCreateApproval={Boolean(caps.data?.['approval.request'])}
                 activeVersionPublished={activeVersion?.status === 'published'}
                 scopeQuery={scopeQueryStr}
                 onFocusAnnotation={focusAnnotation}
@@ -583,6 +584,7 @@ interface SidePanelProps {
   canResolveComment: boolean
   canEditOwnComment: boolean
   canCreateReview: boolean
+  canCreateApproval: boolean
   activeVersionPublished: boolean
   scopeQuery: string
   onFocusAnnotation?: (annotationId: string) => void
@@ -605,6 +607,7 @@ function SidePanelForVersion({
   canResolveComment,
   canEditOwnComment,
   canCreateReview,
+  canCreateApproval,
   activeVersionPublished,
   scopeQuery,
   onFocusAnnotation,
@@ -631,6 +634,7 @@ function SidePanelForVersion({
       canResolveComment={canResolveComment}
       canEditOwnComment={canEditOwnComment}
       canCreateReview={canCreateReview}
+      canCreateApproval={canCreateApproval}
       activeVersionPublished={activeVersionPublished}
       scopeQuery={scopeQuery}
       onFocusAnnotation={onFocusAnnotation}

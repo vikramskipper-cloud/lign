@@ -18,6 +18,7 @@ import { ApprovalRosterEditor } from './ApprovalRosterEditor'
 import { CommentsPanel } from '@/features/comments/CommentsPanel'
 import { FilesPanel } from '@/features/files/FilesPanel'
 import { useVersionFiles } from '@/features/files/queries'
+import { useAssetVersion } from '@/features/design-workspace/queries'
 import { useWorkspaceHotkeys } from '@/features/design-workspace/useWorkspaceHotkeys'
 
 export const ApprovalDetailHandle = { crumb: 'Approval' }
@@ -39,6 +40,21 @@ export function ApprovalDetailScreen() {
   const { user } = useSession()
 
   const detail = useApprovalDetail(approval_id)
+  const target = useAssetVersion(detail.data?.request.version_id)
+  const status = detail.data?.request.status
+  const isOpen = status === 'draft' || status === 'pending' || status === 'in_progress'
+  const eligibility = useQuery({
+    queryKey: ['approval-version-eligible', user?.id, approval_id],
+    enabled: Boolean(approval_id && isOpen),
+    refetchInterval: 15_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('can_decide_design_approval_version', {
+        p_approval_request_id: approval_id,
+      })
+      if (error) throw error
+      return data === true
+    },
+  })
   const caps = useProjectCapabilities(proj_id ?? '', ws_id ?? '')
   const chain = useApprovalChain(detail.data?.request.root_approval_request_id ?? undefined)
 
@@ -144,8 +160,21 @@ export function ApprovalDetailScreen() {
           caps={caps.data}
           isBookmarked={Boolean(isBookmarkedQ.data?.has(r.id))}
           mySlot={mySlot}
+          versionEligible={eligibility.data === true && !eligibility.isError}
+          versionNumber={target.data?.sequence}
         />
       </div>
+
+      {isOpen && eligibility.data === false && (
+        <p role="status" className="rounded-md border border-[#e7e1d7] bg-[#fbf6f1] p-3 text-sm">
+          {caps.data?.['approval.request']
+            ? 'This request targets an outdated drawing. Create a new request from the latest published revision.'
+            : 'This request is no longer available for a decision. Contact the project team for an updated request.'}
+        </p>
+      )}
+      {isOpen && eligibility.isError && (
+        <p role="alert" className="text-sm">Could not verify the revision. <button type="button" className="underline" onClick={() => void eligibility.refetch()}>Try again</button></p>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <aside className="space-y-3">

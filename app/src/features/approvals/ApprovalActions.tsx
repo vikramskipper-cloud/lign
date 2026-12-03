@@ -44,9 +44,11 @@ interface Props {
   caps: Record<string, boolean> | undefined
   isBookmarked: boolean
   mySlot: ApprovalSlot | null
+  versionEligible: boolean
+  versionNumber?: number
 }
 
-export function ApprovalActions({ detail, caps, isBookmarked, mySlot }: Props) {
+export function ApprovalActions({ detail, caps, isBookmarked, mySlot, versionEligible, versionNumber }: Props) {
   const r = detail.request
   const copy = useCopyLink()
   const send = useSendApprovalRequest(r.workspace_id, r.project_id, r.version_id)
@@ -87,11 +89,11 @@ export function ApprovalActions({ detail, caps, isBookmarked, mySlot }: Props) {
   return (
     <>
       <div className="flex items-center gap-2">
-        {isPendingMe && canRespond && (
+        {isPendingMe && canRespond && versionEligible && (
           <div className="flex items-center gap-1">
             <Button size="sm" onClick={() => setRespondOpen('approved')} disabled={respond.isPending}>
               <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-              Approve
+              {versionNumber ? `Approve V${versionNumber}` : 'Approve'}
             </Button>
             <Button size="sm" variant="secondary" onClick={() => setRespondOpen('rejected')} disabled={respond.isPending}>
               <XCircle className="mr-1 h-3.5 w-3.5" />
@@ -104,10 +106,10 @@ export function ApprovalActions({ detail, caps, isBookmarked, mySlot }: Props) {
           </div>
         )}
 
-        {status === 'draft' && canRequest && (
+        {status === 'draft' && canRequest && versionEligible && (
           <Button size="sm" onClick={() => send.mutate(r.id)} disabled={send.isPending}>
             <Send className="mr-1 h-3.5 w-3.5" />
-            Send
+            {versionNumber ? `Send V${versionNumber}` : 'Send'}
           </Button>
         )}
 

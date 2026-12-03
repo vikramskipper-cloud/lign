@@ -46,8 +46,31 @@ await comment(client,'Client feedback');deny(await viewer.from('comments').inser
 const reply=await comment(lead,'Answer to the client','internal',sharedComment);assert(ok(await client.from('comments').select('id').eq('id',reply)).length===1)
 ok(await people.pending.c.rpc('claim_stakeholder_invitation',{p_token:people.pending.token}));assert.equal(ok(await people.pending.c.from('asset_versions').select('id').eq('id',version)).length,1)
 console.log('PASS drafts stay private, distinct leadership signs off, content freezes, only chosen recipients see exact approved version/files, internal discussion stays private and pending invitations inherit exact shares')
-const next=await draft(),nextFile=await upload(next,'Unshared revision '+stamp);assert.equal(ok(await client.from('asset_versions').select('id').eq('design_asset_id',asset)).length,1);assert((await client.storage.from(nextFile.out_bucket).download(nextFile.out_object_path)).error)
 const approval=ok(await lead.rpc('create_approval_draft',{p_project_id:project,p_design_asset_id:asset,p_version_id:version,p_policy:'single',p_approver_sh_ids:[people.client.sh],p_approver_wm_ids:[],p_title:'Client approval only for v1'}));assert.equal(ok(await client.from('approval_requests').select('id').eq('id',approval)).length,0);assert.equal(ok(await service.from('notifications').select('id').eq('subject_id',approval).eq('recipient_profile_id',people.client.userId)).length,0);assert.equal(ok(await client.rpc('get_approval',{p_approval_request_id:approval})),null);ok(await lead.rpc('send_approval_request',{p_approval_request_id:approval}));const detail=ok(await client.rpc('get_approval',{p_approval_request_id:approval}));assert.equal(detail.request.id,approval);assert.equal(ok(await other.from('approval_requests').select('id').eq('id',approval)).length,0);assert.equal(ok(await other.rpc('get_approval',{p_approval_request_id:approval})),null);ok(await client.rpc('respond_to_approval',{p_approver_slot_id:detail.slots.find(x=>x.stakeholder_id===people.client.sh).id,p_decision:'approved',p_comment:'Accept this exact version'}))
+const draftApproval = () => lead.rpc('create_approval_draft', {
+  p_project_id: project, p_design_asset_id: asset, p_version_id: version,
+  p_policy: 'single', p_approver_sh_ids: [people.client.sh],
+  p_title: 'Regression: approval must use the latest revision',
+})
+const prepared = ok(await draftApproval())
+const pending = ok(await draftApproval())
+ok(await lead.rpc('send_approval_request', { p_approval_request_id: pending }))
+const pendingDetail = ok(await client.rpc('get_approval', { p_approval_request_id: pending }))
+assert.equal(ok(await client.rpc('can_decide_design_approval_version', { p_approval_request_id: pending })), true)
+const next=await draft(),nextFile=await upload(next,'Unshared revision '+stamp);assert.equal(ok(await client.from('asset_versions').select('id').eq('design_asset_id',asset)).length,1);assert((await client.storage.from(nextFile.out_bucket).download(nextFile.out_object_path)).error)
+deny(await draftApproval(), '23514')
+deny(await lead.rpc('send_approval_request', { p_approval_request_id: prepared }), '23514')
+assert.equal(ok(await client.rpc('can_decide_design_approval_version', { p_approval_request_id: pending })), false)
+assert.equal(ok(await other.rpc('can_decide_design_approval_version', { p_approval_request_id: pending })), null)
+const staleSlot = pendingDetail.slots.find((slot) => slot.stakeholder_id === people.client.sh).id
+for (const extra of [{}, { p_is_veto_cast: false }]) {
+  deny(await client.rpc('respond_to_approval', {
+    p_approver_slot_id: staleSlot, p_decision: 'approved', p_comment: 'Stale decision', ...extra,
+  }), '23514')
+}
+assert.equal(ok(await service.from('approval_responses').select('id').eq('approver_slot_id', staleSlot)).length, 0)
+assert.equal(ok(await client.rpc('get_approval', { p_approval_request_id: approval })).request.status, 'approved')
+console.log('PASS a newer private draft blocks creation, sending and responding against the older version')
 ok(await owner.rpc('revoke_design_version_share',{p_version_id:version,p_participant_id:people.client.participant}));assert((await client.storage.from(file.out_bucket).createSignedUrl(file.out_object_path,60)).error);assert.equal(ok(await client.from('asset_versions').select('id').eq('id',version)).length,0);assert.equal(ok(await client.rpc('get_approval',{p_approval_request_id:approval})),null);assert.equal(ok(await viewer.from('asset_versions').select('id').eq('id',version)).length,1)
 assert((await anon.rpc('get_design_version_access',{p_version_id:version})).error);deny(await client.rpc('grant_design_version_share',{p_version_id:next,p_participant_id:people.client.participant}),'42501');deny(await client.from('design_version_shares').insert({version_id:next,participant_id:people.client.participant,shared_by:people.client.userId}),'42501')
 console.log('PASS subsequent versions and approval drafts remain private; sent approval grants only its target; client decisions work; revocation and direct API/storage bypass attempts are denied')

@@ -1,3 +1,4 @@
+import { ApprovalsTabPanel } from '@/features/approvals/ApprovalsTabPanel'
 import { FeedbackPanel } from '@/features/design-review/FeedbackPanel'
 import { useSearchParams } from 'react-router'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
@@ -33,6 +34,7 @@ interface Props {
   canResolveComment: boolean
   canEditOwnComment: boolean
   canCreateReview: boolean
+  canCreateApproval: boolean
   activeVersionPublished: boolean
   scopeQuery?: string
   onFocusAnnotation?: (annotationId: string) => void
@@ -43,7 +45,7 @@ interface Props {
 }
 
 type Tab =
-  'details' | 'files' | 'comments' | 'versions' | 'reviews' | 'feedback'
+  'details' | 'files' | 'comments' | 'versions' | 'reviews' | 'feedback' | 'approvals'
 
 export function RightPanel({
   workspaceId,
@@ -63,6 +65,7 @@ export function RightPanel({
   canResolveComment,
   canEditOwnComment,
   canCreateReview,
+  canCreateApproval,
   activeVersionPublished,
   scopeQuery,
   onFocusAnnotation,
@@ -70,6 +73,7 @@ export function RightPanel({
   const [searchParams, setSearchParams] = useSearchParams()
   const rawTab = searchParams.get('tab')
   const tab: Tab =
+    rawTab === 'approvals' ||
     rawTab === 'feedback' ||
     rawTab === 'details' ||
     rawTab === 'files' ||
@@ -126,6 +130,7 @@ export function RightPanel({
               </span>
             )}
           </TabsTrigger>
+          <TabsTrigger value="approvals">Approvals</TabsTrigger>
           <TabsTrigger value="versions">Versions</TabsTrigger>
           <TabsTrigger value="reviews">
             Reviews
@@ -195,6 +200,20 @@ export function RightPanel({
               activeVersionId={activeVersionId}
               currentVersionId={asset.current_version_id}
               scopeQuery={scopeQuery}
+            />
+          </TabsContent>
+          <TabsContent value="approvals" className="m-0">
+            <ApprovalsTabPanel
+              key={activeVersionId}
+              workspaceId={workspaceId}
+              projectId={projectId}
+              assetId={asset.id}
+              version={versions.find((version) => version.id === activeVersionId)}
+              latestVersion={versions.reduce<AssetVersionRow | undefined>(
+                (latest, version) => !latest || version.sequence > latest.sequence ? version : latest,
+                undefined,
+              )}
+              canCreate={canCreateApproval}
             />
           </TabsContent>
           <TabsContent value="reviews" className="m-0">

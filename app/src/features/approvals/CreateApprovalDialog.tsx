@@ -1,3 +1,5 @@
+import type { AssetVersionRow } from '@/features/design-workspace/queries'
+import { useVersionFiles } from '@/features/files/queries'
 import * as React from 'react'
 import { useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
@@ -21,7 +23,7 @@ interface Props {
   workspaceId: string
   projectId: string
   designAssetId: string
-  versionId: string
+  version: AssetVersionRow
   open: boolean
   onOpenChange: (open: boolean) => void
 }
@@ -79,10 +81,12 @@ export function CreateApprovalDialog({
   workspaceId,
   projectId,
   designAssetId,
-  versionId,
+  version,
   open,
   onOpenChange,
 }: Props) {
+  const versionId = version.id
+  const files = useVersionFiles(open ? versionId : undefined)
   const navigate = useNavigate()
   const [title, setTitle] = React.useState('')
   const [description, setDescription] = React.useState('')
@@ -202,11 +206,16 @@ export function CreateApprovalDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>New approval request</DialogTitle>
+          <DialogTitle>Request approval for V{version.sequence}</DialogTitle>
           <DialogDescription>
-            Approvals target a published version. Choose approvers, policy, and deadline.
+            {version.label && `${version.label}. `}Choose who should approve this exact revision.
           </DialogDescription>
         </DialogHeader>
+        {Boolean(files.data?.length) && (
+          <ul className="space-y-1 text-sm text-[--color-text-muted]" aria-label="Files included in this approval">
+            {files.data?.map((file) => <li key={file.id}>{file.display_name ?? 'Drawing attachment'}</li>)}
+          </ul>
+        )}
         <form onSubmit={onSubmit} className="space-y-4">
           <FormRow htmlFor="a-title" label="Title">
             <Input
@@ -366,7 +375,7 @@ export function CreateApprovalDialog({
               {create.isPending || send.isPending
                 ? 'Creating…'
                 : sendImmediately
-                  ? 'Create & send'
+                  ? `Send V${version.sequence} for approval`
                   : 'Create draft'}
             </Button>
           </DialogFooter>

@@ -1,3 +1,4 @@
+import type { AssetVersionRow } from '@/features/design-workspace/queries'
 import * as React from 'react'
 import { Link } from 'react-router'
 import { Plus, ShieldCheck } from 'lucide-react'
@@ -12,8 +13,8 @@ interface Props {
   workspaceId: string
   projectId: string
   assetId: string
-  versionId: string | null
-  versionIsPublished: boolean
+  version?: AssetVersionRow
+  latestVersion?: AssetVersionRow
   canCreate: boolean
 }
 
@@ -26,30 +27,39 @@ export function ApprovalsTabPanel({
   workspaceId,
   projectId,
   assetId,
-  versionId,
-  versionIsPublished,
+  version,
+  latestVersion,
   canCreate,
 }: Props) {
   const [dialogOpen, setDialogOpen] = React.useState(false)
-  const q = useApprovalsForVersion(versionId ?? undefined)
+  const q = useApprovalsForVersion(version?.id)
 
-  if (!versionId) {
+  if (!version) {
     return <div className="p-3 text-sm text-[--color-text-muted]">No version selected.</div>
   }
 
   const rows = q.data ?? []
-  const canStart = canCreate && versionIsPublished
+  const newer = latestVersion && latestVersion.sequence > version.sequence ? latestVersion : undefined
+  const canStart = canCreate && !newer && version.status === 'published'
 
   return (
     <div className="flex flex-col gap-2 p-3">
-      {canStart ? (
+      <p className="text-sm font-medium">V{version.sequence}{version.label ? ` · ${version.label}` : ''}</p>
+      {canCreate && newer ? (
+        <div className="space-y-2 text-sm text-[--color-text-muted]">
+          <p>V{newer.sequence} is the latest revision{newer.status === 'draft' ? ' and still needs to be published' : ''}. Approval requests must use the latest revision.</p>
+          <Button asChild size="sm" variant="secondary">
+            <Link to={`/workspace/${workspaceId}/project/${projectId}/asset/${assetId}/v/${newer.id}?tab=approvals`}>Open V{newer.sequence}</Link>
+          </Button>
+        </div>
+      ) : canStart ? (
         <Button size="sm" onClick={() => setDialogOpen(true)}>
           <Plus className="mr-1 h-3.5 w-3.5" />
-          Request approval on this version
+          Request approval for V{version.sequence}
         </Button>
-      ) : canCreate && !versionIsPublished ? (
+      ) : canCreate && version.status !== 'published' ? (
         <p className="rounded-[--radius-sm] border border-dashed border-[--color-border] p-2 text-xs text-[--color-text-subtle]">
-          Publish this version to request an approval.
+          Complete internal sign-off and publish V{version.sequence} to request client approval.
         </p>
       ) : null}
 
@@ -87,12 +97,12 @@ export function ApprovalsTabPanel({
         </ul>
       )}
 
-      {versionId && (
+      {canStart && (
         <CreateApprovalDialog
           workspaceId={workspaceId}
           projectId={projectId}
           designAssetId={assetId}
-          versionId={versionId}
+          version={version}
           open={dialogOpen}
           onOpenChange={setDialogOpen}
         />
