@@ -51,6 +51,10 @@ versions. `design_feedback_events` is append-only. Composite tenancy FKs and
 covering indexes enforce version/asset/project/workspace identity. RLS and checked
 reads require visibility of the source discussion and both versions. Internal
 notes and private working revisions do not become client-visible through feedback.
+APP 060 explicitly requires the existing `comment.view` capability for every
+feedback reader and `comment.create` for every feedback update. It adds no new
+role grants or sharing permissions.
+
 A verified fix carries its original version label into later reviews; marks are
 never silently copied onto changed sheets. This feedback state does not replace
 formal internal review or client design approval.
