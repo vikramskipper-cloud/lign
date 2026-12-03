@@ -1,3 +1,4 @@
+import { FeedbackPanel } from '@/features/design-review/FeedbackPanel'
 import { useSearchParams } from 'react-router'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
 import { DetailsPanel } from './panels/DetailsPanel'
@@ -36,10 +37,13 @@ interface Props {
   scopeQuery?: string
   onFocusAnnotation?: (annotationId: string) => void
   /** External ref for the composer trigger — the C hotkey uses this. */
-  onFocusGeneralComposerRequestedRef?: React.MutableRefObject<(() => void) | null>
+  onFocusGeneralComposerRequestedRef?: React.MutableRefObject<
+    (() => void) | null
+  >
 }
 
-type Tab = 'details' | 'files' | 'comments' | 'versions' | 'reviews'
+type Tab =
+  'details' | 'files' | 'comments' | 'versions' | 'reviews' | 'feedback'
 
 export function RightPanel({
   workspaceId,
@@ -66,13 +70,18 @@ export function RightPanel({
   const [searchParams, setSearchParams] = useSearchParams()
   const rawTab = searchParams.get('tab')
   const tab: Tab =
-    rawTab === 'files' || rawTab === 'versions' || rawTab === 'comments' || rawTab === 'reviews'
+    rawTab === 'feedback' ||
+    rawTab === 'details' ||
+    rawTab === 'files' ||
+    rawTab === 'versions' ||
+    rawTab === 'comments' ||
+    rawTab === 'reviews'
       ? (rawTab as Tab)
-      : 'details'
+      : 'comments'
 
   const setTab = (v: string) => {
     const next = new URLSearchParams(searchParams)
-    if (v === 'details') next.delete('tab')
+    if (v === 'comments') next.delete('tab')
     else next.set('tab', v)
     setSearchParams(next, { replace: true })
   }
@@ -80,34 +89,40 @@ export function RightPanel({
   // Unresolved-count badge on the Comments tab.
   const annotations = useAnnotationsForVersion(activeVersionId ?? undefined)
   const annotationIds = (annotations.data ?? []).map((a) => a.id)
-  const commentsQ = useCommentsForVersion(activeVersionId ?? undefined, annotationIds)
+  const commentsQ = useCommentsForVersion(
+    activeVersionId ?? undefined,
+    annotationIds,
+  )
   const unresolvedCount = (commentsQ.data ?? []).filter(
-    (c) => c.parent_comment_id === null && c.resolved_at === null && !c.deleted_at,
+    (c) =>
+      c.parent_comment_id === null && c.resolved_at === null && !c.deleted_at,
   ).length
 
   const reviewsQ = useReviewsForVersion(activeVersionId ?? undefined)
   const reviewsBadgeCount = (reviewsQ.data ?? []).filter(
-    (r) => r.status === 'open' || r.status === 'in_progress' || r.status === 'waiting',
+    (r) =>
+      r.status === 'open' ||
+      r.status === 'in_progress' ||
+      r.status === 'waiting',
   ).length
 
   return (
-    <div className="flex h-full w-80 shrink-0 flex-col border-l border-[--color-border] bg-[--color-surface]">
+    <div className="review-discussions flex h-full w-80 shrink-0 flex-col border-l border-[#e7e1d7] bg-white">
       <Tabs value={tab} onValueChange={setTab} className="flex h-full flex-col">
         <TabsList>
+          <TabsTrigger value="comments">
+            Comments
+            {unresolvedCount > 0 && (
+              <span className="ml-1">{unresolvedCount}</span>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="feedback">Earlier feedback</TabsTrigger>
           <TabsTrigger value="details">Details</TabsTrigger>
           <TabsTrigger value="files">
             Files
             {files.length > 0 && (
               <span className="ml-1 rounded-full bg-[--color-surface-2] px-1.5 text-[10px] text-[--color-text-muted]">
                 {files.length}
-              </span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="comments">
-            Comments
-            {unresolvedCount > 0 && (
-              <span className="ml-1 rounded-full bg-[--color-state-open-bg] px-1.5 text-[10px] text-[--color-state-open]">
-                {unresolvedCount}
               </span>
             )}
           </TabsTrigger>
@@ -122,6 +137,16 @@ export function RightPanel({
           </TabsTrigger>
         </TabsList>
         <div className="flex-1 overflow-auto">
+          <TabsContent value="feedback" className="m-0">
+            {activeVersionId && (
+              <FeedbackPanel
+                versionId={activeVersionId}
+                workspaceId={workspaceId}
+                projectId={projectId}
+                assetId={asset.id}
+              />
+            )}
+          </TabsContent>
           <TabsContent value="details" className="m-0">
             <DetailsPanel
               asset={asset}
@@ -156,7 +181,9 @@ export function RightPanel({
                 onFocusAnnotation={onFocusAnnotation}
               />
             ) : (
-              <div className="p-3 text-sm text-[--color-text-muted]">No version selected.</div>
+              <div className="p-3 text-sm text-[--color-text-muted]">
+                No version selected.
+              </div>
             )}
           </TabsContent>
           <TabsContent value="versions" className="m-0">

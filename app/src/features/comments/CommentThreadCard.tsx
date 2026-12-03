@@ -99,28 +99,47 @@ export function CommentThreadCard({
     },
     onMutate: async () => {
       // Optimistic: flip resolved_at locally.
-      await qc.cancelQueries({ predicate: (q) => {
-        const k = q.queryKey as unknown[]
-        return Array.isArray(k) && k[0] === 'asset-version' && k[1] === versionId && k[2] === 'comments'
-      } })
+      await qc.cancelQueries({
+        predicate: (q) => {
+          const k = q.queryKey as unknown[]
+          return (
+            Array.isArray(k) &&
+            k[0] === 'asset-version' &&
+            k[1] === versionId &&
+            k[2] === 'comments'
+          )
+        },
+      })
       const snapshots: Array<{ key: unknown; data: unknown }> = []
-      qc.getQueryCache().findAll({ predicate: (q) => {
-        const k = q.queryKey as unknown[]
-        return Array.isArray(k) && k[0] === 'asset-version' && k[1] === versionId && k[2] === 'comments'
-      } }).forEach((q) => {
-        snapshots.push({ key: q.queryKey, data: q.state.data })
-        qc.setQueryData<CommentRow[] | undefined>(
-          q.queryKey as readonly unknown[],
-          (prev) => {
-            if (!prev) return prev
-            return prev.map((c) =>
-              c.id === root.id
-                ? { ...c, resolved_at: resolved ? null : new Date().toISOString() }
-                : c,
+      qc.getQueryCache()
+        .findAll({
+          predicate: (q) => {
+            const k = q.queryKey as unknown[]
+            return (
+              Array.isArray(k) &&
+              k[0] === 'asset-version' &&
+              k[1] === versionId &&
+              k[2] === 'comments'
             )
           },
-        )
-      })
+        })
+        .forEach((q) => {
+          snapshots.push({ key: q.queryKey, data: q.state.data })
+          qc.setQueryData<CommentRow[] | undefined>(
+            q.queryKey as readonly unknown[],
+            (prev) => {
+              if (!prev) return prev
+              return prev.map((c) =>
+                c.id === root.id
+                  ? {
+                      ...c,
+                      resolved_at: resolved ? null : new Date().toISOString(),
+                    }
+                  : c,
+              )
+            },
+          )
+        })
       return { snapshots }
     },
     onError: (err, _vars, ctx) => {
@@ -141,12 +160,15 @@ export function CommentThreadCard({
   const isOwn = user?.id === root.author_profile_id
   const canEditThisOne = canEditOwn && isOwn
 
-  const linkKind: 'comment' | 'annotation' = root.target_annotation_id ? 'annotation' : 'comment'
+  const linkKind: 'comment' | 'annotation' = root.target_annotation_id
+    ? 'annotation'
+    : 'comment'
   const linkId = root.target_annotation_id ?? root.id
 
   return (
     <div
       ref={cardRef}
+      data-comment-thread={root.id}
       className={cn(
         'space-y-2 rounded-[--radius-md] border p-3',
         focused
@@ -155,18 +177,26 @@ export function CommentThreadCard({
       )}
     >
       <div className="flex items-center gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
+        <div className="comment-thread-header flex min-w-0 flex-1 items-center gap-2">
           {headerAction}
           {headerLabel && (
-            <span className="truncate text-xs font-semibold text-[--color-text]">
+            <span className="comment-thread-label truncate text-xs font-semibold text-[--color-text]">
               {headerLabel}
             </span>
           )}
-          <StateBadge state={resolved ? 'resolved' : 'open'} /><span className="text-xs text-[--color-text-muted]">{root.audience==='shared'?'Client-visible':'Internal'}</span>
+          <StateBadge state={resolved ? 'resolved' : 'open'} />
+          <span className="text-xs text-[--color-text-muted]">
+            {root.audience === 'shared' ? 'Client-visible' : 'Internal'}
+          </span>
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="Thread actions">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-6 w-6"
+              aria-label="Thread actions"
+            >
               <MoreVertical className="h-3.5 w-3.5" />
             </Button>
           </DropdownMenuTrigger>
@@ -214,7 +244,10 @@ export function CommentThreadCard({
       />
 
       {replies.map((r) => (
-        <div key={r.id} className="ml-3 border-l-2 border-[--color-border] pl-3">
+        <div
+          key={r.id}
+          className="ml-3 border-l-2 border-[--color-border] pl-3"
+        >
           <p className="mb-1 text-[10px] text-[--color-text-subtle]">
             ↳ replying to @{root.author?.display_name ?? 'author'}
           </p>
@@ -242,7 +275,10 @@ export function CommentThreadCard({
                 projectId,
                 versionId,
                 scope: root.target_annotation_id
-                  ? { kind: 'annotation', annotationId: root.target_annotation_id }
+                  ? {
+                      kind: 'annotation',
+                      annotationId: root.target_annotation_id,
+                    }
                   : { kind: 'version' },
               }}
               parentCommentId={root.id}

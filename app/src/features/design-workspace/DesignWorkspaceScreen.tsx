@@ -1,5 +1,11 @@
 import * as React from 'react'
-import { Link, Navigate, useParams, useSearchParams } from 'react-router'
+import {
+  Link,
+  Navigate,
+  useParams,
+  useSearchParams,
+  useNavigate,
+} from 'react-router'
 import { EmptyState } from '@/ui/empty-state'
 import { LoadingPage } from '@/ui/loading-page'
 import { Button } from '@/ui/button'
@@ -17,17 +23,20 @@ import { FileSwitcher } from '@/features/files/FileSwitcher'
 import { VersionBar } from './VersionBar'
 import { RightPanel } from './RightPanel'
 import { UploadDock } from '@/features/files/UploadDock'
-import {
-  AnnotationLayer,
-  type AuthoringMode,
-} from '@/features/annotations/AnnotationLayer'
-import { AnnotationTool } from '@/features/annotations/AnnotationTool'
+import type { MarkTool } from '@/features/design-review/model'
+import { useAnnotationsForVersion } from '@/features/annotations/queries'
+import '@/features/design-review/review.css'
 import { AnnotationTimeStrip } from '@/features/annotations/AnnotationTimeStrip'
 import { useWorkspaceHotkeys } from './useWorkspaceHotkeys'
 import { useVersionSubmission } from '@/features/deliverables/queries'
 
-import {DesignAudience,useVersionAccess} from '@/features/version-access/queries'
-const VersionAccessPanel=React.lazy(()=>import('@/features/version-access/VersionAccessPanel'))
+import {
+  DesignAudience,
+  useVersionAccess,
+} from '@/features/version-access/queries'
+const VersionAccessPanel = React.lazy(
+  () => import('@/features/version-access/VersionAccessPanel'),
+)
 
 export const DesignWorkspaceHandle = { crumb: 'Asset' }
 
@@ -54,17 +63,28 @@ export function DesignWorkspaceScreen() {
     file_id?: string
   }>()
   const [searchParams, setSearchParams] = useSearchParams()
+  const [panelOpen, setPanelOpen] = React.useState(true)
+  React.useEffect(() => {
+    if (
+      searchParams.get('annotation') ||
+      searchParams.get('tab') === 'comments'
+    )
+      setPanelOpen(true)
+  }, [searchParams])
 
   const asset = useAsset(asset_id)
   const versions = useAssetVersions(asset_id)
   const collections = useCollections(proj_id)
   const disciplines = useDisciplines(proj_id)
   const caps = useProjectCapabilities(proj_id ?? '', ws_id ?? '')
-  const sourceVersionId = v_id ?? versions.data?.find(v=>v.id===asset.data?.current_version_id)?.id ?? versions.data?.[0]?.id
+  const sourceVersionId =
+    v_id ??
+    versions.data?.find((v) => v.id === asset.data?.current_version_id)?.id ??
+    versions.data?.[0]?.id
   const versionSubmission = useVersionSubmission(sourceVersionId)
-  const versionAccess=useVersionAccess(sourceVersionId)
-  const [sharedFeedback,setSharedFeedback]=React.useState(false)
-  React.useEffect(()=>setSharedFeedback(false),[sourceVersionId])
+  const versionAccess = useVersionAccess(sourceVersionId)
+  const [sharedFeedback, setSharedFeedback] = React.useState(false)
+  React.useEffect(() => setSharedFeedback(false), [sourceVersionId])
 
   const scopeCollection = React.useMemo<string | null | 'unfiled'>(() => {
     const from = searchParams.get('from')
@@ -73,7 +93,8 @@ export function DesignWorkspaceScreen() {
     return asset.data?.collection_id ?? null
   }, [searchParams, asset.data?.collection_id])
 
-  const scopeDiscipline = searchParams.get('discipline') || asset.data?.discipline_id || null
+  const scopeDiscipline =
+    searchParams.get('discipline') || asset.data?.discipline_id || null
 
   const neighbors = useAssetNeighbors(proj_id, asset_id, {
     collection: scopeCollection,
@@ -81,10 +102,16 @@ export function DesignWorkspaceScreen() {
   })
 
   // Annotation authoring mode is lifted here so the P/Esc hotkeys can toggle it.
-  const [authoringMode, setAuthoringMode] = React.useState<AuthoringMode>(null)
+  const [authoringMode, setAuthoringMode] = React.useState<MarkTool | null>(
+    null,
+  )
+  React.useEffect(() => setAuthoringMode(null), [sourceVersionId, file_id])
 
   const focusAnnotation = React.useCallback(
     (annotationId: string) => {
+      window.dispatchEvent(
+        new CustomEvent('lign:focus-design-mark', { detail: annotationId }),
+      )
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev)
@@ -116,7 +143,8 @@ export function DesignWorkspaceScreen() {
       )
     },
     onAddPin: () => {
-      if (!caps.data?.['annotation.create']) return
+      if (!caps.data?.['annotation.create'] || !caps.data?.['comment.create'])
+        return
       setAuthoringMode((m) => (m === 'point' ? null : 'point'))
     },
     onEscape: () => {
@@ -148,7 +176,9 @@ export function DesignWorkspaceScreen() {
           description="It may have been archived or moved."
           action={
             <Button asChild size="sm" variant="secondary">
-              <Link to={`/workspace/${ws_id}/project/${proj_id}/designs`}>Back to Designs</Link>
+              <Link to={`/workspace/${ws_id}/project/${proj_id}/designs`}>
+                Back to Designs
+              </Link>
             </Button>
           }
         />
@@ -165,99 +195,183 @@ export function DesignWorkspaceScreen() {
     if (match) activeVersion = match
     else versionMismatch = true
   } else if (currentVersionId) {
-    activeVersion = allVersions.find((v) => v.id === currentVersionId) ?? allVersions[0] ?? null
+    activeVersion =
+      allVersions.find((v) => v.id === currentVersionId) ??
+      allVersions[0] ??
+      null
   } else if (allVersions.length > 0) {
     activeVersion = allVersions[0] ?? null
   }
 
-  if(versionAccess.isError&&(versionAccess.error as {code?:string}).code==='42501')return <VersionNotFound workspaceId={ws_id} projectId={proj_id} assetId={asset_id}/>
+  if (
+    versionAccess.isError &&
+    (versionAccess.error as { code?: string }).code === '42501'
+  )
+    return (
+      <VersionNotFound
+        workspaceId={ws_id}
+        projectId={proj_id}
+        assetId={asset_id}
+      />
+    )
 
-  const editableDraft=activeVersion?.status==='draft'&&Boolean(versionAccess.data&&['draft','changes_requested'].includes(versionAccess.data.stage))
+  const editableDraft =
+    activeVersion?.status === 'draft' &&
+    Boolean(
+      versionAccess.data &&
+      ['draft', 'changes_requested'].includes(versionAccess.data.stage),
+    )
 
   const scopeQuery = new URLSearchParams()
   const from = searchParams.get('from')
   if (from) scopeQuery.set('from', from)
-  if (searchParams.get('discipline')) scopeQuery.set('discipline', searchParams.get('discipline')!)
+  if (searchParams.get('discipline'))
+    scopeQuery.set('discipline', searchParams.get('discipline')!)
   const scopeQueryStr = scopeQuery.toString()
 
   const workspaceHref = `/workspace/${ws_id}/project/${proj_id}/asset/${asset.data.id}${
     activeVersion ? `/v/${activeVersion.id}` : ''
   }`
 
-  const canAnnotate = Boolean(caps.data?.['annotation.create'])
+  const canAnnotate = Boolean(
+    caps.data?.['annotation.create'] && caps.data?.['comment.create'],
+  )
 
   return (
-    <DesignAudience.Provider value={versionAccess.data?.internal===false?'shared':sharedFeedback&&versionAccess.data?.internal?'shared':'internal'}><div className="flex h-full min-h-0 flex-col">
-      <VersionBar
-        workspaceId={ws_id}
-        projectId={proj_id}
-        assetId={asset.data.id}
-        assetName={asset.data.name}
-        activeVersion={activeVersion}
-        versions={allVersions}
-        currentVersionId={currentVersionId}
-        canSetCurrent={Boolean(caps.data?.['asset.set_current'])}
-        canPublishVersion={Boolean(versionAccess.data?.canPublish) && !versionSubmission.isLoading && !versionSubmission.isError && (!versionSubmission.data || versionSubmission.data.stage === 'accepted')}
-        canDiscardVersion={Boolean(caps.data?.['version.discard_draft']) && !versionAccess.data?.history.length && !versionSubmission.isLoading && !versionSubmission.isError && !versionSubmission.data}
-        canCreateVersion={Boolean(caps.data?.['version.upload'])}
-        neighbors={neighbors.data ?? []}
-        scopeQuery={scopeQueryStr}
-      />
-      {activeVersion&&<React.Suspense fallback={null}><VersionAccessPanel key={activeVersion.id} version={activeVersion} sharedFeedback={sharedFeedback} onSharedFeedback={setSharedFeedback}/></React.Suspense>}
-      {versionSubmission.data && <p className="border-b border-[--color-border] bg-[--color-surface-2] px-4 py-2 text-xs">This version belongs to a deliverable submission. <Link className="auth-link" to={`/workspace/${ws_id}/project/${proj_id}/deliverable/${versionSubmission.data.id}`}>Open submission and review history</Link>.</p>}
-      <div className="flex flex-1 min-h-0">
-        <main className="flex min-w-0 flex-1 flex-col">
-          <ErrorBoundary>
-            {versionMismatch ? (
-              <VersionNotFound
-                workspaceId={ws_id}
-                projectId={proj_id}
-                assetId={asset.data.id}
+    <DesignAudience.Provider
+      value={
+        versionAccess.data?.internal === false
+          ? 'shared'
+          : sharedFeedback && versionAccess.data?.internal
+            ? 'shared'
+            : 'internal'
+      }
+    >
+      <div className="design-review-workspace flex h-full min-h-0 flex-col">
+        <VersionBar
+          panelOpen={panelOpen}
+          onTogglePanel={() => setPanelOpen((p) => !p)}
+          workspaceId={ws_id}
+          projectId={proj_id}
+          assetId={asset.data.id}
+          assetName={asset.data.name}
+          activeVersion={activeVersion}
+          versions={allVersions}
+          currentVersionId={currentVersionId}
+          canSetCurrent={Boolean(caps.data?.['asset.set_current'])}
+          canPublishVersion={
+            Boolean(versionAccess.data?.canPublish) &&
+            !versionSubmission.isLoading &&
+            !versionSubmission.isError &&
+            (!versionSubmission.data ||
+              versionSubmission.data.stage === 'accepted')
+          }
+          canDiscardVersion={
+            Boolean(caps.data?.['version.discard_draft']) &&
+            !versionAccess.data?.history.length &&
+            !versionSubmission.isLoading &&
+            !versionSubmission.isError &&
+            !versionSubmission.data
+          }
+          canCreateVersion={Boolean(caps.data?.['version.upload'])}
+          neighbors={neighbors.data ?? []}
+          scopeQuery={scopeQueryStr}
+        />
+        {activeVersion && (
+          <div className="review-access-band">
+            <React.Suspense fallback={null}>
+              <VersionAccessPanel
+                key={activeVersion.id}
+                version={activeVersion}
+                sharedFeedback={sharedFeedback}
+                onSharedFeedback={setSharedFeedback}
               />
-            ) : (
-              <ViewerRegion
+            </React.Suspense>
+          </div>
+        )}
+        {versionSubmission.data && (
+          <p className="border-b border-[--color-border] bg-[--color-surface-2] px-4 py-2 text-xs">
+            This version belongs to a deliverable submission.{' '}
+            <Link
+              className="auth-link"
+              to={`/workspace/${ws_id}/project/${proj_id}/deliverable/${versionSubmission.data.id}`}
+            >
+              Open submission and review history
+            </Link>
+            .
+          </p>
+        )}
+        <div className="flex flex-1 min-h-0">
+          <main className="flex min-w-0 flex-1 flex-col">
+            <ErrorBoundary>
+              {versionMismatch ? (
+                <VersionNotFound
+                  workspaceId={ws_id}
+                  projectId={proj_id}
+                  assetId={asset.data.id}
+                />
+              ) : (
+                <ViewerRegion
+                  workspaceId={ws_id}
+                  projectId={proj_id}
+                  assetId={asset.data.id}
+                  versionId={activeVersion?.id ?? null}
+                  isDraft={editableDraft}
+                  fileIdParam={file_id}
+                  scopeQuery={scopeQueryStr}
+                  canAttach={
+                    Boolean(caps.data?.['version.upload']) &&
+                    !versionSubmission.isLoading &&
+                    !versionSubmission.isError &&
+                    (!versionSubmission.data ||
+                      versionSubmission.data.stage === 'draft')
+                  }
+                  canDetach={
+                    Boolean(caps.data?.['version.upload']) &&
+                    !versionSubmission.isLoading &&
+                    !versionSubmission.isError &&
+                    (!versionSubmission.data ||
+                      versionSubmission.data.stage === 'draft')
+                  }
+                  canAnnotate={canAnnotate}
+                  authoringMode={authoringMode}
+                  onAuthoringModeChange={setAuthoringMode}
+                  workspaceHref={workspaceHref}
+                />
+              )}
+            </ErrorBoundary>
+          </main>
+          <div
+            id="review-discussions"
+            style={{ display: panelOpen ? 'contents' : 'none' }}
+          >
+            <AsyncBoundary>
+              <SidePanelForVersion
                 workspaceId={ws_id}
                 projectId={proj_id}
-                assetId={asset.data.id}
-                versionId={activeVersion?.id ?? null}
+                asset={asset.data}
+                collections={collections.data ?? []}
+                disciplines={disciplines.data ?? []}
+                versions={allVersions}
+                activeVersionId={activeVersion?.id ?? null}
                 isDraft={editableDraft}
-                fileIdParam={file_id}
+                activeFileIdParam={file_id ?? null}
+                canEditAsset={Boolean(caps.data?.['asset.edit'])}
+                canArchiveAsset={Boolean(caps.data?.['asset.archive'])}
+                canEditProject={Boolean(caps.data?.['project.edit'])}
+                canComment={Boolean(caps.data?.['comment.create'])}
+                canResolveComment={Boolean(caps.data?.['comment.resolve'])}
+                canEditOwnComment={Boolean(caps.data?.['comment.edit_own'])}
+                canCreateReview={Boolean(caps.data?.['review.create'])}
+                activeVersionPublished={activeVersion?.status === 'published'}
                 scopeQuery={scopeQueryStr}
-                canAttach={Boolean(caps.data?.['version.upload']) && !versionSubmission.isLoading && !versionSubmission.isError && (!versionSubmission.data || versionSubmission.data.stage === 'draft')}
-                canDetach={Boolean(caps.data?.['version.upload']) && !versionSubmission.isLoading && !versionSubmission.isError && (!versionSubmission.data || versionSubmission.data.stage === 'draft')}
-                canAnnotate={canAnnotate}
-                authoringMode={authoringMode}
-                onAuthoringModeChange={setAuthoringMode}
-                workspaceHref={workspaceHref}
+                onFocusAnnotation={focusAnnotation}
               />
-            )}
-          </ErrorBoundary>
-        </main>
-        <AsyncBoundary>
-          <SidePanelForVersion
-            workspaceId={ws_id}
-            projectId={proj_id}
-            asset={asset.data}
-            collections={collections.data ?? []}
-            disciplines={disciplines.data ?? []}
-            versions={allVersions}
-            activeVersionId={activeVersion?.id ?? null}
-            isDraft={editableDraft}
-            activeFileIdParam={file_id ?? null}
-            canEditAsset={Boolean(caps.data?.['asset.edit'])}
-            canArchiveAsset={Boolean(caps.data?.['asset.archive'])}
-            canEditProject={Boolean(caps.data?.['project.edit'])}
-            canComment={Boolean(caps.data?.['comment.create'])}
-            canResolveComment={Boolean(caps.data?.['comment.resolve'])}
-            canEditOwnComment={Boolean(caps.data?.['comment.edit_own'])}
-            canCreateReview={Boolean(caps.data?.['review.create'])}
-            activeVersionPublished={activeVersion?.status === 'published'}
-            scopeQuery={scopeQueryStr}
-            onFocusAnnotation={focusAnnotation}
-          />
-        </AsyncBoundary>
+            </AsyncBoundary>
+          </div>
+        </div>
       </div>
-    </div></DesignAudience.Provider>
+    </DesignAudience.Provider>
   )
 }
 
@@ -286,11 +400,32 @@ function ViewerRegion({
   canAttach: boolean
   canDetach: boolean
   canAnnotate: boolean
-  authoringMode: AuthoringMode
-  onAuthoringModeChange: (m: AuthoringMode) => void
+  authoringMode: MarkTool | null
+  onAuthoringModeChange: (m: MarkTool | null) => void
   workspaceHref: string
 }) {
   const files = useVersionFiles(versionId ?? undefined)
+  const annotations = useAnnotationsForVersion(versionId ?? undefined),
+    [params] = useSearchParams(),
+    navigate = useNavigate()
+  React.useEffect(() => {
+    const a = annotations.data?.find((a) => a.id === params.get('annotation')),
+      vf = files.data?.find((f) => f.id === a?.version_file_id)
+    if (
+      vf &&
+      vf.file.id !== pickActiveFile(files.data ?? [], fileIdParam).file?.file.id
+    )
+      navigate(`${workspaceHref}/file/${vf.file.id}?${params.toString()}`, {
+        replace: true,
+      })
+  }, [
+    params,
+    annotations.data,
+    files.data,
+    fileIdParam,
+    navigate,
+    workspaceHref,
+  ])
   if (!versionId) return <NoVersions />
   if (files.isLoading) {
     return (
@@ -329,7 +464,9 @@ function ViewerRegion({
       <>
         <div className="flex flex-1 items-center justify-center">
           <EmptyState
-            title={isDraft ? 'Drop files to attach' : 'This version has no files'}
+            title={
+              isDraft ? 'Drop files to attach' : 'This version has no files'
+            }
             description={
               isDraft
                 ? 'Drag files onto the dock below, or click Add files.'
@@ -353,8 +490,8 @@ function ViewerRegion({
 
   const kind = file ? viewerFor(file.file.mime_type) : 'download-only'
   const isImage = kind === 'image'
+  const isPdf = kind === 'pdf'
   const isVideo = kind === 'video'
-  const showAnnotationTool = canAnnotate && file && (isImage || isVideo)
 
   return (
     <>
@@ -369,22 +506,23 @@ function ViewerRegion({
           scopeQuery={scopeQuery}
         />
       )}
-      <div className="relative flex-1 min-h-0 p-4">
+      <div className="relative flex-1 min-h-0">
         {file ? (
           <Viewer
             vf={file}
-            imageOverlay={
-              isImage ? (
-                <AnnotationLayer
-                  workspaceId={file.workspace_id}
-                  projectId={projectId}
-                  versionId={versionId}
-                  versionFileId={file.id}
-                  workspaceHref={workspaceHref}
-                  mode={authoringMode}
-                  onModeChange={onAuthoringModeChange}
-                />
-              ) : undefined
+            review={
+              isImage || isPdf
+                ? {
+                    workspaceId,
+                    projectId,
+                    versionId,
+                    versionFileId: file.id,
+                    workspaceHref,
+                    mode: authoringMode,
+                    onModeChange: onAuthoringModeChange,
+                    canAnnotate: canAnnotate,
+                  }
+                : undefined
             }
             videoBelowStrip={
               isVideo
@@ -406,13 +544,6 @@ function ViewerRegion({
           />
         ) : (
           <NoVersions />
-        )}
-        {showAnnotationTool && isImage && (
-          <AnnotationTool
-            mode={authoringMode}
-            onChange={onAuthoringModeChange}
-            canAnnotate={canAnnotate}
-          />
         )}
       </div>
       {isDraft && (
@@ -534,7 +665,9 @@ function VersionNotFound({
         description="That version does not belong to this asset."
         action={
           <Button asChild size="sm" variant="secondary">
-            <Link to={`/workspace/${workspaceId}/project/${projectId}/asset/${assetId}`}>
+            <Link
+              to={`/workspace/${workspaceId}/project/${projectId}/asset/${assetId}`}
+            >
               View current version
             </Link>
           </Button>

@@ -1,3 +1,4 @@
+import { VersionComparison } from '@/features/design-review/VersionComparison'
 import { Link } from 'react-router'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/ui/button'
@@ -10,6 +11,8 @@ import type { AssetNeighborRow } from '@/features/designs/queries'
 import { PresenceStack } from '@/features/realtime/PresenceStack'
 
 interface Props {
+  panelOpen?: boolean
+  onTogglePanel?: () => void
   workspaceId: string
   projectId: string
   assetId: string
@@ -26,6 +29,8 @@ interface Props {
 }
 
 export function VersionBar({
+  panelOpen,
+  onTogglePanel,
   workspaceId,
   projectId,
   assetId,
@@ -42,7 +47,8 @@ export function VersionBar({
 }: Props) {
   const idx = neighbors.findIndex((n) => n.id === assetId)
   const prev = idx > 0 ? neighbors[idx - 1] : undefined
-  const next = idx >= 0 && idx < neighbors.length - 1 ? neighbors[idx + 1] : undefined
+  const next =
+    idx >= 0 && idx < neighbors.length - 1 ? neighbors[idx + 1] : undefined
   const suffix = scopeQuery ? `?${scopeQuery}` : ''
   const isDraftActive = activeVersion?.status === 'draft'
 
@@ -70,10 +76,22 @@ export function VersionBar({
           scopeQuery={scopeQuery}
         />
       </div>
+      <VersionComparison
+        versions={versions}
+        activeVersionId={activeVersion?.id ?? null}
+      />
+      <button
+        className="review-panel-toggle"
+        aria-expanded={panelOpen}
+        aria-controls="review-discussions"
+        onClick={onTogglePanel}
+      >
+        {panelOpen ? 'Hide discussions' : 'Show discussions'}
+      </button>
       <PresenceStack versionId={activeVersion?.id ?? null} />
       {activeVersion && (
         <div className="flex items-center gap-1">
-          {isDraftActive&&canDiscardVersion && (
+          {isDraftActive && canDiscardVersion && (
             <DiscardDraftButton
               workspaceId={workspaceId}
               projectId={projectId}
@@ -82,10 +100,10 @@ export function VersionBar({
               scopeQuery={scopeQuery}
             />
           )}
-          {(
+          {
             <PublishDraftButton
               key={activeVersion.id}
-              showButton={Boolean(canPublishVersion&&isDraftActive)}
+              showButton={Boolean(canPublishVersion && isDraftActive)}
               workspaceId={workspaceId}
               projectId={projectId}
               assetId={assetId}
@@ -93,7 +111,7 @@ export function VersionBar({
               currentVersionId={currentVersionId}
               canSetCurrent={canSetCurrent}
             />
-          )}
+          }
         </div>
       )}
       <NeighborButton
@@ -132,7 +150,12 @@ function NeighborButton({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button asChild variant="ghost" size="icon" aria-label={`${label}: ${target.name}`}>
+        <Button
+          asChild
+          variant="ghost"
+          size="icon"
+          aria-label={`${label}: ${target.name}`}
+        >
           <Link
             to={`/workspace/${workspaceId}/project/${projectId}/asset/${target.id}${suffix}`}
           >

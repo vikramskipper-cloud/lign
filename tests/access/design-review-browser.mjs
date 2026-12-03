@@ -1,0 +1,363 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { signInLocal } from './helpers/local-browser-auth.mjs'
+const require = createRequire(
+    new URL('../../app/package.json', import.meta.url),
+  ),
+  { createClient } = require('@supabase/supabase-js'),
+  cfg = JSON.parse(
+    readFileSync(new URL('../../ops/.tmp/access-local.json', import.meta.url)),
+  ),
+  f = JSON.parse(
+    readFileSync(
+      new URL('../../ops/.tmp/design-review-fixture.json', import.meta.url),
+    ),
+  )
+assert.equal(new URL(cfg.API_URL).hostname, '127.0.0.1')
+assert.equal(new URL(cfg.API_URL).port, '58321')
+const service = createClient(cfg.API_URL, cfg.SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  }),
+  ok = (r) => {
+    assert.equal(r.error, null, r.error?.message)
+    return r.data
+  },
+  base = 'http://127.0.0.1:5179',
+  asset = `${base}/workspace/${f.workspace}/project/${f.project}/asset/${f.asset}`,
+  path = asset + '/v/' + f.version
+const { chromium } = await import(
+    process.env.PLAYWRIGHT_MODULE ?? 'playwright'
+  ),
+  browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH,
+  }),
+  contexts = [],
+  errors = []
+async function login(person, ipad = false) {
+  const c = await browser.newContext({
+    viewport: ipad
+      ? { width: 1024, height: 1366 }
+      : { width: 1600, height: 1100 },
+    hasTouch: ipad,
+  })
+  contexts.push(c)
+  await c.route('**/*', (r) =>
+    new URL(r.request().url()).hostname.endsWith('supabase.co')
+      ? r.abort('blockedbyclient')
+      : r.continue(),
+  )
+  const p = await c.newPage()
+  p.setDefaultTimeout(35000)
+  p.on('pageerror', (e) => errors.push(e.message))
+  await signInLocal(p, base, person.email, f.password)
+  return p
+}
+async function saveMark(p, note) {
+  const dialog = p.getByRole('dialog', {
+    name: 'Add a review note',
+    exact: true,
+  })
+  await dialog.getByLabel('Note', { exact: true }).fill(note)
+  await dialog.getByRole('button', { name: 'Save note', exact: true }).click()
+  await dialog.waitFor({ state: 'hidden' })
+  await p.getByText(note, { exact: true }).waitFor()
+}
+try {
+  const lead = await login(f.lead)
+  await lead.goto(path)
+  await lead
+    .getByRole('navigation', { name: 'PDF pages', exact: true })
+    .waitFor()
+  await lead
+    .getByRole('group', { name: 'PDF page 1', exact: true })
+    .locator('canvas')
+    .waitFor()
+  assert.equal(await lead.locator('iframe').count(), 0)
+  const viewport = await lead
+    .locator('[data-review-scroll=pages]')
+    .evaluate((el) => ({
+      height: el.clientHeight,
+      total: el.scrollHeight,
+      body: document.body.scrollHeight,
+      screen: innerHeight,
+    }))
+  assert(viewport.height > 150, JSON.stringify(viewport))
+  assert(viewport.total > viewport.height)
+  assert(viewport.body < viewport.screen + 10, JSON.stringify(viewport))
+  await lead.getByRole('button', { name: 'Go to page 2', exact: true }).click()
+  await lead
+    .getByRole('group', { name: 'PDF page 2', exact: true })
+    .locator('canvas')
+    .waitFor()
+  await lead.getByRole('button', { name: 'Full screen', exact: true }).click()
+  await lead.waitForFunction(() =>
+    document.fullscreenElement?.classList.contains('design-review-workspace'),
+  )
+  await lead
+    .getByRole('button', { name: 'Exit full screen', exact: true })
+    .click()
+  await lead
+    .getByRole('combobox', { name: 'Zoom', exact: true })
+    .selectOption('1.5')
+  await lead
+    .getByRole('button', { name: 'Rotate clockwise', exact: true })
+    .click()
+  await lead.getByRole('button', { name: 'Pin', exact: true }).click()
+  const layer = lead
+    .getByRole('group', { name: 'PDF page 2', exact: true })
+    .locator('.review-markup-layer')
+  await layer.scrollIntoViewIfNeeded()
+  const box = await layer.boundingBox()
+  await lead.mouse.click(box.x + box.width * 0.25, box.y + box.height * 0.35)
+  await saveMark(lead, 'Browser rotation anchor')
+  const comment = ok(
+      await service
+        .from('comments')
+        .select('id,target_annotation_id')
+        .eq('body', 'Browser rotation anchor')
+        .eq('workspace_id', f.workspace)
+        .single(),
+    ),
+    annotation = ok(
+      await service
+        .from('annotations')
+        .select('*')
+        .eq('id', comment.target_annotation_id)
+        .single(),
+    )
+  assert.equal(annotation.page_number, 2)
+  assert(
+    Math.abs(annotation.position.x - 0.35) < 0.015,
+    JSON.stringify(annotation.position),
+  )
+  assert(
+    Math.abs(annotation.position.y - 0.75) < 0.015,
+    JSON.stringify(annotation.position),
+  )
+  await lead
+    .getByRole('combobox', { name: 'Zoom', exact: true })
+    .selectOption('fit')
+  const target = lead.locator(`[data-mark-id="${annotation.id}"]`)
+  await target.waitFor()
+  const geometry = await target.evaluate((el) => {
+    const a = el.getBoundingClientRect(),
+      p = el.closest('.review-page').getBoundingClientRect()
+    return {
+      x: (a.x + a.width / 2 - p.x) / p.width,
+      y: (a.y + a.height / 2 - p.y) / p.height,
+    }
+  })
+  assert(Math.abs(geometry.x - 0.25) < 0.02, JSON.stringify(geometry))
+  assert(Math.abs(geometry.y - 0.35) < 0.02, JSON.stringify(geometry))
+  const thread = lead.locator(`[data-comment-thread="${comment.id}"]`)
+  await thread
+    .getByRole('button', { name: 'Thread actions', exact: true })
+    .click()
+  await lead
+    .getByRole('menuitem', { name: 'Resolve thread', exact: true })
+    .click()
+  await lead.waitForFunction(
+    (id) =>
+      document
+        .querySelector(`[data-mark-id="${id}"]`)
+        ?.getAttribute('aria-label')
+        ?.includes('resolved'),
+    annotation.id,
+  )
+  await thread
+    .getByRole('button', { name: 'Thread actions', exact: true })
+    .click()
+  await lead
+    .getByRole('menuitem', { name: 'Reopen thread', exact: true })
+    .click()
+  await lead.waitForFunction(
+    (id) =>
+      document
+        .querySelector(`[data-mark-id="${id}"]`)
+        ?.getAttribute('aria-label')
+        ?.endsWith('open'),
+    annotation.id,
+  )
+  await lead.getByRole('tab', { name: /Reception concept\.svg/ }).click()
+  await lead
+    .getByRole('img', { name: 'Reception concept.svg', exact: true })
+    .waitFor()
+  await lead.getByRole('button', { name: 'Arrow', exact: true }).click()
+  const image = await lead.locator('.review-page').boundingBox()
+  await lead.mouse.move(
+    image.x + image.width * 0.2,
+    image.y + image.height * 0.3,
+  )
+  await lead.mouse.down()
+  await lead.mouse.move(
+    image.x + image.width * 0.65,
+    image.y + image.height * 0.6,
+    { steps: 6 },
+  )
+  await lead.mouse.up()
+  await saveMark(lead, 'Browser image arrow')
+  await lead
+    .getByRole('button', { name: /Focus pin/ })
+    .first()
+    .click()
+  await lead
+    .getByRole('group', { name: /PDF page/ })
+    .first()
+    .waitFor()
+  await lead
+    .getByRole('button', { name: 'Compare versions', exact: true })
+    .click()
+  const compare = lead.getByRole('dialog', {
+    name: 'Compare design versions',
+    exact: true,
+  })
+  await compare
+    .getByRole('region', { name: 'Earlier version' })
+    .locator('canvas')
+    .first()
+    .waitFor()
+  await compare
+    .getByRole('region', { name: 'Later version' })
+    .locator('canvas')
+    .first()
+    .waitFor()
+  await compare.getByLabel('Link scrolling', { exact: true }).check()
+  await compare
+    .getByRole('region', { name: 'Earlier version' })
+    .locator('[data-review-scroll=pages]')
+    .evaluate((el) => {
+      el.scrollTop = (el.scrollHeight - el.clientHeight) * 0.6
+    })
+  await lead.waitForFunction(() => {
+    const el = document.querySelectorAll(
+      '.review-compare-pane [data-review-scroll=pages]',
+    )[1]
+    return (
+      el && el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight) > 0.5
+    )
+  })
+  assert.equal(
+    await compare.getByRole('button', { name: 'Pin', exact: true }).count(),
+    0,
+  )
+  await compare.getByRole('button', { name: 'Close', exact: true }).click()
+  await lead.goto(asset + '/v/' + f.future + '/file/' + f.futureLarge.file_id)
+  await lead
+    .getByRole('button', { name: 'Go to page 100', exact: true })
+    .click()
+  await lead
+    .getByRole('group', { name: 'PDF page 100', exact: true })
+    .locator('canvas')
+    .waitFor()
+  assert(
+    (await lead.locator('.review-viewer canvas').count()) < 30,
+    'A 120-page set must render only nearby canvases',
+  )
+  await lead.goto(asset + '/v/' + f.future + '/file/' + f.invalidPdf.file_id)
+  await lead
+    .getByText(
+      'This PDF could not be opened. Check that the file is a valid PDF, or try downloading the original.',
+      { exact: true },
+    )
+    .waitFor()
+  await lead
+    .getByRole('button', { name: 'Retry preview', exact: true })
+    .waitFor()
+  await lead.goto(asset + '/v/' + f.next + '?tab=feedback')
+  await lead
+    .getByRole('heading', {
+      name: 'Feedback from earlier versions',
+      exact: true,
+    })
+    .waitFor()
+  await lead
+    .getByText('Increase the clear entrance width', { exact: true })
+    .waitFor()
+  await lead
+    .getByText('Addressed in v2 · awaiting verification', { exact: true })
+    .first()
+    .waitFor()
+  await lead.screenshot({
+    path: 'ops/.tmp/design-review-feedback-desktop.png',
+    fullPage: true,
+  })
+  const client = await login(f.people.client, true)
+  await client.goto(asset + '/v/' + f.next + '?tab=feedback')
+  await client
+    .getByRole('button', { name: 'Verify in v2', exact: true })
+    .click()
+  const verify = client.getByRole('dialog', {
+    name: 'Verify the fix',
+    exact: true,
+  })
+  await verify
+    .getByLabel('Review note', { exact: true })
+    .fill('Checked the revised drawing against the original comment')
+  await verify
+    .getByRole('button', { name: 'Save feedback update', exact: true })
+    .click()
+  await verify.waitFor({ state: 'hidden' })
+  await client.getByLabel('Show', { exact: true }).selectOption('all')
+  await client.getByText('Verified in v2', { exact: true }).waitFor()
+  assert.equal(
+    await client
+      .getByText('Internal cost and joinery note', { exact: true })
+      .count(),
+    0,
+  )
+  await client.goto(path)
+  await client
+    .getByRole('navigation', { name: 'PDF pages', exact: true })
+    .waitFor()
+  await client
+    .getByRole('button', { name: 'Hide discussions', exact: true })
+    .click()
+  await client
+    .getByRole('button', { name: 'Go to page 3', exact: true })
+    .click()
+  await client
+    .getByRole('group', { name: 'PDF page 3', exact: true })
+    .locator('canvas')
+    .waitFor()
+  await client.screenshot({
+    path: 'ops/.tmp/design-review-pdf-ipad.png',
+    fullPage: true,
+  })
+  await client
+    .getByRole('button', { name: 'Compare versions', exact: true })
+    .click()
+  const dialog = client.getByRole('dialog', {
+    name: 'Compare design versions',
+    exact: true,
+  })
+  assert.equal(
+    await dialog.getByRole('option', { name: /Private next draft/ }).count(),
+    0,
+  )
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await client.goto(asset + '/v/' + f.future)
+  await client.getByText('Version not found', { exact: true }).waitFor()
+  assert.deepEqual(errors, [])
+  console.log(
+    'PASS desktop/iPad: scrollable PDF pages, thumbnails, rotation/zoom stable pins, image arrows, notes, file jumps, comparison, review verification and private-version isolation',
+  )
+} catch (e) {
+  for (let i = 0; i < contexts.length; i++) {
+    const p = contexts[i].pages()[0]
+    console.log(
+      'Context',
+      i,
+      new URL(p.url()).pathname,
+      (await p.locator('body').innerText()).slice(-3500),
+    )
+    await p.screenshot({
+      path: `ops/.tmp/design-review-browser-error-${i}.png`,
+      fullPage: true,
+    })
+  }
+  throw e
+} finally {
+  await browser.close()
+}

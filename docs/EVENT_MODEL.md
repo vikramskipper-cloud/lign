@@ -481,3 +481,11 @@ only after every selected approver agrees; `brief.changes_requested` retains its
 existing meaning and reopens the draft. Individual responses and item votes are
 immutable. `brief.item_decided` continues to identify each actual deciding actor;
 its aggregate accepted scope requires every selected client.
+
+APP 058 retains the existing annotation/comment creation events; an atomic markup
+request creates both records with the real author and existing audience semantics.
+APP 059 adds `design.feedback_addressed`, `design.feedback_verified` and
+`design.feedback_reopened`. Each records the target version plus source version,
+source thread and resolution IDs. Exact notes and actors are retained in the
+append-only design feedback event record. These events do not publish a version,
+share working material or substitute for a formal approval decision.

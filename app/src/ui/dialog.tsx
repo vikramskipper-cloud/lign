@@ -14,7 +14,10 @@ export const DialogOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
-    className={cn('fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]', className)}
+    className={cn(
+      'fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]',
+      className,
+    )}
     {...props}
   />
 ))
@@ -22,9 +25,18 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 
 export const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
-  <DialogPortal>
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+    portalContainer?: HTMLElement | null
+  }
+>(({ className, children, portalContainer, ...props }, ref) => (
+  <DialogPortal
+    container={
+      portalContainer ??
+      (typeof document === 'undefined'
+        ? undefined
+        : (document.fullscreenElement as HTMLElement | null))
+    }
+  >
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
@@ -48,7 +60,10 @@ export const DialogContent = React.forwardRef<
 ))
 DialogContent.displayName = DialogPrimitive.Content.displayName
 
-export const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
+export const DialogHeader = ({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) => (
   <div className={cn('flex flex-col gap-1.5', className)} {...props} />
 )
 
@@ -76,6 +91,9 @@ export const DialogDescription = React.forwardRef<
 ))
 DialogDescription.displayName = DialogPrimitive.Description.displayName
 
-export const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
+export const DialogFooter = ({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) => (
   <div className={cn('flex justify-end gap-2', className)} {...props} />
 )

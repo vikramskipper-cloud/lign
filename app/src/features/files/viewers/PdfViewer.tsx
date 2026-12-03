@@ -1,14 +1,562 @@
-interface Props {
+import { useEffect, useRef, useState, useCallback, useId } from 'react'
+import {
+  getDocument,
+  GlobalWorkerOptions,
+  TextLayer,
+  type PDFDocumentProxy,
+  type PDFPageProxy,
+} from 'pdfjs-dist'
+import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { useSearchParams } from 'react-router'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { MarkupLayer } from '@/features/design-review/MarkupLayer'
+import {
+  ReviewToolbar,
+  type Zoom,
+} from '@/features/design-review/ReviewToolbar'
+import type { ReviewContext } from '@/features/design-review/model'
+import { useAnnotationsForVersion } from '@/features/annotations/queries'
+import { useReviewFullscreen } from '@/features/design-review/useReviewFullscreen'
+import '@/features/design-review/review.css'
+GlobalWorkerOptions.workerSrc = workerUrl
+export function PdfViewer({
+  src,
+  title,
+  review,
+  onRetry,
+}: {
   src: string
   title: string
-}
-
-export function PdfViewer({ src, title }: Props) {
+  review?: ReviewContext
+  onRetry?: () => Promise<string | undefined>
+}) {
+  const root = useRef<HTMLDivElement>(null),
+    scroll = useRef<HTMLDivElement>(null),
+    [pdf, setPdf] = useState<PDFDocumentProxy | null>(null),
+    [error, setError] = useState(''),
+    [zoom, setZoom] = useState<Zoom>('fit'),
+    [rotation, setRotation] = useState(0),
+    [size, setSize] = useState({ width: 800, height: 700 }),
+    [current, setCurrent] = useState(1),
+    [pageInput, setPageInput] = useState('1'),
+    [thumbnails, setThumbnails] = useState(true),
+    [color, setColor] = useState('#C2410C'),
+    [strokeWidth, setStrokeWidth] = useState(2),
+    [first, setFirst] = useState({ width: 595, height: 842 }),
+    [password, setPassword] = useState<{
+      submit: (value: string) => void
+      wrong: boolean
+    } | null>(null),
+    [passwordText, setPasswordText] = useState(''),
+    [params] = useSearchParams(),
+    annotations = useAnnotationsForVersion(review?.versionId)
+  const id = useId()
+  const [documentSrc, setDocumentSrc] = useState(src),
+    [reload, setReload] = useState(0)
+  const retry = async () => {
+    const fresh = await onRetry?.()
+    setDocumentSrc(fresh ?? src)
+    setReload((n) => n + 1)
+  }
+  const fullscreen = useReviewFullscreen(root),
+    lastPage = useRef(1),
+    lastFocused = useRef('')
+  lastPage.current = current
+  useEffect(() => {
+    let alive = true
+    setError('')
+    setPdf(null)
+    setPassword(null)
+    const task = getDocument({
+      url: documentSrc,
+      cMapUrl: '/pdfjs/cmaps/',
+      cMapPacked: true,
+      standardFontDataUrl: '/pdfjs/standard_fonts/',
+      wasmUrl: '/pdfjs/wasm/',
+      enableXfa: false,
+    })
+    task.onPassword = (submit: (value: string) => void, reason: number) => {
+      if (alive) {
+        setPassword({ submit, wrong: reason === 2 })
+        setPasswordText('')
+      }
+    }
+    void task.promise
+      .then(async (doc) => {
+        const page = await doc.getPage(1),
+          view = page.getViewport({ scale: 1 })
+        if (alive) {
+          setFirst({ width: view.width, height: view.height })
+          setPdf(doc)
+          setPassword(null)
+        }
+      })
+      .catch(() => {
+        if (alive)
+          setError(
+            'This PDF could not be opened. Check that the file is a valid PDF, or try downloading the original.',
+          )
+      })
+    return () => {
+      alive = false
+      void task.destroy()
+    }
+  }, [documentSrc, reload])
+  useEffect(() => {
+    if (!scroll.current) return
+    const observer = new ResizeObserver(([e]) =>
+      setSize({ width: e.contentRect.width, height: e.contentRect.height }),
+    )
+    observer.observe(scroll.current)
+    return () => observer.disconnect()
+  }, [pdf, thumbnails])
+  const jump = useCallback(
+    (page: number) => {
+      if (!pdf) return
+      const n = Math.max(1, Math.min(pdf.numPages, page))
+      scroll.current
+        ?.querySelector<HTMLElement>(`[data-pdf-page="${n}"]`)
+        ?.scrollIntoView({ block: 'start' })
+      setCurrent(n)
+      setPageInput(String(n))
+    },
+    [pdf],
+  )
+  useEffect(() => {
+    if (pdf) jump(lastPage.current)
+  }, [pdf, jump])
+  useEffect(() => {
+    const id = params.get('annotation'),
+      a = annotations.data?.find(
+        (a) => a.id === id && a.version_file_id === review?.versionFileId,
+      )
+    if (a?.page_number && pdf && lastFocused.current !== id) {
+      jump(a.page_number)
+      lastFocused.current = id ?? ''
+    }
+  }, [params, annotations.data, review?.versionFileId, pdf, jump])
+  useEffect(() => {
+    const focus = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail,
+        a = annotations.data?.find(
+          (a) => a.id === id && a.version_file_id === review?.versionFileId,
+        )
+      if (a?.page_number) jump(a.page_number)
+    }
+    window.addEventListener('lign:focus-design-mark', focus)
+    return () => window.removeEventListener('lign:focus-design-mark', focus)
+  }, [annotations.data, review?.versionFileId, jump])
+  useEffect(() => {
+    if (!pdf || !scroll.current) return
+    const container = scroll.current,
+      visible = new Set<HTMLElement>()
+    let frame = 0
+    const update = () => {
+      const top = container.getBoundingClientRect().top
+      let best = 1,
+        distance = Infinity
+      for (const el of visible) {
+        const rect = el.getBoundingClientRect(),
+          d = rect.bottom <= top ? Infinity : Math.abs(rect.top - top)
+        if (d < distance) {
+          best = Number(el.dataset.pdfPage)
+          distance = d
+        }
+      }
+      if (visible.size) {
+        setCurrent(best)
+        setPageInput(String(best))
+      }
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries)
+          e.isIntersecting
+            ? visible.add(e.target as HTMLElement)
+            : visible.delete(e.target as HTMLElement)
+        cancelAnimationFrame(frame)
+        frame = requestAnimationFrame(update)
+      },
+      { root: container, threshold: [0, 0.05, 0.25, 0.5, 0.75, 1] },
+    )
+    container
+      .querySelectorAll<HTMLElement>('[data-pdf-page]')
+      .forEach((el) => observer.observe(el))
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+    }
+  }, [pdf, rotation, zoom])
   return (
-    <iframe
-      src={src}
-      title={title}
-      className="h-full w-full border-0 bg-[--color-surface-2]"
-    />
+    <div
+      ref={root}
+      className="review-viewer"
+      aria-label={`PDF preview: ${title}`}
+    >
+      <ReviewToolbar
+        review={review}
+        zoom={zoom}
+        setZoom={setZoom}
+        rotate={() => setRotation((r) => (r + 90) % 360)}
+        color={color}
+        setColor={setColor}
+        strokeWidth={strokeWidth}
+        setStrokeWidth={setStrokeWidth}
+        src={src}
+        title={title}
+        fullscreen={() => void fullscreen.toggle()}
+        fullscreenActive={fullscreen.active}
+        thumbnails={thumbnails}
+        toggleThumbnails={() => setThumbnails((v) => !v)}
+      />
+      {password ? (
+        <form
+          className="review-error"
+          onSubmit={(e) => {
+            e.preventDefault()
+            password.submit(passwordText)
+            setPasswordText('')
+          }}
+        >
+          <p>This PDF is password protected.</p>
+          <label htmlFor={'pdf-password-' + id}>PDF password</label>
+          <input
+            id={'pdf-password-' + id}
+            type="password"
+            autoComplete="off"
+            value={passwordText}
+            onChange={(e) => setPasswordText(e.target.value)}
+          />
+          {password.wrong && (
+            <p role="alert">That password was not accepted.</p>
+          )}
+          <button type="submit">Unlock PDF</button>
+        </form>
+      ) : error ? (
+        <div className="review-error" role="alert">
+          <p>{error}</p>
+          <button onClick={() => void retry()}>Retry preview</button>
+          <a href={src} target="_blank" rel="noreferrer">
+            Download original
+          </a>
+        </div>
+      ) : !pdf ? (
+        <div className="review-error" role="status">
+          Opening PDF…
+        </div>
+      ) : (
+        <>
+          <div className="review-document-layout">
+            {thumbnails && (
+              <nav className="review-thumbnails" aria-label="PDF pages">
+                {Array.from({ length: pdf.numPages }, (_, i) => (
+                  <Thumbnail
+                    key={String(reload) + ':' + i}
+                    pdf={pdf}
+                    page={i + 1}
+                    selected={current === i + 1}
+                    select={() => jump(i + 1)}
+                  />
+                ))}
+              </nav>
+            )}
+            <div
+              ref={scroll}
+              className="review-scroll"
+              data-review-scroll="pages"
+              tabIndex={0}
+              aria-label="Scrollable PDF pages"
+            >
+              <div className="review-pages">
+                {Array.from({ length: pdf.numPages }, (_, i) => (
+                  <PageSlot
+                    key={String(reload) + ':' + i}
+                    pdf={pdf}
+                    page={i + 1}
+                    size={size}
+                    initial={first}
+                    rotation={rotation}
+                    zoom={zoom}
+                    review={review}
+                    color={color}
+                    strokeWidth={strokeWidth}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+          <form
+            className="review-pager"
+            onSubmit={(e) => {
+              e.preventDefault()
+              jump(Number(pageInput) || 1)
+            }}
+          >
+            <button type="button" onClick={() => void retry()}>
+              Reload preview
+            </button>
+            <button
+              type="button"
+              aria-label="Previous page"
+              disabled={current <= 1}
+              onClick={() => jump(current - 1)}
+            >
+              <ChevronLeft size={18} />
+            </button>
+            <label htmlFor={'pdf-page-' + id}>Page</label>
+            <input
+              id={'pdf-page-' + id}
+              aria-label="Page number"
+              inputMode="numeric"
+              value={pageInput}
+              onChange={(e) => setPageInput(e.target.value)}
+              onBlur={() => jump(Number(pageInput) || 1)}
+            />
+            of {pdf.numPages}
+            <button
+              type="button"
+              aria-label="Next page"
+              disabled={current >= pdf.numPages}
+              onClick={() => jump(current + 1)}
+            >
+              <ChevronRight size={18} />
+            </button>
+          </form>
+        </>
+      )}
+    </div>
+  )
+}
+function useNear() {
+  const ref = useRef<HTMLDivElement>(null),
+    [near, setNear] = useState(false)
+  useEffect(() => {
+    if (!ref.current) return
+    const observer = new IntersectionObserver(
+      ([e]) => setNear(e.isIntersecting),
+      { rootMargin: '700px' },
+    )
+    observer.observe(ref.current)
+    return () => observer.disconnect()
+  }, [])
+  return { ref, near }
+}
+function PageSlot({
+  pdf,
+  page,
+  size,
+  initial,
+  rotation,
+  zoom,
+  review,
+  color,
+  strokeWidth,
+}: {
+  pdf: PDFDocumentProxy
+  page: number
+  size: { width: number; height: number }
+  initial: { width: number; height: number }
+  rotation: number
+  zoom: Zoom
+  review?: ReviewContext
+  color: string
+  strokeWidth: number
+}) {
+  const { ref, near } = useNear(),
+    [proxy, setProxy] = useState<PDFPageProxy | null>(null),
+    [error, setError] = useState(false),
+    [dimensions, setDimensions] = useState(initial)
+  useEffect(() => {
+    if (!near || proxy) return
+    let active = true
+    void pdf
+      .getPage(page)
+      .then((p) => {
+        if (active) {
+          setProxy(p)
+          const v = p.getViewport({ scale: 1 })
+          setDimensions({ width: v.width, height: v.height })
+        }
+      })
+      .catch(() => {
+        if (active) setError(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [near, pdf, page, proxy])
+  const rotated = rotation % 180 !== 0,
+    w = rotated ? dimensions.height : dimensions.width,
+    h = rotated ? dimensions.width : dimensions.height,
+    scale =
+      typeof zoom === 'number'
+        ? zoom
+        : zoom === 'page'
+          ? Math.max(
+              0.1,
+              Math.min((size.width - 48) / w, (size.height - 64) / h),
+            )
+          : Math.max(0.1, (size.width - 48) / w),
+    width = w * scale,
+    height = h * scale
+  return (
+    <div ref={ref} data-pdf-page={page}>
+      <p className="review-page-label">Page {page}</p>
+      <div
+        className="review-page"
+        style={{ width, height }}
+        role="group"
+        aria-label={`PDF page ${page}`}
+      >
+        {error ? (
+          <p role="alert">Page {page} could not be rendered.</p>
+        ) : near && proxy ? (
+          <PdfSurface page={proxy} scale={scale} rotation={rotation} />
+        ) : (
+          <div className="review-page-status" aria-hidden="true">
+            Page {page}
+          </div>
+        )}
+        {near && proxy && review && (
+          <MarkupLayer
+            key={review.versionFileId + ':' + page}
+            review={review}
+            page={page}
+            rotation={rotation}
+            color={color}
+            strokeWidth={strokeWidth}
+          />
+        )}
+      </div>
+    </div>
+  )
+}
+function PdfSurface({
+  page,
+  scale,
+  rotation,
+  text = true,
+}: {
+  page: PDFPageProxy
+  scale: number
+  rotation: number
+  text?: boolean
+}) {
+  const ref = useRef<HTMLDivElement>(null),
+    [error, setError] = useState(false)
+  useEffect(() => {
+    const parent = ref.current
+    if (!parent) return
+    setError(false)
+    const canvas = document.createElement('canvas'),
+      textDiv = document.createElement('div'),
+      viewport = page.getViewport({
+        scale,
+        rotation: (page.rotate + rotation) % 360,
+      }),
+      dpr = Math.min(
+        window.devicePixelRatio || 1,
+        2,
+        Math.sqrt(14000000 / (viewport.width * viewport.height)),
+      ),
+      context = canvas.getContext('2d')!
+    canvas.width = Math.max(1, Math.round(viewport.width * dpr))
+    canvas.height = Math.max(1, Math.round(viewport.height * dpr))
+    canvas.style.width = viewport.width + 'px'
+    canvas.style.height = viewport.height + 'px'
+    canvas.setAttribute('aria-hidden', 'true')
+    parent.replaceChildren(canvas)
+    textDiv.className = 'review-text-layer'
+    textDiv.style.setProperty('--total-scale-factor', String(scale))
+    textDiv.style.setProperty('--scale-factor', String(scale))
+    if (text) parent.append(textDiv)
+    let alive = true
+    const render = page.render({
+      canvas,
+      canvasContext: context,
+      viewport,
+      transform: [dpr, 0, 0, dpr, 0, 0],
+    })
+    const layer = text
+      ? new TextLayer({
+          textContentSource: page.streamTextContent(),
+          container: textDiv,
+          viewport,
+        })
+      : null
+    void render.promise.catch((e) => {
+      if (alive && e.name !== 'RenderingCancelledException') setError(true)
+    })
+    if (layer) void layer.render().catch(() => {})
+    return () => {
+      alive = false
+      render.cancel()
+      layer?.cancel()
+      parent.replaceChildren()
+    }
+  }, [page, scale, rotation, text])
+  return (
+    <>
+      <div ref={ref} />
+      {error && (
+        <p role="alert" className="review-page-status">
+          Preview failed. Download the original to view this page.
+        </p>
+      )}
+    </>
+  )
+}
+function Thumbnail({
+  pdf,
+  page,
+  selected,
+  select,
+}: {
+  pdf: PDFDocumentProxy
+  page: number
+  selected: boolean
+  select: () => void
+}) {
+  const { ref, near } = useNear(),
+    [proxy, setProxy] = useState<PDFPageProxy | null>(null)
+  useEffect(() => {
+    if (!near || proxy) return
+    let active = true
+    void pdf
+      .getPage(page)
+      .then((p) => {
+        if (active) setProxy(p)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [pdf, page, near, proxy])
+  useEffect(() => {
+    if (selected) ref.current?.scrollIntoView({ block: 'nearest' })
+  }, [selected, ref])
+  const v = proxy?.getViewport({ scale: 1 })
+  return (
+    <div ref={ref}>
+      <button
+        className="review-thumbnail"
+        type="button"
+        aria-label={`Go to page ${page}`}
+        aria-current={selected ? 'page' : undefined}
+        onClick={select}
+      >
+        {near && proxy && v ? (
+          <PdfSurface
+            page={proxy}
+            scale={84 / v.width}
+            rotation={0}
+            text={false}
+          />
+        ) : (
+          <span style={{ height: 110 }}>PDF</span>
+        )}
+        <span>{page}</span>
+      </button>
+    </div>
   )
 }

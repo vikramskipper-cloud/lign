@@ -5,7 +5,10 @@ import { Button } from '@/ui/button'
 import { useSignedUrl } from './useSignedUrl'
 import { viewerFor } from './mime'
 import { ImageViewer } from './viewers/ImageViewer'
-import { PdfViewer } from './viewers/PdfViewer'
+const PdfViewer = React.lazy(() =>
+  import('./viewers/PdfViewer').then((m) => ({ default: m.PdfViewer })),
+)
+import type { ReviewContext } from '@/features/design-review/model'
 import { VideoViewer } from './viewers/VideoViewer'
 import { AudioViewer } from './viewers/AudioViewer'
 import { TextViewer } from './viewers/TextViewer'
@@ -14,6 +17,7 @@ import type { VersionFileRow } from './queries'
 
 interface Props {
   vf: VersionFileRow
+  review?: ReviewContext
   /**
    * Optional overlay rendered inside the letterboxed image rect (APP 005).
    * Ignored for non-image kinds.
@@ -30,10 +34,13 @@ interface Props {
   }) => React.ReactNode
 }
 
-export function Viewer({ vf, imageOverlay, videoBelowStrip }: Props) {
+export function Viewer({ vf, review, imageOverlay, videoBelowStrip }: Props) {
   const filename = vf.display_name || `file-${vf.file.id.slice(0, 8)}`
   const kind = viewerFor(vf.file.mime_type)
-  const url = useSignedUrl({ fileId: vf.file.id, storageRef: vf.file.storage_ref })
+  const url = useSignedUrl({
+    fileId: vf.file.id,
+    storageRef: vf.file.storage_ref,
+  })
 
   if (url.isLoading) {
     return (
@@ -61,13 +68,52 @@ export function Viewer({ vf, imageOverlay, videoBelowStrip }: Props) {
   const src = url.data
   switch (kind) {
     case 'image':
-      return <ImageViewer src={src} alt={filename} overlay={imageOverlay} />
+      return (
+        <ImageViewer
+          key={vf.id}
+          src={src}
+          alt={filename}
+          overlay={imageOverlay}
+          review={review}
+          onRetry={async () => {
+            const r = await url.refetch()
+            return r.data
+          }}
+        />
+      )
     case 'pdf':
-      return <PdfViewer src={src} title={filename} />
+      return (
+        <React.Suspense
+          fallback={
+            <p role="status" className="review-error">
+              Opening PDF viewer…
+            </p>
+          }
+        >
+          <PdfViewer
+            key={vf.id}
+            src={src}
+            title={filename}
+            review={review}
+            onRetry={async () => {
+              const r = await url.refetch()
+              return r.data
+            }}
+          />
+        </React.Suspense>
+      )
     case 'video':
-      return <VideoViewer src={src} mime={vf.file.mime_type} belowStrip={videoBelowStrip} />
+      return (
+        <VideoViewer
+          src={src}
+          mime={vf.file.mime_type}
+          belowStrip={videoBelowStrip}
+        />
+      )
     case 'audio':
-      return <AudioViewer src={src} mime={vf.file.mime_type} filename={filename} />
+      return (
+        <AudioViewer src={src} mime={vf.file.mime_type} filename={filename} />
+      )
     case 'text':
       return <TextViewer src={src} sizeBytes={vf.file.size_bytes} />
     case 'download-only':

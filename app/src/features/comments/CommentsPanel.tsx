@@ -4,6 +4,8 @@ import { MessageSquare, MapPin } from 'lucide-react'
 import { EmptyState } from '@/ui/empty-state'
 import { Skeleton } from '@/ui/skeleton'
 import { Button } from '@/ui/button'
+import { useVersionFiles } from '@/features/files/queries'
+import { describeMark } from '@/features/design-review/model'
 import { useSession } from '@/auth/SessionProvider'
 import { useCommentsForVersion, type CommentRow } from './queries'
 import {
@@ -46,6 +48,7 @@ export function CommentsPanel({
   const focusedCommentId = searchParams.get('comment')
   const focusedAnnotationId = searchParams.get('annotation')
 
+  const files = useVersionFiles(versionId)
   const annotations = useAnnotationsForVersion(versionId)
   const annotationIds = React.useMemo(
     () => (annotations.data ?? []).map((a) => a.id),
@@ -84,7 +87,11 @@ export function CommentsPanel({
         <EmptyState
           title="Couldn't load comments"
           action={
-            <Button size="sm" variant="secondary" onClick={() => comments.refetch()}>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => comments.refetch()}
+            >
               Retry
             </Button>
           }
@@ -94,8 +101,15 @@ export function CommentsPanel({
   }
 
   const all = comments.data ?? []
-  const annotationMap = new Map<string, AnnotationRow>((annotations.data ?? []).map((a) => [a.id, a]))
-  const grouped = groupThreads(all, filter, user?.id ?? null, participants.data ?? [])
+  const annotationMap = new Map<string, AnnotationRow>(
+    (annotations.data ?? []).map((a) => [a.id, a]),
+  )
+  const grouped = groupThreads(
+    all,
+    filter,
+    user?.id ?? null,
+    participants.data ?? [],
+  )
 
   return (
     <div className="flex flex-col gap-3 p-3">
@@ -105,21 +119,40 @@ export function CommentsPanel({
 
       {canComment && (
         <CommentComposer
-          target={{ workspaceId, projectId, versionId, scope: { kind: 'version' } }}
+          target={{
+            workspaceId,
+            projectId,
+            versionId,
+            scope: { kind: 'version' },
+          }}
           compactUntilFocus
           placeholder="Start a discussion on this version…"
         />
       )}
 
-      {grouped.pins.length === 0 && grouped.general.length === 0 ? (
+      {grouped.pins.length === 0 &&
+      grouped.general.length === 0 &&
+      !(annotations.data ?? []).some(
+        (a) =>
+          a.status === 'active' &&
+          !all.some((c) => c.target_annotation_id === a.id),
+      ) ? (
         <EmptyState
-          title={filter === 'all' ? 'No comments yet' : `No comments match "${filterLabel(filter)}"`}
+          title={
+            filter === 'all'
+              ? 'No comments yet'
+              : `No comments match "${filterLabel(filter)}"`
+          }
           description={
             filter === 'all' ? 'Start a discussion above.' : undefined
           }
           action={
             filter !== 'all' ? (
-              <Button size="sm" variant="secondary" onClick={() => setFilter('all')}>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setFilter('all')}
+              >
                 Clear filter
               </Button>
             ) : undefined
@@ -129,7 +162,9 @@ export function CommentsPanel({
         <>
           {grouped.pins.length > 0 && (
             <section className="space-y-2">
-              <SectionHeader icon={<MapPin className="h-3.5 w-3.5" />}>Pins</SectionHeader>
+              <SectionHeader icon={<MapPin className="h-3.5 w-3.5" />}>
+                Pins
+              </SectionHeader>
               {grouped.pins.map(({ root, replies }) => {
                 const ann = root.target_annotation_id
                   ? annotationMap.get(root.target_annotation_id)
@@ -144,7 +179,7 @@ export function CommentsPanel({
                     workspaceId={workspaceId}
                     projectId={projectId}
                     versionId={versionId}
-                    headerLabel={`Pin #${num ?? '?'}`}
+                    headerLabel={`${files.data?.find((f) => f.id === ann?.version_file_id)?.display_name ?? ''} · ${ann ? describeMark(ann.anchor_kind, ann.page_number) : 'Pin'} · #${num ?? '?'}`}
                     headerAction={
                       ann && onFocusAnnotation ? (
                         <button
@@ -172,7 +207,9 @@ export function CommentsPanel({
           )}
           {grouped.general.length > 0 && (
             <section className="space-y-2">
-              <SectionHeader icon={<MessageSquare className="h-3.5 w-3.5" />}>General</SectionHeader>
+              <SectionHeader icon={<MessageSquare className="h-3.5 w-3.5" />}>
+                General
+              </SectionHeader>
               {grouped.general.map(({ root, replies }) => (
                 <CommentThreadCard
                   key={root.id}
@@ -198,7 +235,9 @@ export function CommentsPanel({
            */}
           <BarePinsSection
             annotations={(annotations.data ?? []).filter(
-              (a) => a.status === 'active' && !all.some((c) => c.target_annotation_id === a.id),
+              (a) =>
+                a.status === 'active' &&
+                !all.some((c) => c.target_annotation_id === a.id),
             )}
             numbering={numbering}
             focusedAnnotationId={focusedAnnotationId}
@@ -214,7 +253,13 @@ export function CommentsPanel({
   )
 }
 
-function SectionHeader({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
+function SectionHeader({
+  icon,
+  children,
+}: {
+  icon: React.ReactNode
+  children: React.ReactNode
+}) {
   return (
     <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-[--color-text-subtle]">
       {icon}
@@ -245,7 +290,9 @@ function BarePinsSection({
   if (annotations.length === 0) return null
   return (
     <section className="space-y-2">
-      <SectionHeader icon={<MapPin className="h-3.5 w-3.5" />}>Pins without a comment</SectionHeader>
+      <SectionHeader icon={<MapPin className="h-3.5 w-3.5" />}>
+        Pins without a comment
+      </SectionHeader>
       {annotations.map((a) => {
         const focused = a.id === focusedAnnotationId
         return (
@@ -269,7 +316,9 @@ function BarePinsSection({
                   <MapPin className="h-3.5 w-3.5" />
                 </button>
               )}
-              <span className="text-xs font-semibold">Pin #{numbering.numberFor(a.id) ?? '?'}</span>
+              <span className="text-xs font-semibold">
+                Pin #{numbering.numberFor(a.id) ?? '?'}
+              </span>
             </div>
             {canComment && (
               <CommentComposer
@@ -316,7 +365,9 @@ function groupThreads(
     if (filter === 'all') return true
     if (filter === 'unresolved') return root.resolved_at === null
     if (filter === 'mine')
-      return [root, ...replies].some((c) => c.author_profile_id === currentUserId)
+      return [root, ...replies].some(
+        (c) => c.author_profile_id === currentUserId,
+      )
     if (filter === 'mentions') {
       if (!currentUserId) return false
       const me = participants.find((p) => p.profileId === currentUserId)
@@ -342,5 +393,9 @@ function groupThreads(
 }
 
 function filterLabel(f: CommentFilter): string {
-  return f === 'unresolved' ? 'Unresolved' : f === 'mine' ? 'Mine' : '@ Mentions me'
+  return f === 'unresolved'
+    ? 'Unresolved'
+    : f === 'mine'
+      ? 'Mine'
+      : '@ Mentions me'
 }
