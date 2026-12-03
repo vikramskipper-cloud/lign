@@ -81,6 +81,10 @@ export function invalidateReviewInbox(qc: QueryClient, wsId: string) {
 /** APP 007: broad invalidation of any approvals list variant for a workspace or project. */
 export function invalidateApprovalsLists(qc: QueryClient, wsId?: string, projId?: string) {
   qc.invalidateQueries({
+    queryKey: projId ? ['approved-drawing-versions', wsId, projId]
+      : wsId ? ['approved-drawing-versions', wsId] : ['approved-drawing-versions'],
+  })
+  qc.invalidateQueries({
     predicate: (q) => {
       const k = q.queryKey as QueryKey
       if (!Array.isArray(k) || k[0] !== 'approvals') return false

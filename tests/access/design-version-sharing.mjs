@@ -52,12 +52,56 @@ const draftApproval = () => lead.rpc('create_approval_draft', {
   p_policy: 'single', p_approver_sh_ids: [people.client.sh],
   p_title: 'Regression: approval must use the latest revision',
 })
+const finalReadiness = async () => ok(await owner.rpc('get_release_readiness_for_publish', {
+  p_design_asset_id: asset, p_version_id: version, p_release_type: 'final',
+}))
+const makeFinalDelivery = async (name) => {
+  const release = ok(await owner.rpc('create_release_draft', {
+    p_project_id: project, p_name: name, p_release_type: 'final',
+  }))
+  ok(await owner.rpc('add_release_item', {
+    p_release_id: release, p_design_asset_id: asset, p_version_id: version,
+  }))
+  return release
+}
+const v1Approved = async (actor) =>
+  ok(await actor.rpc('list_client_approved_design_versions', { p_asset_id: asset }))
+    .some((row) => row.version_id === version)
+assert.equal(await v1Approved(owner), true)
+assert.equal(await v1Approved(client), true)
+assert.equal(await v1Approved(other), false)
+assert.equal((await finalReadiness()).can_publish, true)
+const publishedDelivery = await makeFinalDelivery('Verified final drawing')
+ok(await lead.rpc('publish_release', { p_release_id: publishedDelivery, p_release_type: 'final' }))
+
+const rejected = ok(await draftApproval())
+ok(await lead.rpc('send_approval_request', { p_approval_request_id: rejected }))
+const rejectedDetail = ok(await client.rpc('get_approval', { p_approval_request_id: rejected }))
+ok(await client.rpc('respond_to_approval', {
+  p_approver_slot_id: rejectedDetail.slots.find((slot) => slot.stakeholder_id === people.client.sh).id,
+  p_decision: 'rejected', p_comment: 'Request a further revision',
+}))
+const blockedDelivery = await makeFinalDelivery('Delivery must follow latest decision')
+assert.equal((await finalReadiness()).can_publish, false)
+assert.equal(await v1Approved(owner), false)
+deny(await lead.rpc('publish_release', { p_release_id: blockedDelivery, p_release_type: 'final' }), '23514')
+deny(await lead.rpc('finalize_release', { p_release_id: blockedDelivery, p_release_type: 'final' }), '23514')
+
 const prepared = ok(await draftApproval())
 const pending = ok(await draftApproval())
 ok(await lead.rpc('send_approval_request', { p_approval_request_id: pending }))
 const pendingDetail = ok(await client.rpc('get_approval', { p_approval_request_id: pending }))
 assert.equal(ok(await client.rpc('can_decide_design_approval_version', { p_approval_request_id: pending })), true)
+const clientActions = async () => ok(await client.rpc('get_project_overview', { p_project_id: project })).actions
+assert((await clientActions()).some((action) => action.id === `approval-${pending}` && action.canAct))
 const next=await draft(),nextFile=await upload(next,'Unshared revision '+stamp);assert.equal(ok(await client.from('asset_versions').select('id').eq('design_asset_id',asset)).length,1);assert((await client.storage.from(nextFile.out_bucket).download(nextFile.out_object_path)).error)
+assert(!(await clientActions()).some((action) => action.id === `approval-${pending}`))
+assert((await finalReadiness()).blocking_conditions.some((blocker) => blocker.code === 'outdated_delivery_revision'))
+const blockedPublish = await lead.rpc('publish_release', { p_release_id: blockedDelivery, p_release_type: 'final' })
+deny(blockedPublish, '23514')
+assert.match(blockedPublish.error.message, /outdated_delivery_revision/)
+assert.equal(ok(await service.from('releases').select('status').eq('id', publishedDelivery).single()).status, 'released')
+console.log('PASS final delivery requires the latest revision and latest approval; stale requests leave the action queue')
 deny(await draftApproval(), '23514')
 deny(await lead.rpc('send_approval_request', { p_approval_request_id: prepared }), '23514')
 assert.equal(ok(await client.rpc('can_decide_design_approval_version', { p_approval_request_id: pending })), false)

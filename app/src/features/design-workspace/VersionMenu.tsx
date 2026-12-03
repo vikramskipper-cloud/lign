@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, Check, Star, MoreVertical, Plus, PenLine } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/ui/button'
@@ -13,6 +13,7 @@ import {
 } from '@/ui/dropdown-menu'
 import { StatusBadge } from '@/features/shared/StatusBadge'
 import { supabase } from '@/lib/supabase'
+import { useSession } from '@/auth/SessionProvider'
 import { qk } from '@/lib/queryKeys'
 import { invalidateAssetsForProject } from '@/features/shared/invalidate'
 import { humanizeError } from '@/features/shared/errors'
@@ -46,6 +47,19 @@ export function VersionMenu({
 }: Props) {
   const navigate = useNavigate()
   const qc = useQueryClient()
+  const { user } = useSession()
+  const approved = useQuery({
+    queryKey: ['approved-drawing-versions', workspaceId, projectId, assetId, user?.id],
+    enabled: Boolean(user && versions.length),
+    refetchInterval: 15_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('list_client_approved_design_versions', {
+        p_asset_id: assetId,
+      })
+      if (error) throw error
+      return new Set((data as { version_id: string }[]).map(({ version_id }) => version_id))
+    },
+  })
 
   const setCurrent = useMutation({
     mutationFn: async (versionId: string) => {
@@ -97,6 +111,7 @@ export function VersionMenu({
         <Button variant="secondary" size="sm">
           <span className="truncate max-w-[16rem]">{label}</span>
           {activeVersion && <StatusBadge status={activeVersion.status} />}
+          {activeVersion && approved.data?.has(activeVersion.id) && <ClientApprovedBadge />}
           <ChevronDown className="ml-1 h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
@@ -154,6 +169,7 @@ export function VersionMenu({
                       </span>
                     )}
                     <StatusBadge status={v.status} />
+                    {approved.data?.has(v.id) && <ClientApprovedBadge />}
                     {v.published_at && (
                       <span className="text-xs text-[--color-text-subtle]">
                         {relative(v.published_at)}
@@ -193,4 +209,9 @@ export function VersionMenu({
       </DropdownMenuContent>
     </DropdownMenu>
   )
+}
+
+
+function ClientApprovedBadge() {
+  return <span className="whitespace-nowrap rounded-full bg-[#e8f1ea] px-2 py-0.5 text-xs font-medium text-[#2f6b43]">Client approved</span>
 }

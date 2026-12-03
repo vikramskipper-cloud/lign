@@ -227,7 +227,9 @@ export function ProjectOverviewScreen() {
             ? `Approved by ${approvedNames}${design?.out_outcome_at ? ' · ' + shortDate(design.out_outcome_at) : ''}`
             : 'Approved versions recorded'
           : design?.out_status === 'approved'
-            ? 'Some current versions approved'
+            ? evidence?.missingCurrentCount
+              ? 'Client approval recorded. Select a current version to complete design sign-off.'
+              : 'Some current versions approved'
             : design && ['pending', 'in_progress'].includes(design.out_status)
               ? `Waiting on ${waitingNames || 'assigned approvers'} · ${relative(design.out_sent_at ?? design.out_created_at).replace(/ ago$/, '')}`
               : design?.out_status === 'rejected'
@@ -236,7 +238,9 @@ export function ProjectOverviewScreen() {
       detail: evidence?.versionCount
         ? `${evidence.versionCount} ${evidence.scope === 'current' ? 'current' : 'shared'} version${evidence.versionCount === 1 ? '' : 's'}`
         : undefined,
-      to: base + 'designs',
+      to: design?.out_status === 'approved' && evidence?.missingCurrentCount
+        ? `${base}asset/${design.out_design_asset_id}/v/${design.out_version_id}?tab=approvals`
+        : base + 'designs',
     },
   ]
   const approvers =
