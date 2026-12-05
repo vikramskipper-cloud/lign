@@ -8,9 +8,10 @@ import {
 } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { useSearchParams } from 'react-router'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { humanizeError } from '@/features/shared/errors'
+import { scrollWithin } from '@/features/design-review/scrollWithin'
 import { MarkupLayer } from '@/features/design-review/MarkupLayer'
 import {
   ReviewToolbar,
@@ -120,9 +121,11 @@ export function PdfViewer({
     (page: number) => {
       if (!pdf) return
       const n = Math.max(1, Math.min(pdf.numPages, page))
-      scroll.current
-        ?.querySelector<HTMLElement>(`[data-pdf-page="${n}"]`)
-        ?.scrollIntoView({ block: 'start' })
+      const container = scroll.current
+      const target = container?.querySelector<HTMLElement>(
+        `[data-pdf-page="${n}"]`,
+      )
+      if (container && target) scrollWithin(container, target, 'start')
       setCurrent(n)
       setPageInput(String(n))
     },
@@ -337,8 +340,13 @@ export function PdfViewer({
               jump(Number(pageInput) || 1)
             }}
           >
-            <button type="button" onClick={() => void retry()}>
-              Reload preview
+            <button
+              type="button"
+              aria-label="Reload preview"
+              title="Reload preview"
+              onClick={() => void retry()}
+            >
+              <RefreshCw size={16} />
             </button>
             <button
               type="button"
@@ -578,7 +586,9 @@ function Thumbnail({
     }
   }, [pdf, page, near, proxy])
   useEffect(() => {
-    if (selected) ref.current?.scrollIntoView({ block: 'nearest' })
+    const thumbnail = ref.current
+    const rail = thumbnail?.closest<HTMLElement>('.review-thumbnails')
+    if (selected && rail && thumbnail) scrollWithin(rail, thumbnail, 'nearest')
   }, [selected, ref])
   const v = proxy?.getViewport({ scale: 1 })
   return (

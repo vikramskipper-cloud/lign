@@ -1,6 +1,6 @@
 import { VersionComparison } from '@/features/design-review/VersionComparison'
 import { Link } from 'react-router'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip'
 import { VersionMenu } from './VersionMenu'
@@ -53,7 +53,15 @@ export function VersionBar({
   const isDraftActive = activeVersion?.status === 'draft'
 
   return (
-    <div className="flex items-center gap-2 border-b border-[--color-border] bg-[--color-surface] px-3 py-2">
+    <div className="review-version-bar flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-[--color-border] bg-[--color-surface] px-3 py-1">
+      <Button asChild variant="ghost" size="sm">
+        <Link
+          to={`/workspace/${workspaceId}/project/${projectId}/designs${suffix}`}
+          aria-label="Back to designs"
+        >
+          <ArrowLeft className="h-4 w-4" /> Designs
+        </Link>
+      </Button>
       <NeighborButton
         target={prev}
         direction="prev"
@@ -140,13 +148,7 @@ function NeighborButton({
 }) {
   const Icon = direction === 'prev' ? ChevronLeft : ChevronRight
   const label = direction === 'prev' ? 'Previous asset' : 'Next asset'
-  if (!target) {
-    return (
-      <Button variant="ghost" size="icon" aria-label={label} disabled>
-        <Icon className="h-4 w-4" />
-      </Button>
-    )
-  }
+  if (!target) return null
   return (
     <Tooltip>
       <TooltipTrigger asChild>

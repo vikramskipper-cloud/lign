@@ -34,6 +34,7 @@ import {
   type MarkPosition,
   type ReviewContext,
 } from './model'
+import { scrollWithin } from './scrollWithin'
 import { useCommentsForVersion } from '@/features/comments/queries'
 import type {
   PointPosition,
@@ -98,18 +99,11 @@ export function MarkupLayer({
     setDrawing(null)
   }, [mode, rotation])
   useEffect(() => {
-    if (!focus) return
-    ref.current
-      ?.querySelector<HTMLElement>(`[data-mark-id="${CSS.escape(focus)}"]`)
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    if (focus) revealMark(ref.current, focus)
   }, [focus, rotation])
   useEffect(() => {
-    const focus = (e: Event) =>
-      ref.current
-        ?.querySelector<HTMLElement>(
-          `[data-mark-id="${CSS.escape(String((e as CustomEvent<string>).detail))}"]`,
-        )
-        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const focus = (event: Event) =>
+      revealMark(ref.current, (event as CustomEvent<string>).detail)
     window.addEventListener('lign:focus-design-mark', focus)
     return () => window.removeEventListener('lign:focus-design-mark', focus)
   }, [])
@@ -454,4 +448,12 @@ function MarkShape({
       )}
     </svg>
   )
+}
+
+function revealMark(layer: HTMLElement | null, id: string) {
+  const mark = layer?.querySelector<HTMLElement>(
+    `[data-mark-id="${CSS.escape(id)}"]`,
+  )
+  const scroller = layer?.closest<HTMLElement>('.review-scroll')
+  if (mark && scroller) scrollWithin(scroller, mark, 'nearest')
 }

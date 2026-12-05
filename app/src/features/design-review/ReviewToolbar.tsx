@@ -90,40 +90,47 @@ export function ReviewToolbar({
                 onClick={() => review.onModeChange(mode)}
               >
                 <Icon size={18} />
-                <span>{label}</span>
               </button>
             ))}
           </div>
-          <label className="sr-only" htmlFor={'markup-color-' + id}>
-            Markup colour
-          </label>
-          <select
-            id={'markup-color-' + id}
-            aria-label="Markup colour"
-            value={color}
-            onChange={(e) => setColor(e.target.value)}
-          >
-            {COLORS.map((c, i) => (
-              <option key={c} value={c}>
-                {['Orange', 'Red', 'Blue', 'Green', 'Purple'][i]}
-              </option>
-            ))}
-          </select>
-          <label className="sr-only" htmlFor={'markup-width-' + id}>
-            Line thickness
-          </label>
-          <select
-            id={'markup-width-' + id}
-            aria-label="Line thickness"
-            value={strokeWidth}
-            onChange={(e) => setStrokeWidth(Number(e.target.value))}
-          >
-            {[1, 2, 4, 6].map((w) => (
-              <option key={w} value={w}>
-                {w} px
-              </option>
-            ))}
-          </select>
+          {review.mode && (
+            <div className="review-tool-group">
+              <label className="sr-only" htmlFor={'markup-color-' + id}>
+                Markup colour
+              </label>
+              <select
+                id={'markup-color-' + id}
+                aria-label="Markup colour"
+                value={color}
+                onChange={(e) => setColor(e.target.value)}
+              >
+                {COLORS.map((c, i) => (
+                  <option key={c} value={c}>
+                    {['Orange', 'Red', 'Blue', 'Green', 'Purple'][i]}
+                  </option>
+                ))}
+              </select>
+              {review.mode !== 'point' && (
+                <>
+                  <label className="sr-only" htmlFor={'markup-width-' + id}>
+                    Line thickness
+                  </label>
+                  <select
+                    id={'markup-width-' + id}
+                    aria-label="Line thickness"
+                    value={strokeWidth}
+                    onChange={(e) => setStrokeWidth(Number(e.target.value))}
+                  >
+                    {[1, 2, 4, 6].map((w) => (
+                      <option key={w} value={w}>
+                        {w} px
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
+            </div>
+          )}
         </>
       )}
       <div className="review-view-tools">

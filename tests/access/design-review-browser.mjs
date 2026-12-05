@@ -82,11 +82,14 @@ try {
       total: el.scrollHeight,
       body: document.body.scrollHeight,
       screen: innerHeight,
+      windowScroll: window.scrollY,
     }))
   assert(viewport.height > 150, JSON.stringify(viewport))
   assert(viewport.total > viewport.height)
   assert(viewport.body < viewport.screen + 10, JSON.stringify(viewport))
+  assert.equal(viewport.windowScroll, 0)
   await lead.getByRole('button', { name: 'Go to page 2', exact: true }).click()
+  assert.equal(await lead.evaluate(() => window.scrollY), 0)
   await lead
     .getByRole('group', { name: 'PDF page 2', exact: true })
     .locator('canvas')
@@ -104,6 +107,17 @@ try {
   await lead
     .getByRole('button', { name: 'Rotate clockwise', exact: true })
     .click()
+  const drawingScroll = lead.getByLabel('Scrollable PDF pages')
+  const drawing = await drawingScroll.boundingBox()
+  assert(drawing)
+  await lead.mouse.move(drawing.x + drawing.width / 2, drawing.y + drawing.height / 2)
+  await lead.mouse.wheel(200, 0)
+  await lead.waitForFunction(() => {
+    const scroller = document.querySelector('[data-review-scroll=pages]')
+    return scroller && scroller.scrollLeft > 0
+  })
+  assert.equal(await lead.evaluate(() => window.scrollY), 0)
+  await drawingScroll.evaluate((scroller) => { scroller.scrollLeft = 0 })
   await lead.getByRole('button', { name: 'Pin', exact: true }).click()
   const layer = lead
     .getByRole('group', { name: 'PDF page 2', exact: true })

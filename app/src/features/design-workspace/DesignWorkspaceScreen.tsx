@@ -277,8 +277,20 @@ export function DesignWorkspaceScreen() {
           neighbors={neighbors.data ?? []}
           scopeQuery={scopeQueryStr}
         />
-        {activeVersion && (
-          <div className="review-access-band">
+        {activeVersion && versionAccess.data?.internal !== false && (
+          <details key={activeVersion.id} className="review-access-band">
+            <summary>
+              {versionAccess.data?.internal
+                ? `Internal review · ${
+                    {
+                      draft: 'Draft',
+                      submitted: 'Awaiting sign-off',
+                      approved: 'Approved',
+                      changes_requested: 'Changes requested',
+                    }[versionAccess.data.stage]
+                  }`
+                : 'Internal review'}
+            </summary>
             <React.Suspense fallback={null}>
               <VersionAccessPanel
                 key={activeVersion.id}
@@ -287,7 +299,7 @@ export function DesignWorkspaceScreen() {
                 onSharedFeedback={setSharedFeedback}
               />
             </React.Suspense>
-          </div>
+          </details>
         )}
         {versionSubmission.data && (
           <p className="border-b border-[--color-border] bg-[--color-surface-2] px-4 py-2 text-xs">
@@ -548,14 +560,17 @@ function ViewerRegion({
         )}
       </div>
       {isDraft && (
-        <UploadDock
-          versionId={versionId}
-          projectId={projectId}
-          assetId={assetId}
-          files={list}
-          canAttach={canAttach}
-          canDetach={canDetach}
-        />
+        <details className="review-draft-files">
+          <summary>Draft files · {list.length}</summary>
+          <UploadDock
+            versionId={versionId}
+            projectId={projectId}
+            assetId={assetId}
+            files={list}
+            canAttach={canAttach}
+            canDetach={canDetach}
+          />
+        </details>
       )}
     </>
   )
