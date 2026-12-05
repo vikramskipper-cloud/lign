@@ -136,6 +136,7 @@ export function ProposalDeliverables({
               <label className="block">
                 Agreed output
                 <textarea
+                  aria-label={`Deliverable ${index + 1} agreed output`}
                   value={item.description}
                   maxLength={2000}
                   className="auth-field mt-1 w-full"

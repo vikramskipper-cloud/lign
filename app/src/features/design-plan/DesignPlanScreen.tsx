@@ -448,6 +448,7 @@ function EditWork({
               Blocker
               <textarea
                 className={field}
+                aria-label="Blocker"
                 value={blocker}
                 required
                 maxLength={2000}
@@ -735,6 +736,7 @@ function PackageDetail({
             <label className="block text-sm">
               Decision note
               <textarea
+                aria-label="Decision note"
                 value={note}
                 maxLength={2000}
                 className={field}
