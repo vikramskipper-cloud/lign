@@ -55,6 +55,17 @@ export function ApprovalDetailScreen() {
       return data === true
     },
   })
+  const packageLink = useQuery({
+    queryKey: ['design-package-for-approval', user?.id, approval_id],
+    enabled: Boolean(detail.data && approval_id),
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('get_design_signoff_package_for_request', {
+        p_approval_id: approval_id,
+      })
+      if (error) throw error
+      return data as string | null
+    },
+  })
   const caps = useProjectCapabilities(proj_id ?? '', ws_id ?? '')
   const chain = useApprovalChain(detail.data?.request.root_approval_request_id ?? undefined)
 
@@ -160,11 +171,20 @@ export function ApprovalDetailScreen() {
           caps={caps.data}
           isBookmarked={Boolean(isBookmarkedQ.data?.has(r.id))}
           mySlot={mySlot}
-          versionEligible={eligibility.data === true && !eligibility.isError}
+          packaged={Boolean(packageLink.data)}
+          versionEligible={eligibility.data === true && !eligibility.isError && packageLink.isSuccess && !packageLink.data}
           versionNumber={target.data?.sequence}
         />
       </div>
 
+      {packageLink.data && (
+        <div className="rounded-md border border-[#e7e1d7] bg-[#fbf6f1] p-3 text-sm">
+          This drawing belongs to a sign-off package.{' '}
+          <Link className="underline" to={`/workspace/${ws_id}/project/${proj_id}/design-plan?package=${packageLink.data}`}>
+            Open the sign-off package
+          </Link>
+        </div>
+      )}
       {isOpen && eligibility.data === false && (
         <p role="status" className="rounded-md border border-[#e7e1d7] bg-[#fbf6f1] p-3 text-sm">
           {caps.data?.['approval.request']
@@ -194,7 +214,7 @@ export function ApprovalDetailScreen() {
             approvalRequestId={r.id}
             approvalStatus={r.status}
             slots={slots}
-            canManage={Boolean(caps.data?.['approval.request'])}
+            canManage={Boolean(caps.data?.['approval.request']) && packageLink.isSuccess && !packageLink.data}
             canAssignVeto={Boolean(caps.data?.['approval.veto'])}
             focusedSlotId={focusedParticipant}
             focusRef={rosterRef}

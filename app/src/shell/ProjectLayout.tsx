@@ -69,6 +69,7 @@ export function ProjectLayout() {
     )?.split('/')[0] ?? ''
   const designSection = [
     'designs',
+    'design-plan',
     'asset',
     'deliverables',
     'deliverable',

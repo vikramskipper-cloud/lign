@@ -1,3 +1,4 @@
+import type { PlannedDeliverable } from '@/features/design-plan/model'
 import { ReferenceActivity } from './ReferenceActivity'
 import { useRef, useContext } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -51,6 +52,7 @@ export interface ReferenceBoard {
   selectedCount?: number
 }
 export interface ProposalDocument {
+  deliverables?: PlannedDeliverable[]
   title: string
   summary: string
   scope: string
@@ -69,6 +71,7 @@ export interface ProposalDocument {
   requirementIds: string[]
 }
 export const emptyProposal = (): ProposalDocument => ({
+  deliverables: [],
   title: 'Design proposal',
   summary: '',
   scope: '',
@@ -201,6 +204,8 @@ export function usePlanningAction(projectId: string) {
       if (input.rpc.includes('project_proposal'))
         jobs.push(
           qc.invalidateQueries({ queryKey: ['project-setup'] }),
+          qc.invalidateQueries({ queryKey: ['project-design-plan', projectId] }),
+          qc.invalidateQueries({ queryKey: ['project-milestones'] }),
           qc.invalidateQueries({
             queryKey: ['project', projectId, 'capabilities'],
           }),

@@ -1,3 +1,5 @@
+import { useDesignPlan } from '@/features/design-plan/queries'
+import { designPlanTally } from '@/features/design-plan/model'
 import { useQuery } from '@tanstack/react-query'
 import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
@@ -16,6 +18,7 @@ export interface ProjectMilestones {
   missingCurrentCount: number
   scope: 'current' | 'shared'
   release: ReleaseDashboardRow | null
+  planTally: ReturnType<typeof designPlanTally> | null
 }
 export function useProjectMilestones(
   workspaceId: string,
@@ -24,7 +27,8 @@ export function useProjectMilestones(
   enabled: boolean,
 ) {
   const { user } = useSession()
-  return useQuery({
+  const plan = useDesignPlan(projectId, enabled)
+  const query = useQuery({
     queryKey: [
       'project-milestones',
       user?.id,
@@ -98,26 +102,34 @@ export function useProjectMilestones(
         released(),
       ])
       const openApprovalIds = new Set(
-        summary?.actions.filter((item) => item.kind === 'approval').map((item) => item.id),
+        summary?.actions
+          .filter((item) => item.kind === 'approval')
+          .map((item) => item.id),
       )
       const latestByVersion = new Map<string, ApprovalDashboardRow>()
-      const sentRequests = all.filter((row) => row.out_sent_at).sort(
-        (a, b) =>
-          b.out_sent_at!.localeCompare(a.out_sent_at!) ||
-          b.out_created_at.localeCompare(a.out_created_at) ||
-          b.out_id.localeCompare(a.out_id),
-      )
+      const sentRequests = all
+        .filter((row) => row.out_sent_at)
+        .sort(
+          (a, b) =>
+            b.out_sent_at!.localeCompare(a.out_sent_at!) ||
+            b.out_created_at.localeCompare(a.out_created_at) ||
+            b.out_id.localeCompare(a.out_id),
+        )
       for (const row of sentRequests) {
         if (!latestByVersion.has(row.out_version_id))
           latestByVersion.set(row.out_version_id, row)
       }
       const latest = [...latestByVersion.values()]
-      const decisions = versionIds.map((id) => id ? latestByVersion.get(id) : undefined)
+      const decisions = versionIds.map((id) =>
+        id ? latestByVersion.get(id) : undefined,
+      )
       const designApproved =
         versionIds.length > 0 &&
         decisions.every((a) => a?.out_status === 'approved')
       const needsDecision = (row: ApprovalDashboardRow | undefined) =>
-        row && (row.out_status === 'rejected' || openApprovalIds.has('approval-' + row.out_id))
+        row &&
+        (row.out_status === 'rejected' ||
+          openApprovalIds.has('approval-' + row.out_id))
       const selected =
         decisions.find(needsDecision) ??
         decisions.find((a) => a?.out_status === 'approved') ??
@@ -138,10 +150,23 @@ export function useProjectMilestones(
         designDecision: selected ?? null,
         approvalDetail: detail,
         versionCount: versionIds.filter(Boolean).length,
-        missingCurrentCount: summary?.internal ? versionIds.filter((id) => !id).length : 0,
+        missingCurrentCount: summary?.internal
+          ? versionIds.filter((id) => !id).length
+          : 0,
         scope: summary?.internal ? 'current' : 'shared',
         release,
+        planTally: null,
       }
     },
   })
+  const tally = plan.data?.agreed ? designPlanTally(plan.data.rows) : null
+  if (!query.data || !tally) return query
+  return {
+    ...query,
+    data: {
+      ...query.data,
+      planTally: tally,
+      designApproved: tally.total > 0 && tally.signedOff === tally.total,
+    },
+  }
 }

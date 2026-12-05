@@ -90,6 +90,7 @@ export function VersionMenu({
     },
     onSuccess: (versionId) => {
       toast.success('Draft version created')
+      qc.invalidateQueries({ queryKey: ['project-design-plan', projectId] })
       qc.invalidateQueries({ queryKey: qk.assetVersions(assetId) })
       navigate(
         `/workspace/${workspaceId}/project/${projectId}/asset/${assetId}/v/${versionId}${suffix}`,

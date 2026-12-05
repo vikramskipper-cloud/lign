@@ -69,8 +69,14 @@ export const projectNavGroups: {
         gate: 'design',
       },
       {
+        path: 'design-plan',
+        label: 'Design deliverables',
+        cap: 'project.view',
+        gate: 'design',
+      },
+      {
         path: 'deliverables',
-        label: 'Deliverables',
+        label: 'Consultant submissions',
         cap: 'project.view',
         aliases: ['deliverable'],
         gate: 'design',

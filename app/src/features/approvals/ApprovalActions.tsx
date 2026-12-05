@@ -45,10 +45,11 @@ interface Props {
   isBookmarked: boolean
   mySlot: ApprovalSlot | null
   versionEligible: boolean
+  packaged: boolean
   versionNumber?: number
 }
 
-export function ApprovalActions({ detail, caps, isBookmarked, mySlot, versionEligible, versionNumber }: Props) {
+export function ApprovalActions({ detail, caps, isBookmarked, mySlot, versionEligible, versionNumber, packaged }: Props) {
   const r = detail.request
   const copy = useCopyLink()
   const send = useSendApprovalRequest(r.workspace_id, r.project_id, r.version_id)
@@ -69,8 +70,8 @@ export function ApprovalActions({ detail, caps, isBookmarked, mySlot, versionEli
   )
 
   const canRequest = Boolean(caps?.['approval.request'])
-  const canCancel = Boolean(caps?.['approval.cancel'])
-  const canExpire = Boolean(caps?.['approval.expire'])
+  const canCancel = !packaged && Boolean(caps?.['approval.cancel'])
+  const canExpire = !packaged && Boolean(caps?.['approval.expire'])
   const canRespond = Boolean(caps?.['approval.respond'])
 
   const status = r.status
