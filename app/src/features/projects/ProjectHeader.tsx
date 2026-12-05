@@ -88,6 +88,13 @@ export const projectNavGroups: {
     label: 'Delivery',
     items: [
       {
+        path: 'delivery',
+        label: 'Drawings & packages',
+        cap: 'release.view',
+        aliases: ['releases', 'release'],
+        gate: 'design',
+      },
+      {
         path: 'reviews',
         label: 'Reviews',
         cap: 'review.view',
@@ -99,13 +106,6 @@ export const projectNavGroups: {
         label: 'Approvals',
         cap: 'approval.view',
         aliases: ['approval'],
-        gate: 'design',
-      },
-      {
-        path: 'releases',
-        label: 'Releases',
-        cap: 'release.view',
-        aliases: ['release'],
         gate: 'design',
       },
     ],

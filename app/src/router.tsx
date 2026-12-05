@@ -245,6 +245,7 @@ export const router = createBrowserRouter([
                       { path: 'asset/:asset_id', lazy: () => import('@/features/design-workspace/route') },
                       { path: 'asset/:asset_id/v/:v_id', lazy: () => import('@/features/design-workspace/route') },
                       { path: 'asset/:asset_id/v/:v_id/file/:file_id', lazy: () => import('@/features/design-workspace/route') },
+                      { path: 'delivery', lazy: () => import('@/features/releases/ProjectDeliveryScreen'), handle: { crumb: 'Delivery' } },
                       { path: 'releases', element: <ProjectReleasesScreen />, handle: ProjectReleasesHandle },
                       { path: 'release/:release_id', lazy: () => import('@/features/releases/release-detail.route') },
                       { path: 'people', element: <ProjectPeopleScreen />, handle: ProjectPeopleScreen.handle },

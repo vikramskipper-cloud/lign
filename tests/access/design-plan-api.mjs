@@ -446,7 +446,22 @@ reject(
   }),
   '23514',
 )
+const delivery = async (actor = lead) =>
+  ok(await actor.rpc('get_project_delivery', { p_project_id: project }))
+const createFinal = (versions, actor = lead) =>
+  actor.rpc('create_final_delivery_draft', {
+    p_project_id: project,
+    p_name: 'Final drawing package',
+    p_version_ids: versions,
+  })
+
 const a2 = await draft(assetA)
+const latestDrawing = (await delivery()).drawings.find(
+  (drawing) => drawing.assetId === assetA,
+)
+assert.equal(latestDrawing.versionId, a2)
+assert.deepEqual(latestDrawing.blockers, ['revision_unpublished'])
+reject(await createFinal([a1]), '23514')
 assert.equal((await plan(client.api)).packages[0].state, 'outdated')
 assert(
   !(await actions()).some(
@@ -496,6 +511,51 @@ assert.equal((await row(replacement.id)).status, 'not_added')
 assert.equal((await row(layout.id)).status, 'signed_off')
 console.log(
   'PASS designer proposals preserve accepted scope until client agreement and retain removed history',
+)
+
+const beforeDelivery = await delivery()
+assert.deepEqual(
+  beforeDelivery.drawings
+    .filter((drawing) => drawing.ready)
+    .map((drawing) => drawing.versionId)
+    .sort(),
+  [a2, b1].sort(),
+)
+assert.equal(await delivery(client.api), null)
+reject(await createFinal([a2], client.api), '42501')
+reject(await createFinal([a2, a1]), '23514')
+assert.deepEqual((await delivery()).drafts, [])
+const finalDraft = ok(await createFinal([a2]))
+assert.equal(ok(await createFinal([a2])), finalDraft)
+assert.deepEqual(
+  (await delivery()).drafts[0].drawings.map((drawing) => drawing.versionId),
+  [a2],
+)
+ok(
+  await lead.rpc('publish_release', {
+    p_release_id: finalDraft,
+    p_release_type: 'final',
+  }),
+)
+const afterDelivery = await delivery()
+assert.deepEqual(afterDelivery.drafts, [])
+assert.equal(afterDelivery.issued[0].id, finalDraft)
+assert(afterDelivery.issued[0].issuedAt)
+assert(afterDelivery.issued[0].publisher)
+assert.deepEqual(
+  afterDelivery.issued[0].drawings.map((drawing) => drawing.versionId),
+  [a2],
+)
+assert.deepEqual(
+  afterDelivery.drawings
+    .filter((drawing) => drawing.ready)
+    .map((drawing) => drawing.versionId),
+  [b1],
+)
+reject(await createFinal([a2]), '23514')
+assert.equal(await delivery(client.api), null)
+console.log(
+  'PASS ready and issued delivery revisions, atomic package drafting, and private release records',
 )
 
 const path = new URL('../../ops/.tmp/design-plan-fixture.json', import.meta.url)

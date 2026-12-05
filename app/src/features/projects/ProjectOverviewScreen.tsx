@@ -82,7 +82,7 @@ export function ProjectOverviewScreen() {
         outcome:
           'The recorded delivery is available alongside its decisions and project history.',
         button: 'View delivery',
-        to: base + 'releases',
+        to: base + 'delivery',
       }
     : !data.internal
       ? {
@@ -114,7 +114,7 @@ export function ProjectOverviewScreen() {
                 outcome:
                   'Assemble the approved designs into the final delivery package.',
                 button: 'Open delivery',
-                to: base + 'releases',
+                to: base + 'delivery',
               }
             : {
                 title: 'Continue the design',

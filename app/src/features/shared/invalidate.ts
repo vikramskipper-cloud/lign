@@ -168,6 +168,7 @@ export function invalidateReleasesLists(
   wsId?: string,
   projId?: string,
 ) {
+  qc.invalidateQueries({ queryKey: projId ? ['project-delivery', projId] : ['project-delivery'] })
   qc.invalidateQueries({
     predicate: (q) => {
       const k = q.queryKey as QueryKey

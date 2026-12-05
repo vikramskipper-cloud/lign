@@ -77,6 +77,7 @@ export function ProjectLayout() {
     'review',
     'approvals',
     'approval',
+    'delivery',
     'releases',
     'release',
   ].includes(section)
