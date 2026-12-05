@@ -100,7 +100,7 @@ export interface DesignPlan {
   }[]
 }
 
-export function designPlanTally(rows: DeliverableRow[]) {
+export function designPlanTally(rows: Pick<DeliverableRow, 'status'>[]) {
   const active = rows.filter((row) => row.status !== 'removed')
   return {
     total: active.length,

@@ -102,6 +102,7 @@ export function ProjectLayout() {
     summary.data,
     Boolean(ready.data?.designReady),
   )
+  const legacyMilestones = milestones.data?.mode === 'legacy'
   const [editOpen, setEditOpen] = useState(false),
     [inviteOpen, setInviteOpen] = useState(false),
     [status, setStatus] = useState<
@@ -132,7 +133,7 @@ export function ProjectLayout() {
         status === 'archived'
           ? 'Project archived'
           : status === 'closed'
-            ? 'Project marked complete'
+            ? legacyMilestones ? 'Project marked complete' : 'Project closed'
             : status === 'on_hold'
               ? 'Project put on hold'
               : 'Project resumed',
@@ -277,7 +278,7 @@ export function ProjectLayout() {
             {status === 'archived'
               ? 'Archive this project?'
               : status === 'closed'
-                ? 'Mark this project complete?'
+                ? legacyMilestones ? 'Mark this project complete?' : 'Close this project?'
                 : status === 'on_hold'
                   ? 'Put this project on hold?'
                   : 'Resume this project?'}
@@ -285,7 +286,9 @@ export function ProjectLayout() {
           <DialogDescription>
             {status === 'archived'
               ? 'The project is hidden from active lists. Its work and decisions remain in the record.'
-              : 'This updates project status. Existing brief, proposal and design approval requirements stay in place.'}
+              : status === 'closed' && !legacyMilestones
+                ? 'The project status will become Closed. Delivery progress is based on issued packages.'
+                : 'This updates project status. Existing brief, proposal and design approval requirements stay in place.'}
           </DialogDescription>
           <div className="project-dialog-footer">
             <button

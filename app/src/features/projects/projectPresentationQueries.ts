@@ -1,5 +1,4 @@
-import { useDesignPlan } from '@/features/design-plan/queries'
-import { designPlanTally } from '@/features/design-plan/model'
+import { designPlanTally, type DeliverableStatus } from '@/features/design-plan/model'
 import { useQuery } from '@tanstack/react-query'
 import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
@@ -9,7 +8,18 @@ import type {
 } from '@/features/approvals/queries'
 import type { ReleaseDashboardRow } from '@/features/releases/queries'
 import type { ProjectSummary } from '@/features/oversight/hub'
+import { agreedScopeProgress } from './projectOverviewModel'
+interface ScopeMilestones {
+  mode: 'legacy' | 'unplanned' | 'agreed'
+  statuses: { status: DeliverableStatus }[] | null
+  issued: number | null
+  deliveryVisible: boolean
+}
+
 export interface ProjectMilestones {
+  mode: ScopeMilestones['mode']
+  deliveryVisible: boolean
+  issued: number | null
   designApproved: boolean
   deliveryRecorded: boolean
   designDecision: ApprovalDashboardRow | null
@@ -17,7 +27,6 @@ export interface ProjectMilestones {
   versionCount: number
   missingCurrentCount: number
   scope: 'current' | 'shared'
-  release: ReleaseDashboardRow | null
   planTally: ReturnType<typeof designPlanTally> | null
 }
 export function useProjectMilestones(
@@ -27,18 +36,39 @@ export function useProjectMilestones(
   enabled: boolean,
 ) {
   const { user } = useSession()
-  const plan = useDesignPlan(projectId, enabled)
-  const query = useQuery({
+  return useQuery({
     queryKey: [
       'project-milestones',
-      user?.id,
       projectId,
+      user?.id,
+      enabled,
       summary?.internal,
       summary?.shared.map((v) => v.id + ':' + (v.decisionStatus ?? '')),
     ],
-    enabled: Boolean(user && projectId && summary && enabled),
-    refetchInterval: 30000,
+    enabled: Boolean(user && projectId && summary),
+    refetchInterval: 15000,
     queryFn: async ({ signal }): Promise<ProjectMilestones> => {
+      const { data, error } = await supabase
+        .rpc('get_project_scope_milestones', { p_project_id: projectId })
+        .abortSignal(signal)
+      if (error) throw error
+      const scope = data as ScopeMilestones
+      if (scope.mode !== 'legacy' || !enabled) {
+        const tally = scope.statuses ? designPlanTally(scope.statuses) : null
+        return {
+          mode: scope.mode,
+          ...agreedScopeProgress(tally, scope.issued),
+          deliveryVisible: scope.mode === 'legacy' || scope.deliveryVisible,
+          issued: scope.issued,
+          designDecision: null,
+          approvalDetail: null,
+          versionCount: 0,
+          missingCurrentCount: 0,
+          scope: summary?.internal ? 'current' : 'shared',
+          planTally: tally,
+        }
+      }
+
       const approvals = async () => {
         const rows: ApprovalDashboardRow[] = []
         let cursor: ApprovalDashboardRow | undefined
@@ -145,6 +175,9 @@ export function useProjectMilestones(
         detail = r.data as ApprovalDetail | null
       }
       return {
+        mode: 'legacy',
+        deliveryVisible: true,
+        issued: null,
         designApproved,
         deliveryRecorded: Boolean(release),
         designDecision: selected ?? null,
@@ -154,19 +187,8 @@ export function useProjectMilestones(
           ? versionIds.filter((id) => !id).length
           : 0,
         scope: summary?.internal ? 'current' : 'shared',
-        release,
         planTally: null,
       }
     },
   })
-  const tally = plan.data?.agreed ? designPlanTally(plan.data.rows) : null
-  if (!query.data || !tally) return query
-  return {
-    ...query,
-    data: {
-      ...query.data,
-      planTally: tally,
-      designApproved: tally.total > 0 && tally.signedOff === tally.total,
-    },
-  }
 }

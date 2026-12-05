@@ -2,6 +2,7 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query'
 
 /** Invalidate every `qk.assets(projId, *)` variant regardless of filter shape. */
 export function invalidateAssetsForProject(qc: QueryClient, projId: string) {
+  qc.invalidateQueries({ queryKey: projId ? ['project-milestones', projId] : ['project-milestones'] })
   qc.invalidateQueries({ queryKey: ['latest-asset-revisions', projId] })
   qc.invalidateQueries({ queryKey: ['deliverable-submissions'] })
   qc.invalidateQueries({ queryKey: ['deliverable-version'] })
@@ -55,6 +56,7 @@ export function invalidateAnnotationsForVersion(qc: QueryClient, versionId: stri
 
 /** APP 006: broad invalidation of any reviews list variant for a workspace or project. */
 export function invalidateReviewsLists(qc: QueryClient, wsId?: string, projId?: string) {
+  qc.invalidateQueries({ queryKey: projId ? ['project-milestones', projId] : ['project-milestones'] })
   qc.invalidateQueries({
     predicate: (q) => {
       const k = q.queryKey as QueryKey
@@ -81,6 +83,7 @@ export function invalidateReviewInbox(qc: QueryClient, wsId: string) {
 
 /** APP 007: broad invalidation of any approvals list variant for a workspace or project. */
 export function invalidateApprovalsLists(qc: QueryClient, wsId?: string, projId?: string) {
+  qc.invalidateQueries({ queryKey: projId ? ['project-milestones', projId] : ['project-milestones'] })
   qc.invalidateQueries({
     queryKey: projId ? ['project-design-plan', projId] : ['project-design-plan'],
   })
@@ -170,6 +173,7 @@ export function invalidateReleasesLists(
   projId?: string,
 ) {
   qc.invalidateQueries({ queryKey: projId ? ['project-delivery', projId] : ['project-delivery'] })
+  qc.invalidateQueries({ queryKey: projId ? ['project-milestones', projId] : ['project-milestones'] })
   qc.invalidateQueries({
     predicate: (q) => {
       const k = q.queryKey as QueryKey

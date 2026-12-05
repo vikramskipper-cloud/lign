@@ -53,6 +53,20 @@ const project = ok(
     p_client_emails: [],
   }),
 )[0].out_project_id
+const milestones = async (actor = lead, projectId = project) =>
+  ok(await actor.rpc('get_project_scope_milestones', { p_project_id: projectId }))
+assert.equal((await milestones()).mode, 'unplanned')
+const legacy = ok(
+  await owner.rpc('create_project_full', {
+    p_workspace_id: workspace,
+    p_name: 'Legacy milestone ' + stamp,
+    p_lead_member_id: await memberId(fixture.people.senior),
+    p_client_emails: [],
+  }),
+)[0].out_project_id
+ok(await service.from('projects').update({ created_at: '2026-11-30T00:00:00Z' }).eq('id', legacy))
+assert.equal((await milestones(lead, legacy)).mode, 'legacy')
+
 const designerParticipant = ok(
   await owner.rpc('add_project_participant', {
     p_project_id: project,
@@ -525,7 +539,13 @@ assert.equal(await delivery(client.api), null)
 reject(await createFinal([a2], client.api), '42501')
 reject(await createFinal([a2, a1]), '23514')
 assert.deepEqual((await delivery()).drafts, [])
+const beforeMilestones = await milestones()
+assert.equal(beforeMilestones.mode, 'agreed')
+assert.equal(beforeMilestones.issued, 0)
+assert.equal(beforeMilestones.statuses.filter(({ status }) => status !== 'removed').length, 5)
+assert.equal(beforeMilestones.statuses.filter(({ status }) => status === 'signed_off').length, 4)
 const finalDraft = ok(await createFinal([a2]))
+assert.equal((await milestones()).issued, 0)
 assert.equal(ok(await createFinal([a2])), finalDraft)
 assert.deepEqual(
   (await delivery()).drafts[0].drawings.map((drawing) => drawing.versionId),
@@ -537,6 +557,21 @@ ok(
     p_release_type: 'final',
   }),
 )
+assert.equal((await milestones()).issued, 1)
+const clientMilestones = await milestones(client.api)
+assert.equal(clientMilestones.issued, null)
+assert.equal(clientMilestones.deliveryVisible, false)
+assert.equal(clientMilestones.statuses.filter(({ status }) => status !== 'removed').length, 3)
+const secondDraft = ok(await createFinal([b1]))
+ok(await lead.rpc('publish_release', { p_release_id: secondDraft, p_release_type: 'final' }))
+assert.equal((await milestones()).issued, 2)
+ok(await lead.rpc('withdraw_release', {
+  p_release_id: secondDraft,
+  p_reason: 'Replaced by an upcoming revision',
+}))
+assert.equal((await milestones()).issued, 1)
+console.log('PASS forward-only scope, exact multi-package issue coverage, withdrawn packages, and client privacy')
+
 const afterDelivery = await delivery()
 assert.deepEqual(afterDelivery.drafts, [])
 assert.equal(afterDelivery.issued[0].id, finalDraft)

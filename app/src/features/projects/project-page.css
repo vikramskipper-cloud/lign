@@ -169,6 +169,12 @@
   min-width: 12px;
   margin: 0 14px 0 6px;
 }
+.project-stage-tally {
+  display: block;
+  font-size: 11px;
+  color: #5e5950;
+  font-weight: 400;
+}
 .project-stage-circle {
   display: grid;
   place-items: center;

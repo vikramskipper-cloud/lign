@@ -30,7 +30,7 @@ const surface = 'space-y-3 rounded-xl border border-[#e7e1d7] bg-white p-4'
 const field = 'auth-field mt-1 w-full'
 
 export function Component() {
-  const { project } = useProjectPage()
+  const { project, milestones } = useProjectPage()
   const plan = useDesignPlan(project.id)
   const [params, setParams] = useSearchParams()
   const base = `/workspace/${project.workspace_id}/project/${project.id}`
@@ -58,6 +58,8 @@ export function Component() {
         and client approvers.
       </p>
     )
+  const issued = milestones.data?.issued
+  const deliveryTotal = milestones.data?.planTally?.total
   const data = plan.data
   const focused = data.packages.find(
     (item) => item.id === params.get('package'),
@@ -129,7 +131,7 @@ export function Component() {
             <span>{completed.missing} not added</span>
             <span>{completed.inProgress} in progress</span>
             <span>{completed.waiting} waiting for client</span>
-            <span>{completed.signedOff} signed off</span>
+            {issued != null && deliveryTotal != null && <span>{issued} of {deliveryTotal} issued</span>}
           </div>
           {active.length ? (
             active.map((row) => (

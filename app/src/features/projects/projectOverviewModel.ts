@@ -14,6 +14,24 @@ export const stageLabels = [
   'Design signed off',
   'Delivered',
 ]
+export function agreedScopeProgress(
+  tally: { total: number; signedOff: number } | null,
+  issued: number | null,
+) {
+  const designApproved = Boolean(tally && tally.total > 0 && tally.signedOff === tally.total)
+  return {
+    designApproved,
+    deliveryRecorded: designApproved && issued === tally?.total,
+  }
+}
+
+export function isProjectDelivered(
+  status: string,
+  milestones: { mode: 'legacy' | 'unplanned' | 'agreed'; deliveryRecorded: boolean } | undefined,
+) {
+  return milestones?.deliveryRecorded === true || (milestones?.mode === 'legacy' && status === 'closed')
+}
+
 export function stageState(
   journey: ProjectJourney | undefined,
   designApproved: boolean,

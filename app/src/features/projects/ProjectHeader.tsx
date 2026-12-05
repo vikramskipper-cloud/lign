@@ -16,7 +16,7 @@ import {
 import type { CapabilityKey } from '@/types/capabilities'
 import type { ProjectPageContext } from './projectPageContext'
 import { briefUrl } from '@/features/project-requirements/model'
-import { stageState, projectStatusLabels } from './projectOverviewModel'
+import { isProjectDelivered, stageState, projectStatusLabels } from './projectOverviewModel'
 export const projectNavGroups: {
   key: string
   label: string
@@ -214,11 +214,15 @@ export function ProjectHeader({
       })}
     </nav>
   )
+  const evidence = milestones.data
+  const tally = evidence?.planTally
+  const scoped = evidence && evidence.mode !== 'legacy'
   const stages = stageState(
     journey,
-    Boolean(milestones.data?.designApproved),
-    p.status === 'closed' || Boolean(milestones.data?.deliveryRecorded),
+    Boolean(evidence?.designApproved),
+    isProjectDelivered(p.status, evidence),
   )
+  const visibleStages = evidence?.deliveryVisible === false ? stages.slice(0, -1) : stages
   return (
     <header className="project-header">
       <div className="project-header-inner">
@@ -236,7 +240,7 @@ export function ProjectHeader({
             <h1>{p.name}</h1>
             {p.code && <span className="project-code">{p.code}</span>}
             <span className={'project-status status-' + p.status}>
-              {projectStatusLabels[p.status] ?? 'Project'}
+              {scoped && p.status === 'closed' ? 'Closed' : projectStatusLabels[p.status] ?? 'Project'}
             </span>
           </div>
           <div className="project-header-actions">
@@ -284,7 +288,7 @@ export function ProjectHeader({
                       )}
                       {p.status !== 'closed' && (
                         <DropdownMenuItem onSelect={() => onStatus('closed')}>
-                          Mark complete
+                          {scoped ? 'Close project' : 'Mark complete'}
                         </DropdownMenuItem>
                       )}
                     </>
@@ -300,7 +304,7 @@ export function ProjectHeader({
           </div>
         </div>
         <ol className="project-stage-tracker" aria-label="Project stages">
-          {stages.map((stage, i) => (
+          {visibleStages.map((stage, i) => (
             <li
               key={stage.label}
               className={'stage-' + stage.state}
@@ -317,6 +321,12 @@ export function ProjectHeader({
               <span>
                 {stage.label}
                 {stage.state === 'partial' && <small>Partial scope</small>}
+                {i === 2 && tally && (
+                  <small className="project-stage-tally">{tally.signedOff} of {tally.total} signed off</small>
+                )}
+                {i === 3 && tally && evidence?.issued != null && (
+                  <small className="project-stage-tally">{evidence.issued} of {tally.total} issued</small>
+                )}
               </span>
             </li>
           ))}

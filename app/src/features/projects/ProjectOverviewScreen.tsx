@@ -11,6 +11,7 @@ import {
   taskPresentation,
   taskTitle,
   nextMilestones,
+  isProjectDelivered,
 } from './projectOverviewModel'
 import { ProjectActivity } from './ProjectActivity'
 export const ProjectOverviewHandle = { crumb: 'Overview' }
@@ -75,7 +76,7 @@ export function ProjectOverviewScreen() {
     after = actions.slice(1),
     evidence = milestones.data
   const then = nextMilestones(journey, Boolean(evidence?.designApproved)),
-    delivered = p.status === 'closed' || Boolean(evidence?.deliveryRecorded)
+    delivered = isProjectDelivered(p.status, evidence)
   const fallback = delivered
     ? {
         title: 'Review delivered work',
@@ -108,7 +109,14 @@ export function ProjectOverviewScreen() {
               button: 'Open proposal',
               to: base + 'proposal',
             }
-          : evidence?.designApproved
+          : evidence?.mode === 'unplanned'
+            ? {
+                title: 'Agree the deliverables',
+                outcome: 'Add the required deliverables to the proposal and get the scope accepted.',
+                button: 'Open proposal',
+                to: base + 'proposal',
+              }
+            : evidence?.designApproved
             ? {
                 title: 'Prepare delivery',
                 outcome:
