@@ -90,6 +90,8 @@ export function useRefreshRequirements() {
         'brief-item-agreements',
         'project-space-requirements',
         'project-space-metadata',
+        'space-design-coverage',
+        'design-requirement-checklist',
         'project-areas',
         'area-requirements',
         'requirement-areas',

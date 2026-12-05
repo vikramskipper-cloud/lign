@@ -67,7 +67,8 @@ export function DesignWorkspaceScreen() {
   React.useEffect(() => {
     if (
       searchParams.get('annotation') ||
-      searchParams.get('tab') === 'comments'
+      searchParams.get('tab') === 'comments' ||
+      searchParams.get('tab') === 'requirements'
     )
       setPanelOpen(true)
   }, [searchParams])
@@ -376,6 +377,13 @@ export function DesignWorkspaceScreen() {
                 canEditOwnComment={Boolean(caps.data?.['comment.edit_own'])}
                 canCreateReview={Boolean(caps.data?.['review.create'])}
                 canCreateApproval={Boolean(caps.data?.['approval.request'])}
+                canViewDesignRequirements={Boolean(
+                  versionAccess.data?.internal &&
+                  caps.data?.['requirement.view'],
+                )}
+                canAssessDesignRequirements={Boolean(
+                  caps.data?.['requirement.assess'],
+                )}
                 activeVersionPublished={activeVersion?.status === 'published'}
                 scopeQuery={scopeQueryStr}
                 onFocusAnnotation={focusAnnotation}
@@ -600,6 +608,8 @@ interface SidePanelProps {
   canEditOwnComment: boolean
   canCreateReview: boolean
   canCreateApproval: boolean
+  canViewDesignRequirements: boolean
+  canAssessDesignRequirements: boolean
   activeVersionPublished: boolean
   scopeQuery: string
   onFocusAnnotation?: (annotationId: string) => void
@@ -623,6 +633,8 @@ function SidePanelForVersion({
   canEditOwnComment,
   canCreateReview,
   canCreateApproval,
+  canViewDesignRequirements,
+  canAssessDesignRequirements,
   activeVersionPublished,
   scopeQuery,
   onFocusAnnotation,
@@ -650,6 +662,8 @@ function SidePanelForVersion({
       canEditOwnComment={canEditOwnComment}
       canCreateReview={canCreateReview}
       canCreateApproval={canCreateApproval}
+      canViewDesignRequirements={canViewDesignRequirements}
+      canAssessDesignRequirements={canAssessDesignRequirements}
       activeVersionPublished={activeVersionPublished}
       scopeQuery={scopeQuery}
       onFocusAnnotation={onFocusAnnotation}

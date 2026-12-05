@@ -216,6 +216,8 @@ export function useSetRequirementApplicability(wsId: string, projId: string) {
     },
     onSuccess: (_r, input) => {
       toast.success('Applicability updated')
+      qc.invalidateQueries({ queryKey: ['design-requirement-checklist'] })
+      qc.invalidateQueries({ queryKey: ['space-design-coverage'] })
       invalidateRequirement(qc, input.requirementId)
       qc.invalidateQueries({
         queryKey: qk.requirementApplicability(input.requirementId),

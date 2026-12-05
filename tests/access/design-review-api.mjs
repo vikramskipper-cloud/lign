@@ -118,6 +118,23 @@ for (const [key, person, api, role] of [
     ).id,
   }
 }
+const addSpace = async (name, parent = null) => ok(await lead.rpc('save_project_area', {
+  p_project_id: project, p_name: name, p_parent_id: parent,
+}))
+const front = await addSpace('Front of house')
+const counter = await addSpace('Welcome counter', front)
+const store = await addSpace('Sample store')
+async function addCheck(title, area) {
+  return ok(await lead.rpc('create_requirement_with_areas', {
+    p_project_id: project, p_workspace_id: workspace, p_title: title,
+    p_description: 'Demo requirement.\n\nAcceptance: Confirm the dimension on the drawing.',
+    p_status: 'active', p_area_ids: area ? [area] : [],
+  }))[0].out_requirement_id
+}
+const circulation = await addCheck('Entrance clear route', front)
+const counterCheck = await addCheck('Welcome counter clearance', counter)
+const storageCheck = await addCheck('Sample store handles', store)
+const projectCheck = await addCheck('Retain entrance doors', null)
 await ensureAcceptedProposal(
   lead,
   client,
@@ -137,6 +154,13 @@ const asset = ok(
     .select('id')
     .single(),
 ).id
+const setSpaces = (api, ids, expected = []) => api.rpc('set_design_spaces', {
+  p_asset_id: asset, p_area_ids: ids, p_expected_area_ids: expected,
+})
+assert.equal((await setSpaces(client, [counter])).error?.code, '42501')
+assert.equal((await setSpaces(lead, ['10000000-0000-0000-0000-000000000001'])).error?.code, '23514')
+ok(await setSpaces(lead, [counter]))
+assert.equal((await setSpaces(lead, [store])).error?.code, 'PT409')
 function pdfFile(label, count = 3) {
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
@@ -355,6 +379,31 @@ assert.equal(
   ).error?.code,
   '23514',
 )
+const checklist = async (api, id = version) =>
+  ok(await api.rpc('get_design_requirement_checklist', { p_version_id: id }))
+const initialChecklist = await checklist(lead)
+assert.deepEqual(initialChecklist.areaIds, [counter])
+assert(initialChecklist.rows.some((row) => row.id === circulation))
+assert(initialChecklist.rows.some((row) => row.id === projectCheck))
+assert(!initialChecklist.rows.some((row) => row.id === storageCheck))
+assert.equal((await client.rpc('get_design_requirement_checklist', { p_version_id: version })).error?.code, '42501')
+const coverage = async (area = counter) => ok(await lead.rpc('get_space_design_coverage', {
+  p_project_id: project, p_area_id: area,
+}))
+assert.equal((await coverage()).requirements[counterCheck].verified, 0)
+assert.equal((await coverage(front)).requirements[counterCheck].designs, 1)
+assert.equal((await coverage(store)).requirements[storageCheck], undefined)
+const entry = initialChecklist.rows.find((row) => row.id === counterCheck)
+const checkArgs = {
+  p_version_id: version, p_requirement_id: counterCheck, p_expected_context: entry.token,
+  p_expected_assessed_at: null, p_status: 'satisfied', p_note: 'Checked the PDF dimensions.',
+  p_annotation_id: internal,
+}
+assert.equal((await lead.rpc('record_design_requirement_check', { ...checkArgs, p_annotation_id: '10000000-0000-0000-0000-000000000001' })).error?.code, '23514')
+ok(await lead.rpc('record_design_requirement_check', checkArgs))
+assert.equal((await lead.rpc('record_design_requirement_check', checkArgs)).error?.code, 'PT409')
+assert.equal((await checklist(lead)).rows.find((row) => row.id === counterCheck).result.annotationId, internal)
+assert.equal((await coverage()).requirements[counterCheck].verified, 1)
 const next = ok(
     await lead.rpc('create_draft_version', {
       p_project_id: project,
@@ -376,6 +425,18 @@ const next = ok(
     'Reception concept v2.svg',
     'reference',
   )
+assert.equal((await checklist(lead, next)).rows.find((row) => row.id === counterCheck).result, null)
+assert.equal((await coverage()).requirements[counterCheck].verified, 0)
+ok(await lead.rpc('edit_requirement', {
+  p_requirement_id: counterCheck,
+  p_title: 'Updated welcome counter clearance',
+  p_priority: null,
+}))
+const changedCheck = await checklist(lead)
+assert.equal(changedCheck.rows.find((row) => row.id === counterCheck).result.needsRecheck, true)
+assert.equal(changedCheck.history[0].context.title, 'Welcome counter clearance')
+console.log('PASS space assignment, inheritance, coverage, markup evidence, independent revision checks, and immutable check history')
+
 const otherAsset = ok(
   await lead
     .from('design_assets')

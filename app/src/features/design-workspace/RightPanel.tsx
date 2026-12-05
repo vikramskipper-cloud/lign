@@ -1,3 +1,4 @@
+import { DesignRequirementPanel } from '@/features/design-review/DesignRequirementPanel'
 import { ApprovalsTabPanel } from '@/features/approvals/ApprovalsTabPanel'
 import { FeedbackPanel } from '@/features/design-review/FeedbackPanel'
 import { useSearchParams } from 'react-router'
@@ -35,6 +36,8 @@ interface Props {
   canEditOwnComment: boolean
   canCreateReview: boolean
   canCreateApproval: boolean
+  canViewDesignRequirements: boolean
+  canAssessDesignRequirements: boolean
   activeVersionPublished: boolean
   scopeQuery?: string
   onFocusAnnotation?: (annotationId: string) => void
@@ -45,7 +48,14 @@ interface Props {
 }
 
 type Tab =
-  'details' | 'files' | 'comments' | 'versions' | 'reviews' | 'feedback' | 'approvals'
+  | 'details'
+  | 'files'
+  | 'comments'
+  | 'versions'
+  | 'reviews'
+  | 'feedback'
+  | 'approvals'
+  | 'requirements'
 
 export function RightPanel({
   workspaceId,
@@ -66,13 +76,17 @@ export function RightPanel({
   canEditOwnComment,
   canCreateReview,
   canCreateApproval,
+  canViewDesignRequirements,
+  canAssessDesignRequirements,
   activeVersionPublished,
   scopeQuery,
   onFocusAnnotation,
 }: Props) {
   const [searchParams, setSearchParams] = useSearchParams()
   const rawTab = searchParams.get('tab')
+  const version = versions.find((item) => item.id === activeVersionId)
   const tab: Tab =
+    (rawTab === 'requirements' && canViewDesignRequirements) ||
     rawTab === 'approvals' ||
     rawTab === 'feedback' ||
     rawTab === 'details' ||
@@ -121,6 +135,9 @@ export function RightPanel({
             )}
           </TabsTrigger>
           <TabsTrigger value="feedback">Earlier feedback</TabsTrigger>
+          {canViewDesignRequirements && (
+            <TabsTrigger value="requirements">Requirements</TabsTrigger>
+          )}
           <TabsTrigger value="details">Details</TabsTrigger>
           <TabsTrigger value="files">
             Files
@@ -152,6 +169,20 @@ export function RightPanel({
               />
             )}
           </TabsContent>
+          {canViewDesignRequirements && version && (
+            <TabsContent value="requirements" className="m-0">
+              <DesignRequirementPanel
+                key={version.id}
+                workspaceId={workspaceId}
+                projectId={projectId}
+                assetId={asset.id}
+                versionId={version.id}
+                sequence={version.sequence}
+                canEdit={canEditAsset}
+                canAssess={canAssessDesignRequirements}
+              />
+            </TabsContent>
+          )}
           <TabsContent value="details" className="m-0">
             <DetailsPanel
               asset={asset}
@@ -208,9 +239,12 @@ export function RightPanel({
               workspaceId={workspaceId}
               projectId={projectId}
               assetId={asset.id}
-              version={versions.find((version) => version.id === activeVersionId)}
+              version={version}
               latestVersion={versions.reduce<AssetVersionRow | undefined>(
-                (latest, version) => !latest || version.sequence > latest.sequence ? version : latest,
+                (latest, version) =>
+                  !latest || version.sequence > latest.sequence
+                    ? version
+                    : latest,
                 undefined,
               )}
               canCreate={canCreateApproval}

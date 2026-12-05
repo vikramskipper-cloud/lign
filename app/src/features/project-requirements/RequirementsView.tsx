@@ -1,3 +1,4 @@
+import { useSpaceDesignCoverage } from '@/features/design-review/requirementChecks'
 import { useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Plus, MoreHorizontal } from 'lucide-react'
@@ -60,6 +61,11 @@ function RequirementsView() {
       selected,
       canView && areaQuery.isSuccess && valid,
     )
+  const coverage = useSpaceDesignCoverage(
+    project.id,
+    space?.id ?? null,
+    canView && areaQuery.isSuccess && valid,
+  )
   const filter = ['current', 'active', 'draft', 'retired'].includes(
       params.get('show') ?? '',
     )
@@ -188,7 +194,8 @@ function RequirementsView() {
   const rowView = (row: SpaceRequirement, inheritedRow = false) => {
     const source = inheritedRow ? inheritedSource(row, areas, selected) : null,
       meta = metadata.data?.[row.id],
-      check = meta ? splitRequirementCheck(meta.description).check : null
+      check = meta ? splitRequirementCheck(meta.description).check : null,
+      designCoverage = coverage.data?.requirements[row.id]
     return (
       <article
         className={
@@ -229,6 +236,13 @@ function RequirementsView() {
                   : baselineLabel(
                       baselines.data?.find((b) => b.requirementId === row.id),
                     )}
+            </small>
+          )}
+          {row.status === 'active' && coverage.data && (
+            <small>
+              {designCoverage
+                ? `${designCoverage.verified} of ${designCoverage.designs} drawing revisions verified`
+                : 'No linked drawings'}
             </small>
           )}
           {source && <small>From {source.name}</small>}
@@ -362,6 +376,47 @@ function RequirementsView() {
                   {space.description && <p>{space.description}</p>}
                 </div>
               )}
+            {coverage.data && (
+              <details className="requirements-list-card px-4 py-3">
+                <summary className="cursor-pointer text-sm font-medium">
+                  Drawings in {space?.name ?? 'this project'} ·{' '}
+                  {coverage.data.designs.length}
+                </summary>
+                <p className="requirements-muted mt-2">
+                  {coverage.data.summary.linked} of{' '}
+                  {coverage.data.summary.total} active requirements linked to
+                  drawings
+                  {' · '}
+                  {coverage.data.summary.verified} verified on the latest
+                  revisions
+                </p>
+                {coverage.data.designs.length ? (
+                  <ul className="mt-2 space-y-1">
+                    {coverage.data.designs.map((asset) => (
+                      <li key={asset.id}>
+                        <Link
+                          className="requirements-link inline-flex min-h-10 items-center"
+                          to={`/workspace/${project.workspace_id}/project/${project.id}/asset/${asset.id}${asset.versionId ? `/v/${asset.versionId}` : ''}?tab=requirements`}
+                        >
+                          {asset.name}
+                          {asset.sequence ? ` · V${asset.sequence}` : ''}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="requirements-muted mt-2">
+                    No drawings assigned here yet.
+                  </p>
+                )}
+              </details>
+            )}
+            {coverage.isError && (
+              <p role="alert" className="requirements-error">
+                Could not load drawing coverage.{' '}
+                <button onClick={() => void coverage.refetch()}>Retry</button>
+              </p>
+            )}
             {error && (
               <p role="alert" className="requirements-error">
                 {error}
