@@ -1,6 +1,8 @@
 import { Link } from 'react-router'
 import { Star } from 'lucide-react'
-import { StatusBadge } from '@/features/shared/StatusBadge'
+import { ApprovalStatusBadge } from '@/features/approvals/ApprovalStatusBadge'
+import { useApprovedDrawingVersions } from '../useApprovedDrawingVersions'
+import { RevisionBadge } from '../RevisionBadge'
 import { EmptyState } from '@/ui/empty-state'
 import { relative, absolute } from '@/lib/formatDate'
 import { cn } from '@/lib/cn'
@@ -12,6 +14,7 @@ interface Props {
   assetId: string
   versions: AssetVersionRow[]
   activeVersionId: string | null
+  showLatest: boolean
   currentVersionId: string | null
   scopeQuery?: string
 }
@@ -22,14 +25,15 @@ export function VersionsPanel({
   assetId,
   versions,
   activeVersionId,
+  showLatest,
   currentVersionId,
   scopeQuery,
 }: Props) {
+  const approved = useApprovedDrawingVersions(workspaceId, projectId, assetId, versions.length > 0)
   if (versions.length === 0) {
     return (
       <EmptyState
-        title="No versions yet"
-        description="Version uploads land in APP 004."
+        title="No revisions yet"
         className="mx-3 mt-3"
       />
     )
@@ -51,24 +55,26 @@ export function VersionsPanel({
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-mono text-xs text-[--color-text-muted]">v{v.sequence}</span>
+                  <span className="font-mono text-xs text-[--color-text-muted]">V{v.sequence}</span>
                   {v.label && <span className="truncate">{v.label}</span>}
                   {isCurrent && (
                     <span className="inline-flex items-center gap-0.5 text-[10px] text-[--color-text-muted]">
                       <Star className="h-3 w-3" />
-                      current
+                      Default preview
                     </span>
                   )}
                 </div>
-                <StatusBadge status={v.status} />
+                <div className="flex flex-wrap justify-end gap-1">
+                  <RevisionBadge status={v.status} latest={v.id === versions[0]?.id} />
+                  {approved?.has(v.id) && <ApprovalStatusBadge status="approved" />}
+                </div>
               </div>
               <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[--color-text-subtle]">
-                {v.published_at ? (
+                {showLatest && v.id === versions[0]?.id && <span>Latest revision</span>}
+                {v.published_at && (
                   <span title={absolute(v.published_at)}>
                     published {relative(v.published_at)}
                   </span>
-                ) : (
-                  <span>Draft — no files yet</span>
                 )}
                 {v.deprecation_note && <span>· {v.deprecation_note}</span>}
               </div>

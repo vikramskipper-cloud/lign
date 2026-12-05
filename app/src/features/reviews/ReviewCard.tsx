@@ -27,9 +27,10 @@ const stateFromReview = (status: ReviewDashboardRow['out_status']): WorkflowStat
 
 interface Props {
   row: ReviewDashboardRow
+  revision: number | undefined
 }
 
-export function ReviewCard({ row }: Props) {
+export function ReviewCard({ row, revision }: Props) {
   const total = row.out_total_reviewer_count
   const responded = total - row.out_open_reviewer_count
   const url = `/workspace/${row.out_workspace_id}/project/${row.out_project_id}/review/${row.out_id}`
@@ -43,7 +44,7 @@ export function ReviewCard({ row }: Props) {
                 {row.out_title}
               </span>
               <span className="rounded bg-[--color-surface-2] px-1.5 py-0.5 font-mono text-[10px] text-[--color-text-muted]">
-                R{row.out_round_number}
+                Round {row.out_round_number}
               </span>
             </div>
             {row.out_description && (
@@ -52,10 +53,11 @@ export function ReviewCard({ row }: Props) {
               </p>
             )}
           </div>
-          <StateBadge state={stateFromReview(row.out_status)} />
+          <StateBadge state={stateFromReview(row.out_status)} label={row.out_status === 'draft' ? 'Review draft' : undefined} />
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs text-[--color-text-subtle]">
+          {revision !== undefined && <span className="font-mono">V{revision}</span>}
           <span className="inline-flex items-center gap-1">
             <Users className="h-3.5 w-3.5" />
             {responded} / {total}

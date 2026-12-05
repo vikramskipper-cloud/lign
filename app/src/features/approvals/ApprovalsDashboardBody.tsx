@@ -1,3 +1,4 @@
+import { useAssetVersionsBySequence } from '@/features/designs/useAssetVersionsBySequence'
 import * as React from 'react'
 import { useSearchParams } from 'react-router'
 import { ShieldCheck, Search } from 'lucide-react'
@@ -72,6 +73,8 @@ export function ApprovalsDashboardBody({
     )
   }, [q.data, search])
 
+  const revisions = useAssetVersionsBySequence(rows.map((row) => row.out_version_id))
+
   return (
     <div className="mx-auto max-w-6xl space-y-4 p-6">
       <div className="flex items-start justify-between gap-4">
@@ -120,7 +123,7 @@ export function ApprovalsDashboardBody({
       ) : (
         <div className="grid grid-cols-1 gap-3">
           {rows.map((r) => (
-            <ApprovalCard key={r.out_id} row={r} />
+            <ApprovalCard key={r.out_id} row={r} revision={revisions.get(r.out_version_id)} />
           ))}
         </div>
       )}
@@ -157,11 +160,11 @@ function EmptyStateForView({
     },
     awaiting_others: { title: 'No approvals you requested are pending.' },
     approved: { title: 'No approved approvals yet.' },
-    rejected: { title: 'No rejected approvals.' },
+    rejected: { title: 'No requests with changes requested.' },
     expired_cancelled: { title: 'Nothing expired or cancelled.' },
     recent: {
       title: 'No approvals yet.',
-      description: 'Start one from any published design version.',
+      description: 'Start with the latest published revision of a design.',
     },
     bookmarks: { title: 'Bookmark approvals to find them fast.' },
   }

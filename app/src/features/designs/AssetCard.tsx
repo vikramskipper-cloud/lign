@@ -1,3 +1,5 @@
+import { RevisionBadge } from '@/features/design-workspace/RevisionBadge'
+import type { AssetVersionRow } from '@/features/design-workspace/queries'
 import { Link } from 'react-router'
 import { Card } from '@/ui/card'
 import { StatusBadge } from '@/features/shared/StatusBadge'
@@ -13,7 +15,8 @@ interface Props {
   asset: AssetRow
   /** Name of the asset's discipline, if any. */
   disciplineName: string | undefined
-  /** Sequence number of the current version, if any. */
+  latestRevision: Pick<AssetVersionRow, 'id' | 'sequence' | 'status'> | undefined
+  /** Visible default preview revision, if one was set. */
   currentVersionSequence: number | undefined
   /** Hide the discipline chip when a discipline filter is active (chip is redundant). */
   hideDisciplineChip?: boolean
@@ -33,6 +36,7 @@ export function AssetCard({
   asset,
   disciplineName,
   currentVersionSequence,
+  latestRevision,
   hideDisciplineChip,
   scopeQuery,
 }: Props) {
@@ -58,10 +62,14 @@ export function AssetCard({
         />
         <div className="[grid-area:meta] flex flex-wrap items-center gap-1.5 text-xs text-[--color-text-subtle]">
           {!hideDisciplineChip && disciplineName && <DisciplineChip name={disciplineName} />}
-          {currentVersionSequence != null && (
-            <span className="rounded-[--radius-sm] bg-[--color-surface-2] px-1.5 py-0.5 font-mono text-[10px] text-[--color-text-muted]">
-              v{currentVersionSequence}
+          {latestRevision && (
+            <span className="inline-flex flex-wrap items-center gap-1">
+              <span className="font-mono">V{latestRevision.sequence}</span>
+              <RevisionBadge status={latestRevision.status} latest />
             </span>
+          )}
+          {currentVersionSequence != null && currentVersionSequence !== latestRevision?.sequence && (
+            <span>Default preview V{currentVersionSequence}</span>
           )}
           {asset.status !== 'active' && <StatusBadge status={asset.status} />}
           {asset.scope_proposal_revision_id && <span className="rounded bg-amber-50 px-1.5 py-0.5">Accepted partial scope</span>}

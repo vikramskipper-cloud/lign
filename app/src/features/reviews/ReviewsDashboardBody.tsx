@@ -1,3 +1,4 @@
+import { useAssetVersionsBySequence } from '@/features/designs/useAssetVersionsBySequence'
 import * as React from 'react'
 import { useSearchParams } from 'react-router'
 import { ClipboardCheck, Search } from 'lucide-react'
@@ -63,6 +64,8 @@ export function ReviewsDashboardBody({
     )
   }, [q.data, search])
 
+  const revisions = useAssetVersionsBySequence(rows.map((row) => row.out_version_id))
+
   return (
     <div className="mx-auto max-w-6xl space-y-4 p-6">
       <div className="flex items-start justify-between gap-4">
@@ -107,7 +110,7 @@ export function ReviewsDashboardBody({
       ) : (
         <div className="grid grid-cols-1 gap-3">
           {rows.map((r) => (
-            <ReviewCard key={r.out_id} row={r} />
+            <ReviewCard key={r.out_id} row={r} revision={revisions.get(r.out_version_id)} />
           ))}
         </div>
       )}

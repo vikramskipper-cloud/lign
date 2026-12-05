@@ -55,7 +55,7 @@ export function ReleaseEvidenceCard({ releaseId }: Props) {
           </ul>
         ) : (
           <p className="text-[--color-text-subtle]">
-            Snapshot is empty; evidence will be captured atomically at publish.
+            Approval and requirement evidence will be recorded when this package is issued.
           </p>
         )}
       </div>

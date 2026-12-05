@@ -52,7 +52,7 @@ export function PublishDraftButton({
       if (error) throw error
     },
     onSuccess: () => {
-      toast.success(`v${version.sequence} published`)
+      toast.success(`V${version.sequence} published`)
       qc.invalidateQueries({ queryKey: qk.assetVersions(assetId) })
       qc.invalidateQueries({ queryKey: qk.assetVersion(version.id) })
       qc.invalidateQueries({ queryKey: qk.asset(assetId) })
@@ -71,7 +71,7 @@ export function PublishDraftButton({
       if (error) throw error
     },
     onSuccess: () => {
-      toast.success('Current version updated')
+      toast.success('Default preview updated')
       qc.invalidateQueries({ queryKey: qk.asset(assetId) })
       invalidateAssetsForProject(qc, projectId)
       setFollowUpOpen(false)
@@ -91,16 +91,15 @@ export function PublishDraftButton({
         title={hasFiles ? undefined : 'Attach at least one file to publish.'}
       >
         <CheckCircle2 className="mr-1 h-4 w-4" />
-        Publish
+        Publish revision
       </Button>}
 
       <Dialog open={followUpOpen} onOpenChange={setFollowUpOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Make v{version.sequence} the current version?</DialogTitle>
+            <DialogTitle>Set V{version.sequence} as the default preview?</DialogTitle>
             <DialogDescription>
-              The current version is what people see by default when they open this asset. You can
-              always change it later from the version menu.
+              This revision will open by default for people with access to it. You can change this from the revision menu.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -113,7 +112,7 @@ export function PublishDraftButton({
               Not now
             </Button>
             <Button size="sm" onClick={() => setCurrent.mutate()} disabled={setCurrent.isPending}>
-              {setCurrent.isPending ? 'Saving…' : 'Make current'}
+              {setCurrent.isPending ? 'Saving…' : 'Set default preview'}
             </Button>
           </DialogFooter>
         </DialogContent>

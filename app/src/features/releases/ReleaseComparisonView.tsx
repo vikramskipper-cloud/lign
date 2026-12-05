@@ -17,7 +17,7 @@ export function ReleaseComparisonView({ releaseId, compareToId }: Props) {
   if (!d.compare_to) {
     return (
       <p className="text-xs text-[--color-text-muted]">
-        No prior release to compare against. Once this release is superseded by
+        No prior package to compare against. Once this package is superseded by
         another, or you pass an explicit comparison target, this tab will render
         the diff.
       </p>

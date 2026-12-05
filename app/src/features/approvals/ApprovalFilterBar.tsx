@@ -11,8 +11,8 @@ import type { ApprovalDashboardView } from './queries'
 const VIEW_LABELS: Record<ApprovalDashboardView, string> = {
   awaiting_me: 'Awaiting my decision',
   awaiting_others: 'Awaiting others',
-  approved: 'Approved',
-  rejected: 'Rejected',
+  approved: 'Client approved',
+  rejected: 'Changes requested',
   expired_cancelled: 'Expired / cancelled',
   recent: 'Recent',
   bookmarks: 'Bookmarks',

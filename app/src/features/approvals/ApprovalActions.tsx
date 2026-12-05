@@ -98,7 +98,7 @@ export function ApprovalActions({ detail, caps, isBookmarked, mySlot, versionEli
             </Button>
             <Button size="sm" variant="secondary" onClick={() => setRespondOpen('rejected')} disabled={respond.isPending}>
               <XCircle className="mr-1 h-3.5 w-3.5" />
-              Reject
+              Request changes
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setRespondOpen('abstained')} disabled={respond.isPending}>
               <MinusCircle className="mr-1 h-3.5 w-3.5" />
@@ -217,14 +217,14 @@ function RespondDialog({
   }, [open])
 
   const label =
-    decision === 'approved' ? 'Approve' : decision === 'rejected' ? 'Reject' : 'Abstain'
+    decision === 'approved' ? 'Approve' : decision === 'rejected' ? 'Request changes' : 'Abstain'
   const needsConfirm = decision === 'rejected' || decision === 'abstained'
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{label} approval</DialogTitle>
+          <DialogTitle>{decision === 'rejected' ? label : label + ' approval'}</DialogTitle>
           <DialogDescription>
             {needsConfirm
               ? 'This decision is immutable — you cannot change it later. Please record a reason for the audit trail.'

@@ -20,6 +20,7 @@ interface Props {
   activeVersion: AssetVersionRow | null
   versions: AssetVersionRow[]
   currentVersionId: string | null
+  showLatest: boolean
   canSetCurrent: boolean
   canPublishVersion: boolean
   canDiscardVersion: boolean
@@ -38,6 +39,7 @@ export function VersionBar({
   activeVersion,
   versions,
   currentVersionId,
+  showLatest,
   canSetCurrent,
   canPublishVersion,
   canDiscardVersion,
@@ -79,6 +81,7 @@ export function VersionBar({
           activeVersion={activeVersion}
           versions={versions}
           currentVersionId={currentVersionId}
+          showLatest={showLatest}
           canSetCurrent={canSetCurrent}
           canCreateVersion={canCreateVersion}
           scopeQuery={scopeQuery}

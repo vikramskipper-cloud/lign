@@ -1,37 +1,17 @@
 import { Link } from 'react-router'
 import { Clock, ShieldCheck, Users } from 'lucide-react'
 import { Card } from '@/ui/card'
-import { StateBadge, type WorkflowState } from '@/features/shared/StateBadge'
+import { ApprovalStatusBadge } from './ApprovalStatusBadge'
 import { relative, absolute } from '@/lib/formatDate'
 import { cn } from '@/lib/cn'
 import type { ApprovalDashboardRow } from './queries'
 
-const stateFromApproval = (status: ApprovalDashboardRow['out_status']): WorkflowState => {
-  switch (status) {
-    case 'draft':
-      return 'draft'
-    case 'pending':
-      return 'pending'
-    case 'in_progress':
-      return 'in_progress'
-    case 'approved':
-      return 'approved'
-    case 'rejected':
-      return 'rejected'
-    case 'expired':
-      return 'expired'
-    case 'cancelled':
-      return 'cancelled'
-    case 'superseded':
-      return 'superseded'
-  }
-}
-
 interface Props {
   row: ApprovalDashboardRow
+  revision: number | undefined
 }
 
-export function ApprovalCard({ row }: Props) {
+export function ApprovalCard({ row, revision }: Props) {
   const total = row.out_total_approver_count
   const responded = row.out_approved_count + row.out_rejected_count + row.out_abstained_count
   const url = `/workspace/${row.out_workspace_id}/project/${row.out_project_id}/approval/${row.out_id}`
@@ -59,10 +39,11 @@ export function ApprovalCard({ row }: Props) {
               </p>
             )}
           </div>
-          <StateBadge state={stateFromApproval(row.out_status)} />
+          <ApprovalStatusBadge status={row.out_status} />
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs text-[--color-text-subtle]">
+          {revision !== undefined && <span className="font-mono">V{revision}</span>}
           <span className="inline-flex items-center gap-1">
             <Users className="h-3.5 w-3.5" />
             {responded} / {total}

@@ -12,6 +12,7 @@ import { Button } from '@/ui/button'
 import { Input } from '@/ui/input'
 import { FormRow } from '@/ui/form-row'
 import { useCreateReleaseDraft } from './mutations'
+import { packageTypeLabel } from './packageLabels'
 import { RELEASE_TYPES, type ReleaseType } from './queries'
 
 interface Props {
@@ -61,10 +62,9 @@ export function CreateReleaseDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>New release draft</DialogTitle>
+          <DialogTitle>New package draft</DialogTitle>
           <DialogDescription>
-            The server assigns the code (R-NNN) automatically. Compose items, verify
-            evidence readiness, then publish from the detail page.
+            Add the drawing revisions and check their approval status before issuing the package.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -85,7 +85,7 @@ export function CreateReleaseDialog({
             />
           </FormRow>
           <div className="grid grid-cols-2 gap-3">
-            <FormRow label="Release type">
+            <FormRow label="Package type">
               <select
                 className="w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm"
                 value={releaseType}
@@ -96,7 +96,7 @@ export function CreateReleaseDialog({
                 <option value="">Unset</option>
                 {RELEASE_TYPES.map((t) => (
                   <option key={t} value={t}>
-                    {t}
+                    {packageTypeLabel(t)}
                   </option>
                 ))}
               </select>
@@ -109,12 +109,6 @@ export function CreateReleaseDialog({
               />
             </FormRow>
           </div>
-          <p className="text-[11px] text-[--color-text-subtle]">
-            Publish is server-authoritative: the composer will show a per-item
-            readiness preview before publish, and the DB trigger will re-verify
-            every item is approved. `regulatory` and `final` types additionally
-            require zero critical unsatisfied requirements.
-          </p>
         </div>
         <DialogFooter>
           <Button
@@ -129,7 +123,7 @@ export function CreateReleaseDialog({
             disabled={!name.trim() || create.isPending}
             onClick={submit}
           >
-            Create draft
+            Save package draft
           </Button>
         </DialogFooter>
       </DialogContent>

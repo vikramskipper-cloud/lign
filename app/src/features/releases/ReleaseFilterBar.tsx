@@ -11,10 +11,10 @@ import type { ReleasesDashboardView } from './queries'
 const VIEW_LABELS: Record<ReleasesDashboardView, string> = {
   all: 'All',
   draft: 'Drafts',
-  released: 'Released',
+  released: 'Issued',
   withdrawn: 'Withdrawn',
   discarded: 'Discarded',
-  published_by_me: 'Published by me',
+  published_by_me: 'Issued by me',
 }
 
 export function ReleaseFilterBar({

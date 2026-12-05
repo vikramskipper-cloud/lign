@@ -4,7 +4,8 @@ import { Button } from '@/ui/button'
 import { EmptyState } from '@/ui/empty-state'
 import { LoadingPage } from '@/ui/loading-page'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
-import { StateBadge, type WorkflowState } from '@/features/shared/StateBadge'
+import { Badge } from '@/ui/badge'
+import { packageLabel, packageTypeLabel } from './packageLabels'
 import { relative, absolute } from '@/lib/formatDate'
 import { useProjectCapabilities } from '@/lib/capabilities'
 import {
@@ -20,13 +21,11 @@ import { ReleaseComparisonView } from './ReleaseComparisonView'
 import { ReleaseHistoryList } from './ReleaseHistoryList'
 import { ReleaseNotesEditor } from './ReleaseNotesEditor'
 
-export const ReleaseDetailHandle = { crumb: 'Release' }
+export const ReleaseDetailHandle = { crumb: 'Package' }
 
 type Tab = 'overview' | 'evidence' | 'comparison' | 'history' | 'notes'
 const TAB_VALUES: Tab[] = ['overview', 'evidence', 'comparison', 'history', 'notes']
 
-const stateFromStatus = (s: ReleaseDetail['status']): WorkflowState =>
-  s as WorkflowState
 
 export function ReleaseDetailScreen() {
   const { ws_id, proj_id, release_id } = useParams<{
@@ -57,12 +56,12 @@ export function ReleaseDetailScreen() {
     return (
       <div className="p-8">
         <EmptyState
-          title="Release not found"
+          title="Package not found"
           description="It may have been discarded or you may not have access."
           action={
             <Button asChild size="sm" variant="secondary">
-              <Link to={`/workspace/${ws_id}/project/${proj_id}/releases`}>
-                Back to releases
+              <Link to={`/workspace/${ws_id}/project/${proj_id}/delivery`}>
+                Back to Delivery
               </Link>
             </Button>
           }
@@ -79,11 +78,11 @@ export function ReleaseDetailScreen() {
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
           <Link
-            to={`/workspace/${ws_id}/project/${proj_id}/releases`}
+            to={`/workspace/${ws_id}/project/${proj_id}/delivery`}
             className="inline-flex items-center gap-1 text-xs text-[--color-text-muted] hover:text-[--color-text]"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
-            Back to releases
+            Back to Delivery
           </Link>
           <div className="flex items-center gap-2">
             {r.code && (
@@ -92,12 +91,7 @@ export function ReleaseDetailScreen() {
               </span>
             )}
             <h1 className="truncate text-xl font-semibold">{r.name}</h1>
-            <StateBadge state={stateFromStatus(r.status)} />
-            {r.release_type && (
-              <span className="rounded-full bg-[--color-surface-2] px-2 py-0.5 text-[10px] uppercase tracking-wide text-[--color-text-muted]">
-                {r.release_type}
-              </span>
-            )}
+            <Badge variant={r.status === 'released' ? 'success' : 'neutral'}>{packageLabel(r.release_type, r.status)}</Badge>
           </div>
           {r.channel && (
             <p className="text-xs text-[--color-text-muted]">
@@ -178,8 +172,7 @@ function MetadataCard({ r }: { r: ReleaseDetail }) {
         Metadata
       </div>
       <div className="space-y-1 text-xs">
-        <Row label="Status" value={r.status} />
-        <Row label="Type" value={r.release_type ?? '—'} />
+        <Row label="Type" value={packageTypeLabel(r.release_type)} />
         <Row
           label="Items"
           value={String(r.item_count)}
@@ -195,7 +188,7 @@ function MetadataCard({ r }: { r: ReleaseDetail }) {
         />
         {r.released_at && (
           <Row
-            label="Released"
+            label="Issued"
             value={relative(r.released_at)}
             title={absolute(r.released_at)}
           />
@@ -208,7 +201,7 @@ function MetadataCard({ r }: { r: ReleaseDetail }) {
           />
         )}
         {r.published_by_profile_id && (
-          <Row label="Published by" value={r.published_by_profile_id.slice(0, 8)} />
+          <Row label="Issued by" value={r.published_by_profile_id.slice(0, 8)} />
         )}
         {r.created_by_profile_id && (
           <Row label="Created by" value={r.created_by_profile_id.slice(0, 8)} />
@@ -271,7 +264,7 @@ function ChainCard({
                 </span>
               )}
               <span className="flex-1 truncate">{c.name}</span>
-              <StateBadge state={c.status as WorkflowState} />
+              <Badge>{packageLabel(c.release_type, c.status)}</Badge>
             </Link>
           </li>
         ))}
@@ -294,7 +287,7 @@ function ItemsList({
     return (
       <div className="flex flex-col items-center gap-2 py-6 text-xs text-[--color-text-muted]">
         <Package className="h-6 w-6" />
-        <span>No items yet. Add versions to compose this release.</span>
+        <span>No revisions in this package yet.</span>
       </div>
     )
   }

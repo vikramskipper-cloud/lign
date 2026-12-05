@@ -2,6 +2,7 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query'
 
 /** Invalidate every `qk.assets(projId, *)` variant regardless of filter shape. */
 export function invalidateAssetsForProject(qc: QueryClient, projId: string) {
+  qc.invalidateQueries({ queryKey: ['latest-asset-revisions', projId] })
   qc.invalidateQueries({ queryKey: ['deliverable-submissions'] })
   qc.invalidateQueries({ queryKey: ['deliverable-version'] })
   qc.invalidateQueries({

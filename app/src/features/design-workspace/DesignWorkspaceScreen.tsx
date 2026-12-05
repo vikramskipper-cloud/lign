@@ -259,6 +259,7 @@ export function DesignWorkspaceScreen() {
           activeVersion={activeVersion}
           versions={allVersions}
           currentVersionId={currentVersionId}
+          showLatest={Boolean(versionAccess.data?.internal)}
           canSetCurrent={Boolean(caps.data?.['asset.set_current'])}
           canPublishVersion={
             Boolean(versionAccess.data?.canPublish) &&
@@ -384,6 +385,7 @@ export function DesignWorkspaceScreen() {
                 canAssessDesignRequirements={Boolean(
                   caps.data?.['requirement.assess'],
                 )}
+                showLatest={Boolean(versionAccess.data?.internal)}
                 activeVersionPublished={activeVersion?.status === 'published'}
                 scopeQuery={scopeQueryStr}
                 onFocusAnnotation={focusAnnotation}
@@ -569,7 +571,7 @@ function ViewerRegion({
       </div>
       {isDraft && (
         <details className="review-draft-files">
-          <summary>Draft files · {list.length}</summary>
+          <summary>Working files · {list.length}</summary>
           <UploadDock
             versionId={versionId}
             projectId={projectId}
@@ -610,6 +612,7 @@ interface SidePanelProps {
   canCreateApproval: boolean
   canViewDesignRequirements: boolean
   canAssessDesignRequirements: boolean
+  showLatest: boolean
   activeVersionPublished: boolean
   scopeQuery: string
   onFocusAnnotation?: (annotationId: string) => void
@@ -635,6 +638,7 @@ function SidePanelForVersion({
   canCreateApproval,
   canViewDesignRequirements,
   canAssessDesignRequirements,
+  showLatest,
   activeVersionPublished,
   scopeQuery,
   onFocusAnnotation,
@@ -664,6 +668,7 @@ function SidePanelForVersion({
       canCreateApproval={canCreateApproval}
       canViewDesignRequirements={canViewDesignRequirements}
       canAssessDesignRequirements={canAssessDesignRequirements}
+      showLatest={showLatest}
       activeVersionPublished={activeVersionPublished}
       scopeQuery={scopeQuery}
       onFocusAnnotation={onFocusAnnotation}
@@ -676,7 +681,7 @@ function NoVersions() {
     <div className="flex flex-1 items-center justify-center">
       <EmptyState
         title="This asset has no versions yet"
-        description="Create a draft version to attach files."
+        description="Create a working draft to attach files."
       />
     </div>
   )
@@ -701,7 +706,7 @@ function VersionNotFound({
             <Link
               to={`/workspace/${workspaceId}/project/${projectId}/asset/${assetId}`}
             >
-              View current version
+              Open design
             </Link>
           </Button>
         }

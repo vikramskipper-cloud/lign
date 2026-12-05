@@ -6,13 +6,14 @@ import { Button } from '@/ui/button'
 import { EmptyState } from '@/ui/empty-state'
 import { LoadingPage } from '@/ui/loading-page'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
+import { ApprovalStatusBadge } from './ApprovalStatusBadge'
 import { StateBadge, type WorkflowState } from '@/features/shared/StateBadge'
 import { useProjectCapabilities } from '@/lib/capabilities'
 import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
 import { relative, absolute } from '@/lib/formatDate'
 import { qk } from '@/lib/queryKeys'
-import { useApprovalDetail, useApprovalChain, type ApprovalStatus } from './queries'
+import { useApprovalDetail, useApprovalChain } from './queries'
 import { ApprovalActions } from './ApprovalActions'
 import { ApprovalRosterEditor } from './ApprovalRosterEditor'
 import { CommentsPanel } from '@/features/comments/CommentsPanel'
@@ -23,7 +24,6 @@ import { useWorkspaceHotkeys } from '@/features/design-workspace/useWorkspaceHot
 
 export const ApprovalDetailHandle = { crumb: 'Approval' }
 
-const stateFromApproval = (status: ApprovalStatus): WorkflowState => status as WorkflowState
 
 export function ApprovalDetailScreen() {
   const { ws_id, proj_id, approval_id } = useParams<{
@@ -143,7 +143,7 @@ export function ApprovalDetailScreen() {
           </Link>
           <div className="flex items-center gap-2">
             <h1 className="truncate text-xl font-semibold">{r.title ?? 'Untitled approval'}</h1>
-            <StateBadge state={stateFromApproval(r.status)} />
+            <ApprovalStatusBadge status={r.status} />
             <span className="rounded bg-[--color-surface-2] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[--color-text-muted]">
               {r.policy}
             </span>
@@ -188,7 +188,7 @@ export function ApprovalDetailScreen() {
       {isOpen && eligibility.data === false && (
         <p role="status" className="rounded-md border border-[#e7e1d7] bg-[#fbf6f1] p-3 text-sm">
           {caps.data?.['approval.request']
-            ? 'This request targets an outdated drawing. Create a new request from the latest published revision.'
+            ? 'This request targets an outdated drawing. Open the latest revision and publish it if needed before requesting approval.'
             : 'This request is no longer available for a decision. Contact the project team for an updated request.'}
         </p>
       )}
@@ -198,7 +198,7 @@ export function ApprovalDetailScreen() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <aside className="space-y-3">
-          <VersionCard workspaceId={ws_id} projectId={proj_id} versionId={r.version_id} assetId={r.design_asset_id} approvalId={r.id} />
+          <VersionCard workspaceId={ws_id} projectId={proj_id} versionId={r.version_id} assetId={r.design_asset_id} approvalId={r.id} sequence={target.data?.sequence} />
           <ChainCard
             workspaceId={ws_id}
             projectId={proj_id}
@@ -316,23 +316,25 @@ function VersionCard({
   versionId,
   assetId,
   approvalId,
+  sequence,
 }: {
   workspaceId: string
   projectId: string
   versionId: string
   assetId: string
   approvalId: string
+  sequence: number | undefined
 }) {
   return (
     <div className="space-y-2 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] p-3 text-sm">
       <div className="text-[10px] uppercase tracking-wide text-[--color-text-subtle]">Version</div>
-      <p className="text-xs text-[--color-text-muted]">Anchored to a specific published version.</p>
+      <p className="text-xs text-[--color-text-muted]">{sequence === undefined ? 'Approval applies to the linked revision.' : `Approval applies to V${sequence}.`}</p>
       <Button asChild size="sm" variant="secondary" className="w-full">
         <Link
           to={`/workspace/${workspaceId}/project/${projectId}/asset/${assetId}/v/${versionId}?approval=${approvalId}`}
         >
           <ExternalLink className="mr-1 h-3.5 w-3.5" />
-          Open in workspace
+          Open revision
         </Link>
       </Button>
     </div>

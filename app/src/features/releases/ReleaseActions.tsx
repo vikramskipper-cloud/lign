@@ -24,6 +24,7 @@ import {
   useWithdrawRelease,
 } from './mutations'
 import type { CapabilityMap } from '@/types/capabilities'
+import { packageTypeLabel } from './packageLabels'
 import type { ReleaseDetail, ReleaseType } from './queries'
 import { RELEASE_TYPES } from './queries'
 
@@ -49,7 +50,7 @@ export function ReleaseActions({ workspaceId, projectId, release, caps }: Props)
     <div className="flex items-center gap-2">
       {release.status === 'draft' && canFinalize && (
         <Button size="sm" onClick={() => setPublishOpen(true)}>
-          Publish
+          Issue package
         </Button>
       )}
       {release.status === 'released' && canWithdraw && (
@@ -63,7 +64,7 @@ export function ReleaseActions({ workspaceId, projectId, release, caps }: Props)
       )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="icon" variant="secondary" aria-label="Release actions">
+          <Button size="icon" variant="secondary" aria-label="Package actions">
             <MoreHorizontal className="h-4 w-4" />
           </Button>
         </DropdownMenuTrigger>
@@ -138,24 +139,22 @@ function PublishDialog({
     <Dialog open onOpenChange={(o) => !o && onCancel()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Publish release</DialogTitle>
+          <DialogTitle>Issue package</DialogTitle>
           <DialogDescription>
-            Publishing is server-authoritative: the DB verifies every item is
-            approved and captures an immutable evidence snapshot. Regulatory /
-            final releases require zero critical unsatisfied requirements.
+            Issuing records the exact revisions and their approval evidence. Final and regulatory packages require all critical requirements to pass.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
-          <FormRow label="Release type">
+          <FormRow label="Package type">
             <select
               className="w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm"
               value={type}
               onChange={(e) => setType(e.target.value as ReleaseType | '')}
             >
-              <option value="">Keep current ({release.release_type ?? 'unset'})</option>
+              <option value="">Keep type ({packageTypeLabel(release.release_type)})</option>
               {RELEASE_TYPES.map((t) => (
                 <option key={t} value={t}>
-                  {t}
+                  {packageTypeLabel(t)}
                 </option>
               ))}
             </select>
@@ -170,7 +169,7 @@ function PublishDialog({
             disabled={isPending}
             onClick={() => onConfirm((type || null) as ReleaseType | null)}
           >
-            Publish
+            Issue package
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -193,9 +192,9 @@ function WithdrawDialog({
     <Dialog open onOpenChange={(o) => !o && onCancel()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Withdraw release</DialogTitle>
+          <DialogTitle>Withdraw package</DialogTitle>
           <DialogDescription>
-            Withdrawal is terminal — a withdrawn release cannot be re-released.
+            Withdrawing removes this package from active delivery. To issue again, prepare a new package.
             The evidence snapshot remains locked for audit.
           </DialogDescription>
         </DialogHeader>

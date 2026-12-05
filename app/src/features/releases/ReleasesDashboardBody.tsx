@@ -80,7 +80,7 @@ export function ReleasesDashboardBody({
         {canCreate && projectId && (
           <Button size="sm" onClick={() => setComposeOpen(true)}>
             <Plus className="mr-1 h-3.5 w-3.5" />
-            New release
+            New package draft
           </Button>
         )}
       </div>
@@ -108,7 +108,7 @@ export function ReleasesDashboardBody({
         </div>
       ) : q.isError ? (
         <EmptyState
-          title="Couldn't load releases"
+          title="Could not load packages"
           action={
             <Button size="sm" variant="secondary" onClick={() => q.refetch()}>
               Retry
@@ -118,7 +118,7 @@ export function ReleasesDashboardBody({
       ) : rows.length === 0 ? (
         <EmptyState
           icon={<Package className="h-8 w-8" />}
-          title="No releases match this view."
+          title="No packages match this view."
           description="Try a different view or clear your search."
         />
       ) : (

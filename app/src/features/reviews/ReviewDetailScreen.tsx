@@ -18,6 +18,7 @@ import { RosterEditor } from './RosterEditor'
 import { CommentsPanel } from '@/features/comments/CommentsPanel'
 import { FilesPanel } from '@/features/files/FilesPanel'
 import { useVersionFiles } from '@/features/files/queries'
+import { useAssetVersions } from '@/features/design-workspace/queries'
 import { useWorkspaceHotkeys } from '@/features/design-workspace/useWorkspaceHotkeys'
 
 export const ReviewDetailHandle = { crumb: 'Review' }
@@ -39,6 +40,9 @@ export function ReviewDetailScreen() {
   const { user } = useSession()
 
   const detail = useReviewDetail(review_id)
+  const versions = useAssetVersions(detail.data?.review.design_asset_id)
+  const target = versions.data?.find((version) => version.id === detail.data?.review.version_id)
+  const latest = versions.data?.[0]
   const caps = useProjectCapabilities(proj_id ?? '', ws_id ?? '')
   const chain = useReviewChain(detail.data?.review.root_review_id)
 
@@ -117,7 +121,7 @@ export function ReviewDetailScreen() {
             <span className="rounded bg-[--color-surface-2] px-1.5 py-0.5 font-mono text-[10px] text-[--color-text-muted]">
               R{r.round_number}
             </span>
-            <StateBadge state={stateFromReview(r.status)} />
+            <StateBadge state={stateFromReview(r.status)} label={r.status === 'draft' ? 'Review draft' : undefined} />
           </div>
           {r.description && (
             <p className="text-sm text-[--color-text-muted]">{r.description}</p>
@@ -134,14 +138,14 @@ export function ReviewDetailScreen() {
         />
       </div>
 
-      {metrics.newer_version_exists && (
+      {target && latest && latest.sequence > target.sequence && (
         <div className="rounded-[--radius-md] border border-[--color-warning]/40 bg-[--color-warning]/10 px-3 py-2 text-xs text-[--color-text-muted]">
-          A newer version of this asset is available.{' '}
+          This review applies to V{target.sequence}.{' '}
           <Link
-            to={`/workspace/${ws_id}/project/${proj_id}/asset/${r.design_asset_id}`}
+            to={`/workspace/${ws_id}/project/${proj_id}/asset/${r.design_asset_id}/v/${latest.id}`}
             className="underline"
           >
-            View current version
+            Open newer revision V{latest.sequence}
           </Link>
         </div>
       )}
@@ -149,7 +153,7 @@ export function ReviewDetailScreen() {
       <div className="grid gap-4 lg:grid-cols-3">
         {/* Version card + Timeline (col span 1) */}
         <aside className="space-y-3">
-          <VersionCard workspaceId={ws_id} projectId={proj_id} detail={detail.data} />
+          <VersionCard workspaceId={ws_id} projectId={proj_id} detail={detail.data} sequence={target?.sequence} />
           <TimelineCard
             workspaceId={ws_id}
             projectId={proj_id}
@@ -230,22 +234,24 @@ function VersionCard({
   workspaceId,
   projectId,
   detail,
+  sequence,
 }: {
   workspaceId: string
   projectId: string
   detail: import('./queries').ReviewDetail
+  sequence: number | undefined
 }) {
   const r = detail.review
   return (
     <div className="space-y-2 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] p-3 text-sm">
       <div className="text-[10px] uppercase tracking-wide text-[--color-text-subtle]">Version</div>
       <div>
-        <p className="text-xs text-[--color-text-muted]">Anchored to a specific published version.</p>
+        <p className="text-xs text-[--color-text-muted]">{sequence === undefined ? 'Review applies to the linked revision.' : `Review applies to V${sequence}.`}</p>
       </div>
       <Button asChild size="sm" variant="secondary" className="w-full">
         <Link to={`/workspace/${workspaceId}/project/${projectId}/asset/${r.design_asset_id}/v/${r.version_id}?review=${r.id}`}>
           <ExternalLink className="mr-1 h-3.5 w-3.5" />
-          Open in workspace
+          Open revision
         </Link>
       </Button>
       {detail.metrics.opened_at && (

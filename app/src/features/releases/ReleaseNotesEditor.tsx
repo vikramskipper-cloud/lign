@@ -39,8 +39,7 @@ export function ReleaseNotesEditor({
           <p className="text-[--color-text-subtle]">No notes.</p>
         )}
         <p className="mt-2 text-[10px] text-[--color-text-subtle]">
-          Notes are frozen once the release leaves draft. Post-release edits will
-          become available when the reserved `release.notes_updated` event ships.
+          Notes become read-only when the package leaves draft.
         </p>
       </div>
     )

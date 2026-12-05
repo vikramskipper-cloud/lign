@@ -202,8 +202,8 @@ export function Component() {
 }
 
 const packageLabels: Record<SignoffPackage['state'], string> = {
-  waiting: 'Waiting for sign-off',
-  approved: 'Approved',
+  waiting: 'Awaiting client sign-off',
+  approved: 'Client approved',
   rejected: 'Changes requested',
   cancelled: 'Withdrawn',
   outdated: 'Outdated',

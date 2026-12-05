@@ -376,7 +376,7 @@ export function CreateApprovalDialog({
                 ? 'Creating…'
                 : sendImmediately
                   ? `Send V${version.sequence} for approval`
-                  : 'Create draft'}
+                  : 'Save approval request draft'}
             </Button>
           </DialogFooter>
         </form>

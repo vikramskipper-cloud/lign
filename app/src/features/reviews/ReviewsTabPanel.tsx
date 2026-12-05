@@ -13,6 +13,7 @@ interface Props {
   projectId: string
   assetId: string
   versionId: string | null
+  sequence: number | undefined
   versionIsPublished: boolean
   canCreate: boolean
 }
@@ -27,6 +28,7 @@ export function ReviewsTabPanel({
   projectId,
   assetId,
   versionId,
+  sequence,
   versionIsPublished,
   canCreate,
 }: Props) {
@@ -42,14 +44,15 @@ export function ReviewsTabPanel({
 
   return (
     <div className="flex flex-col gap-2 p-3">
+      {sequence !== undefined && <p className="text-sm font-medium">V{sequence}</p>}
       {canStart ? (
         <Button size="sm" onClick={() => setDialogOpen(true)}>
           <Plus className="mr-1 h-3.5 w-3.5" />
-          Start review on this version
+          {sequence === undefined ? 'Start review' : `Start review for V${sequence}`}
         </Button>
       ) : canCreate && !versionIsPublished ? (
         <p className="rounded-[--radius-sm] border border-dashed border-[--color-border] p-2 text-xs text-[--color-text-subtle]">
-          Publish this version to start a review.
+          Publish this revision to start a review.
         </p>
       ) : null}
 
@@ -58,7 +61,7 @@ export function ReviewsTabPanel({
       ) : rows.length === 0 ? (
         <EmptyState
           icon={<ClipboardCheck className="h-6 w-6" />}
-          title="No reviews on this version"
+          title="No reviews for this revision"
           description={canStart ? 'Start one above.' : undefined}
           className="mx-0"
         />
@@ -75,7 +78,7 @@ export function ReviewsTabPanel({
                     R{r.round_number}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">{r.title}</span>
-                  <StateBadge state={r.status as WorkflowState} />
+                  <StateBadge state={r.status as WorkflowState} label={r.status === 'draft' ? 'Review draft' : undefined} />
                 </div>
                 {r.due_at && (
                   <p className="mt-0.5 text-[10px] text-[--color-text-subtle]">

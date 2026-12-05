@@ -3,7 +3,7 @@ import { LoadingPage } from '@/ui/loading-page'
 import { ReleasesDashboardBody } from './ReleasesDashboardBody'
 import { useProjectReleaseMetrics } from './queries'
 
-export const ProjectReleasesHandle = { crumb: 'Releases' }
+export const ProjectReleasesHandle = { crumb: 'Package history' }
 
 export function ProjectReleasesScreen() {
   const { ws_id, proj_id } = useParams<{ ws_id: string; proj_id: string }>()
@@ -14,12 +14,12 @@ export function ProjectReleasesScreen() {
     <ReleasesDashboardBody
       workspaceId={ws_id}
       projectId={proj_id}
-      heading="Releases"
+      heading="Package history"
       metricsSlot={
         metrics.data ? (
           <div className="flex flex-wrap gap-4 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-4 py-3 text-sm">
             <MetricBlock label="Drafts" value={metrics.data.total_draft} />
-            <MetricBlock label="Released" value={metrics.data.total_released} />
+            <MetricBlock label="Issued" value={metrics.data.total_released} />
             <MetricBlock label="Withdrawn" value={metrics.data.total_withdrawn} />
             <MetricBlock
               label="Trailing 30d"

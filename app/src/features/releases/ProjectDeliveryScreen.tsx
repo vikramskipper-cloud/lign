@@ -8,6 +8,7 @@ import { useProjectPage } from '@/features/projects/projectPageContext'
 import { humanizeError } from '@/features/shared/errors'
 import { invalidateReleasesLists } from '@/features/shared/invalidate'
 import { supabase } from '@/lib/supabase'
+import { packageLabel } from './packageLabels'
 import { Button } from '@/ui/button'
 import {
   Dialog,
@@ -59,16 +60,6 @@ const blockers: Record<string, string> = {
   no_approved_request: 'Get client sign-off on this revision.',
   critical_requirements_unsatisfied: 'Resolve unmet critical requirements.',
   critical_requirements_unassessed: 'Check outstanding critical requirements.',
-}
-
-const releaseTypeLabels: Record<string, string> = {
-  final: 'Final',
-  client: 'Client',
-  regulatory: 'Regulatory',
-  internal: 'Internal',
-  preview: 'Preview',
-  patch: 'Patch',
-  hotfix: 'Hotfix',
 }
 
 const surface = 'rounded-xl border border-[#e7e1d7] bg-white'
@@ -251,7 +242,7 @@ export function Component() {
       <PackageList title="Issued packages" packages={issued} base={base} />
       {drafts.length > 0 && (
         <PackageList
-          title="Draft final packages"
+          title="Final package drafts"
           packages={drafts}
           base={base}
         />
@@ -275,7 +266,7 @@ function PackageList({
         <h2 className="text-lg font-semibold">{title}</h2>
         {title === 'Issued packages' && (
           <Link to={base + '/releases'} className={link}>
-            Release history
+            Package history
           </Link>
         )}
       </div>
@@ -295,8 +286,7 @@ function PackageList({
                   </div>
                   <p className={muted}>
                     {[
-                      item.type ? releaseTypeLabels[item.type] : null,
-                      item.status === 'superseded' ? 'Superseded' : null,
+                      packageLabel(item.type, item.status),
                       item.issuedAt
                         ? date.format(new Date(item.issuedAt))
                         : null,
@@ -479,11 +469,11 @@ function CreatePackage({
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
         <Button size="lg" className={primary} disabled={ready.length === 0}>
-          Create final package
+          Prepare final package
         </Button>
       </DialogTrigger>
       <DialogContent className="lign-warm">
-        <DialogTitle>Create final package</DialogTitle>
+        <DialogTitle>Prepare final package</DialogTitle>
         <DialogDescription>
           Select the exact revisions to include. The package opens as a draft
           for you to review and publish.
@@ -588,7 +578,7 @@ function CreatePackage({
                 create.isPending
               }
             >
-              {create.isPending ? 'Creating…' : 'Create draft'}
+              {create.isPending ? 'Creating…' : 'Save package draft'}
             </Button>
           </DialogFooter>
         </form>

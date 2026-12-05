@@ -38,6 +38,7 @@ interface Props {
   canCreateApproval: boolean
   canViewDesignRequirements: boolean
   canAssessDesignRequirements: boolean
+  showLatest: boolean
   activeVersionPublished: boolean
   scopeQuery?: string
   onFocusAnnotation?: (annotationId: string) => void
@@ -78,6 +79,7 @@ export function RightPanel({
   canCreateApproval,
   canViewDesignRequirements,
   canAssessDesignRequirements,
+  showLatest,
   activeVersionPublished,
   scopeQuery,
   onFocusAnnotation,
@@ -229,6 +231,7 @@ export function RightPanel({
               assetId={asset.id}
               versions={versions}
               activeVersionId={activeVersionId}
+              showLatest={showLatest}
               currentVersionId={asset.current_version_id}
               scopeQuery={scopeQuery}
             />
@@ -256,6 +259,7 @@ export function RightPanel({
               projectId={projectId}
               assetId={asset.id}
               versionId={activeVersionId}
+              sequence={version?.sequence}
               versionIsPublished={activeVersionPublished}
               canCreate={canCreateReview}
             />

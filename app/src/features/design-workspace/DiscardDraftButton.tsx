@@ -74,11 +74,11 @@ export function DiscardDraftButton({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Discard v{version.sequence}?</DialogTitle>
+            <DialogTitle>Discard draft V{version.sequence}?</DialogTitle>
             <DialogDescription>
               {count > 0
                 ? `Attached files (${count}) will be orphaned and removable by admin after 30 days. This can't be undone.`
-                : "This draft version will be removed. It can't be undone."}
+                : "This draft revision will be removed. It can't be undone."}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

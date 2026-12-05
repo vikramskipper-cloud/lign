@@ -95,7 +95,7 @@ export function StateBadge({ state, className, label }: Props) {
         STYLES[state],
         className,
       )}
-      aria-label={`${LABELS[state]} state`}
+      aria-label={`${label ?? LABELS[state]} state`}
     >
       {label ?? LABELS[state]}
     </span>

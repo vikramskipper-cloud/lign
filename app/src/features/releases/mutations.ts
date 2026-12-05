@@ -39,7 +39,7 @@ export function useCreateReleaseDraft(wsId: string, projId: string) {
       return data as string
     },
     onSuccess: () => {
-      toast.success('Release draft created')
+      toast.success('Package draft saved')
       invalidateReleasesLists(qc, wsId, projId)
       invalidateReleaseInbox(qc, wsId)
     },
@@ -161,7 +161,7 @@ export function usePublishRelease(wsId: string, projId: string) {
       return data as string
     },
     onSuccess: (_id, input) => {
-      toast.success('Release published')
+      toast.success('Package issued')
       invalidateRelease(qc, input.releaseId)
       qc.invalidateQueries({ queryKey: qk.releaseEvidence(input.releaseId) })
       qc.invalidateQueries({ queryKey: qk.releaseItems(input.releaseId) })
@@ -189,7 +189,7 @@ export function useFinalizeRelease(wsId: string, projId: string) {
       return data as string
     },
     onSuccess: (_id, input) => {
-      toast.success('Release finalized')
+      toast.success('Package issued')
       invalidateRelease(qc, input.releaseId)
       qc.invalidateQueries({ queryKey: qk.releaseEvidence(input.releaseId) })
       qc.invalidateQueries({ queryKey: qk.releaseItems(input.releaseId) })
@@ -219,7 +219,7 @@ export function useWithdrawRelease(wsId: string, projId: string) {
       return data as string
     },
     onSuccess: (_id, input) => {
-      toast.success('Release withdrawn')
+      toast.success('Package withdrawn')
       invalidateRelease(qc, input.releaseId)
       qc.invalidateQueries({ queryKey: qk.releaseActivity(input.releaseId) })
       invalidateReleasesLists(qc, wsId, projId)

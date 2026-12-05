@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { Plus, ShieldCheck } from 'lucide-react'
 import { Button } from '@/ui/button'
 import { EmptyState } from '@/ui/empty-state'
-import { StateBadge, type WorkflowState } from '@/features/shared/StateBadge'
+import { ApprovalStatusBadge } from './ApprovalStatusBadge'
 import { relative } from '@/lib/formatDate'
 import { useApprovalsForVersion } from './queries'
 import { CreateApprovalDialog } from './CreateApprovalDialog'
@@ -47,7 +47,7 @@ export function ApprovalsTabPanel({
       <p className="text-sm font-medium">V{version.sequence}{version.label ? ` · ${version.label}` : ''}</p>
       {canCreate && newer ? (
         <div className="space-y-2 text-sm text-[--color-text-muted]">
-          <p>V{newer.sequence} is the latest revision{newer.status === 'draft' ? ' and still needs to be published' : ''}. Approval requests must use the latest revision.</p>
+          <p>V{newer.sequence} is the latest revision. {newer.status === 'draft' ? 'Complete internal sign-off and publish it before requesting client approval.' : 'Request client approval from the latest published revision.'}</p>
           <Button asChild size="sm" variant="secondary">
             <Link to={`/workspace/${workspaceId}/project/${projectId}/asset/${assetId}/v/${newer.id}?tab=approvals`}>Open V{newer.sequence}</Link>
           </Button>
@@ -68,7 +68,7 @@ export function ApprovalsTabPanel({
       ) : rows.length === 0 ? (
         <EmptyState
           icon={<ShieldCheck className="h-6 w-6" />}
-          title="No approvals on this version"
+          title="No approval requests for this revision"
           description={canStart ? 'Start one above.' : undefined}
           className="mx-0"
         />
@@ -84,7 +84,7 @@ export function ApprovalsTabPanel({
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">
                     {r.out_title ?? 'Untitled approval'}
                   </span>
-                  <StateBadge state={r.out_status as WorkflowState} />
+                  <ApprovalStatusBadge status={r.out_status} />
                 </div>
                 {r.out_expires_at && (
                   <p className="mt-0.5 text-[10px] text-[--color-text-subtle]">
