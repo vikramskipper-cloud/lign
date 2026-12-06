@@ -1,3 +1,6 @@
+import { ReviewSelect } from '@/features/design-review/ReviewSelect'
+import { useAnnotationsForVersion } from '@/features/annotations/queries'
+import { useCommentsForVersion } from '@/features/comments/queries'
 import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
@@ -52,6 +55,24 @@ export function RightPanel({
 }: Props) {
   const [params, setParams] = useSearchParams()
   const route = designPanelRoute(params)
+  const annotations = useAnnotationsForVersion(version?.id)
+  const comments = useCommentsForVersion(
+    version?.id,
+    annotations.data?.map((mark) => mark.id) ?? [],
+  )
+  const roots =
+    comments.data?.filter(
+      (comment) => !comment.parent_comment_id && !comment.deleted_at,
+    ) ?? []
+  const archived = new Set(
+    annotations.data
+      ?.filter((mark) => mark.status === 'archived')
+      .map((mark) => mark.id),
+  )
+  const openCount = roots.filter(
+    (comment) =>
+      !comment.resolved_at && !archived.has(comment.target_annotation_id ?? ''),
+  ).length
   const showSignoff = Boolean(
     canViewReviews || canViewApprovals || internalReview,
   )
@@ -76,15 +97,15 @@ export function RightPanel({
   }
 
   const scopeControl = (
-    <select
-      aria-label="Feedback scope"
-      className="min-h-10 min-w-0 flex-1 rounded-md border border-[#e0d9ce] bg-white px-2 text-sm"
+    <ReviewSelect
+      label="Feedback scope"
       value={route.scope}
-      onChange={(event) => select('feedback', event.target.value)}
-    >
-      <option value="current">This revision</option>
-      <option value="earlier">Earlier revisions</option>
-    </select>
+      options={[
+        { value: 'current', label: 'This revision' },
+        { value: 'earlier', label: 'Earlier revisions' },
+      ]}
+      onChange={(scope) => select('feedback', scope)}
+    />
   )
 
   return (
@@ -95,7 +116,20 @@ export function RightPanel({
         className="flex h-full min-h-0 flex-col"
       >
         <TabsList aria-label="Drawing panel sections">
-          <TabsTrigger value="feedback">Feedback</TabsTrigger>
+          <TabsTrigger
+            value="feedback"
+            aria-label="Feedback"
+            aria-description={
+              openCount > 0 ? `${openCount} open feedback items` : undefined
+            }
+          >
+            Feedback{' '}
+            {openCount > 0 && (
+              <span className="review-feedback-badge" aria-hidden="true">
+                {openCount}
+              </span>
+            )}
+          </TabsTrigger>
           {canViewRequirements && (
             <TabsTrigger value="requirements">Requirements</TabsTrigger>
           )}

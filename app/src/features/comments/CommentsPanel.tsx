@@ -207,7 +207,7 @@ export function CommentsPanel({
       )
     if (!fix && !canAssign) return null
     return (
-      <div className="flex flex-wrap items-center gap-x-3 border-t border-[#efeae2] text-xs">
+      <div className="review-assignment-actions flex flex-wrap items-center gap-x-3 text-xs">
         {fix && <p>{redlineAssignmentText(fix, people)}</p>}
         {canAssign && (
           <AssignFix
@@ -222,8 +222,18 @@ export function CommentsPanel({
   }
 
   return (
-    <div className="flex flex-col gap-3 p-3">
-      <div className="flex items-center justify-between gap-2">
+    <div
+      className={
+        designFeedback ? 'review-feedback-list' : 'flex flex-col gap-3 p-3'
+      }
+    >
+      <div
+        className={
+          designFeedback
+            ? 'review-feedback-filters'
+            : 'flex items-center justify-between gap-2'
+        }
+      >
         {designFeedback?.scopeControl}
         <CommentFilterBar
           value={filter}
@@ -244,7 +254,7 @@ export function CommentsPanel({
           </button>
         </p>
       )}
-      {canComment && (
+      {canComment && !designFeedback && (
         <CommentComposer
           target={{
             workspaceId,
@@ -269,7 +279,11 @@ export function CommentsPanel({
                 : `No comments match "${filterLabel(filter)}"`
           }
           description={
-            filter === 'all' ? 'Start a discussion above.' : undefined
+            filter === 'all'
+              ? designFeedback
+                ? 'Add a comment below.'
+                : 'Start a discussion above.'
+              : undefined
           }
           action={
             filter !== 'all' ? (
@@ -297,13 +311,15 @@ export function CommentsPanel({
                   : 'Pins'
               }
             >
-              <SectionHeader icon={<MapPin className="h-3.5 w-3.5" />}>
-                {designFeedback
-                  ? [file, page ? 'Page ' + page : 'Drawing marks']
-                      .filter(Boolean)
-                      .join(' · ')
-                  : 'Pins'}
-              </SectionHeader>
+              {!designFeedback && (
+                <SectionHeader icon={<MapPin className="h-3.5 w-3.5" />}>
+                  {designFeedback
+                    ? [file, page ? 'Page ' + page : 'Drawing marks']
+                        .filter(Boolean)
+                        .join(' · ')
+                    : 'Pins'}
+                </SectionHeader>
+              )}
               {threads.map(({ root, replies }, index) => {
                 const ann = root.target_annotation_id
                   ? annotationMap.get(root.target_annotation_id)
@@ -323,19 +339,38 @@ export function CommentsPanel({
                     projectId={projectId}
                     versionId={versionId}
                     headerLabel={
-                      designFeedback
-                        ? `Redline #${num ?? '?'}`
-                        : `${files.data?.find((f) => f.id === ann?.version_file_id)?.display_name ?? ''} · ${ann ? describeMark(ann.anchor_kind, ann.page_number) : 'Pin'} · #${num ?? '?'}`
+                      designFeedback ? (
+                        <>
+                          <span className="review-feedback-number">
+                            {num ?? '?'}
+                          </span>
+                          <span>Redline</span>
+                        </>
+                      ) : (
+                        `${files.data?.find((f) => f.id === ann?.version_file_id)?.display_name ?? ''} · ${ann ? describeMark(ann.anchor_kind, ann.page_number) : 'Pin'} · #${num ?? '?'}`
+                      )
                     }
                     headerAction={
                       ann && onFocusAnnotation ? (
                         <button
                           type="button"
                           onClick={() => onFocusAnnotation(ann.id)}
-                          className="text-[--color-state-open] hover:underline"
-                          aria-label={`Focus pin #${num ?? '?'} in viewer`}
+                          className={
+                            designFeedback
+                              ? 'review-feedback-page'
+                              : 'text-[--color-state-open] hover:underline'
+                          }
+                          aria-label={`Focus pin #${num ?? '?'} in viewer${designFeedback && ann.page_number ? ` · Page ${ann.page_number}` : ''}`}
                         >
-                          <MapPin className="h-3.5 w-3.5" />
+                          {designFeedback ? (
+                            ann.page_number ? (
+                              `Page ${ann.page_number}`
+                            ) : (
+                              'Locate mark'
+                            )
+                          ) : (
+                            <MapPin className="h-3.5 w-3.5" />
+                          )}
                         </button>
                       ) : undefined
                     }
@@ -403,6 +438,19 @@ export function CommentsPanel({
             onFocusAnnotation={onFocusAnnotation}
           />
         </>
+      )}
+      {canComment && designFeedback && (
+        <div className="review-feedback-composer">
+          <CommentComposer
+            target={{
+              workspaceId,
+              projectId,
+              versionId,
+              scope: { kind: 'version' },
+            }}
+            placeholder="Comment on this version…"
+          />
+        </div>
       )}
     </div>
   )

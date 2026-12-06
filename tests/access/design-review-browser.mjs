@@ -56,7 +56,8 @@ async function login(person, ipad = false) {
   return p
 }
 async function verifyExport(page, includeInternal = false, studio = true, keepSize = false) {
-  await page.getByRole('button', { name: 'Download marked-up PDF', exact: true }).click()
+  await page.getByRole('button', { name: 'Download', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Download with notes', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Download marked-up PDF', exact: true })
   if (studio) {
     assert(await dialog.getByRole('radio', { name: 'Shared notes only' }).isChecked())
@@ -122,16 +123,29 @@ try {
     .locator('canvas')
     .waitFor()
   assert.equal(await lead.locator('iframe').count(), 0)
+  await lead.getByRole('button', { name: 'Revisions · V1', exact: true }).click()
+  const revisionMenu = lead.getByRole('menu', { name: 'Revisions · V1', exact: true })
+  await revisionMenu.waitFor()
+  assert.equal(await revisionMenu.evaluate((menu) => getComputedStyle(menu).backgroundColor), 'rgb(255, 255, 255)')
+  assert.equal(Math.round((await revisionMenu.boundingBox()).width), 440)
+  await revisionMenu.getByRole('menuitem', { name: /V1.*First design/ }).waitFor()
+  await lead.keyboard.press('Escape')
+  await revisionMenu.waitFor({ state: 'hidden' })
+  await lead.getByRole('button', { name: 'Design actions', exact: true }).click()
+  await lead.getByRole('menuitem', { name: 'Reload document', exact: true }).click()
+  await lead.getByRole('navigation', { name: 'PDF pages', exact: true }).waitFor()
+  const toolbar = lead.getByRole('toolbar', { name: 'Drawing review tools', exact: true })
+  await toolbar.getByRole('textbox', { name: 'Page number', exact: true }).waitFor()
+
   await verifyExport(lead)
   await verifyExport(lead, true)
   await verifyExport(lead, false, true, true)
   await verifyExport(lead, true, true, true)
-  const feedbackSheets = lead.getByRole('combobox', { name: 'Sheets with open feedback', exact: true })
-  await feedbackSheets.getByRole('option', { name: /A-102.*open/ }).waitFor({ state: 'attached' })
-  await feedbackSheets.selectOption('2')
+  await lead.getByRole('button', { name: 'Sheets with open feedback', exact: true }).click()
+  await lead.getByRole('menuitem', { name: /A-102.*open/ }).click()
   await lead.getByRole('button', { name: 'Go to sheet A-102 (page 2)', exact: true }).and(lead.locator('[aria-current="page"]')).waitFor()
   const nav = lead.getByRole('tablist', { name: 'Drawing panel sections', exact: true })
-  assert.deepEqual(await nav.getByRole('tab').allTextContents(), ['Feedback', 'Requirements', 'Sign-off'])
+  assert.deepEqual(await nav.getByRole('tab').evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute('aria-label') || tab.textContent.trim())), ['Feedback', 'Requirements', 'Sign-off'])
   const feedback = lead.getByRole('tabpanel', { name: 'Feedback', exact: true })
   await feedback.getByRole('region', { name: /Page 2/ }).waitFor()
   const entrance = feedback.locator('[data-comment-thread]').filter({ hasText: 'Increase the clear entrance width' })
@@ -185,9 +199,8 @@ try {
   await lead
     .getByRole('button', { name: 'Exit full screen', exact: true })
     .click()
-  await lead
-    .getByRole('combobox', { name: 'Zoom', exact: true })
-    .selectOption('1.5')
+  await lead.getByRole('button', { name: 'Zoom', exact: true }).click()
+  await lead.getByRole('menuitemcheckbox', { name: '150%', exact: true }).click()
   await lead
     .getByRole('button', { name: 'Rotate clockwise', exact: true })
     .click()
@@ -202,7 +215,7 @@ try {
   })
   assert.equal(await lead.evaluate(() => window.scrollY), 0)
   await drawingScroll.evaluate((scroller) => { scroller.scrollLeft = 0 })
-  await lead.getByRole('button', { name: 'Pin', exact: true }).click()
+  await lead.getByRole('button', { name: 'Pin comment', exact: true }).click()
   const layer = lead
     .getByRole('group', { name: 'PDF page 2', exact: true })
     .locator('.review-markup-layer')
@@ -234,9 +247,8 @@ try {
     Math.abs(annotation.position.y - 0.75) < 0.015,
     JSON.stringify(annotation.position),
   )
-  await lead
-    .getByRole('combobox', { name: 'Zoom', exact: true })
-    .selectOption('fit')
+  await lead.getByRole('button', { name: 'Zoom', exact: true }).click()
+  await lead.getByRole('menuitemcheckbox', { name: 'Fit width', exact: true }).click()
   const target = lead.locator(`[data-mark-id="${annotation.id}"]`)
   await target.waitFor()
   const geometry = await target.evaluate((el) => {
@@ -332,8 +344,9 @@ try {
   await compare.getByRole('slider', { name: 'Revised sheet opacity' }).fill('72')
   assert.equal(await overlay.evaluate((element) => Number(element.style.opacity)), 0.72)
   await compare.getByLabel('Overlay sheets', { exact: true }).uncheck()
-  await earlier.getByRole('combobox', { name: 'Zoom', exact: true }).selectOption('1.25')
-  assert.equal(await later.getByRole('combobox', { name: 'Zoom', exact: true }).inputValue(), '1.25')
+  await earlier.getByRole('button', { name: 'Zoom', exact: true }).click()
+  await lead.getByRole('menuitemcheckbox', { name: '125%', exact: true }).click()
+  assert.equal((await later.getByRole('button', { name: 'Zoom', exact: true }).textContent()).trim(), '125%')
   await later.getByRole('button', { name: 'Go to sheet A-103 (page 2)', exact: true }).click()
   await earlier.getByRole('button', { name: 'Go to sheet A-103 (page 3)', exact: true }).and(earlier.locator('[aria-current="page"]')).waitFor()
   await later.getByRole('combobox', { name: 'Later version', exact: true }).selectOption(f.future)
@@ -342,7 +355,7 @@ try {
   await compare.getByRole('button', { name: 'Match these sheets', exact: true }).click()
   await compare.getByText(/Matched.*Page 1/).waitFor()
   assert.equal(
-    await compare.getByRole('button', { name: 'Pin', exact: true }).count(),
+    await compare.getByRole('button', { name: 'Pin comment', exact: true }).count(),
     0,
   )
   await compare.getByRole('button', { name: 'Close', exact: true }).click()
@@ -411,7 +424,8 @@ try {
     .getByRole('button', { name: 'Save feedback update', exact: true })
     .click()
   await verify.waitFor({ state: 'hidden' })
-  await client.getByLabel('Show', { exact: true }).selectOption('all')
+  await client.getByRole('button', { name: 'Show', exact: true }).click()
+  await client.getByRole('menuitemcheckbox', { name: 'All feedback', exact: true }).click()
   await client.getByText('Verified in v2', { exact: true }).waitFor()
   assert.equal(
     await client
@@ -427,7 +441,7 @@ try {
   await verifyExport(client, false, false, true)
   await client.getByRole('button', { name: 'Show panel', exact: true }).click()
   const clientNav = client.getByRole('tablist', { name: 'Drawing panel sections', exact: true })
-  assert.deepEqual(await clientNav.getByRole('tab').allTextContents(), ['Feedback', 'Sign-off'])
+  assert.deepEqual(await clientNav.getByRole('tab').evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute('aria-label') || tab.textContent.trim())), ['Feedback', 'Sign-off'])
   const clientFeedback = client.getByRole('tabpanel', { name: 'Feedback', exact: true })
   await clientFeedback.getByText('Increase the clear entrance width', { exact: true }).waitFor()
   assert.equal(await clientFeedback.getByText(/Internal cost|Due|Assign fix|Edit assignment/).count(), 0)

@@ -80,7 +80,10 @@ export function MarkupLayer({
     return !isOpenDrawingMark(a, roots)
   }
   const mode = review.canAnnotate ? review.mode : null,
-    focus = review.interactive === false ? review.focusedAnnotationId : params.get('annotation')
+    focus =
+      review.interactive === false
+        ? review.focusedAnnotationId
+        : params.get('annotation')
   const marks = (query.data ?? []).filter(
     (a) =>
       a.version_file_id === review.versionFileId &&
@@ -248,6 +251,7 @@ export function MarkupLayer({
               data-mark-id={a.id}
               className={
                 'review-mark-number' +
+                (a.anchor_kind.endsWith('point') ? ' is-pin' : '') +
                 (focus === a.id ? ' is-focused' : '') +
                 (resolved ? ' is-resolved' : '')
               }
@@ -255,7 +259,11 @@ export function MarkupLayer({
               style={{
                 left: `${b.x * 100}%`,
                 top: `${b.y * 100}%`,
-                backgroundColor: resolved ? '#2f6b43' : markColour(p),
+                backgroundColor: resolved
+                  ? '#2f6b43'
+                  : a.anchor_kind.endsWith('point')
+                    ? '#C2410C'
+                    : markColour(p),
                 pointerEvents:
                   review.interactive === false || mode ? 'none' : 'auto',
               }}

@@ -25,6 +25,7 @@ import { humanizeError } from '@/features/shared/errors'
 import { useSession } from '@/auth/SessionProvider'
 import { relative, absolute } from '@/lib/formatDate'
 import { cn } from '@/lib/cn'
+import { actorInitials } from '@/features/notifications/inboxModel'
 import { CommentBody } from './CommentBody'
 import { CommentComposer } from './CommentComposer'
 import { EditCommentDialog } from './EditCommentDialog'
@@ -173,8 +174,11 @@ export function CommentThreadCard({
     <div
       ref={cardRef}
       data-comment-thread={root.id}
+      data-state-label={resolved ? 'resolved' : 'open'}
+      data-focused={focused || undefined}
       className={cn(
         'space-y-2 rounded-[--radius-md] border p-3',
+        compact && 'review-feedback-thread',
         focused
           ? 'border-[--color-border-strong] bg-[--color-surface-2]'
           : 'border-[--color-border] bg-[--color-surface]',
@@ -182,14 +186,21 @@ export function CommentThreadCard({
     >
       <div className="flex items-center gap-2">
         <div className="comment-thread-header flex min-w-0 flex-1 items-center gap-2">
-          {headerAction}
+          {!compact && headerAction}
           {headerLabel && (
             <span className="comment-thread-label truncate text-xs font-semibold text-[--color-text]">
               {headerLabel}
             </span>
           )}
+          {compact && headerAction}
           <StateBadge state={resolved ? 'resolved' : 'open'} />
-          <span className="text-xs text-[--color-text-muted]">
+          <span
+            className={
+              compact
+                ? 'review-feedback-visibility'
+                : 'text-xs text-[--color-text-muted]'
+            }
+          >
             {root.audience === 'shared' ? 'Client-visible' : 'Internal'}
           </span>
         </div>
@@ -239,6 +250,7 @@ export function CommentThreadCard({
 
       <CommentRowView
         comment={root}
+        withAvatar={compact}
         participants={participants}
         currentUserId={user?.id ?? null}
         canEditOwn={canEditOwn}
@@ -268,41 +280,43 @@ export function CommentThreadCard({
         </div>
       ))}
 
-      {canComment && !resolved && (
-        <>
-          {showReply ? (
-            <CommentComposer
-              target={{
-                workspaceId,
-                projectId,
-                versionId,
-                scope: root.target_annotation_id
-                  ? {
-                      kind: 'annotation',
-                      annotationId: root.target_annotation_id,
-                    }
-                  : { kind: 'version' },
-              }}
-              parentCommentId={root.id}
-              autoFocus
-              onSubmitted={() => setShowReply(false)}
-              onCancel={() => setShowReply(false)}
-              placeholder="Reply…"
-            />
-          ) : (
-            <button
-              type="button"
-              onClick={() => setShowReply(true)}
-              className="inline-flex items-center gap-1 text-xs text-[--color-text-muted] hover:text-[--color-text]"
-            >
-              <MessageSquare className="h-3.5 w-3.5" />
-              Reply
-            </button>
-          )}
-        </>
-      )}
+      <div className={compact ? 'review-thread-actions' : undefined}>
+        {canComment && !resolved && (
+          <>
+            {showReply ? (
+              <CommentComposer
+                target={{
+                  workspaceId,
+                  projectId,
+                  versionId,
+                  scope: root.target_annotation_id
+                    ? {
+                        kind: 'annotation',
+                        annotationId: root.target_annotation_id,
+                      }
+                    : { kind: 'version' },
+                }}
+                parentCommentId={root.id}
+                autoFocus
+                onSubmitted={() => setShowReply(false)}
+                onCancel={() => setShowReply(false)}
+                placeholder="Reply…"
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowReply(true)}
+                className="inline-flex items-center gap-1 text-xs text-[--color-text-muted] hover:text-[--color-text]"
+              >
+                <MessageSquare className="h-3.5 w-3.5" />
+                Reply
+              </button>
+            )}
+          </>
+        )}
 
-      {footer}
+        {footer}
+      </div>
       <EditCommentDialog
         comment={root}
         versionId={versionId}
@@ -328,6 +342,7 @@ export function CommentThreadCard({
 
 function CommentRowView({
   comment,
+  withAvatar,
   participants,
   currentUserId,
   canEditOwn,
@@ -335,6 +350,7 @@ function CommentRowView({
   onCopyLink,
 }: {
   comment: CommentRow
+  withAvatar?: boolean
   participants: Participant[]
   currentUserId: string | null
   canEditOwn: boolean
@@ -344,43 +360,54 @@ function CommentRowView({
   const isOwn = currentUserId === comment.author_profile_id
   const isEdited = comment.updated_at !== comment.created_at
   return (
-    <div className="space-y-1">
-      <div className="flex items-baseline gap-2">
-        <span className="text-xs font-semibold text-[--color-text]">
-          {comment.author?.display_name ?? 'Unknown'}
-        </span>
-        <span
-          className="text-[10px] text-[--color-text-subtle]"
-          title={absolute(comment.created_at)}
-        >
-          {relative(comment.created_at)}
-          {isEdited ? ' · edited' : ''}
-        </span>
-      </div>
-      <CommentBody body={comment.body} participants={participants} />
-      {onCopyLink && (
-        <div className="flex items-center gap-1 text-[10px] text-[--color-text-subtle]">
-          <button
-            type="button"
-            onClick={onCopyLink}
-            className="hover:text-[--color-text-muted]"
-          >
-            Copy link
-          </button>
-          {canEditOwn && isOwn && onEdit && (
-            <>
-              <span aria-hidden>·</span>
-              <button
-                type="button"
-                onClick={onEdit}
-                className="hover:text-[--color-text-muted]"
-              >
-                Edit
-              </button>
-            </>
+    <div className={withAvatar ? 'review-feedback-author-row' : 'space-y-1'}>
+      {withAvatar && (
+        <span className="review-feedback-avatar" aria-hidden="true">
+          {comment.author?.avatar_url ? (
+            <img src={comment.author.avatar_url} alt="" />
+          ) : (
+            actorInitials(comment.author?.display_name ?? 'Unknown')
           )}
-        </div>
+        </span>
       )}
+      <div className="space-y-1">
+        <div className="flex items-baseline gap-2">
+          <span className="text-xs font-semibold text-[--color-text]">
+            {comment.author?.display_name ?? 'Unknown'}
+          </span>
+          <span
+            className="text-[10px] text-[--color-text-subtle]"
+            title={absolute(comment.created_at)}
+          >
+            {relative(comment.created_at)}
+            {isEdited ? ' · edited' : ''}
+          </span>
+        </div>
+        <CommentBody body={comment.body} participants={participants} />
+        {onCopyLink && (
+          <div className="flex items-center gap-1 text-[10px] text-[--color-text-subtle]">
+            <button
+              type="button"
+              onClick={onCopyLink}
+              className="hover:text-[--color-text-muted]"
+            >
+              Copy link
+            </button>
+            {canEditOwn && isOwn && onEdit && (
+              <>
+                <span aria-hidden>·</span>
+                <button
+                  type="button"
+                  onClick={onEdit}
+                  className="hover:text-[--color-text-muted]"
+                >
+                  Edit
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

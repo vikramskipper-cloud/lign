@@ -5,11 +5,11 @@ import {
   Check,
   Star,
   MoreVertical,
+  History,
   Plus,
   PenLine,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { Button } from '@/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,6 +17,10 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuPortal,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent,
 } from '@/ui/dropdown-menu'
 import { RevisionBadge } from './RevisionBadge'
 import { ApprovalStatusBadge } from '@/features/approvals/ApprovalStatusBadge'
@@ -105,152 +109,171 @@ export function VersionMenu({
     onError: (err) => toast.error(humanizeError(err)),
   })
 
-  const label = activeVersion
-    ? `V${activeVersion.sequence}${activeVersion.label ? ` · ${activeVersion.label}` : ''}`
-    : 'No revision'
-
   const suffix = scopeQuery ? `?${scopeQuery}` : ''
   const latest = versions[0]
   const existingDraft = versions.find((v) => v.status === 'draft')
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="secondary" size="sm">
-          <span className="truncate max-w-[16rem]">{label}</span>
-          {activeVersion && (
-            <RevisionBadge
-              status={activeVersion.status}
-              latest={activeVersion.id === latest?.id}
-            />
+    <div className="review-revision-control">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className="review-revision-trigger"
+            aria-label={
+              activeVersion
+                ? `Revisions · V${activeVersion.sequence}`
+                : 'Revisions'
+            }
+          >
+            {activeVersion && (
+              <span className="review-version-code">
+                V{activeVersion.sequence}
+              </span>
+            )}
+            <span className="review-revision-title">
+              {activeVersion ? activeVersion.label : 'No revision'}
+            </span>
+            <ChevronDown size={15} aria-hidden="true" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          sideOffset={8}
+          className="review-revision-menu"
+          aria-label={`Revisions of ${assetName}`}
+        >
+          <DropdownMenuLabel>Revisions</DropdownMenuLabel>
+          {versions.length === 0 && (
+            <div className="review-menu-empty">No versions yet.</div>
           )}
-          {activeVersion && approved?.has(activeVersion.id) && (
-            <ApprovalStatusBadge status="approved" />
+          {versions.map((v) => {
+            const isCurrent = v.id === currentVersionId
+            const isActive = v.id === activeVersion?.id
+            return (
+              <div
+                key={v.id}
+                className="review-revision-row"
+                data-active={isActive || undefined}
+              >
+                <DropdownMenuItem
+                  className="review-revision-option"
+                  aria-current={isActive ? 'true' : undefined}
+                  onSelect={() =>
+                    navigate(
+                      `/workspace/${workspaceId}/project/${projectId}/asset/${assetId}/v/${v.id}${suffix}`,
+                    )
+                  }
+                >
+                  <div className="min-w-0">
+                    <div className="review-revision-row-title">
+                      <span className="review-version-code">V{v.sequence}</span>
+                      {v.label && <span className="truncate">{v.label}</span>}
+                    </div>
+                    <div className="review-revision-meta">
+                      {showLatest && v.id === latest?.id && (
+                        <span className="review-revision-pill">Latest</span>
+                      )}
+                      <RevisionBadge
+                        status={v.status}
+                        latest={v.id === latest?.id}
+                      />
+                      {approved?.has(v.id) && (
+                        <ApprovalStatusBadge status="approved" />
+                      )}
+                      {isCurrent && (
+                        <span className="review-revision-pill">
+                          <Star size={11} /> Default preview
+                        </span>
+                      )}
+                      <span>{relative(v.published_at ?? v.created_at)}</span>
+                    </div>
+                  </div>
+                  {isActive && (
+                    <Check
+                      className="review-revision-current"
+                      size={17}
+                      aria-hidden="true"
+                    />
+                  )}
+                </DropdownMenuItem>
+                {canSetCurrent && (
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger
+                      aria-label={`Actions for V${v.sequence}`}
+                      className="review-revision-row-actions"
+                    >
+                      <MoreVertical size={17} aria-hidden="true" />
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuPortal
+                      container={
+                        document.fullscreenElement as HTMLElement | null
+                      }
+                    >
+                      <DropdownMenuSubContent
+                        sideOffset={6}
+                        className="review-revision-submenu"
+                      >
+                        <DropdownMenuItem
+                          disabled={v.status !== 'published' || isCurrent}
+                          onSelect={() => setCurrent.mutate(v.id)}
+                        >
+                          <Star size={16} />{' '}
+                          {isCurrent
+                            ? 'Already the default preview'
+                            : 'Set as default preview'}
+                        </DropdownMenuItem>
+                      </DropdownMenuSubContent>
+                    </DropdownMenuPortal>
+                  </DropdownMenuSub>
+                )}
+              </div>
+            )
+          })}
+          {(canCreateVersion || versions.length > 0) && (
+            <DropdownMenuSeparator />
           )}
-          <ChevronDown className="ml-1 h-4 w-4" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-[18rem]">
-        {canCreateVersion && (
-          <>
-            {existingDraft ? (
+          {canCreateVersion &&
+            (existingDraft ? (
               <DropdownMenuItem
+                className="review-new-draft"
                 onSelect={() =>
                   navigate(
                     `/workspace/${workspaceId}/project/${projectId}/asset/${assetId}/v/${existingDraft.id}${suffix}`,
                   )
                 }
               >
-                <PenLine className="h-4 w-4" />
-                Continue {existingDraft.id === latest?.id
-                  ? 'working'
-                  : 'older'}{' '}
-                draft V{existingDraft.sequence}
+                <PenLine size={16} /> Continue{' '}
+                {existingDraft.id === latest?.id ? 'working' : 'older'} draft V
+                {existingDraft.sequence}
               </DropdownMenuItem>
             ) : (
               <DropdownMenuItem
+                className="review-new-draft"
                 onSelect={() => createDraft.mutate()}
                 disabled={createDraft.isPending}
               >
-                <Plus className="h-4 w-4" />
-                New working draft
+                <Plus size={16} /> New working draft
               </DropdownMenuItem>
-            )}
-            <DropdownMenuSeparator />
-          </>
-        )}
-        <DropdownMenuLabel>Revisions of {assetName}</DropdownMenuLabel>
-        {versions.length === 0 ? (
-          <div className="px-2 py-3 text-xs text-[--color-text-subtle]">
-            No versions yet.
-          </div>
-        ) : (
-          versions.map((v) => {
-            const isCurrent = v.id === currentVersionId
-            const isActive = v.id === activeVersion?.id
-            return (
-              <div key={v.id} className="flex items-stretch">
-                <button
-                  type="button"
-                  onClick={() =>
-                    navigate(
-                      `/workspace/${workspaceId}/project/${projectId}/asset/${assetId}/v/${v.id}${suffix}`,
-                    )
-                  }
-                  className="flex flex-1 items-center gap-2 rounded-[--radius-sm] px-2 py-1.5 text-left text-sm hover:bg-[--color-surface-2]"
-                >
-                  <span className="font-mono text-xs text-[--color-text-muted]">
-                    V{v.sequence}
-                  </span>
-                  {v.label && <span className="truncate">{v.label}</span>}
-                  <span className="ml-auto flex items-center gap-1.5">
-                    {isCurrent && (
-                      <span className="inline-flex items-center gap-0.5 text-xs text-[--color-text-muted]">
-                        <Star className="h-3 w-3" />
-                        Default preview
-                      </span>
-                    )}
-                    {showLatest && v.id === latest?.id && (
-                      <span className="text-xs text-[--color-text-muted]">
-                        Latest revision
-                      </span>
-                    )}
-                    <RevisionBadge
-                      status={v.status}
-                      latest={v.id === latest?.id}
-                    />
-                    {approved?.has(v.id) && (
-                      <ApprovalStatusBadge status="approved" />
-                    )}
-                    {v.published_at && (
-                      <span className="text-xs text-[--color-text-subtle]">
-                        {relative(v.published_at)}
-                      </span>
-                    )}
-                    {isActive && (
-                      <Check className="h-3.5 w-3.5 text-[--color-brand]" />
-                    )}
-                  </span>
-                </button>
-                {canSetCurrent && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8"
-                        aria-label={`Actions for V${v.sequence}`}
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <MoreVertical className="h-3.5 w-3.5" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        disabled={v.status !== 'published' || isCurrent}
-                        onSelect={() => setCurrent.mutate(v.id)}
-                      >
-                        <Star className="h-4 w-4" />
-                        {isCurrent
-                          ? 'Already the default preview'
-                          : 'Set as default preview'}
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
-              </div>
-            )
-          })
-        )}
-        {versions.length > 0 && (
-          <>
-            <DropdownMenuSeparator />
+            ))}
+          {versions.length > 0 && (
             <DropdownMenuItem onSelect={onOpenHistory}>
-              Revision history
+              <History size={16} /> Revision history
             </DropdownMenuItem>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {activeVersion && (
+        <div className="review-revision-status">
+          <RevisionBadge
+            status={activeVersion.status}
+            latest={activeVersion.id === latest?.id}
+          />
+          {approved?.has(activeVersion.id) && (
+            <ApprovalStatusBadge status="approved" />
+          )}
+        </div>
+      )}
+    </div>
   )
 }

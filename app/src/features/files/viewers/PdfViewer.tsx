@@ -1,4 +1,18 @@
-import { useEffect, useRef, useState, useCallback, useId } from 'react'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/ui/dropdown-menu'
+import { RegisterDocumentReload } from '@/features/design-review/documentControls'
+import {
+  useEffect,
+  useRef,
+  useState,
+  useCallback,
+  useId,
+  useContext,
+} from 'react'
 import {
   getDocument,
   GlobalWorkerOptions,
@@ -8,7 +22,7 @@ import {
 } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { useSearchParams } from 'react-router'
-import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ChevronDown, MapPin } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/ui/button'
 import {
@@ -103,6 +117,14 @@ export function PdfViewer({
     setDocumentSrc(fresh ?? src)
     setReload((n) => n + 1)
   }
+  const registerReload = useContext(RegisterDocumentReload)
+  const reloadRef = useRef(retry)
+  reloadRef.current = retry
+  useEffect(() => {
+    if (!registerReload || comparing || !pdf) return
+    registerReload(() => void reloadRef.current())
+    return () => registerReload(null)
+  }, [comparing, pdf, registerReload])
   const fullscreen = useReviewFullscreen(root),
     lastPage = useRef(initialPage),
     lastFocused = useRef('')
@@ -372,6 +394,101 @@ export function PdfViewer({
         toggleThumbnails={() => setThumbnails((v) => !v)}
         searchOpen={searchOpen}
         toggleSearch={pdf ? () => setSearchOpen((open) => !open) : undefined}
+        navigation={
+          pdf ? (
+            <>
+              <form
+                className="review-pager"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  jump(Number(pageInput) || 1)
+                }}
+              >
+                <button
+                  type="button"
+                  aria-label="Previous page"
+                  disabled={current <= 1}
+                  onClick={() => jump(current - 1)}
+                >
+                  <ChevronLeft size={18} />
+                </button>
+                <label htmlFor={'pdf-page-' + id}>Page</label>
+                <input
+                  id={'pdf-page-' + id}
+                  aria-label="Page number"
+                  inputMode="numeric"
+                  value={pageInput}
+                  onChange={(e) => setPageInput(e.target.value)}
+                  onBlur={() => jump(Number(pageInput) || 1)}
+                />
+                of {pdf.numPages}
+                <button
+                  type="button"
+                  aria-label="Next page"
+                  disabled={current >= pdf.numPages}
+                  onClick={() => jump(current + 1)}
+                >
+                  <ChevronRight size={18} />
+                </button>
+                {sheetLabel(labels?.[current - 1]) && (
+                  <span
+                    className="review-current-sheet truncate"
+                    title={labels?.[current - 1] ?? undefined}
+                  >
+                    Sheet {sheetLabel(labels?.[current - 1])}
+                  </span>
+                )}
+              </form>
+              {openSheets.size > 0 && (
+                <div className="review-feedback-jump-group">
+                  <button
+                    type="button"
+                    className="review-feedback-jump"
+                    onClick={() => {
+                      const sheets = [...openSheets.keys()].sort(
+                        (first, second) => first - second,
+                      )
+                      jump(sheets.find((page) => page > current) ?? sheets[0])
+                    }}
+                  >
+                    <MapPin size={15} aria-hidden="true" /> Next open feedback
+                  </button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        aria-label="Sheets with open feedback"
+                        title="Sheets with open feedback"
+                      >
+                        <ChevronDown size={13} aria-hidden="true" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                      align="end"
+                      sideOffset={8}
+                      aria-label="Sheets with open feedback"
+                    >
+                      {[...openSheets]
+                        .sort(([first], [next]) => first - next)
+                        .map(([page, count]) => (
+                          <DropdownMenuItem
+                            key={page}
+                            onSelect={() => jump(page)}
+                          >
+                            {sheetLabel(labels?.[page - 1]) ?? `Page ${page}`} ·{' '}
+                            {count} open
+                          </DropdownMenuItem>
+                        ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              )}{' '}
+            </>
+          ) : undefined
+        }
+        onReloadDocument={
+          pdf && (comparing || !registerReload) ? () => void retry() : undefined
+        }
         onDownloadMarkup={
           exportableMarks.length
             ? () => {
@@ -537,6 +654,7 @@ export function PdfViewer({
                     page={i + 1}
                     label={sheetLabel(labels?.[i])}
                     selected={current === i + 1}
+                    openFeedback={openSheets.get(i + 1)}
                     select={() => jump(i + 1)}
                   />
                 ))}
@@ -572,77 +690,6 @@ export function PdfViewer({
               </div>
             </div>
           </div>
-          <form
-            className="review-pager"
-            onSubmit={(e) => {
-              e.preventDefault()
-              jump(Number(pageInput) || 1)
-            }}
-          >
-            <button
-              type="button"
-              aria-label="Reload preview"
-              title="Reload preview"
-              onClick={() => void retry()}
-            >
-              <RefreshCw size={16} />
-            </button>
-            <button
-              type="button"
-              aria-label="Previous page"
-              disabled={current <= 1}
-              onClick={() => jump(current - 1)}
-            >
-              <ChevronLeft size={18} />
-            </button>
-            <label htmlFor={'pdf-page-' + id}>Page</label>
-            <input
-              id={'pdf-page-' + id}
-              aria-label="Page number"
-              inputMode="numeric"
-              value={pageInput}
-              onChange={(e) => setPageInput(e.target.value)}
-              onBlur={() => jump(Number(pageInput) || 1)}
-            />
-            of {pdf.numPages}
-            {openSheets.size > 0 && (
-              <select
-                aria-label="Sheets with open feedback"
-                value=""
-                className="review-feedback-jump"
-                onChange={(event) => jump(Number(event.target.value))}
-              >
-                <option value="" disabled>
-                  Open feedback ({openSheets.size}{' '}
-                  {openSheets.size === 1 ? 'sheet' : 'sheets'})
-                </option>
-                {[...openSheets]
-                  .sort(([first], [next]) => first - next)
-                  .map(([page, count]) => (
-                    <option key={page} value={page}>
-                      {sheetLabel(labels?.[page - 1]) ?? `Page ${page}`} ·{' '}
-                      {count} open
-                    </option>
-                  ))}
-              </select>
-            )}
-            {sheetLabel(labels?.[current - 1]) && (
-              <span
-                className="truncate"
-                title={labels?.[current - 1] ?? undefined}
-              >
-                Sheet {sheetLabel(labels?.[current - 1])}
-              </span>
-            )}
-            <button
-              type="button"
-              aria-label="Next page"
-              disabled={current >= pdf.numPages}
-              onClick={() => jump(current + 1)}
-            >
-              <ChevronRight size={18} />
-            </button>
-          </form>
         </>
       )}
     </div>
@@ -719,7 +766,7 @@ function PageSlot({
               0.1,
               Math.min((size.width - 48) / w, (size.height - 64) / h),
             )
-          : Math.max(0.1, (size.width - 48) / w),
+          : Math.max(0.1, Math.min(860, size.width - 48) / w),
     width = w * scale,
     height = h * scale
   return (
@@ -848,12 +895,14 @@ function Thumbnail({
   page,
   label,
   selected,
+  openFeedback,
   select,
 }: {
   pdf: PDFDocumentProxy
   page: number
   label: string | null
   selected: boolean
+  openFeedback?: number
   select: () => void
 }) {
   const { ref, near } = useNear(),
@@ -897,6 +946,14 @@ function Thumbnail({
           />
         ) : (
           <span style={{ height: 110 }}>PDF</span>
+        )}
+        {openFeedback && (
+          <span
+            className="review-thumbnail-feedback"
+            title={`${openFeedback} open feedback`}
+          >
+            {openFeedback}
+          </span>
         )}
         <span title={label ?? undefined}>{label ?? page}</span>
       </button>

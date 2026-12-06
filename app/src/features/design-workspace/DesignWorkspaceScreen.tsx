@@ -1,3 +1,4 @@
+import { RegisterDocumentReload } from '@/features/design-review/documentControls'
 import * as React from 'react'
 import {
   Link,
@@ -80,6 +81,13 @@ export function DesignWorkspaceScreen() {
     () =>
       typeof window === 'undefined' ||
       !window.matchMedia('(max-width: 1100px)').matches,
+  )
+  const [reloadDocument, setReloadDocument] = React.useState<
+    (() => void) | null
+  >(null)
+  const registerReload = React.useCallback(
+    (reload: (() => void) | null) => setReloadDocument(() => reload),
+    [],
   )
   const panelRoute = designPanelRoute(searchParams)
   React.useEffect(() => {
@@ -292,195 +300,201 @@ export function DesignWorkspaceScreen() {
             : 'internal'
       }
     >
-      <div className="design-review-workspace flex h-full min-h-0 flex-col">
-        <VersionBar
-          panelOpen={panelOpen}
-          onTogglePanel={() => setPanelOpen((p) => !p)}
-          workspaceId={ws_id}
-          projectId={proj_id}
-          assetId={asset.data.id}
-          assetName={asset.data.name}
-          activeVersion={activeVersion}
-          versions={allVersions}
-          currentVersionId={currentVersionId}
-          showLatest={Boolean(versionAccess.data?.internal)}
-          canSetCurrent={Boolean(caps.data?.['asset.set_current'])}
-          canPublishVersion={
-            Boolean(versionAccess.data?.canPublish) &&
-            !versionSubmission.isLoading &&
-            !versionSubmission.isError &&
-            (!versionSubmission.data ||
-              versionSubmission.data.stage === 'accepted')
-          }
-          canDiscardVersion={
-            Boolean(caps.data?.['version.discard_draft']) &&
-            !versionAccess.data?.history.length &&
-            !versionSubmission.isLoading &&
-            !versionSubmission.isError &&
-            !versionSubmission.data
-          }
-          canCreateVersion={Boolean(caps.data?.['version.upload'])}
-          neighbors={neighbors.data ?? []}
-          scopeQuery={scopeQueryStr}
-          onUtility={openUtility}
-        />
-        {versionSubmission.data && (
-          <p className="border-b border-[--color-border] bg-[--color-surface-2] px-4 py-2 text-xs">
-            This version belongs to a deliverable submission.{' '}
-            <Link
-              className="auth-link"
-              to={`/workspace/${ws_id}/project/${proj_id}/deliverable/${versionSubmission.data.id}`}
-            >
-              Open submission and review history
-            </Link>
-            .
-          </p>
-        )}
-        <div className="review-drawing-area relative flex min-h-0 flex-1">
-          <main className="flex min-w-0 flex-1 flex-col">
-            <ErrorBoundary>
-              {versionMismatch ? (
-                <VersionNotFound
-                  workspaceId={ws_id}
-                  projectId={proj_id}
-                  assetId={asset.data.id}
-                />
-              ) : (
-                <ViewerRegion
-                  workspaceId={ws_id}
-                  projectId={proj_id}
-                  assetId={asset.data.id}
-                  versionId={activeVersion?.id ?? null}
-                  isDraft={editableDraft}
-                  fileIdParam={file_id}
-                  scopeQuery={scopeQueryStr}
-                  canAttach={
-                    Boolean(caps.data?.['version.upload']) &&
-                    !versionSubmission.isLoading &&
-                    !versionSubmission.isError &&
-                    (!versionSubmission.data ||
-                      versionSubmission.data.stage === 'draft')
-                  }
-                  canDetach={
-                    Boolean(caps.data?.['version.upload']) &&
-                    !versionSubmission.isLoading &&
-                    !versionSubmission.isError &&
-                    (!versionSubmission.data ||
-                      versionSubmission.data.stage === 'draft')
-                  }
-                  canAnnotate={canAnnotate}
-                  canExportInternal={Boolean(versionAccess.data?.internal)}
-                  authoringMode={authoringMode}
-                  onAuthoringModeChange={setAuthoringMode}
-                  workspaceHref={workspaceHref}
-                />
-              )}
-            </ErrorBoundary>
-          </main>
-          <div
-            id="review-discussions"
-            className="review-drawing-panel"
-            hidden={!panelOpen}
-          >
-            <RightPanel
-              workspaceId={ws_id}
-              projectId={proj_id}
-              assetId={asset.data.id}
-              versions={allVersions}
-              version={activeVersion}
-              canEditAsset={Boolean(caps.data?.['asset.edit'])}
-              canComment={Boolean(caps.data?.['comment.create'])}
-              canResolveComment={Boolean(caps.data?.['comment.resolve'])}
-              canEditOwnComment={Boolean(caps.data?.['comment.edit_own'])}
-              canViewReviews={Boolean(caps.data?.['review.view'])}
-              canCreateReview={Boolean(caps.data?.['review.create'])}
-              canViewApprovals={Boolean(caps.data?.['approval.view'])}
-              canCreateApproval={Boolean(caps.data?.['approval.request'])}
-              canViewRequirements={Boolean(
-                versionAccess.data?.internal && caps.data?.['requirement.view'],
-              )}
-              canAssessRequirements={Boolean(caps.data?.['requirement.assess'])}
-              isInternal={Boolean(versionAccess.data?.internal)}
-              internalReview={
-                activeVersion && versionAccess.data?.internal ? (
-                  <React.Suspense
-                    fallback={
-                      <p className="p-3 text-sm" role="status">
-                        Loading internal review…
-                      </p>
+      <RegisterDocumentReload.Provider value={registerReload}>
+        <div className="design-review-workspace flex h-full min-h-0 flex-col">
+          <VersionBar
+            panelOpen={panelOpen}
+            onTogglePanel={() => setPanelOpen((p) => !p)}
+            workspaceId={ws_id}
+            projectId={proj_id}
+            assetId={asset.data.id}
+            assetName={asset.data.name}
+            activeVersion={activeVersion}
+            versions={allVersions}
+            currentVersionId={currentVersionId}
+            showLatest={Boolean(versionAccess.data?.internal)}
+            canSetCurrent={Boolean(caps.data?.['asset.set_current'])}
+            canPublishVersion={
+              Boolean(versionAccess.data?.canPublish) &&
+              !versionSubmission.isLoading &&
+              !versionSubmission.isError &&
+              (!versionSubmission.data ||
+                versionSubmission.data.stage === 'accepted')
+            }
+            canDiscardVersion={
+              Boolean(caps.data?.['version.discard_draft']) &&
+              !versionAccess.data?.history.length &&
+              !versionSubmission.isLoading &&
+              !versionSubmission.isError &&
+              !versionSubmission.data
+            }
+            canCreateVersion={Boolean(caps.data?.['version.upload'])}
+            neighbors={neighbors.data ?? []}
+            scopeQuery={scopeQueryStr}
+            onUtility={openUtility}
+            reloadDocument={reloadDocument}
+          />
+          {versionSubmission.data && (
+            <p className="border-b border-[--color-border] bg-[--color-surface-2] px-4 py-2 text-xs">
+              This version belongs to a deliverable submission.{' '}
+              <Link
+                className="auth-link"
+                to={`/workspace/${ws_id}/project/${proj_id}/deliverable/${versionSubmission.data.id}`}
+              >
+                Open submission and review history
+              </Link>
+              .
+            </p>
+          )}
+          <div className="review-drawing-area relative flex min-h-0 flex-1">
+            <main className="flex min-w-0 flex-1 flex-col">
+              <ErrorBoundary>
+                {versionMismatch ? (
+                  <VersionNotFound
+                    workspaceId={ws_id}
+                    projectId={proj_id}
+                    assetId={asset.data.id}
+                  />
+                ) : (
+                  <ViewerRegion
+                    workspaceId={ws_id}
+                    projectId={proj_id}
+                    assetId={asset.data.id}
+                    versionId={activeVersion?.id ?? null}
+                    isDraft={editableDraft}
+                    fileIdParam={file_id}
+                    scopeQuery={scopeQueryStr}
+                    canAttach={
+                      Boolean(caps.data?.['version.upload']) &&
+                      !versionSubmission.isLoading &&
+                      !versionSubmission.isError &&
+                      (!versionSubmission.data ||
+                        versionSubmission.data.stage === 'draft')
                     }
-                  >
-                    <VersionAccessPanel
-                      key={activeVersion.id}
-                      version={activeVersion}
-                      sharedFeedback={sharedFeedback}
-                      onSharedFeedback={setSharedFeedback}
-                    />
-                  </React.Suspense>
-                ) : undefined
-              }
-              onFocusAnnotation={focusAnnotation}
-            />
-          </div>
-        </div>
-
-        <Dialog
-          open={Boolean(panelRoute.dialog)}
-          onOpenChange={(open) => {
-            if (!open) closeUtility()
-          }}
-        >
-          <DialogContent className="lign-warm max-h-[85dvh] overflow-auto">
-            <DialogTitle>
-              {panelRoute.dialog === 'files'
-                ? 'Revision files'
-                : panelRoute.dialog === 'versions'
-                  ? 'Revision history'
-                  : 'Design details'}
-            </DialogTitle>
-            <DialogDescription className="sr-only">
-              {asset.data.name}
-            </DialogDescription>
-            {panelRoute.dialog === 'details' && (
-              <DetailsPanel
-                asset={asset.data}
-                collections={collections.data ?? []}
-                disciplines={disciplines.data ?? []}
-                canEdit={Boolean(caps.data?.['asset.edit'])}
-                canArchive={Boolean(caps.data?.['asset.archive'])}
-                canEditProject={Boolean(caps.data?.['project.edit'])}
-              />
-            )}
-            {panelRoute.dialog === 'files' && (
-              <FilesPanel
-                workspaceId={ws_id}
-                projectId={proj_id}
-                assetId={asset.data.id}
-                versionId={activeVersion?.id ?? null}
-                files={versionFiles.data ?? []}
-                activeFileId={
-                  pickActiveFile(versionFiles.data ?? [], file_id).file?.file
-                    .id ?? null
-                }
-                isDraft={editableDraft}
-                scopeQuery={scopeQueryStr}
-              />
-            )}
-            {panelRoute.dialog === 'versions' && (
-              <VersionsPanel
+                    canDetach={
+                      Boolean(caps.data?.['version.upload']) &&
+                      !versionSubmission.isLoading &&
+                      !versionSubmission.isError &&
+                      (!versionSubmission.data ||
+                        versionSubmission.data.stage === 'draft')
+                    }
+                    canAnnotate={canAnnotate}
+                    canExportInternal={Boolean(versionAccess.data?.internal)}
+                    authoringMode={authoringMode}
+                    onAuthoringModeChange={setAuthoringMode}
+                    workspaceHref={workspaceHref}
+                  />
+                )}
+              </ErrorBoundary>
+            </main>
+            <div
+              id="review-discussions"
+              className="review-drawing-panel"
+              hidden={!panelOpen}
+            >
+              <RightPanel
                 workspaceId={ws_id}
                 projectId={proj_id}
                 assetId={asset.data.id}
                 versions={allVersions}
-                activeVersionId={activeVersion?.id ?? null}
-                showLatest={Boolean(versionAccess.data?.internal)}
-                currentVersionId={currentVersionId}
-                scopeQuery={scopeQueryStr}
+                version={activeVersion}
+                canEditAsset={Boolean(caps.data?.['asset.edit'])}
+                canComment={Boolean(caps.data?.['comment.create'])}
+                canResolveComment={Boolean(caps.data?.['comment.resolve'])}
+                canEditOwnComment={Boolean(caps.data?.['comment.edit_own'])}
+                canViewReviews={Boolean(caps.data?.['review.view'])}
+                canCreateReview={Boolean(caps.data?.['review.create'])}
+                canViewApprovals={Boolean(caps.data?.['approval.view'])}
+                canCreateApproval={Boolean(caps.data?.['approval.request'])}
+                canViewRequirements={Boolean(
+                  versionAccess.data?.internal &&
+                  caps.data?.['requirement.view'],
+                )}
+                canAssessRequirements={Boolean(
+                  caps.data?.['requirement.assess'],
+                )}
+                isInternal={Boolean(versionAccess.data?.internal)}
+                internalReview={
+                  activeVersion && versionAccess.data?.internal ? (
+                    <React.Suspense
+                      fallback={
+                        <p className="p-3 text-sm" role="status">
+                          Loading internal review…
+                        </p>
+                      }
+                    >
+                      <VersionAccessPanel
+                        key={activeVersion.id}
+                        version={activeVersion}
+                        sharedFeedback={sharedFeedback}
+                        onSharedFeedback={setSharedFeedback}
+                      />
+                    </React.Suspense>
+                  ) : undefined
+                }
+                onFocusAnnotation={focusAnnotation}
               />
-            )}
-          </DialogContent>
-        </Dialog>
-      </div>
+            </div>
+          </div>
+
+          <Dialog
+            open={Boolean(panelRoute.dialog)}
+            onOpenChange={(open) => {
+              if (!open) closeUtility()
+            }}
+          >
+            <DialogContent className="lign-warm max-h-[85dvh] overflow-auto">
+              <DialogTitle>
+                {panelRoute.dialog === 'files'
+                  ? 'Revision files'
+                  : panelRoute.dialog === 'versions'
+                    ? 'Revision history'
+                    : 'Design details'}
+              </DialogTitle>
+              <DialogDescription className="sr-only">
+                {asset.data.name}
+              </DialogDescription>
+              {panelRoute.dialog === 'details' && (
+                <DetailsPanel
+                  asset={asset.data}
+                  collections={collections.data ?? []}
+                  disciplines={disciplines.data ?? []}
+                  canEdit={Boolean(caps.data?.['asset.edit'])}
+                  canArchive={Boolean(caps.data?.['asset.archive'])}
+                  canEditProject={Boolean(caps.data?.['project.edit'])}
+                />
+              )}
+              {panelRoute.dialog === 'files' && (
+                <FilesPanel
+                  workspaceId={ws_id}
+                  projectId={proj_id}
+                  assetId={asset.data.id}
+                  versionId={activeVersion?.id ?? null}
+                  files={versionFiles.data ?? []}
+                  activeFileId={
+                    pickActiveFile(versionFiles.data ?? [], file_id).file?.file
+                      .id ?? null
+                  }
+                  isDraft={editableDraft}
+                  scopeQuery={scopeQueryStr}
+                />
+              )}
+              {panelRoute.dialog === 'versions' && (
+                <VersionsPanel
+                  workspaceId={ws_id}
+                  projectId={proj_id}
+                  assetId={asset.data.id}
+                  versions={allVersions}
+                  activeVersionId={activeVersion?.id ?? null}
+                  showLatest={Boolean(versionAccess.data?.internal)}
+                  currentVersionId={currentVersionId}
+                  scopeQuery={scopeQueryStr}
+                />
+              )}
+            </DialogContent>
+          </Dialog>
+        </div>
+      </RegisterDocumentReload.Provider>
     </DesignAudience.Provider>
   )
 }

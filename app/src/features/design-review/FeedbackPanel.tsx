@@ -1,3 +1,4 @@
+import { ReviewSelect } from './ReviewSelect'
 import { redlineAssignmentText, useRedlineFixes } from './redlineFixes'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -177,20 +178,17 @@ export function FeedbackPanel({
       <p className="review-muted">
         Marks stay on their original drawings. Track the fix in a later version.
       </p>
-      <div className="flex items-center gap-2">
+      <div className="review-feedback-filters">
         {scopeControl}
-        <label htmlFor="feedback-filter" className="sr-only">
-          Show
-        </label>
-        <select
-          id="feedback-filter"
-          className="min-h-10 min-w-0 max-w-40 rounded-md border border-[#e0d9ce] bg-white px-2 text-sm"
+        <ReviewSelect
+          label="Show"
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        >
-          <option value="open">Open feedback</option>
-          <option value="all">All feedback</option>
-        </select>
+          options={[
+            { value: 'open', label: 'Open feedback' },
+            { value: 'all', label: 'All feedback' },
+          ]}
+          onChange={setFilter}
+        />
       </div>
       {query.isPending ? (
         <p role="status">Loading feedback…</p>

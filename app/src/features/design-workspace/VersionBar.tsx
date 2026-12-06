@@ -5,6 +5,8 @@ import {
   ChevronLeft,
   ChevronRight,
   MoreHorizontal,
+  PanelRight,
+  RefreshCw,
 } from 'lucide-react'
 import {
   DropdownMenu,
@@ -26,6 +28,7 @@ interface Props {
   panelOpen?: boolean
   onTogglePanel?: () => void
   onUtility: (utility: DesignUtility) => void
+  reloadDocument: (() => void) | null
   workspaceId: string
   projectId: string
   assetId: string
@@ -46,6 +49,7 @@ export function VersionBar({
   panelOpen,
   onTogglePanel,
   onUtility,
+  reloadDocument,
   workspaceId,
   projectId,
   assetId,
@@ -69,8 +73,8 @@ export function VersionBar({
   const isDraftActive = activeVersion?.status === 'draft'
 
   return (
-    <div className="review-version-bar flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-[--color-border] bg-[--color-surface] px-3 py-1">
-      <Button asChild variant="ghost" size="sm">
+    <div className="review-version-bar review-topbar">
+      <Button asChild variant="ghost" size="sm" className="review-back-designs">
         <Link
           to={`/workspace/${workspaceId}/project/${projectId}/designs${suffix}`}
           aria-label="Back to designs"
@@ -85,7 +89,10 @@ export function VersionBar({
         projectId={projectId}
         suffix={suffix}
       />
-      <div className="flex min-w-0 flex-1 items-center gap-2">
+      <div className="review-topbar-title">
+        <span aria-hidden="true" className="review-topbar-slash">
+          /
+        </span>
         <h1 className="min-w-0 truncate text-sm font-semibold">{assetName}</h1>
         <VersionMenu
           workspaceId={workspaceId}
@@ -102,6 +109,10 @@ export function VersionBar({
           scopeQuery={scopeQuery}
         />
       </div>
+      <VersionComparison
+        versions={versions}
+        activeVersionId={activeVersion?.id ?? null}
+      />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button size="lg" variant="ghost" aria-label="Design actions">
@@ -115,19 +126,23 @@ export function VersionBar({
           <DropdownMenuItem onSelect={() => onUtility('files')}>
             Revision files
           </DropdownMenuItem>
+          {reloadDocument && (
+            <DropdownMenuItem onSelect={reloadDocument}>
+              <RefreshCw size={16} /> Reload document
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
-      <VersionComparison
-        versions={versions}
-        activeVersionId={activeVersion?.id ?? null}
-      />
       <button
         className="review-panel-toggle"
+        aria-label={panelOpen ? 'Hide panel' : 'Show panel'}
+        title={panelOpen ? 'Hide panel' : 'Show panel'}
+        aria-pressed={panelOpen}
         aria-expanded={panelOpen}
         aria-controls="review-discussions"
         onClick={onTogglePanel}
       >
-        {panelOpen ? 'Hide panel' : 'Show panel'}
+        <PanelRight size={18} aria-hidden="true" />
       </button>
       <PresenceStack versionId={activeVersion?.id ?? null} />
       {activeVersion && (

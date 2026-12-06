@@ -1,3 +1,4 @@
+import { Columns2 } from 'lucide-react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { usePdfOverlay } from './usePdfOverlay'
 import { useCallback, useState, type ReactNode } from 'react'
@@ -46,7 +47,7 @@ export function VersionComparison({
           className="review-compare-trigger"
           disabled={versions.length < 2}
         >
-          Compare versions
+          <Columns2 size={16} aria-hidden="true" /> Compare versions
         </button>
       </DialogTrigger>
       <DialogContent className="lign-warm review-compare-dialog">

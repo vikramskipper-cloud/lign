@@ -1,4 +1,10 @@
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/ui/dropdown-menu'
 import {
   MousePointer2,
   MapPin,
@@ -13,9 +19,21 @@ import {
   FileDown,
   PanelLeft,
   Search,
+  ChevronDown,
+  MoreHorizontal,
+  RefreshCw,
 } from 'lucide-react'
 import { COLORS, type ReviewContext } from './model'
+import { ReviewSelect } from './ReviewSelect'
 export type Zoom = 'fit' | 'page' | number
+const ZOOM_OPTIONS: { value: Zoom; label: string }[] = [
+  { value: 'fit', label: 'Fit width' },
+  { value: 'page', label: 'Fit page' },
+  ...[0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4].map((value) => ({
+    value,
+    label: `${value * 100}%`,
+  })),
+]
 export function ReviewToolbar({
   review,
   zoom,
@@ -35,6 +53,8 @@ export function ReviewToolbar({
   searchOpen,
   onDownloadMarkup,
   exportingMarkup,
+  navigation,
+  onReloadDocument,
 }: {
   review?: ReviewContext
   zoom: Zoom
@@ -54,6 +74,8 @@ export function ReviewToolbar({
   searchOpen?: boolean
   onDownloadMarkup?: () => void
   exportingMarkup?: boolean
+  navigation?: ReactNode
+  onReloadDocument?: () => void
 }) {
   const id = useId()
   return (
@@ -65,32 +87,26 @@ export function ReviewToolbar({
       {toggleThumbnails && (
         <button
           aria-label="Toggle page thumbnails"
+          title="Toggle page thumbnails"
           aria-pressed={thumbnails}
           onClick={toggleThumbnails}
         >
           <PanelLeft size={18} />
         </button>
       )}
-      {toggleSearch && (
-        <button
-          type="button"
-          aria-label="Find in PDF"
-          aria-expanded={searchOpen}
-          onClick={toggleSearch}
-        >
-          <Search size={18} />
-        </button>
+      {toggleThumbnails && review?.canAnnotate && (
+        <span className="review-toolbar-divider" aria-hidden="true" />
       )}
       {review?.canAnnotate && (
         <>
-          <div className="review-tool-group">
+          <div className="review-tool-group review-markup-strip">
             {[
               { mode: null, label: 'Select', Icon: MousePointer2 },
-              { mode: 'point' as const, label: 'Pin', Icon: MapPin },
+              { mode: 'point' as const, label: 'Pin comment', Icon: MapPin },
               { mode: 'region' as const, label: 'Rectangle', Icon: Square },
-              { mode: 'pen' as const, label: 'Pen', Icon: PenLine },
+              { mode: 'pen' as const, label: 'Draw', Icon: PenLine },
               { mode: 'arrow' as const, label: 'Arrow', Icon: ArrowUpRight },
-              { mode: 'ellipse' as const, label: 'Circle', Icon: Circle },
+              { mode: 'ellipse' as const, label: 'Ellipse', Icon: Circle },
               {
                 mode: 'highlight' as const,
                 label: 'Highlight',
@@ -148,69 +164,95 @@ export function ReviewToolbar({
           )}
         </>
       )}
-      <div className="review-view-tools">
-        <label className="sr-only" htmlFor={'zoom-' + id}>
-          Zoom
-        </label>
-        <select
-          id={'zoom-' + id}
-          aria-label="Zoom"
-          value={zoom}
-          onChange={(e) =>
-            setZoom(
-              ['fit', 'page'].includes(e.target.value)
-                ? (e.target.value as Zoom)
-                : Number(e.target.value),
-            )
-          }
+      {toggleSearch && review?.canAnnotate && (
+        <span className="review-toolbar-divider" aria-hidden="true" />
+      )}
+      {toggleSearch && (
+        <button
+          type="button"
+          aria-label="Find in PDF"
+          title="Find in PDF"
+          aria-expanded={searchOpen}
+          onClick={toggleSearch}
         >
-          <option value="fit">Fit width</option>
-          <option value="page">Fit page</option>
-          {[0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4].map((z) => (
-            <option key={z} value={z}>
-              {z * 100}%
-            </option>
-          ))}
-        </select>
-        <button aria-label="Rotate clockwise" onClick={rotate}>
+          <Search size={18} />
+        </button>
+      )}
+      <div className="review-view-tools">
+        {navigation}
+        {navigation && (
+          <span className="review-toolbar-divider" aria-hidden="true" />
+        )}
+
+        <ReviewSelect
+          label="Zoom"
+          className="review-download-trigger"
+          value={zoom}
+          options={ZOOM_OPTIONS}
+          onChange={setZoom}
+        />
+        <button
+          aria-label="Rotate clockwise"
+          title="Rotate clockwise"
+          onClick={rotate}
+        >
           <RotateCw size={18} />
         </button>
         <button
           aria-label={fullscreenActive ? 'Exit full screen' : 'Full screen'}
+          title={fullscreenActive ? 'Exit full screen' : 'Full screen'}
           onClick={fullscreen}
         >
           <Maximize size={18} />
         </button>
-        {onDownloadMarkup && (
-          <button
-            type="button"
-            aria-label={
-              exportingMarkup
-                ? 'Preparing marked-up PDF'
-                : 'Download marked-up PDF'
-            }
-            title="Download PDF with pins, redlines and notes"
-            data-export-markup
-            aria-busy={exportingMarkup}
-            disabled={exportingMarkup}
-            onClick={onDownloadMarkup}
-          >
-            <FileDown size={18} />
-            <span>
-              {exportingMarkup ? 'Preparing PDF…' : 'Download with notes'}
-            </span>
-          </button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="review-download-trigger"
+              title="Download"
+              data-export-markup
+              aria-busy={exportingMarkup}
+            >
+              <Download size={17} aria-hidden="true" /> Download{' '}
+              <ChevronDown size={14} aria-hidden="true" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" sideOffset={8}>
+            <DropdownMenuItem asChild>
+              <a href={src} download={title} target="_blank" rel="noreferrer">
+                <Download size={16} /> Download
+              </a>
+            </DropdownMenuItem>
+            {onDownloadMarkup && (
+              <DropdownMenuItem
+                disabled={exportingMarkup}
+                onSelect={onDownloadMarkup}
+              >
+                <FileDown size={16} />{' '}
+                {exportingMarkup ? 'Preparing PDF…' : 'Download with notes'}
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {onReloadDocument && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label="Document actions"
+                title="Document actions"
+              >
+                <MoreHorizontal size={18} />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" sideOffset={8}>
+              <DropdownMenuItem onSelect={onReloadDocument}>
+                <RefreshCw size={16} /> Reload document
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
-        <a
-          aria-label="Download original file"
-          title="Download original file"
-          href={src}
-          download={title}
-          target="_blank"
-          rel="noreferrer"
-        >
-          <Download size={18} />
-        </a>
       </div>
     </div>
   )
