@@ -1,7 +1,7 @@
 import { feedbackRevisionParams } from '@/features/design-workspace/panelRoute'
 import { ReviewSelect } from './ReviewSelect'
 import { redlineAssignmentText, useRedlineFixes } from './redlineFixes'
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import type { AssetVersionRow } from '@/features/design-workspace/queries'
 import { SheetComparison } from './VersionComparison'
@@ -55,6 +55,8 @@ export function FeedbackPanel({
   isInternal: boolean
   scopeControl?: ReactNode
 }) {
+  const feedbackFormId = useId()
+  const [comparisonReady, setComparisonReady] = useState(false)
   const [params, setParams] = useSearchParams()
   const filter = params.get('historyFilter') === 'all' ? 'all' : 'open'
   const { user } = useSession(),
@@ -85,6 +87,7 @@ export function FeedbackPanel({
     row: Feedback,
     kind: 'addressed' | 'verified' | 'reopened',
   ) => {
+    setComparisonReady(false)
     setAction({ row, kind })
     setNote('')
     setError('')
@@ -133,6 +136,7 @@ export function FeedbackPanel({
   function feedbackForm(canSave: boolean) {
     return (
       <form
+        id={feedbackFormId}
         className="review-feedback-form"
         onSubmit={(event) => {
           event.preventDefault()
@@ -154,18 +158,7 @@ export function FeedbackPanel({
           rows={comparison ? 2 : 4}
         />
         {error && <p role="alert">{error}</p>}
-        <DialogFooter>
-          <button type="button" data-modal-cancel disabled={busy} onClick={() => setAction(null)}>
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className="review-primary"
-            disabled={busy || !canSave || !note.trim()}
-          >
-            {busy ? 'Saving…' : 'Save feedback update'}
-          </button>
-        </DialogFooter>
+
       </form>
     )
   }
@@ -321,6 +314,7 @@ export function FeedbackPanel({
               <SheetComparison
                 key={action?.row.commentId}
                 versions={versions}
+                onVerificationReady={setComparisonReady}
                 {...comparison}
               >
                 {feedbackForm}
@@ -329,6 +323,25 @@ export function FeedbackPanel({
               feedbackForm(true)
             )}
           </DialogBody>
+          <DialogFooter>
+            <button
+              type="button"
+              data-modal-cancel
+              disabled={busy}
+              onClick={() => setAction(null)}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form={feedbackFormId}
+              disabled={
+                busy || (Boolean(comparison) && !comparisonReady) || !note.trim()
+              }
+            >
+              {busy ? 'Saving…' : 'Save feedback update'}
+            </button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </section>

@@ -498,6 +498,8 @@ try {
   const source = verify.getByRole('region', { name: 'Earlier version' })
   const revised = verify.getByRole('region', { name: 'Later version' })
   await verify.getByText(/Matched.*A-102/).waitFor()
+  assert(await verify.evaluate((surface) => surface.clientHeight <= 760))
+  assert(await verify.locator('.modal-footer').isVisible())
   await source.locator(`[data-mark-id="${f.shared}"]`).waitFor()
   await revised.getByRole('button', { name: 'Go to sheet A-102 (page 3)', exact: true }).and(revised.locator('[aria-current="page"]')).waitFor()
   await verify

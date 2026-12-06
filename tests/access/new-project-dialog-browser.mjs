@@ -124,6 +124,7 @@ async function fits(p) {
   await dialog(p).evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)))
   const box = await dialog(p).boundingBox()
   assert.equal(Math.round(box.width), 520)
+  assert(box.height <= Math.min((await p.viewportSize()).height * 0.8, 760) + 1)
   assert(
     box.y >= 0 && box.y + box.height <= (await p.viewportSize()).height + 1,
   )

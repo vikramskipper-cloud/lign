@@ -1,7 +1,7 @@
 import { Columns2 } from 'lucide-react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { usePdfOverlay } from './usePdfOverlay'
-import { useCallback, useState, type ReactNode } from 'react'
+import { useCallback, useLayoutEffect, useState, type ReactNode } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -85,12 +85,14 @@ export function SheetComparison({
   laterId,
   redline,
   children,
+  onVerificationReady,
 }: {
   versions: AssetVersionRow[]
   earlierId: string
   laterId: string
   redline?: FocusedRedline
   children?: (canVerify: boolean) => ReactNode
+  onVerificationReady?: (ready: boolean) => void
 }) {
   const [left, setLeft] = useState(earlierId)
   const [right, setRight] = useState(laterId)
@@ -149,6 +151,10 @@ export function SheetComparison({
       : viewerFor(original.file.mime_type) ===
         viewerFor(revised.file.mime_type)),
   )
+
+  useLayoutEffect(() => {
+    onVerificationReady?.(canVerify)
+  }, [canVerify, onVerificationReady])
 
   function resetMatches() {
     setManual(new Map())

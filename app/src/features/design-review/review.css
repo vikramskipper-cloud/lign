@@ -1259,8 +1259,15 @@ body:has(.design-review-workspace) .review-revision-menu .review-revision-option
 }
 
 .review-compare-dialog .review-comparison {
-  flex: 1 0 auto;
-  min-height: 385px;
+  flex: 0 0 auto;
+  height: clamp(340px, 46dvh, 500px);
+  min-height: 0;
+}
+
+.review-compare-dialog:fullscreen .review-comparison {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 340px;
 }
 
 .review-compare-dialog:fullscreen {
