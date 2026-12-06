@@ -76,7 +76,7 @@ const designerParticipant = ok(
   }),
 )
 assert(designerParticipant)
-async function invite(role) {
+async function invite(role, inviter = lead) {
   const email = `deliverable-${role}-${stamp}@example.test`
   const user = ok(
     await service.auth.admin.createUser({
@@ -87,7 +87,7 @@ async function invite(role) {
   ).user
   const api = await login(email)
   const invite = ok(
-    await lead.rpc('invite_project_participant', {
+    await inviter.rpc('invite_project_participant', {
       p_workspace_id: workspace,
       p_project_id: project,
       p_email: email,
@@ -118,6 +118,7 @@ async function invite(role) {
 }
 const client = await invite('approver')
 const consultant = await invite('reviewer')
+const contractor = await invite('observer', owner)
 const area = ok(
   await lead.rpc('save_project_area', {
     p_project_id: project,
@@ -261,8 +262,8 @@ async function draft(asset) {
     }),
   )
 }
-async function prepare(versionId) {
-  const bytes = Buffer.from('Package drawing ' + versionId)
+async function attachDrawingFile(versionId, role, name, content) {
+  const bytes = Buffer.from(content)
   const allocation = ok(
     await designer.rpc('start_version_file_upload', {
       p_asset_version_id: versionId,
@@ -284,10 +285,14 @@ async function prepare(versionId) {
     await designer.rpc('finalize_version_file_upload', {
       p_file_id: allocation.out_file_id,
       p_asset_version_id: versionId,
-      p_display_name: 'Design document.txt',
-      p_role: 'primary',
+      p_display_name: name,
+      p_role: role,
     }),
   )
+  return allocation.out_object_path
+}
+async function prepare(versionId) {
+  await attachDrawingFile(versionId, 'primary', 'Design document.txt', 'Package drawing ' + versionId)
   for (const [actor, action] of [
     [designer, 'submit'],
     [lead, 'approve'],
@@ -412,6 +417,11 @@ const decide = (actor, id, decision) =>
   })
 reject(await send(designer), '42501')
 reject(await send(lead, {}), 'PT409')
+reject(await lead.rpc('create_approval_draft', {
+  p_project_id: project, p_design_asset_id: assetA, p_version_id: a1,
+  p_policy: 'single', p_approver_wm_ids: [await memberId(fixture.people.junior)],
+  p_approver_sh_ids: [], p_title: 'Contributor cannot sign off',
+}), '23514')
 const stalePackage = ok(await send())
 const packageRequests = ok(
   await service
@@ -489,6 +499,7 @@ assert(
 )
 reject(await decide(client.api, stalePackage, 'approved'), 'PT409')
 ok(await decide(lead, stalePackage, 'cancelled'))
+const referencePath = await attachDrawingFile(a2, 'reference', 'Private reference.txt', 'Internal reference ' + a2)
 await prepare(a2)
 const signedPackage = ok(await send())
 ok(await decide(client.api, signedPackage, 'approved'))
@@ -544,7 +555,16 @@ assert.equal(beforeMilestones.mode, 'agreed')
 assert.equal(beforeMilestones.issued, 0)
 assert.equal(beforeMilestones.statuses.filter(({ status }) => status !== 'removed').length, 5)
 assert.equal(beforeMilestones.statuses.filter(({ status }) => status === 'signed_off').length, 4)
+const sharedDelivery = async (actor) =>
+  ok(await actor.rpc('get_shared_final_delivery', { p_project_id: project }))
+const setRecipients = (actor, id, selected, expected = []) =>
+  actor.rpc('set_final_delivery_recipients', {
+    p_release_id: id,
+    p_participant_ids: selected,
+    p_expected_ids: expected,
+  })
 const finalDraft = ok(await createFinal([a2]))
+reject(await setRecipients(lead, finalDraft, [contractor.participant]), '42501')
 assert.equal((await milestones()).issued, 0)
 assert.equal(ok(await createFinal([a2])), finalDraft)
 assert.deepEqual(
@@ -558,6 +578,37 @@ ok(
   }),
 )
 assert.equal((await milestones()).issued, 1)
+assert.deepEqual(await sharedDelivery(contractor.api), [])
+assert.deepEqual(await sharedDelivery(client.api), [])
+reject(await setRecipients(contractor.api, finalDraft, [contractor.participant]), '42501')
+reject(await setRecipients(lead, finalDraft, [randomUUID()]), '23514')
+ok(await setRecipients(lead, finalDraft, [contractor.participant, client.participant]))
+reject(await setRecipients(lead, finalDraft, []), 'PT409')
+const rosterAfterShare = ok(await lead.rpc('get_final_delivery_recipients', { p_release_id: finalDraft }))
+assert.deepEqual(rosterAfterShare.selected, [contractor.participant, client.participant].sort())
+assert(rosterAfterShare.people.some((person) => person.id === contractor.participant))
+const sharedFinal = await sharedDelivery(contractor.api)
+assert.equal(sharedFinal.length, 1)
+assert.equal(sharedFinal[0].id, finalDraft)
+assert.equal((await sharedDelivery(client.api))[0].id, finalDraft)
+assert.deepEqual(await sharedDelivery(consultant.api), [])
+assert.deepEqual(sharedFinal[0].drawings.map((drawing) => drawing.versionId), [a2])
+assert.equal(sharedFinal[0].drawings[0].files.length, 1)
+const finalFile = sharedFinal[0].drawings[0].files[0]
+const signFile = (actor, path) => actor.storage.from('lign-files').createSignedUrl(path, 60)
+const signedFile = ok(await signFile(contractor.api, finalFile.storageRef))
+assert.equal(await (await fetch(signedFile.signedUrl)).text(), 'Package drawing ' + a2)
+assert.equal(ok(await contractor.api.from('asset_versions').select('id').in('id', [a1, a2, b1])).length, 0)
+assert.equal(ok(await contractor.api.from('releases').select('id').eq('id', finalDraft)).length, 0)
+const privateFile = ok(await service.from('version_files')
+  .select('file:files!version_files_file_fk(storage_ref)')
+  .eq('asset_version_id', b1).single()).file
+assert((await signFile(contractor.api, privateFile.storage_ref)).error)
+assert((await signFile(contractor.api, referencePath)).error)
+ok(await setRecipients(lead, finalDraft, [client.participant], rosterAfterShare.selected))
+assert.deepEqual(await sharedDelivery(contractor.api), [])
+assert((await signFile(contractor.api, finalFile.storageRef)).error)
+console.log('PASS final file access for explicit recipients, scoped downloads, and revocation')
 const clientMilestones = await milestones(client.api)
 assert.equal(clientMilestones.issued, null)
 assert.equal(clientMilestones.deliveryVisible, false)
@@ -565,11 +616,15 @@ assert.equal(clientMilestones.statuses.filter(({ status }) => status !== 'remove
 const secondDraft = ok(await createFinal([b1]))
 ok(await lead.rpc('publish_release', { p_release_id: secondDraft, p_release_type: 'final' }))
 assert.equal((await milestones()).issued, 2)
+ok(await setRecipients(lead, secondDraft, [contractor.participant]))
+assert.deepEqual((await sharedDelivery(contractor.api)).map((item) => item.id), [secondDraft])
 ok(await lead.rpc('withdraw_release', {
   p_release_id: secondDraft,
   p_reason: 'Replaced by an upcoming revision',
 }))
 assert.equal((await milestones()).issued, 1)
+assert.deepEqual(await sharedDelivery(contractor.api), [])
+assert((await signFile(contractor.api, privateFile.storage_ref)).error)
 console.log('PASS forward-only scope, exact multi-package issue coverage, withdrawn packages, and client privacy')
 
 const afterDelivery = await delivery()
@@ -602,6 +657,8 @@ writeFileSync(
     password: fixture.password,
     lead: fixture.people.senior.email,
     client: client.email,
+    contractor: contractor.email,
+    consultant: consultant.email,
     packageId: signedPackage,
   }),
 )

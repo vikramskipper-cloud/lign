@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Download } from 'lucide-react'
 import { useSession } from '@/auth/SessionProvider'
-import { useVersionFiles, type VersionFileRow } from '@/features/files/queries'
+import { useVersionFiles } from '@/features/files/queries'
 import { useProjectPage } from '@/features/projects/projectPageContext'
 import { humanizeError } from '@/features/shared/errors'
 import { invalidateReleasesLists } from '@/features/shared/invalidate'
@@ -118,17 +118,11 @@ export function Component() {
     )
   if (!delivery.data)
     return (
-      <div className="lign-warm mx-auto max-w-[1120px] p-5 md:p-7">
-        <section className={surface + ' space-y-2 p-5'}>
-          <h2 className="text-lg font-semibold">Shared drawings</h2>
-          <p className={muted}>View the exact revisions shared with you.</p>
-          {caps['approval.view'] && (
-            <Link to={base + '/approvals'} className={link}>
-              View approvals
-            </Link>
-          )}
-        </section>
-      </div>
+      <SharedDelivery
+        projectId={project.id}
+        base={base}
+        canViewApprovals={Boolean(caps['approval.view'])}
+      />
     )
 
   const { drawings, drafts, issued } = delivery.data
@@ -242,7 +236,16 @@ export function Component() {
           </details>
         )}
       </section>
-      <PackageList title="Issued packages" packages={issued} base={base} />
+      <PackageList
+        title="Issued packages"
+        packages={issued}
+        base={base}
+        canShare={
+          Boolean(caps['project.manage_access']) &&
+          !project.archived_at &&
+          project.status !== 'archived'
+        }
+      />
       {drafts.length > 0 && (
         <PackageList
           title="Final package drafts"
@@ -258,10 +261,12 @@ function PackageList({
   title,
   packages,
   base,
+  canShare = false,
 }: {
   title: string
   packages: DeliveryPackage[]
   base: string
+  canShare?: boolean
 }) {
   return (
     <section className={surface} aria-label={title}>
@@ -299,9 +304,14 @@ function PackageList({
                       .join(' · ')}
                   </p>
                 </div>
-                <Link className={link} to={base + '/release/' + item.id}>
-                  {item.status === 'draft' ? 'Open draft' : 'Open package'}
-                </Link>
+                <div className="flex flex-wrap items-center gap-3">
+                  {canShare &&
+                    item.status === 'released' &&
+                    item.type === 'final' && <ShareFinalPackage item={item} />}
+                  <Link className={link} to={base + '/release/' + item.id}>
+                    {item.status === 'draft' ? 'Open draft' : 'Open package'}
+                  </Link>
+                </div>
               </div>
               <ul
                 className="flex flex-wrap gap-x-4"
@@ -323,6 +333,282 @@ function PackageList({
         </ul>
       )}
     </section>
+  )
+}
+
+interface SharedFile {
+  id: string
+  name: string | null
+  storageRef: string
+  mimeType: string
+}
+
+interface SharedPackage {
+  id: string
+  name: string
+  code: string | null
+  issuedAt: string
+  drawings: {
+    versionId: string
+    name: string
+    sequence: number
+    files: SharedFile[]
+  }[]
+}
+
+function SharedDelivery({
+  projectId,
+  base,
+  canViewApprovals,
+}: {
+  projectId: string
+  base: string
+  canViewApprovals: boolean
+}) {
+  const { user } = useSession()
+  const packages = useQuery({
+    queryKey: ['shared-final-delivery', projectId, user?.id],
+    refetchInterval: 15_000,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .rpc('get_shared_final_delivery', { p_project_id: projectId })
+        .abortSignal(signal)
+      if (error) throw error
+      return data as SharedPackage[]
+    },
+  })
+  return (
+    <div className="lign-warm mx-auto max-w-[1120px] p-5 md:p-7">
+      <section className={surface} aria-label="Shared final drawings">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#efeae2] px-5 py-3">
+          <h2 className="text-lg font-semibold">Shared final drawings</h2>
+          {canViewApprovals && (
+            <Link to={base + '/approvals'} className={link}>
+              View approvals
+            </Link>
+          )}
+        </div>
+        {packages.isPending ? (
+          <p className={'p-5 ' + muted} role="status">
+            Loading drawings…
+          </p>
+        ) : packages.isError ? (
+          <p className={'p-5 ' + muted} role="alert">
+            Could not load shared drawings.{' '}
+            <button className={link} onClick={() => void packages.refetch()}>
+              Retry
+            </button>
+          </p>
+        ) : packages.data.length === 0 ? (
+          <p className={'p-5 ' + muted}>
+            No final packages have been shared with you yet.
+          </p>
+        ) : (
+          <ul className="divide-y divide-[#efeae2]">
+            {packages.data.map((item) => (
+              <li key={item.id} className="space-y-3 p-5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-semibold">{item.name}</h3>
+                  {item.code && (
+                    <span className={revisionPill}>{item.code}</span>
+                  )}
+                  <span className={muted}>
+                    Issued {date.format(new Date(item.issuedAt))}
+                  </span>
+                </div>
+                <ul className="space-y-3">
+                  {item.drawings.map((drawing) => (
+                    <li key={drawing.versionId} className="space-y-2">
+                      <h4 className="text-sm font-medium">
+                        {drawing.name} · V{drawing.sequence}
+                      </h4>
+                      {drawing.files.length ? (
+                        <ul className="modal-list">
+                          {drawing.files.map((file) => (
+                            <DownloadFile key={file.id} {...file} />
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className={muted}>No downloadable files.</p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  )
+}
+
+interface PackageRecipients {
+  selected: string[]
+  people: { id: string; name: string; role: string }[]
+}
+
+function ShareFinalPackage({ item }: { item: DeliveryPackage }) {
+  const { user } = useSession()
+  const client = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const [selection, setSelection] = useState<{
+    participantIds: string[]
+    expectedIds: string[]
+  } | null>(null)
+  const key = ['final-delivery-recipients', item.id, user?.id]
+  const recipients = useQuery({
+    queryKey: key,
+    enabled: open,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .rpc('get_final_delivery_recipients', { p_release_id: item.id })
+        .abortSignal(signal)
+      if (error) throw error
+      return data as PackageRecipients
+    },
+  })
+  const save = useMutation({
+    mutationFn: async ({
+      participantIds,
+      expectedIds,
+    }: {
+      participantIds: string[]
+      expectedIds: string[]
+    }) => {
+      const { error } = await supabase.rpc('set_final_delivery_recipients', {
+        p_release_id: item.id,
+        p_participant_ids: participantIds,
+        p_expected_ids: expectedIds,
+      })
+      if (error) throw error
+    },
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: key })
+      setOpen(false)
+      setSelection(null)
+    },
+  })
+  const selected = selection?.participantIds ?? recipients.data?.selected ?? []
+  const availableIds = new Set(
+    recipients.data?.people.map((person) => person.id),
+  )
+  const hasUnavailableRecipients = selected.some((id) => !availableIds.has(id))
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (save.isPending) return
+        setOpen(next)
+        setSelection(null)
+        save.reset()
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button variant="secondary" size="lg">
+          Share final drawings
+        </Button>
+      </DialogTrigger>
+      <DialogContent
+        className="lign-warm"
+        dirty={selection !== null}
+        dismissDisabled={save.isPending}
+      >
+        <DialogHeader>
+          <DialogTitle>Share final drawings</DialogTitle>
+          <DialogDescription>
+            {item.name} · Choose who can download these issued files from
+            Delivery.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody className="space-y-3">
+          <p className={muted}>
+            Recipients get the primary files, specifications, and exports on
+            each issued revision.
+          </p>
+          {recipients.isPending ? (
+            <p role="status">Loading recipients…</p>
+          ) : recipients.isError ? (
+            <p role="alert">{humanizeError(recipients.error)}</p>
+          ) : (
+            <fieldset className="space-y-1" disabled={save.isPending}>
+              <legend className="text-sm font-medium">
+                Project participants
+              </legend>
+              {recipients.data.people.length === 0 && (
+                <p className={muted}>No active participants are available.</p>
+              )}
+              {recipients.data.people.map((person) => (
+                <label
+                  key={person.id}
+                  className="flex min-h-10 items-center gap-3 text-sm"
+                >
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-[#c2410c]"
+                    checked={selected.includes(person.id)}
+                    onChange={(event) => {
+                      const active = selected.filter((id) =>
+                        availableIds.has(id),
+                      )
+                      setSelection({
+                        participantIds: event.target.checked
+                          ? [...active, person.id]
+                          : active.filter((id) => id !== person.id),
+                        expectedIds:
+                          selection?.expectedIds ?? recipients.data.selected,
+                      })
+                    }}
+                  />
+                  <span>
+                    {person.name}{' '}
+                    <span className="capitalize text-[#5e5950]">
+                      · {person.role}
+                    </span>
+                  </span>
+                </label>
+              ))}
+              {hasUnavailableRecipients && (
+                <p className={muted}>
+                  Unavailable recipients will be removed when you save.
+                </p>
+              )}
+            </fieldset>
+          )}
+          {save.isError && (
+            <p role="alert" className="text-sm text-[#b4410f]">
+              {humanizeError(save.error)}
+            </p>
+          )}
+        </DialogBody>
+        <DialogFooter>
+          <Button
+            data-modal-cancel
+            variant="secondary"
+            disabled={save.isPending}
+            onClick={() => setOpen(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            className={primary}
+            disabled={
+              !recipients.isSuccess || recipients.isFetching || save.isPending
+            }
+            onClick={() => {
+              if (!recipients.data) return
+              save.mutate({
+                participantIds: selected.filter((id) => availableIds.has(id)),
+                expectedIds: selection?.expectedIds ?? recipients.data.selected,
+              })
+            }}
+          >
+            {save.isPending ? 'Saving…' : 'Save recipients'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -362,7 +648,11 @@ function DownloadDrawing({ drawing }: { drawing: Revision }) {
           ) : (
             <ul className="modal-list">
               {downloadable.map((file) => (
-                <DownloadFile key={file.id} file={file} />
+                <DownloadFile
+                  key={file.id}
+                  name={file.display_name}
+                  storageRef={file.file.storage_ref}
+                />
               ))}
             </ul>
           )}
@@ -373,28 +663,55 @@ function DownloadDrawing({ drawing }: { drawing: Revision }) {
   )
 }
 
-function DownloadFile({ file }: { file: VersionFileRow }) {
+const previewableDrawingTypes = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+])
+
+function DownloadFile({
+  name,
+  storageRef,
+  mimeType,
+}: {
+  name: string | null
+  storageRef: string
+  mimeType?: string
+}) {
   const [error, setError] = useState(false)
   const [busy, setBusy] = useState(false)
-  const filename =
-    file.display_name ||
-    file.file.storage_ref.split('/').at(-1) ||
-    'Drawing file'
+  const filename = name || storageRef.split('/').at(-1) || 'Drawing file'
+  const canPreview = mimeType && previewableDrawingTypes.has(mimeType)
 
-  async function download() {
+  async function openFile(preview = false) {
     setError(false)
     setBusy(true)
+    const tab = preview ? window.open('', '_blank') : null
+    if (tab) tab.opener = null
     try {
+      if (preview && !tab) throw new Error('Preview window unavailable')
       const { data, error } = await supabase.storage
         .from('lign-files')
-        .createSignedUrl(file.file.storage_ref, 60, { download: filename })
+        .createSignedUrl(
+          storageRef,
+          60,
+          preview ? undefined : { download: filename },
+        )
       if (error || !data?.signedUrl)
-        throw error ?? new Error('Download link unavailable')
+        throw error ?? new Error('Drawing link unavailable')
+      if (tab) {
+        tab.location.replace(data.signedUrl)
+        return
+      }
+
       const anchor = document.createElement('a')
       anchor.href = data.signedUrl
       anchor.download = filename
       anchor.click()
     } catch {
+      tab?.close()
       setError(true)
     } finally {
       setBusy(false)
@@ -404,18 +721,31 @@ function DownloadFile({ file }: { file: VersionFileRow }) {
   return (
     <li className="modal-row flex flex-wrap items-center justify-between gap-x-3 text-sm">
       <span className="min-w-0 break-words">{filename}</span>
-      <Button
-        variant="secondary"
-        size="lg"
-        disabled={busy}
-        onClick={() => void download()}
-        aria-label={'Download ' + filename}
-      >
-        {busy ? 'Preparing…' : 'Download'}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        {canPreview && (
+          <Button
+            variant="ghost"
+            size="lg"
+            disabled={busy}
+            onClick={() => void openFile(true)}
+            aria-label={'Preview ' + filename + ' in a new tab'}
+          >
+            Preview
+          </Button>
+        )}
+        <Button
+          variant="secondary"
+          size="lg"
+          disabled={busy}
+          onClick={() => void openFile()}
+          aria-label={'Download ' + filename}
+        >
+          {busy ? 'Preparing…' : 'Download'}
+        </Button>
+      </div>
       {error && (
         <p className="basis-full text-[#b4410f]" role="alert">
-          Could not download this file. Try again.
+          Could not open this file. Try again.
         </p>
       )}
     </li>

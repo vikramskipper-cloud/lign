@@ -108,6 +108,7 @@ for (const [key, person, api, role] of [
   )
   people[key] = {
     ...person,
+    stakeholder: invite.out_stakeholder_id,
     participant: ok(
       await service
         .from('project_participants')
@@ -124,15 +125,15 @@ const addSpace = async (name, parent = null) => ok(await lead.rpc('save_project_
 const front = await addSpace('Front of house')
 const counter = await addSpace('Welcome counter', front)
 const store = await addSpace('Sample store')
-async function addCheck(title, area) {
+async function addCheck(title, area, priority = null) {
   return ok(await lead.rpc('create_requirement_with_areas', {
     p_project_id: project, p_workspace_id: workspace, p_title: title,
     p_description: 'Demo requirement.\n\nAcceptance: Confirm the dimension on the drawing.',
-    p_status: 'active', p_area_ids: area ? [area] : [],
+    p_status: 'active', p_priority: priority, p_area_ids: area ? [area] : [],
   }))[0].out_requirement_id
 }
 const circulation = await addCheck('Entrance clear route', front)
-const counterCheck = await addCheck('Welcome counter clearance', counter)
+const counterCheck = await addCheck('Welcome counter clearance', counter, 'critical')
 const storageCheck = await addCheck('Sample store handles', store)
 const projectCheck = await addCheck('Retain entrance doors', null)
 await ensureAcceptedProposal(
@@ -426,6 +427,22 @@ const coverage = async (area = counter) => ok(await lead.rpc('get_space_design_c
 assert.equal((await coverage()).requirements[counterCheck].verified, 0)
 assert.equal((await coverage(front)).requirements[counterCheck].designs, 1)
 assert.equal((await coverage(store)).requirements[storageCheck], undefined)
+const readiness = async () => ok(await lead.rpc('get_release_readiness_for_version', {
+  p_asset_version_id: version,
+}))
+assert.equal((await readiness()).applicable_count, initialChecklist.rows.length)
+assert.equal((await readiness()).critical_unassessed_count, 1)
+const createApproval = (stakeholder = people.client.stakeholder) => lead.rpc('create_approval_draft', {
+  p_project_id: project, p_design_asset_id: asset, p_version_id: version,
+  p_policy: 'single', p_approver_sh_ids: [stakeholder], p_approver_wm_ids: [],
+  p_title: 'Current requirement evidence',
+})
+assert.equal((await createApproval(people.viewer.stakeholder)).error?.code, '23514')
+const approval = ok(await createApproval())
+const sendApproval = () => lead.rpc('send_approval_request', {
+  p_approval_request_id: approval,
+})
+assert.match((await sendApproval()).error?.message, /outstanding critical requirements/)
 const entry = initialChecklist.rows.find((row) => row.id === counterCheck)
 const checkArgs = {
   p_version_id: version, p_requirement_id: counterCheck, p_expected_context: entry.token,
@@ -437,6 +454,29 @@ ok(await lead.rpc('record_design_requirement_check', checkArgs))
 assert.equal((await lead.rpc('record_design_requirement_check', checkArgs)).error?.code, 'PT409')
 assert.equal((await checklist(lead)).rows.find((row) => row.id === counterCheck).result.annotationId, internal)
 assert.equal((await coverage()).requirements[counterCheck].verified, 1)
+assert.equal((await readiness()).critical_unassessed_count, 0)
+ok(await sendApproval())
+const decision = ok(await client.rpc('get_approval', { p_approval_request_id: approval }))
+ok(await client.rpc('respond_to_approval', {
+  p_approver_slot_id: decision.slots[0].id, p_decision: 'approved',
+  p_comment: 'Approval after checking the drawing.',
+}))
+const finalReadiness = async () => ok(await lead.rpc('get_release_readiness_for_publish', {
+  p_design_asset_id: asset, p_version_id: version, p_release_type: 'final',
+}))
+assert.equal((await finalReadiness()).can_publish, true)
+ok(await lead.rpc('edit_requirement', {
+  p_requirement_id: counterCheck,
+  p_title: 'Updated welcome counter clearance',
+  p_priority: null,
+}))
+const changedCheck = await checklist(lead)
+assert.equal(changedCheck.rows.find((row) => row.id === counterCheck).result.needsRecheck, true)
+assert.equal(changedCheck.history[0].context.title, 'Welcome counter clearance')
+assert.equal((await readiness()).critical_recheck_count, 1)
+const staleReadiness = await finalReadiness()
+assert.equal(staleReadiness.can_publish, false)
+assert(staleReadiness.blocking_conditions.some((condition) => condition.code === 'critical_requirements_unassessed'))
 const next = ok(
     await lead.rpc('create_draft_version', {
       p_project_id: project,
@@ -460,14 +500,6 @@ const next = ok(
   )
 assert.equal((await checklist(lead, next)).rows.find((row) => row.id === counterCheck).result, null)
 assert.equal((await coverage()).requirements[counterCheck].verified, 0)
-ok(await lead.rpc('edit_requirement', {
-  p_requirement_id: counterCheck,
-  p_title: 'Updated welcome counter clearance',
-  p_priority: null,
-}))
-const changedCheck = await checklist(lead)
-assert.equal(changedCheck.rows.find((row) => row.id === counterCheck).result.needsRecheck, true)
-assert.equal(changedCheck.history[0].context.title, 'Welcome counter clearance')
 console.log('PASS space assignment, inheritance, coverage, markup evidence, independent revision checks, and immutable check history')
 
 const otherAsset = ok(

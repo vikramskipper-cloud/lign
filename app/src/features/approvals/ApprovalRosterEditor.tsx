@@ -1,6 +1,5 @@
 import * as React from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { supabase } from '@/lib/supabase'
+import { useDesignApprovers } from './useDesignApprovers'
 import {
   UserPlus,
   Trash2,
@@ -52,42 +51,6 @@ interface Props {
   canAssignVeto: boolean
   focusedSlotId: string | null
   focusRef?: React.MutableRefObject<HTMLDivElement | null>
-}
-
-interface RawParticipantRow {
-  id: string
-  workspace_member_id: string | null
-  stakeholder_id: string | null
-  role: string
-  workspace_member: {
-    user_id: string
-    profile: { id: string; display_name: string } | null
-  } | null
-  stakeholder: {
-    display_name: string | null
-    email: string
-  } | null
-}
-
-function useRawProjectParticipants(projectId: string, enabled: boolean) {
-  return useQuery({
-    queryKey: ['project', projectId, 'participants', 'raw'],
-    enabled: enabled && Boolean(projectId),
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('project_participants')
-        .select(
-          'id, workspace_member_id, stakeholder_id, role, ' +
-            'workspace_member:workspace_members!project_participants_workspace_member_id_fkey(' +
-            'user_id, profile:profiles!workspace_members_user_id_fkey(id, display_name)), ' +
-            'stakeholder:stakeholders!project_participants_stakeholder_id_fkey(display_name, email)',
-        )
-        .eq('project_id', projectId)
-        .eq('status', 'active')
-      if (error) throw error
-      return (data ?? []) as unknown as RawParticipantRow[]
-    },
-  })
 }
 
 export function ApprovalRosterEditor({
@@ -327,7 +290,7 @@ function AddApproverDialog({
   open: boolean
   onOpenChange: (o: boolean) => void
 }) {
-  const raw = useRawProjectParticipants(projectId, open)
+  const raw = useDesignApprovers(projectId, open)
   const add = useAddApprover(workspaceId, projectId, approvalRequestId)
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
   const [required, setRequired] = React.useState(true)

@@ -2,8 +2,8 @@ import type { AssetVersionRow } from '@/features/design-workspace/queries'
 import { useVersionFiles } from '@/features/files/queries'
 import * as React from 'react'
 import { useNavigate } from 'react-router'
-import { useQuery } from '@tanstack/react-query'
-import { supabase } from '@/lib/supabase'
+import { useReleaseReadinessForVersion } from '@/features/requirements/queries'
+import { useDesignApprovers, type DesignApprover } from './useDesignApprovers'
 import {
   Dialog,
   DialogContent,
@@ -29,46 +29,7 @@ interface Props {
   onOpenChange: (open: boolean) => void
 }
 
-interface RawParticipantRow {
-  id: string
-  workspace_member_id: string | null
-  stakeholder_id: string | null
-  role: string
-  workspace_member: {
-    user_id: string
-    profile: { id: string; display_name: string; email: string } | null
-  } | null
-  stakeholder: {
-    user_id: string | null
-    display_name: string | null
-    email: string
-    profile: { id: string; display_name: string; email: string } | null
-  } | null
-}
-
-function useRawParticipants(projectId: string) {
-  return useQuery({
-    queryKey: ['project', projectId, 'participants', 'raw'],
-    enabled: Boolean(projectId),
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('project_participants')
-        .select(
-          'id, workspace_member_id, stakeholder_id, role, ' +
-            'workspace_member:workspace_members!project_participants_workspace_member_id_fkey(' +
-            'user_id, profile:profiles!workspace_members_user_id_fkey(id, display_name, email)), ' +
-            'stakeholder:stakeholders!project_participants_stakeholder_id_fkey(' +
-            'user_id, display_name, email, profile:profiles!stakeholders_user_id_fkey(id, display_name, email))',
-        )
-        .eq('project_id', projectId)
-        .eq('status', 'active')
-      if (error) throw error
-      return (data ?? []) as unknown as RawParticipantRow[]
-    },
-  })
-}
-
-function displayName(r: RawParticipantRow): string {
+function displayName(r: DesignApprover): string {
   return (
     r.workspace_member?.profile?.display_name ??
     r.stakeholder?.profile?.display_name ??
@@ -102,12 +63,16 @@ export function CreateApprovalDialog({
   const [optionalMap, setOptionalMap] = React.useState<Set<string>>(new Set())
   const [error, setError] = React.useState<string | undefined>()
 
-  const raw = useRawParticipants(projectId)
+  const raw = useDesignApprovers(projectId, open)
   const caps = useProjectCapabilities(projectId, workspaceId)
   const create = useCreateApprovalDraft()
   const send = useSendApprovalRequest(workspaceId, projectId, versionId)
 
   const canAssignVeto = Boolean(caps.data?.['approval.veto'])
+  const readiness = useReleaseReadinessForVersion(open ? versionId : undefined)
+  const criticalChecks =
+    (readiness.data?.critical_unassessed_count ?? 0) +
+    (readiness.data?.critical_unsatisfied_count ?? 0)
 
   React.useEffect(() => {
     if (!open) {
@@ -130,6 +95,12 @@ export function CreateApprovalDialog({
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (sendImmediately && criticalChecks > 0) {
+      setError(
+        'Check or resolve outstanding critical requirements before sending.',
+      )
+      return
+    }
     if (rosterSize < 1) {
       setError('At least one approver is required.')
       return
@@ -179,7 +150,7 @@ export function CreateApprovalDialog({
     }
   }
 
-  const toggleRow = (r: RawParticipantRow) => {
+  const toggleRow = (r: DesignApprover) => {
     if (r.workspace_member_id) {
       const next = new Set(selectedWm)
       if (next.has(r.workspace_member_id)) next.delete(r.workspace_member_id)
@@ -193,10 +164,12 @@ export function CreateApprovalDialog({
     }
   }
 
-  const rowKey = (r: RawParticipantRow) =>
-    r.workspace_member_id ? `wm:${r.workspace_member_id}` : `sh:${r.stakeholder_id ?? ''}`
+  const rowKey = (r: DesignApprover) =>
+    r.workspace_member_id
+      ? `wm:${r.workspace_member_id}`
+      : `sh:${r.stakeholder_id ?? ''}`
 
-  const isSelected = (r: RawParticipantRow) =>
+  const isSelected = (r: DesignApprover) =>
     r.workspace_member_id
       ? selectedWm.has(r.workspace_member_id)
       : r.stakeholder_id
@@ -290,7 +263,7 @@ export function CreateApprovalDialog({
               <div className="rounded-[--radius-md] border border-[--color-border] p-2">
                 {(raw.data ?? []).length === 0 ? (
                   <p className="p-2 text-xs text-[--color-text-subtle]">
-                    No participants yet.
+                    No active project approvers are available.
                   </p>
                 ) : (
                   (raw.data ?? []).map((r) => {
@@ -361,6 +334,16 @@ export function CreateApprovalDialog({
               />
               Send immediately (notify approvers)
             </label>
+            {criticalChecks > 0 && (
+              <p className="text-sm text-[#b4410f]">
+                {criticalChecks} critical{' '}
+                {criticalChecks === 1
+                  ? 'requirement needs'
+                  : 'requirements need'}{' '}
+                a current, passing check before sending. You can still save a
+                draft.
+              </p>
+            )}
             {error && <p className="text-xs text-[--color-danger]">{error}</p>}
           </DialogBody>
           <DialogFooter>
