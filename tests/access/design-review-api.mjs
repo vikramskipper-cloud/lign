@@ -310,6 +310,36 @@ const internal = ok(
     ),
   )
 ok(await mark(lead, pdf.id, 3, shape, 'Redline the reception counter'))
+const getFixes = (actor, revisionId = version) =>
+  actor.rpc('get_design_redline_fixes', { p_version_id: revisionId })
+const assign = (actor, person, token = null, dueOn = '2027-01-15') =>
+  actor.rpc('save_design_redline_fix', {
+    p_annotation_id: shared,
+    p_assignee_id: person,
+    p_due_on: dueOn,
+    p_expected_token: token,
+  })
+const roster = ok(await getFixes(lead))
+assert.equal(roster.canAssign, true)
+const leadParticipant = ok(await service.from('project_participants').select('id')
+  .eq('project_id', project).eq('workspace_member_id', leadMember).single())
+const assignee = roster.people.find((person) => person.id === leadParticipant.id)
+assert(assignee)
+assert(!roster.people.some((person) => person.id === people.client.participant))
+assert.equal((await assign(lead, people.client.participant)).error?.code, '23514')
+assert.equal((await assign(client, assignee.id)).error?.code, '42501')
+assert.equal((await getFixes(outsider)).error?.code, '42501')
+ok(await assign(lead, assignee.id))
+const originalFix = ok(await getFixes(lead)).fixes[0]
+assert.equal(originalFix.assigneeId, assignee.id)
+assert.equal(originalFix.dueOn, '2027-01-15')
+assert.equal((await assign(lead, assignee.id)).error?.code, 'PT409')
+ok(await assign(lead, assignee.id, originalFix.token, '2027-01-16'))
+assert.equal((await assign(lead, null, originalFix.token)).error?.code, 'PT409')
+assert.equal(ok(await getFixes(client)), null)
+assert.equal(ok(await getFixes(viewer)), null)
+assert.equal((await client.from('design_redline_fixes').select('*')).error?.code, '42501')
+
 for (const tool of ['region', 'arrow', 'ellipse', 'highlight'])
   ok(
     await mark(
@@ -532,6 +562,7 @@ ok(
     'Widened the entrance to 1100 mm in v2',
   ),
 )
+assert.equal(ok(await getFixes(lead, next)).fixes[0].annotationId, shared)
 let row = (await feedback()).rows.find((r) => r.commentId === root)
 assert.equal(row.state, 'addressed')
 assert.equal((await update(lead, 'verified', row.eventId)).error?.code, '42501')

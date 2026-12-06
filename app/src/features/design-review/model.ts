@@ -21,6 +21,7 @@ export interface ReviewContext {
   mode: MarkTool | null
   onModeChange: (mode: MarkTool | null) => void
   canAnnotate: boolean
+  canExportInternal?: boolean
   interactive?: boolean
 }
 export const COLORS = ['#C2410C', '#DC2626', '#2563EB', '#16803C', '#7C3AED']

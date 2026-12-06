@@ -34,8 +34,15 @@ const white = rgb(1, 1, 1)
 export async function exportReviewPdf(
   pdf: PDFDocumentProxy,
   review: ReviewContext,
+  options: { includeInternal?: boolean } = {},
 ) {
-  const annotations = await fetchVersionAnnotations(review.versionId)
+  const includeInternal = Boolean(
+    review.canExportInternal && options.includeInternal,
+  )
+  const visible = await fetchVersionAnnotations(review.versionId)
+  const annotations = visible.filter(
+    (mark) => includeInternal || mark.audience === 'shared',
+  )
   const numbering = computeNumbering(annotations)
   const marks = annotations
     .flatMap((mark) => {
@@ -62,11 +69,19 @@ export async function exportReviewPdf(
       ]
     })
     .sort((a, b) => a.page - b.page || a.number - b.number)
-  if (!marks.length) throw new Error('This PDF has no saved markups.')
-  const [bytes, comments] = await Promise.all([
+  if (!marks.length)
+    throw new Error(
+      includeInternal
+        ? 'This PDF has no saved markups.'
+        : 'This PDF has no shared notes to download.',
+    )
+  const [bytes, visibleComments] = await Promise.all([
     pdf.getData(),
     fetchAnnotationComments(marks.map((mark) => mark.id)),
   ])
+  const comments = visibleComments.filter(
+    (comment) => includeInternal || comment.audience === 'shared',
+  )
   const document = await PDFDocument.load(bytes).catch((error: unknown) => {
     if (error instanceof EncryptedPDFError) {
       throw new Error('Marked-up download requires an unencrypted PDF.')

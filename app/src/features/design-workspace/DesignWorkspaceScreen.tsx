@@ -67,6 +67,7 @@ export function DesignWorkspaceScreen() {
   React.useEffect(() => {
     if (
       searchParams.get('annotation') ||
+      searchParams.get('tab') === 'redlines' ||
       searchParams.get('tab') === 'comments' ||
       searchParams.get('tab') === 'requirements'
     )
@@ -348,6 +349,7 @@ export function DesignWorkspaceScreen() {
                       versionSubmission.data.stage === 'draft')
                   }
                   canAnnotate={canAnnotate}
+                  canExportInternal={Boolean(versionAccess.data?.internal)}
                   authoringMode={authoringMode}
                   onAuthoringModeChange={setAuthoringMode}
                   workspaceHref={workspaceHref}
@@ -409,6 +411,7 @@ function ViewerRegion({
   canAttach,
   canDetach,
   canAnnotate,
+  canExportInternal,
   authoringMode,
   onAuthoringModeChange,
   workspaceHref,
@@ -423,6 +426,7 @@ function ViewerRegion({
   canAttach: boolean
   canDetach: boolean
   canAnnotate: boolean
+  canExportInternal: boolean
   authoringMode: MarkTool | null
   onAuthoringModeChange: (m: MarkTool | null) => void
   workspaceHref: string
@@ -543,7 +547,8 @@ function ViewerRegion({
                     workspaceHref,
                     mode: authoringMode,
                     onModeChange: onAuthoringModeChange,
-                    canAnnotate: canAnnotate,
+                    canAnnotate,
+                    canExportInternal,
                   }
                 : undefined
             }

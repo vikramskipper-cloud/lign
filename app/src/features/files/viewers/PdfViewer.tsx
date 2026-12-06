@@ -10,6 +10,14 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { useSearchParams } from 'react-router'
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
+import { Button } from '@/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+} from '@/ui/dialog'
 import { humanizeError } from '@/features/shared/errors'
 import { scrollWithin } from '@/features/design-review/scrollWithin'
 import { MarkupLayer } from '@/features/design-review/MarkupLayer'
@@ -41,6 +49,8 @@ export function PdfViewer({
     [pdf, setPdf] = useState<PDFDocumentProxy | null>(null),
     [error, setError] = useState(''),
     [exportingMarkup, setExportingMarkup] = useState(false),
+    [exportOpen, setExportOpen] = useState(false),
+    [includeInternal, setIncludeInternal] = useState(false),
     [zoom, setZoom] = useState<Zoom>('fit'),
     [rotation, setRotation] = useState(0),
     [size, setSize] = useState({ width: 800, height: 700 }),
@@ -196,31 +206,43 @@ export function PdfViewer({
       cancelAnimationFrame(frame)
     }
   }, [pdf, rotation, zoom])
-  const hasMarkup =
-    review &&
-    pdf &&
-    annotations.data?.some(
-      (mark) =>
-        mark.version_file_id === review.versionFileId &&
-        mark.status !== 'archived' &&
-        mark.page_number &&
-        mark.page_number <= pdf.numPages &&
-        ['page_point', 'page_region'].includes(mark.anchor_kind) &&
-        isRenderablePosition(mark.position, mark.anchor_kind === 'page_region'),
-    )
+  const exportableMarks =
+    (review &&
+      pdf &&
+      annotations.data?.filter(
+        (mark) =>
+          mark.version_file_id === review.versionFileId &&
+          mark.status !== 'archived' &&
+          mark.page_number &&
+          mark.page_number <= pdf.numPages &&
+          ['page_point', 'page_region'].includes(mark.anchor_kind) &&
+          isRenderablePosition(
+            mark.position,
+            mark.anchor_kind === 'page_region',
+          ),
+      )) ||
+    []
+  const hasSharedMarkup = exportableMarks.some(
+    (mark) => mark.audience === 'shared',
+  )
   const downloadMarkup = async () => {
     if (!pdf || !review || exportingMarkup) return
+    setExportOpen(false)
     setExportingMarkup(true)
     try {
       const { exportReviewPdf } =
         await import('@/features/design-review/pdfExport')
-      const bytes = await exportReviewPdf(pdf, review)
+      const bytes = await exportReviewPdf(pdf, review, { includeInternal })
       const url = URL.createObjectURL(
         new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }),
       )
       const link = document.createElement('a')
       link.href = url
-      link.download = title.replace(/\.pdf$/i, '') + ' - with notes.pdf'
+      link.download =
+        title.replace(/\.pdf$/i, '') +
+        (includeInternal
+          ? ' - internal review notes.pdf'
+          : ' - shared review notes.pdf')
       document.body.appendChild(link)
       link.click()
       link.remove()
@@ -254,9 +276,83 @@ export function PdfViewer({
         fullscreenActive={fullscreen.active}
         thumbnails={thumbnails}
         toggleThumbnails={() => setThumbnails((v) => !v)}
-        onDownloadMarkup={hasMarkup ? () => void downloadMarkup() : undefined}
+        onDownloadMarkup={
+          exportableMarks.length
+            ? () => {
+                setIncludeInternal(false)
+                setExportOpen(true)
+              }
+            : undefined
+        }
         exportingMarkup={exportingMarkup}
       />
+      <Dialog open={exportOpen} onOpenChange={setExportOpen}>
+        <DialogContent
+          className="lign-warm"
+          onCloseAutoFocus={(event) => {
+            const trigger = root.current?.querySelector<HTMLButtonElement>(
+              '[data-export-markup]',
+            )
+            if (trigger && !trigger.disabled) {
+              event.preventDefault()
+              trigger.focus()
+            }
+          }}
+        >
+          <DialogTitle>Download marked-up PDF</DialogTitle>
+          <DialogDescription>
+            Review notes appear beside their marks on each sheet.
+          </DialogDescription>
+          {review?.canExportInternal ? (
+            <fieldset className="space-y-2">
+              <legend className="mb-2 text-sm font-medium">
+                Notes to include
+              </legend>
+              <label className="flex min-h-10 items-center gap-2 text-sm">
+                <input
+                  type="radio"
+                  name={`export-notes-${id}`}
+                  checked={!includeInternal}
+                  onChange={() => setIncludeInternal(false)}
+                />
+                Shared notes only
+              </label>
+              <label className="flex min-h-10 items-center gap-2 text-sm">
+                <input
+                  type="radio"
+                  name={`export-notes-${id}`}
+                  checked={includeInternal}
+                  onChange={() => setIncludeInternal(true)}
+                />
+                Include internal notes
+              </label>
+            </fieldset>
+          ) : (
+            <p className="text-sm">Shared notes only</p>
+          )}
+          {!hasSharedMarkup && !includeInternal && (
+            <p className="text-sm text-[#5e5950]">
+              This PDF has no shared notes.
+            </p>
+          )}
+          <DialogFooter>
+            <Button
+              variant="secondary"
+              size="lg"
+              onClick={() => setExportOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              size="lg"
+              disabled={!hasSharedMarkup && !includeInternal}
+              onClick={() => void downloadMarkup()}
+            >
+              Download PDF
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       {password ? (
         <form
           className="review-error"

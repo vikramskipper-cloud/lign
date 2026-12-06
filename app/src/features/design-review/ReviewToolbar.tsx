@@ -175,6 +175,7 @@ export function ReviewToolbar({
                 : 'Download marked-up PDF'
             }
             title="Download PDF with pins, redlines and notes"
+            data-export-markup
             aria-busy={exportingMarkup}
             disabled={exportingMarkup}
             onClick={onDownloadMarkup}

@@ -41,6 +41,7 @@ async function login(person, ipad = false) {
       ? { width: 1024, height: 1366 }
       : { width: 1600, height: 1100 },
     hasTouch: ipad,
+    acceptDownloads: true,
   })
   contexts.push(c)
   await c.route('**/*', (r) =>
@@ -53,6 +54,35 @@ async function login(person, ipad = false) {
   p.on('pageerror', (e) => errors.push(e.message))
   await signInLocal(p, base, person.email, f.password)
   return p
+}
+async function verifyExport(page, includeInternal = false, studio = true) {
+  await page.getByRole('button', { name: 'Download marked-up PDF', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Download marked-up PDF', exact: true })
+  if (studio) {
+    assert(await dialog.getByRole('radio', { name: 'Shared notes only' }).isChecked())
+    if (includeInternal) await dialog.getByRole('radio', { name: 'Include internal notes' }).check()
+  } else {
+    assert.equal(await dialog.getByText('Include internal notes', { exact: true }).count(), 0)
+  }
+  const pending = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: 'Download PDF', exact: true }).click()
+  const download = await pending
+  assert.match(download.suggestedFilename(), includeInternal ? /internal review notes\.pdf$/ : /shared review notes\.pdf$/)
+  const { getDocument } = await import('../../app/node_modules/pdfjs-dist/legacy/build/pdf.mjs')
+  const task = getDocument({
+    data: new Uint8Array(readFileSync(await download.path())),
+    standardFontDataUrl: new URL('../../app/node_modules/pdfjs-dist/standard_fonts/', import.meta.url).pathname,
+  })
+  try {
+    const document = await task.promise
+    assert.equal(document.numPages, 3)
+    const text = async (index) => (await (await document.getPage(index)).getTextContent()).items.map((item) => item.str).join(' ')
+    assert.match(await text(2), /Review notes.*Increase the clear entrance width/)
+    assert.equal((await text(1)).includes('Internal cost and joinery note'), includeInternal)
+    assert.equal((await text(3)).includes('Redline the reception counter'), includeInternal)
+  } finally {
+    await task.destroy()
+  }
 }
 async function saveMark(p, note) {
   const dialog = p.getByRole('dialog', {
@@ -75,6 +105,24 @@ try {
     .locator('canvas')
     .waitFor()
   assert.equal(await lead.locator('iframe').count(), 0)
+  await verifyExport(lead)
+  await verifyExport(lead, true)
+  await lead.getByRole('tab', { name: 'Redlines', exact: true }).click()
+  const redlines = lead.getByRole('region', { name: 'Redlines on this revision' })
+  await redlines.getByRole('heading', { name: 'Page 2', exact: true }).waitFor()
+  const entrance = redlines.getByRole('listitem').filter({ hasText: 'Increase the clear entrance width' })
+  await entrance.getByRole('button', { name: 'Edit assignment', exact: true }).click()
+  const assignment = lead.getByRole('dialog', { name: /Assign fix for redline/ })
+  await assignment.getByLabel('Due date (optional)', { exact: true }).fill('2027-01-17')
+  await assignment.getByRole('button', { name: 'Save assignment', exact: true }).click()
+  await assignment.waitFor({ state: 'hidden' })
+  await entrance.getByText(/Due.*2027/).waitFor()
+  await entrance.getByRole('button', { name: /Locate redline/ }).click()
+  await lead.waitForURL((url) => url.searchParams.get('annotation') === f.shared)
+  await redlines.getByLabel('Show redlines').selectOption('assigned')
+  assert.equal(await redlines.getByRole('listitem').count(), 1)
+  await lead.getByRole('tab', { name: /^Comments/ }).click()
+
   const viewport = await lead
     .locator('[data-review-scroll=pages]')
     .evaluate((el) => ({
@@ -325,6 +373,11 @@ try {
   await client
     .getByRole('navigation', { name: 'PDF pages', exact: true })
     .waitFor()
+  await verifyExport(client, false, false)
+  await client.getByRole('tab', { name: 'Redlines', exact: true }).click()
+  const clientRedlines = client.getByRole('region', { name: 'Redlines on this revision' })
+  await clientRedlines.getByText('Increase the clear entrance width', { exact: true }).waitFor()
+  assert.equal(await clientRedlines.getByText(/Internal cost|Due|Assign fix|Edit assignment/).count(), 0)
   await client
     .getByRole('button', { name: 'Hide discussions', exact: true })
     .click()

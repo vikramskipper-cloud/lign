@@ -1,3 +1,4 @@
+import { RedlinesPanel } from '@/features/design-review/RedlinesPanel'
 import { DesignRequirementPanel } from '@/features/design-review/DesignRequirementPanel'
 import { ApprovalsTabPanel } from '@/features/approvals/ApprovalsTabPanel'
 import { FeedbackPanel } from '@/features/design-review/FeedbackPanel'
@@ -52,6 +53,7 @@ type Tab =
   | 'details'
   | 'files'
   | 'comments'
+  | 'redlines'
   | 'versions'
   | 'reviews'
   | 'feedback'
@@ -95,6 +97,7 @@ export function RightPanel({
     rawTab === 'files' ||
     rawTab === 'versions' ||
     rawTab === 'comments' ||
+    rawTab === 'redlines' ||
     rawTab === 'reviews'
       ? (rawTab as Tab)
       : 'comments'
@@ -136,6 +139,7 @@ export function RightPanel({
               <span className="ml-1">{unresolvedCount}</span>
             )}
           </TabsTrigger>
+          <TabsTrigger value="redlines">Redlines</TabsTrigger>
           <TabsTrigger value="feedback">Earlier feedback</TabsTrigger>
           {canViewDesignRequirements && (
             <TabsTrigger value="requirements">Requirements</TabsTrigger>
@@ -161,9 +165,25 @@ export function RightPanel({
           </TabsTrigger>
         </TabsList>
         <div className="flex-1 overflow-auto">
+          <TabsContent value="redlines" className="m-0">
+            {activeVersionId && (
+              <RedlinesPanel
+                key={activeVersionId}
+                versionId={activeVersionId}
+                files={files}
+                annotations={annotations.data ?? []}
+                comments={commentsQ.data ?? []}
+                isLoading={annotations.isLoading || commentsQ.isLoading}
+                isError={annotations.isError || commentsQ.isError}
+                isInternal={showLatest}
+                onOpenDiscussion={onFocusAnnotation}
+              />
+            )}
+          </TabsContent>
           <TabsContent value="feedback" className="m-0">
             {activeVersionId && (
               <FeedbackPanel
+                isInternal={showLatest}
                 versionId={activeVersionId}
                 workspaceId={workspaceId}
                 projectId={projectId}

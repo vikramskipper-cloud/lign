@@ -1,3 +1,4 @@
+import { redlineAssignmentText, useRedlineFixes } from './redlineFixes'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -35,11 +36,13 @@ export function FeedbackPanel({
   workspaceId,
   projectId,
   assetId,
+  isInternal,
 }: {
   versionId: string
   workspaceId: string
   projectId: string
   assetId: string
+  isInternal: boolean
 }) {
   const { user } = useSession(),
     qc = useQueryClient(),
@@ -51,6 +54,10 @@ export function FeedbackPanel({
     [note, setNote] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
+  const assignments = useRedlineFixes(versionId, isInternal)
+  const fixes = new Map(
+    assignments.data?.fixes.map((fix) => [fix.annotationId, fix]),
+  )
   const query = useQuery({
     queryKey: ['design-revision-feedback', user?.id, versionId],
     refetchInterval: 15000,
@@ -131,49 +138,57 @@ export function FeedbackPanel({
             : 'No outstanding feedback from earlier versions.'}
         </p>
       ) : (
-        rows.map((r) => (
-          <article key={r.commentId} className="review-feedback-card">
-            <p className="review-muted">
-              {r.authorName ?? 'Project participant'} · v{r.sourceSequence}
-              {r.page ? ` · page ${r.page}` : ''}
-            </p>
-            <p className="review-feedback-body">{r.body}</p>
-            <span className={'review-feedback-status state-' + r.state}>
-              {r.state === 'addressed'
-                ? `Addressed in v${r.targetSequence} · awaiting verification`
-                : r.state === 'verified'
-                  ? `Verified in v${r.targetSequence}`
-                  : r.state === 'reopened'
-                    ? 'Reopened'
-                    : 'Open'}
-            </span>
-            {r.note && (
+        rows.map((r) => {
+          const fix = r.annotationId ? fixes.get(r.annotationId) : undefined
+          return (
+            <article key={r.commentId} className="review-feedback-card">
               <p className="review-muted">
-                {r.actorName}: {r.note}
+                {r.authorName ?? 'Project participant'} · v{r.sourceSequence}
+                {r.page ? ` · page ${r.page}` : ''}
               </p>
-            )}
-            <Link
-              to={`/workspace/${workspaceId}/project/${projectId}/asset/${assetId}/v/${r.sourceVersionId}${r.fileId ? '/file/' + r.fileId : ''}?tab=comments&${r.annotationId ? 'annotation=' + r.annotationId : 'comment=' + r.commentId}`}
-            >
-              Open original feedback →
-            </Link>
-            <div className="review-feedback-actions">
-              {r.canAddress && (
-                <button onClick={() => begin(r, 'addressed')}>
-                  Mark addressed in v{query.data?.sequence}
-                </button>
+              <p className="review-feedback-body">{r.body}</p>
+              {fix && (
+                <p className="review-muted">
+                  {redlineAssignmentText(fix, assignments.data?.people ?? [])}
+                </p>
               )}
-              {r.canVerify && (
-                <button onClick={() => begin(r, 'verified')}>
-                  Verify in v{r.targetSequence}
-                </button>
+              <span className={'review-feedback-status state-' + r.state}>
+                {r.state === 'addressed'
+                  ? `Addressed in v${r.targetSequence} · awaiting verification`
+                  : r.state === 'verified'
+                    ? `Verified in v${r.targetSequence}`
+                    : r.state === 'reopened'
+                      ? 'Reopened'
+                      : 'Open'}
+              </span>
+              {r.note && (
+                <p className="review-muted">
+                  {r.actorName}: {r.note}
+                </p>
               )}
-              {r.canReopen && (
-                <button onClick={() => begin(r, 'reopened')}>Reopen</button>
-              )}
-            </div>
-          </article>
-        ))
+              <Link
+                to={`/workspace/${workspaceId}/project/${projectId}/asset/${assetId}/v/${r.sourceVersionId}${r.fileId ? '/file/' + r.fileId : ''}?tab=comments&${r.annotationId ? 'annotation=' + r.annotationId : 'comment=' + r.commentId}`}
+              >
+                Open original feedback →
+              </Link>
+              <div className="review-feedback-actions">
+                {r.canAddress && (
+                  <button onClick={() => begin(r, 'addressed')}>
+                    Mark addressed in v{query.data?.sequence}
+                  </button>
+                )}
+                {r.canVerify && (
+                  <button onClick={() => begin(r, 'verified')}>
+                    Verify in v{r.targetSequence}
+                  </button>
+                )}
+                {r.canReopen && (
+                  <button onClick={() => begin(r, 'reopened')}>Reopen</button>
+                )}
+              </div>
+            </article>
+          )
+        })
       )}
       <Dialog
         open={!!action}
