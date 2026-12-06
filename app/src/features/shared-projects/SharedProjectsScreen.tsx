@@ -29,7 +29,6 @@ export function Component() {
       <header className="management-heading">
         <div>
           <h1>Shared projects</h1>
-          <p>Projects you’ve been invited to across studios.</p>
         </div>
       </header>
       {projects.isPending ? (
@@ -53,42 +52,63 @@ export function Component() {
               key={key}
               className="overflow-hidden rounded-xl border border-[#e7e1d7] bg-white"
             >
-              <h2 className="border-b border-[#efeae2] px-5 py-4 font-semibold">
+              <h2 className="border-b border-[#efeae2] bg-[#fbf9f6] px-5 py-4 font-semibold">
                 {group[0].organization_name}
               </h2>
               <ul className="divide-y divide-[#efeae2]">
                 {group.map((project) => {
-                  const updates = [
-                    project.pending_review
-                      ? `${project.pending_review} to review`
-                      : '',
-                    project.pending_approval
-                      ? `${project.pending_approval} to approve`
-                      : '',
-                    project.issued_packages
-                      ? `${project.issued_packages} issued ${project.issued_packages === 1 ? 'package' : 'packages'}`
-                      : '',
-                  ].filter(Boolean)
+                  const deliveryOnly = project.project_role === 'delivery'
+                  const review = project.pending_review ?? 0
+                  const approval = project.pending_approval ?? 0
+                  const issued = project.issued_packages ?? 0
+                  const packages =
+                    issued === 1
+                      ? '1 issued package'
+                      : `${issued} issued packages`
                   return (
                     <li
                       key={project.project_id}
-                      className="flex flex-wrap items-center justify-between gap-x-4 px-5 py-2"
+                      className="grid items-center gap-x-4 gap-y-2 px-5 py-3 md:grid-cols-[minmax(0,1fr)_auto]"
                     >
                       <div>
                         <Link
                           to={sharedProjectPath(project)}
-                          className="auth-link inline-flex min-h-10 items-center"
+                          className="auth-link inline-flex min-h-10 items-center break-words font-medium"
                         >
                           {project.project_name}
                         </Link>
-                        <p className="pb-2 text-sm text-[#5e5950]">
-                          {project.workspace_name} ·{' '}
-                          {roles[project.project_role] ?? 'Project participant'}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[#5e5950]">
+                          <span>{project.workspace_name}</span>
+                          <span className="rounded-full bg-[#f3efe8] px-2 py-0.5 text-xs font-medium text-[#4a463f]">
+                            {roles[project.project_role] ??
+                              'Project participant'}
+                          </span>
+                        </div>
                       </div>
-                      {updates.length > 0 && (
-                        <p className="text-sm">{updates.join(' · ')}</p>
-                      )}
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                        {review > 0 && (
+                          <span className="rounded-full bg-[#fbede5] px-2 py-1 text-[#9a3412]">
+                            {review} to review
+                          </span>
+                        )}
+                        {approval > 0 && (
+                          <span className="rounded-full bg-[#fbede5] px-2 py-1 text-[#9a3412]">
+                            {approval} to approve
+                          </span>
+                        )}
+                        {issued > 0 &&
+                          (deliveryOnly ? (
+                            <span className="text-[#5e5950]">{packages}</span>
+                          ) : (
+                            <Link
+                              to={sharedProjectPath(project, 'delivery')}
+                              className="auth-link inline-flex min-h-10 items-center"
+                              aria-label={`View ${packages} for ${project.project_name}`}
+                            >
+                              {packages} →
+                            </Link>
+                          ))}
+                      </div>
                     </li>
                   )
                 })}

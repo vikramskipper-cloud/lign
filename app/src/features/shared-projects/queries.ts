@@ -35,8 +35,11 @@ export function useSharedProjects(includeActions = false) {
   })
 }
 
-export function sharedProjectPath(project: SharedProject) {
+export function sharedProjectPath(
+  project: SharedProject,
+  tab: 'overview' | 'delivery' = 'overview',
+) {
   return project.project_role === 'delivery'
     ? `/shared-projects/${project.project_id}/delivery`
-    : `/workspace/${project.workspace_id}/project/${project.project_id}/overview`
+    : `/workspace/${project.workspace_id}/project/${project.project_id}/${tab}`
 }

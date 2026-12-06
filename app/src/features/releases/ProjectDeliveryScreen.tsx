@@ -362,10 +362,12 @@ export function SharedDelivery({
   projectId,
   base,
   canViewApprovals,
+  embedded = false,
 }: {
   projectId: string
   base?: string
   canViewApprovals?: boolean
+  embedded?: boolean
 }) {
   const { user } = useSession()
   const packages = useQuery({
@@ -380,7 +382,11 @@ export function SharedDelivery({
     },
   })
   return (
-    <div className="lign-warm mx-auto max-w-[1120px] p-5 md:p-7">
+    <div
+      className={
+        embedded ? 'lign-warm' : 'lign-warm mx-auto max-w-[1120px] p-5 md:p-7'
+      }
+    >
       <section className={surface} aria-label="Shared final drawings">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#efeae2] px-5 py-3">
           <h2 className="text-lg font-semibold">Shared final drawings</h2>

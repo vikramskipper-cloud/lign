@@ -31,7 +31,7 @@ export function Component() {
           Retry loading delivery
         </button>
       ) : project ? (
-        <SharedDelivery projectId={project.project_id} />
+        <SharedDelivery projectId={project.project_id} embedded />
       ) : (
         <p>No final packages have been shared with you for this project.</p>
       )}
