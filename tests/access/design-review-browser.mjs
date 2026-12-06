@@ -55,6 +55,40 @@ async function login(person, ipad = false) {
   await signInLocal(p, base, person.email, f.password)
   return p
 }
+async function drawingPoint(page, verticalRatio = 0.4) {
+  return page.locator('[data-review-scroll="pages"]').evaluate((scroller, ratio) => {
+    const view = scroller.getBoundingClientRect()
+    const x = Math.round(view.left + scroller.clientWidth / 2)
+    const y = Math.round(view.top + scroller.clientHeight * ratio)
+    const sheet = document.elementFromPoint(x, y)?.closest('[data-pdf-scale]')
+    if (!sheet) throw new Error('Expected a sheet at the drawing centre')
+    const rect = sheet.getBoundingClientRect()
+    return {
+      x, y,
+      sheet: Number(sheet.parentElement.dataset.pdfPage),
+      scale: Number(sheet.dataset.pdfScale),
+      left: (x - rect.left) / rect.width,
+      top: (y - rect.top) / rect.height,
+    }
+  }, verticalRatio)
+}
+
+async function assertZoomAnchor(page, point, larger) {
+  await page.waitForFunction(({ point, larger }) => {
+    const sheet = document.querySelector(`[data-pdf-page="${point.sheet}"] [data-pdf-scale]`)
+    if (!sheet) return false
+    const scale = Number(sheet.dataset.pdfScale)
+    const rect = sheet.getBoundingClientRect()
+    const scroller = sheet.closest('[data-review-scroll]')
+    const horizontal = rect.left + rect.width * point.left - point.x
+    const vertical = rect.top + rect.height * point.top - point.y
+    const clampScroll = (value, max) => Math.max(0, Math.min(max, value))
+    return (larger ? scale > point.scale : scale < point.scale) &&
+      Math.abs(clampScroll(scroller.scrollLeft + horizontal, scroller.scrollWidth - scroller.clientWidth) - scroller.scrollLeft) <= 4 &&
+      Math.abs(clampScroll(scroller.scrollTop + vertical, scroller.scrollHeight - scroller.clientHeight) - scroller.scrollTop) <= 4
+  }, { point, larger })
+}
+
 async function verifyExport(page, includeInternal = false, studio = true, keepSize = false) {
   await page.getByRole('button', { name: 'Download', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Download with notes', exact: true }).click()
@@ -131,8 +165,13 @@ try {
   await revisionMenu.getByRole('menuitem', { name: /V1.*First design/ }).waitFor()
   await lead.keyboard.press('Escape')
   await revisionMenu.waitFor({ state: 'hidden' })
+  const firstCanvas = lead.getByRole('group', { name: 'PDF page 1', exact: true }).locator('canvas')
+  const previousCanvas = await firstCanvas.elementHandle()
   await lead.getByRole('button', { name: 'Design actions', exact: true }).click()
   await lead.getByRole('menuitem', { name: 'Reload document', exact: true }).click()
+  await lead.waitForFunction((canvas) => !canvas.isConnected, previousCanvas)
+  await firstCanvas.waitFor()
+  await previousCanvas.dispose()
   await lead.getByRole('navigation', { name: 'PDF pages', exact: true }).waitFor()
   const toolbar = lead.getByRole('toolbar', { name: 'Drawing review tools', exact: true })
   await toolbar.getByRole('textbox', { name: 'Page number', exact: true }).waitFor()
@@ -196,11 +235,26 @@ try {
   await lead.waitForFunction(() =>
     document.fullscreenElement?.classList.contains('design-review-workspace'),
   )
+  await lead.locator('[data-review-gestures]').waitFor()
+  await lead.getByRole('button', { name: 'Go to sheet A-102 (page 2)', exact: true }).click()
+  const trackpadPoint = await drawingPoint(lead)
+  await lead.mouse.move(trackpadPoint.x, trackpadPoint.y)
+  await lead.keyboard.down('Control')
+  await lead.mouse.wheel(0, -85)
+  await lead.keyboard.up('Control')
+  await assertZoomAnchor(lead, trackpadPoint, true)
+  const zoomedPoint = await drawingPoint(lead)
+  await lead.keyboard.down('Control')
+  await lead.mouse.wheel(0, 45)
+  await lead.keyboard.up('Control')
+  await assertZoomAnchor(lead, zoomedPoint, false)
   await lead
     .getByRole('button', { name: 'Exit full screen', exact: true })
     .click()
+  const toolbarPoint = await drawingPoint(lead, 0.5)
   await lead.getByRole('button', { name: 'Zoom', exact: true }).click()
   await lead.getByRole('menuitemcheckbox', { name: '150%', exact: true }).click()
+  await assertZoomAnchor(lead, toolbarPoint, toolbarPoint.scale < 1.5)
   await lead
     .getByRole('button', { name: 'Rotate clockwise', exact: true })
     .click()
@@ -480,6 +534,48 @@ try {
     path: 'ops/.tmp/design-review-pdf-ipad.png',
     fullPage: true,
   })
+  // Exercise the expanded-view fallback and real touch pointer capture.
+  await client.locator('.design-review-workspace').evaluate((workspace) => {
+    Object.defineProperty(workspace, 'requestFullscreen', { value: undefined })
+  })
+  await client.getByRole('button', { name: 'Full screen', exact: true }).click()
+  await client.locator('[data-review-expanded="true"] [data-review-gestures]').waitFor()
+  await client.getByRole('button', { name: 'Go to sheet A-102 (page 2)', exact: true }).click()
+  await client.getByRole('button', { name: 'Pin comment', exact: true }).click()
+  const touchPoint = await drawingPoint(client)
+  const touch = await client.context().newCDPSession(client)
+  const fingers = (spread) => [
+    { x: touchPoint.x - spread, y: touchPoint.y, id: 1 },
+    { x: touchPoint.x + spread, y: touchPoint.y, id: 2 },
+  ]
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(55).slice(0, 1) })
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(55) })
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(95) })
+  await assertZoomAnchor(client, touchPoint, true)
+  const enlargedTouchPoint = await drawingPoint(client)
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(76) })
+  await assertZoomAnchor(client, enlargedTouchPoint, false)
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  assert.equal(await client.getByRole('dialog', { name: 'Add a review note', exact: true }).count(), 0)
+  await client.getByRole('button', { name: 'Select', exact: true }).click()
+  const scroller = client.locator('[data-review-scroll="pages"]')
+  const priorTop = await scroller.evaluate((element) => element.scrollTop)
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...fingers(0)[0], y: touchPoint.y + 50 }] })
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...fingers(0)[0], y: touchPoint.y - 70 }] })
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  assert(await scroller.evaluate((element) => element.scrollTop) > priorTop + 50)
+  await client.getByRole('button', { name: 'Next page', exact: true }).click()
+  await client.getByRole('button', { name: 'Go to sheet A-103 (page 3)', exact: true }).and(client.locator('[aria-current="page"]')).waitFor()
+  await client.getByRole('button', { name: 'Zoom', exact: true }).click()
+  await client.getByRole('menuitemcheckbox', { name: 'Fit page', exact: true }).click()
+  await client.getByRole('button', { name: 'Show panel', exact: true }).click()
+  const pager = await client.locator('.review-pager').boundingBox()
+  const panel = await client.getByRole('complementary', { name: 'Drawing panel', exact: true }).boundingBox()
+  assert(pager && panel && pager.x + pager.width <= panel.x)
+  await client.getByRole('button', { name: 'Hide panel', exact: true }).click()
+  await client.getByRole('button', { name: 'Exit full screen', exact: true }).click()
+  await touch.detach()
+
   await client
     .getByRole('button', { name: 'Compare versions', exact: true })
     .click()
@@ -496,7 +592,7 @@ try {
   await client.getByText('Version not found', { exact: true }).waitFor()
   assert.deepEqual(errors, [])
   console.log(
-    'PASS desktop/iPad: scrollable PDF pages, thumbnails, rotation/zoom stable pins, image arrows, notes, file jumps, comparison, review verification and private-version isolation',
+    'PASS desktop/iPad: anchored toolbar and gesture zoom, touch pan and markup isolation, PDF navigation, exports, comparison and private-version isolation',
   )
 } catch (e) {
   for (let i = 0; i < contexts.length; i++) {

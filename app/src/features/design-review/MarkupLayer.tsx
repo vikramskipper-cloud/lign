@@ -157,6 +157,12 @@ export function MarkupLayer({
     setNote('')
     setError('')
   }
+  function cancelStroke(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerId !== activePointer.current) return
+    path.current = null
+    activePointer.current = null
+    setDrawing(null)
+  }
   const save = async () => {
     if (!draft || busy || !note.trim()) return
     setBusy(true)
@@ -226,13 +232,8 @@ export function MarkupLayer({
         setDrawing([...path.current])
       }}
       onPointerUp={finish}
-      onPointerCancel={(e) => {
-        if (e.pointerId === activePointer.current) {
-          path.current = null
-          activePointer.current = null
-          setDrawing(null)
-        }
-      }}
+      onPointerCancel={cancelStroke}
+      onLostPointerCapture={cancelStroke}
     >
       {marks.map((a) => {
         const p = a.position as MarkPosition,

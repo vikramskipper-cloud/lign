@@ -56,6 +56,7 @@ import {
 } from '@/features/comments/queries'
 import { useAnnotationsForVersion } from '@/features/annotations/queries'
 import { useReviewFullscreen } from '@/features/design-review/useReviewFullscreen'
+import { usePdfGestures, usePdfZoom } from '@/features/design-review/usePdfZoom'
 import '@/features/design-review/review.css'
 GlobalWorkerOptions.workerSrc = workerUrl
 export function PdfViewer({
@@ -125,9 +126,18 @@ export function PdfViewer({
     registerReload(() => void reloadRef.current())
     return () => registerReload(null)
   }, [comparing, pdf, registerReload])
-  const fullscreen = useReviewFullscreen(root),
+  const fullscreen = useReviewFullscreen(root, !comparing),
     lastPage = useRef(initialPage),
     lastFocused = useRef('')
+  const {
+    select: selectZoom,
+    apply: applyZoom,
+    applied: zoomAnchored,
+  } = usePdfZoom(scroll, zoom, setZoom)
+  const gestureEnabled = Boolean(
+    pdf && fullscreen.active && !password && !error,
+  )
+  usePdfGestures(scroll, gestureEnabled, Boolean(review?.mode), applyZoom)
   lastPage.current = current
   useEffect(() => {
     let alive = true
@@ -223,8 +233,10 @@ export function PdfViewer({
     if (pdf) jump(lastPage.current)
   }, [pdf, jump])
   useEffect(() => {
-    if (comparing) jump(requestedPage ?? lastPage.current)
-  }, [comparing, requestedPage, zoom, jump])
+    if (comparing && !zoomAnchored.current)
+      jump(requestedPage ?? lastPage.current)
+    zoomAnchored.current = false
+  }, [comparing, requestedPage, zoom, jump, zoomAnchored])
 
   useEffect(() => {
     const id =
@@ -380,7 +392,7 @@ export function PdfViewer({
       <ReviewToolbar
         review={review}
         zoom={zoom}
-        setZoom={setZoom}
+        setZoom={selectZoom}
         rotate={() => setRotation((r) => (r + 90) % 360)}
         color={color}
         setColor={setColor}
@@ -664,6 +676,7 @@ export function PdfViewer({
               ref={scroll}
               className="review-scroll"
               data-review-scroll="pages"
+              data-review-gestures={gestureEnabled || undefined}
               tabIndex={0}
               aria-label="Scrollable PDF pages"
             >
@@ -774,6 +787,7 @@ function PageSlot({
       <p className="review-page-label">Page {page}</p>
       <div
         className="review-page"
+        data-pdf-scale={scale}
         style={{ width, height }}
         role="group"
         aria-label={`PDF page ${page}`}
@@ -828,6 +842,7 @@ function PdfSurface({
 }) {
   const ref = useRef<HTMLDivElement>(null),
     [error, setError] = useState(false)
+  const painted = useRef<{ page: PDFPageProxy; rotation: number } | null>(null)
   useEffect(() => {
     const parent = ref.current
     if (!parent) return
@@ -849,11 +864,23 @@ function PdfSurface({
     canvas.style.width = viewport.width + 'px'
     canvas.style.height = viewport.height + 'px'
     canvas.setAttribute('aria-hidden', 'true')
-    parent.replaceChildren(canvas)
+    const previous = parent.querySelector('canvas')
+    // Keep a scaled drawing visible until the new bitmap is ready.
+    if (
+      previous &&
+      painted.current?.page === page &&
+      painted.current.rotation === rotation
+    ) {
+      previous.style.width = canvas.style.width
+      previous.style.height = canvas.style.height
+      parent.replaceChildren(previous)
+    } else {
+      painted.current = null
+      parent.replaceChildren()
+    }
     textDiv.className = 'review-text-layer'
     textDiv.style.setProperty('--total-scale-factor', String(scale))
     textDiv.style.setProperty('--scale-factor', String(scale))
-    if (text) parent.append(textDiv)
     let alive = true
     const render = page.render({
       canvas,
@@ -868,15 +895,23 @@ function PdfSurface({
           viewport,
         })
       : null
-    void render.promise.catch((e) => {
-      if (alive && e.name !== 'RenderingCancelledException') setError(true)
-    })
-    if (layer) void layer.render().catch(() => {})
+    void render.promise
+      .then(() => {
+        if (!alive) return
+        painted.current = { page, rotation }
+        parent.replaceChildren(canvas)
+        if (layer) {
+          parent.append(textDiv)
+          void layer.render().catch(() => {})
+        }
+      })
+      .catch((e) => {
+        if (alive && e.name !== 'RenderingCancelledException') setError(true)
+      })
     return () => {
       alive = false
       render.cancel()
       layer?.cancel()
-      parent.replaceChildren()
     }
   }, [page, scale, rotation, text])
   return (

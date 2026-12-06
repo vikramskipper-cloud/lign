@@ -1266,3 +1266,28 @@ body:has(.design-review-workspace) .review-revision-menu .review-revision-option
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+.review-scroll[data-review-zooming] {
+  overflow-anchor: none;
+}
+
+.review-scroll[data-review-gestures] {
+  touch-action: none;
+}
+
+[data-review-expanded='true'] {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  width: 100vw;
+  height: 100dvh;
+}
+
+@media (768px <= width <= 1100px) {
+  .design-review-workspace:is(:fullscreen, [data-review-expanded='true']):has([data-review-gestures]) .review-drawing-panel {
+    position: relative;
+    inset: auto;
+    box-shadow: none;
+    animation: none;
+  }
+}

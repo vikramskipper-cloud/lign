@@ -78,6 +78,11 @@ export function ReviewToolbar({
   onReloadDocument?: () => void
 }) {
   const id = useId()
+  const zoomOptions =
+    typeof zoom === 'number' &&
+    !ZOOM_OPTIONS.some((option) => option.value === zoom)
+      ? [...ZOOM_OPTIONS, { value: zoom, label: `${Math.round(zoom * 100)}%` }]
+      : ZOOM_OPTIONS
   return (
     <div
       className="review-toolbar"
@@ -188,7 +193,7 @@ export function ReviewToolbar({
           label="Zoom"
           className="review-download-trigger"
           value={zoom}
-          options={ZOOM_OPTIONS}
+          options={zoomOptions}
           onChange={setZoom}
         />
         <button
