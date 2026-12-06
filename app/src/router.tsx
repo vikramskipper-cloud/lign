@@ -170,6 +170,8 @@ export const router = createBrowserRouter([
               { path: '/my-work', element:<Alias to="/overview"/> },
               {path:'/overview',lazy:()=>import('@/features/oversight/OrganizationHome').then(m=>({Component:m.default}))},
               {path:'/projects',lazy:()=>import('@/shell/WorkspaceDirectory')},
+              { path: '/shared-projects', lazy: () => import('@/features/shared-projects/SharedProjectsScreen') },
+              { path: '/shared-projects/:projectId/delivery', lazy: () => import('@/features/shared-projects/GuestDeliveryScreen') },
               {path:'/projects/:proj_id',lazy:()=>import('@/shell/ProjectLayout'),handle:{navMode:'project'},children:[
                 {path:'brief',lazy:()=>import('@/features/project-requirements/BriefViewLayout'),children:[
                   {index:true,lazy:()=>import('@/features/briefs/ProjectBriefScreen').then(m=>({Component:m.ProjectBriefScreen}))},

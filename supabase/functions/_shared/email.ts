@@ -34,16 +34,24 @@ export function renderEmail(job: EmailJob, passwordUrl?: string): { subject: str
   if (job.template === 'access_request_declined') {
     return { subject: 'Your LIGN access request', html: `<p>Hi ${name},</p><p>Thank you for your interest. We cannot approve your access request at this time.</p>` }
   }
-  if (!passwordUrl) throw new Error('Password setup link required')
-  const button = `<p><a href="${escapeHtml(passwordUrl)}">Set your password</a></p><p>This secure link expires in one hour and can only be used once. If it expires, request a new password link from the sign-in page.</p>`
+  const button = passwordUrl ? `<p><a href="${escapeHtml(passwordUrl)}">Set your password</a></p><p>This secure link expires in one hour and can only be used once. If it expires, request a new password link from the sign-in page.</p>` : ''
   if (job.template === 'access_request_approved') {
+    if (!passwordUrl) throw new Error('Password setup link required')
     return {
       subject: 'Welcome to LIGN — set your password',
       html: `<p>Hi ${name},</p><p>Your access request has been approved. Welcome to LIGN!</p><p>Set your password to activate <strong>${escapeHtml(job.payload.company)}</strong>. You will be its organisation owner. Then sign in with ${escapeHtml(job.to_email)} and your new password.</p>${button}`,
     }
   }
   if (['org_invitation', 'workspace_member_invitation', 'stakeholder_invitation'].includes(job.template)) {
-    return { subject: `You are invited to ${String(job.payload.context_name || 'LIGN')}`, html: `<p>You have been invited to ${escapeHtml(job.payload.context_name || 'LIGN')}.</p><p>Set a password, then sign in to accept your invitation.</p>${button}<p>Already have a password? <a href="${escapeHtml(job.payload.claim_url)}">Sign in and accept the invitation</a>.</p>` }
+    const context = String(job.payload.context_name || 'LIGN').replace(/[\r\n]/g, ' ')
+    const projects = Array.isArray(job.payload.projects) ? job.payload.projects : []
+    const roles: Record<string, string> = { approver: 'Approver', reviewer: 'Reviewer', observer: 'Viewer', delivery: 'Delivery recipient' }
+    const assignments = projects.length
+      ? '<ul>' + projects.map((p) => `<li>${escapeHtml(p.name)} · ${escapeHtml(roles[p.role] ?? 'Project participant')}</li>`).join('') + '</ul>'
+      : ''
+    const action = job.template === 'stakeholder_invitation' ? 'Accept project invitation' : 'Accept invitation'
+    const claim = `<p><a href="${escapeHtml(job.payload.claim_url)}">${action}</a></p>`
+    return { subject: `You are invited to ${context}`, html: `<p>You have been invited to ${escapeHtml(context)}.</p>${assignments}${button}${claim}` }
   }
   throw new Error('Unknown email template')
 }

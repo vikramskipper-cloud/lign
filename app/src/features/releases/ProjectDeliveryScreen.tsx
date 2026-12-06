@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { Link, useNavigate } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Download } from 'lucide-react'
@@ -20,6 +21,7 @@ import {
   DialogBody,
   DialogHeader,
   DialogCloseFooter,
+  useCopyLinkDialog,
 } from '@/ui/dialog'
 
 interface Revision {
@@ -356,14 +358,14 @@ interface SharedPackage {
   }[]
 }
 
-function SharedDelivery({
+export function SharedDelivery({
   projectId,
   base,
   canViewApprovals,
 }: {
   projectId: string
-  base: string
-  canViewApprovals: boolean
+  base?: string
+  canViewApprovals?: boolean
 }) {
   const { user } = useSession()
   const packages = useQuery({
@@ -382,7 +384,7 @@ function SharedDelivery({
       <section className={surface} aria-label="Shared final drawings">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#efeae2] px-5 py-3">
           <h2 className="text-lg font-semibold">Shared final drawings</h2>
-          {canViewApprovals && (
+          {canViewApprovals && base && (
             <Link to={base + '/approvals'} className={link}>
               View approvals
             </Link>
@@ -444,6 +446,7 @@ function SharedDelivery({
 }
 
 interface PackageRecipients {
+  deliveryPeople?: { id: string; name: string; pending: boolean }[]
   selected: string[]
   people: { id: string; name: string; role: string }[]
 }
@@ -456,6 +459,9 @@ function ShareFinalPackage({ item }: { item: DeliveryPackage }) {
     participantIds: string[]
     expectedIds: string[]
   } | null>(null)
+  const [email, setEmail] = useState('')
+  const [invitationLink, setInvitationLink] = useState<string | null>(null)
+  const copyLink = useCopyLinkDialog()
   const key = ['final-delivery-recipients', item.id, user?.id]
   const recipients = useQuery({
     queryKey: key,
@@ -489,6 +495,48 @@ function ShareFinalPackage({ item }: { item: DeliveryPackage }) {
       setSelection(null)
     },
   })
+  const updateGuests = useMutation({
+    mutationFn: async (
+      action: { email: string } | { stakeholderId: string },
+    ) => {
+      if ('email' in action) {
+        const { data, error } = await supabase.rpc(
+          'invite_final_delivery_recipient',
+          {
+            p_release_id: item.id,
+            p_email: action.email,
+          },
+        )
+        if (error) throw error
+        return data as { token: string | null; pending: boolean }
+      }
+      const { error } = await supabase.rpc('revoke_final_delivery_recipient', {
+        p_release_id: item.id,
+        p_stakeholder_id: action.stakeholderId,
+      })
+      if (error) throw error
+      return null
+    },
+    onSuccess: (result) => {
+      void client.invalidateQueries({ queryKey: key })
+      setEmail('')
+      setInvitationLink(
+        result?.token
+          ? `${window.location.origin}/invite/${result.token}`
+          : null,
+      )
+      toast.success(
+        result
+          ? result.token
+            ? 'Invitation queued.'
+            : result.pending
+              ? 'Package added to the pending invitation.'
+              : 'Package shared.'
+          : 'Package access removed.',
+      )
+    },
+  })
+  const busy = save.isPending || updateGuests.isPending
   const selected = selection?.participantIds ?? recipients.data?.selected ?? []
   const availableIds = new Set(
     recipients.data?.people.map((person) => person.id),
@@ -499,10 +547,13 @@ function ShareFinalPackage({ item }: { item: DeliveryPackage }) {
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (save.isPending) return
+        if (busy) return
         setOpen(next)
         setSelection(null)
         save.reset()
+        updateGuests.reset()
+        setEmail('')
+        setInvitationLink(null)
       }}
     >
       <DialogTrigger asChild>
@@ -512,8 +563,8 @@ function ShareFinalPackage({ item }: { item: DeliveryPackage }) {
       </DialogTrigger>
       <DialogContent
         className="lign-warm"
-        dirty={selection !== null}
-        dismissDisabled={save.isPending}
+        dirty={selection !== null || Boolean(email)}
+        dismissDisabled={busy}
       >
         <DialogHeader>
           <DialogTitle>Share final drawings</DialogTitle>
@@ -532,7 +583,7 @@ function ShareFinalPackage({ item }: { item: DeliveryPackage }) {
           ) : recipients.isError ? (
             <p role="alert">{humanizeError(recipients.error)}</p>
           ) : (
-            <fieldset className="space-y-1" disabled={save.isPending}>
+            <fieldset className="space-y-1" disabled={busy}>
               <legend className="text-sm font-medium">
                 Project participants
               </legend>
@@ -576,6 +627,77 @@ function ShareFinalPackage({ item }: { item: DeliveryPackage }) {
               )}
             </fieldset>
           )}
+          <section
+            className="space-y-2 border-t border-[#efeae2] pt-3"
+            aria-label="Delivery-only recipients"
+          >
+            <form
+              className="space-y-2"
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (!busy && email.trim())
+                  updateGuests.mutate({ email: email.trim() })
+              }}
+            >
+              <label
+                htmlFor={`delivery-email-${item.id}`}
+                className="block text-sm font-medium"
+              >
+                Invite a contractor or supplier
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  id={`delivery-email-${item.id}`}
+                  type="email"
+                  required
+                  maxLength={254}
+                  placeholder="Email address"
+                  className="auth-field flex-1"
+                  value={email}
+                  disabled={busy}
+                  onChange={(event) => setEmail(event.target.value)}
+                />
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  disabled={busy || !email.trim()}
+                >
+                  Invite to this package
+                </Button>
+              </div>
+            </form>
+            {invitationLink && (
+              <Button variant="ghost" onClick={() => copyLink(invitationLink)}>
+                Copy invitation link
+              </Button>
+            )}
+            {(recipients.data?.deliveryPeople ?? []).map((person) => (
+              <div
+                key={person.id}
+                className="flex items-center justify-between gap-2 text-sm"
+              >
+                <span>
+                  {person.name}
+                  {person.pending && <span className={muted}> · Pending</span>}
+                </span>
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  aria-label={`Remove package access for ${person.name}`}
+                  onClick={() =>
+                    updateGuests.mutate({ stakeholderId: person.id })
+                  }
+                >
+                  Remove
+                </Button>
+              </div>
+            ))}
+            {updateGuests.isError && (
+              <p role="alert" className="text-sm text-[#b4410f]">
+                {humanizeError(updateGuests.error)}
+              </p>
+            )}
+          </section>
           {save.isError && (
             <p role="alert" className="text-sm text-[#b4410f]">
               {humanizeError(save.error)}
@@ -586,16 +708,14 @@ function ShareFinalPackage({ item }: { item: DeliveryPackage }) {
           <Button
             data-modal-cancel
             variant="secondary"
-            disabled={save.isPending}
+            disabled={busy}
             onClick={() => setOpen(false)}
           >
             Cancel
           </Button>
           <Button
             className={primary}
-            disabled={
-              !recipients.isSuccess || recipients.isFetching || save.isPending
-            }
+            disabled={!recipients.isSuccess || recipients.isFetching || busy}
             onClick={() => {
               if (!recipients.data) return
               save.mutate({
@@ -814,8 +934,8 @@ function CreatePackage({
         <DialogHeader>
           <DialogTitle>Prepare final package</DialogTitle>
           <DialogDescription>
-            Select the exact revisions to include. The package opens as a draft for
-            you to review and publish.
+            Select the exact revisions to include. The package opens as a draft
+            for you to review and publish.
           </DialogDescription>
         </DialogHeader>
         <form

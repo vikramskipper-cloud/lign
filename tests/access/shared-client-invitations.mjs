@@ -45,3 +45,34 @@ deny(await junior.rpc('invite_stakeholder',inviteArgs(client.email,third.out_pro
 const badEmail=`rollback-${stamp}@example.test`,name=`Invalid batch ${stamp}`;deny(await owner.rpc('create_project_with_client',{p_workspace_id:f.wsA,p_name:name,p_client_emails:[badEmail,'not an email']}));assert.equal(ok(await service.from('projects').select('id').eq('name',name)).length,0);assert.equal(ok(await service.from('stakeholders').select('id').eq('email',badEmail)).length,0)
 writeFileSync(new URL('../../ops/.tmp/shared-client-invitation-fixture.json',import.meta.url),JSON.stringify({workspace:f.wsA,project:third.out_project_id,owner:f.people.owner,lead:f.people.senior,password:f.password,active:{email:client.email,userId:client.userId},pending:{email:parallelCreation.email,userId:parallelCreation.userId,token:creations.find(p=>p.out_invites[0].token).out_invites[0].token,invitationId:creations[0].out_invites[0].invitation_id}}))
 console.log('PASS concurrent invites, create/create and claim/invite races, tenant/role denial, atomic invalid-batch rollback')
+
+const landscapeOrganization = ok(await service.from('organizations').insert({
+  name: `Landscape studio ${stamp}`,
+  slug: `landscape-studio-${stamp}`,
+}).select('id').single()).id
+ok(await service.from('organization_members').insert({
+  organization_id: landscapeOrganization, user_id: f.people.owner.userId, role: 'owner', status: 'active',
+}))
+const landscapeWorkspace = ok(await owner.rpc('create_workspace_team', {
+  p_organization_id: landscapeOrganization, p_name: 'Landscape',
+  p_lead_user_id: f.people.owner.userId, p_member_user_ids: [],
+}))
+const landscape = await project('landscape', [], landscapeWorkspace)
+const landscapeInvite = ok(await owner.rpc('invite_stakeholder',
+  inviteArgs(client.email, landscape.out_project_id, landscapeWorkspace, 'reviewer')))[0]
+const sharedProjects = async () => ok(await client.api.rpc('list_my_shared_projects'))
+assert(!(await sharedProjects()).some((item) => item.organization_id === landscapeOrganization))
+const landscapeIdentity = ok(await client.api.rpc('claim_stakeholder_invitation', { p_token: landscapeInvite.out_token }))
+const studioProjects = await sharedProjects()
+const architect = studioProjects.find((item) => item.project_id === first.out_project_id)
+const landscapeReview = studioProjects.find((item) => item.project_id === landscape.out_project_id)
+assert.equal(architect.project_role, 'approver')
+assert.equal(landscapeReview.project_role, 'reviewer')
+assert.notEqual(architect.organization_id, landscapeReview.organization_id)
+const landscapeParticipant = ok(await service.from('project_participants').select('id')
+  .eq('project_id', landscape.out_project_id).eq('stakeholder_id', landscapeIdentity).single())
+ok(await owner.rpc('remove_project_participant', { p_participant_id: landscapeParticipant.id }))
+const afterRevocation = await sharedProjects()
+assert(afterRevocation.some((item) => item.project_id === first.out_project_id))
+assert(!afterRevocation.some((item) => item.project_id === landscape.out_project_id))
+console.log('PASS cross-studio Shared projects, independent role and revocation for one sign-in')

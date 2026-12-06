@@ -8,6 +8,8 @@ export function readActivationLink(hash: string): ActivationLink | null {
   if (!tokenHash || !/^[a-f0-9]{56}$/i.test(tokenHash) || (type !== 'invite' && type !== 'recovery')) return null
   const candidate = params.get('returnTo') ?? ''
   // Only invitation claim routes are valid continuations.
-  const returnTo = /^\/(?:org-invite|invite)\/[a-zA-Z0-9_-]+$/.test(candidate) ? candidate : '/dashboard'
+  const isInviteRoute = /^\/(?:org-invite|invite)\/[a-zA-Z0-9_-]+$/.test(candidate)
+  const isProjectInvite = /^\/invite\/[a-zA-Z0-9_-]+\?project=[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(candidate)
+  const returnTo = isInviteRoute || isProjectInvite ? candidate : '/dashboard'
   return { tokenHash, type, returnTo }
 }

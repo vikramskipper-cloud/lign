@@ -21,11 +21,13 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from '@/ui/dropdown-menu'
+import { useSharedProjects } from '@/features/shared-projects/queries'
 import { Drawer } from '@/ui/dialog'
 import '@/styles/auth-theme.css'
 
 /** Global destinations only; workspace/project navigation belongs to its layout. */
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const shared = useSharedProjects()
   const context = useNavigationContext(),
     { pathname } = useLocation(),
     navigate = useNavigate(),
@@ -44,7 +46,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const org = context.organizationId,
     overview = `/overview${org ? '?org=' + org : ''}`,
     directory = `/projects${org ? '?org=' + org : ''}`,
-    scopedInbox = pathname.endsWith('/inbox')
+    scopedInbox = pathname.endsWith('/inbox'),
+    externalOnly = !context.isMember && Boolean(shared.data?.length)
   const switchOrg = (id: string) => {
     setNavOpen(false)
     navigate(`/overview?org=${id}`)
@@ -65,24 +68,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ? 'people'
             : scopedInbox
               ? 'inbox'
-              : pathname.startsWith('/workspace/') ||
-                  pathname.startsWith('/projects')
-                ? 'projects'
-                : ''
+              : pathname.startsWith('/shared-projects')
+                ? 'shared-projects'
+                : pathname.startsWith('/workspace/') ||
+                    pathname.startsWith('/projects')
+                  ? 'projects'
+                  : ''
   const entries = [
-    {
-      key: 'overview',
-      to: overview,
-      label: 'Overview',
-      icon: <Home size={17} />,
-    },
-    {
-      key: 'projects',
-      to: directory,
-      label: 'Projects',
-      icon: <FolderOpen size={17} />,
-    },
-    ...(org
+    ...(!externalOnly
+      ? [
+          {
+            key: 'overview',
+            to: overview,
+            label: 'Overview',
+            icon: <Home size={17} />,
+          },
+          {
+            key: 'projects',
+            to: directory,
+            label: 'Projects',
+            icon: <FolderOpen size={17} />,
+          },
+        ]
+      : []),
+    ...(shared.data?.length
+      ? [
+          {
+            key: 'shared-projects',
+            to: '/shared-projects',
+            label: 'Shared projects',
+            icon: <FolderOpen size={17} />,
+          },
+        ]
+      : []),
+    ...(org && !externalOnly
       ? [
           {
             key: 'inbox',
@@ -102,7 +121,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           },
         ]
       : []),
-    ...(org
+    ...(org && !externalOnly
       ? [
           {
             key: 'people',

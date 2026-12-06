@@ -17,6 +17,11 @@ describe('welcome email activation links', () => {
     const url = new URL(activationUrl('https://lign.example', hash, 'recovery', route))
     expect(readActivationLink(url.hash)?.returnTo).toBe('/org-invite/abc123')
   })
+  it('retains a project UUID on an external invitation continuation', () => {
+    const route = '/invite/abc123?project=fea1975d-5c83-4d5a-b9e2-11e12be70722'
+    const url = new URL(activationUrl('https://lign.example', hash, 'invite', route))
+    expect(readActivationLink(url.hash)?.returnTo).toBe(route)
+  })
   it.each(['https://evil.example', '//evil.example', '/\\evil.example', '/sign-up', '/invite/a?next=https://evil.example'])('rejects an unsafe continuation: %s', (returnTo) => {
     const url = new URL(activationUrl('https://lign.example', hash, 'invite', returnTo))
     expect(readActivationLink(url.hash)?.returnTo).toBe('/dashboard')

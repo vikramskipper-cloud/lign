@@ -20,12 +20,17 @@ export async function handleEmailRequest(request: Request): Promise<Response> {
     const workerToken = Deno.env.get('EMAIL_WORKER_TOKEN')
     const isWorker = Boolean(workerToken && bearer === workerToken)
     let outboxId: string | null = null
+    let invitationsOnly = false
     if (isWorker) {
       try {
         const text = await request.text()
         const body: unknown = text.trim() ? JSON.parse(text) : {}
         if (!body || typeof body !== 'object' || Array.isArray(body)) return reply({ error: 'Expected a JSON object' }, 400)
-        if (Object.keys(body).some((key) => key !== 'outbox_id')) return reply({ error: 'Unsupported worker request field' }, 400)
+        if (Object.keys(body).some((key) => key !== 'outbox_id' && key !== 'invitations_only')) return reply({ error: 'Unsupported worker request field' }, 400)
+        if ('invitations_only' in body) {
+          if (body.invitations_only !== true || 'outbox_id' in body) return reply({ error: 'Choose one worker mode' }, 400)
+          invitationsOnly = true
+        }
         if ('outbox_id' in body) {
           const id = body.outbox_id
           if (typeof id !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
@@ -55,7 +60,9 @@ export async function handleEmailRequest(request: Request): Promise<Response> {
     const from = env('EMAIL_FROM')
     const appUrl = env('APP_URL')
     if (!/^https:\/\//.test(appUrl) && !/^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(appUrl)) throw new Error('APP_URL must use HTTPS')
-    const { data: jobs, error } = await service.rpc('claim_email_batch', { p_outbox_id: outboxId })
+    const { data: jobs, error } = invitationsOnly
+      ? await service.rpc('claim_invitation_email_batch')
+      : await service.rpc('claim_email_batch', { p_outbox_id: outboxId })
     if (error) throw error
     let sent = 0
     let failed = 0
@@ -79,32 +86,42 @@ export async function handleEmailRequest(request: Request): Promise<Response> {
         }
         if (invitation) {
           returnTo = invitationRoute(job.payload)
-          job.payload.claim_url = new URL(returnTo, appUrl).toString()
           // Do not create an auth account for a revoked, claimed, or expired invite.
           const table = job.template === 'org_invitation' ? 'organization_invitations' : 'invitations'
           const { data: invite, error } = await service.from(table).select('status, expires_at, email').eq('id', job.payload.invitation_id).single()
           if (error || !invite || invite.status !== 'sent' || new Date(invite.expires_at).getTime() <= Date.now() || invite.email.toLowerCase() !== job.to_email.toLowerCase()) throw new Error('Invitation is no longer valid')
+          if (job.template === 'stakeholder_invitation') {
+            const { data: context, error: contextError } = await service.rpc('get_project_invitation_context', { p_invitation_id: job.payload.invitation_id })
+            if (contextError || !context?.projects?.length) throw new Error('No active projects for this invitation')
+            job.payload.context_name = context.studio
+            job.payload.projects = context.projects
+            const projectIds = [...new Set(context.projects.map((project: { id: string }) => project.id))]
+            if (projectIds.length === 1) returnTo += '?project=' + encodeURIComponent(String(projectIds[0]))
+          }
+          job.payload.claim_url = new URL(returnTo, appUrl).toString()
         }
-        let passwordUrl: string | undefined
-        if (approved || invitation) {
-          passwordUrl = typeof job.payload.activation_url === 'string' ? job.payload.activation_url : undefined
-          if (!passwordUrl) {
-            const { data: profile, error: lookupError } = await service.from('profiles').select('id').eq('email', job.to_email).maybeSingle()
-            if (lookupError) throw lookupError
+        let passwordUrl = typeof job.payload.activation_url === 'string' ? job.payload.activation_url : undefined
+        if ((approved || invitation) && !passwordUrl) {
+          const { data: profile, error: lookupError } = await service.from('profiles').select('id').eq('email', job.to_email).maybeSingle()
+          if (lookupError) throw lookupError
+          if (approved || !profile) {
             let type: 'invite' | 'recovery' = profile ? 'recovery' : 'invite'
             let result = await service.auth.admin.generateLink(type === 'invite'
               ? { type: 'invite', email: job.to_email, options: { data: { display_name: String(job.payload.name || job.to_email) } } }
               : { type: 'recovery', email: job.to_email })
-            if (['email_exists', 'email_exists_unconfirmed'].includes(result.error?.code ?? '') && type === 'invite') {
+            const accountExists = ['email_exists', 'email_exists_unconfirmed'].includes(result.error?.code ?? '')
+            if (approved && accountExists && type === 'invite') {
               type = 'recovery'
               result = await service.auth.admin.generateLink({ type, email: job.to_email })
             }
-            if (result.error || !result.data.properties?.hashed_token) throw new Error('Could not prepare password setup link')
-            passwordUrl = activationUrl(appUrl, result.data.properties.hashed_token, type, returnTo)
-            job.payload.activation_url = passwordUrl
-            // Persist before send: a retry reuses the link rather than invalidating
-            // one the provider might already have delivered before a timeout.
-            await update({ payload: job.payload })
+            // Another invitation may have provisioned this account concurrently.
+            // Its password link stays valid, and this email carries its own claim link.
+            if (!(invitation && accountExists)) {
+              if (result.error || !result.data.properties?.hashed_token) throw new Error('Could not prepare password setup link')
+              passwordUrl = activationUrl(appUrl, result.data.properties.hashed_token, type, returnTo)
+              job.payload.activation_url = passwordUrl
+              await update({ payload: job.payload })
+            }
           }
         }
         await sendGridEmail(apiKey, from, job.to_email, renderEmail(job, passwordUrl))

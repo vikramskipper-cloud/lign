@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { listSharedProjects } from '@/features/shared-projects/queries'
 import { useSession } from '@/auth/SessionProvider'
 
 /**
@@ -135,8 +136,12 @@ export function useAccessCheck() {
       // A failed probe is treated as "not permitted", for the same reason.
       const mayFoundOrganization = mayFound.error ? false : Boolean(mayFound.data)
 
+      const hasSharedAccess = visibleProjects === 0 && !isAdminSomewhere
+        ? await listSharedProjects().then((shared) => shared.length > 0, () => false)
+        : false
+
       return {
-        hasAccess: visibleProjects > 0 || isAdminSomewhere || visibleWorkspaces > 0,
+        hasAccess: visibleProjects > 0 || isAdminSomewhere || visibleWorkspaces > 0 || hasSharedAccess,
         visibleProjects,
         isAdminSomewhere,
         visibleWorkspaces,
@@ -150,7 +155,7 @@ export function useAccessCheck() {
         // approval, and belongs on /no-access rather than in front of a form
         // that refuses.
         needsWorkspace:
-          visibleWorkspaces === 0 &&
+          !hasSharedAccess && visibleWorkspaces === 0 &&
           (adminOrgIds.length > 0 || (orgRows.length === 0 && mayFoundOrganization)),
       }
     },

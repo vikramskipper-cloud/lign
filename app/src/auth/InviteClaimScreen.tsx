@@ -1,18 +1,19 @@
 import * as React from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/ui/card'
 import { Button } from '@/ui/button'
 import { LoadingPage } from '@/ui/loading-page'
 import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
+import { listSharedProjects, sharedProjectPath, sharedProjectsKey } from '@/features/shared-projects/queries'
 import { humanizeError } from '@/features/shared/errors'
 
 type State =
   | { kind: 'idle' }
   | { kind: 'claiming' }
-  | { kind: 'done'; workspaceId: string | null }
+  | { kind: 'done'; destination: string }
   | { kind: 'error'; message: string }
 
 /**
@@ -28,12 +29,14 @@ type State =
  */
 export function InviteClaimScreen() {
   const { token } = useParams<{ token: string }>()
+  const [params] = useSearchParams()
+  const projectId = params.get('project')
   const { session, isLoading, user } = useSession()
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [state, setState] = React.useState<State>({ kind: 'idle' })
 
-  const returnTo = `/invite/${token ?? ''}`
+  const returnTo = `/invite/${token ?? ''}${projectId ? '?project=' + encodeURIComponent(projectId) : ''}`
 
   const claim = React.useCallback(async () => {
     if (!token) return
@@ -51,7 +54,7 @@ export function InviteClaimScreen() {
         .select('workspace_id')
         .eq('id', asMember.data as string)
         .maybeSingle()
-      setState({ kind: 'done', workspaceId: (data?.workspace_id as string) ?? null })
+      setState({ kind: 'done', destination: data?.workspace_id ? `/workspace/${data.workspace_id}` : '/dashboard' })
       return
     }
 
@@ -60,20 +63,29 @@ export function InviteClaimScreen() {
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['access-check'] }),
         qc.invalidateQueries({ queryKey: ['workspaces'] }),
+        qc.invalidateQueries({ queryKey: sharedProjectsKey }),
       ])
       const { data } = await supabase
         .from('stakeholders')
         .select('workspace_id')
         .eq('id', asStakeholder.data as string)
         .maybeSingle()
-      setState({ kind: 'done', workspaceId: (data?.workspace_id as string) ?? null })
+      let destination = '/shared-projects'
+      try {
+        const projects = (await listSharedProjects()).filter((row) => row.workspace_id === data?.workspace_id)
+        const project = projects.find((row) => row.project_id === projectId) ?? (projects.length === 1 ? projects[0] : undefined)
+        if (project) destination = sharedProjectPath(project)
+      } catch {
+        // Access is already accepted. The shared projects screen can retry.
+      }
+      setState({ kind: 'done', destination })
       return
     }
 
     // Report the stakeholder error: if this token were a member invitation,
     // the first call would have succeeded or failed for the same reason.
     setState({ kind: 'error', message: humanizeError(asStakeholder.error) })
-  }, [token, qc])
+  }, [token, projectId, qc])
 
   if (isLoading) return <LoadingPage label="Loading…" />
 
@@ -135,7 +147,7 @@ export function InviteClaimScreen() {
               <Button
                 className="w-full"
                 onClick={() =>
-                  navigate(state.workspaceId ? `/workspace/${state.workspaceId}` : '/dashboard', {
+                  navigate(state.destination, {
                     replace: true,
                   })
                 }

@@ -117,6 +117,25 @@ Deno.test('email worker: real approval → provider handoff → password activat
     assert(membership.role === 'member' && membership.status === 'active', 'The designer joins as an active studio member')
     const receipt = ok(await service.from('email_outbox').select('status').eq('template', 'access_request_received').eq('to_email', address('owner')).single())!
     assert(receipt.status === 'queued', 'The unrelated receipt stays queued')
+    const [project] = ok(await owner.rpc('create_project_full', {
+      p_workspace_id: workspaceId, p_name: 'Landscape project', p_client_emails: [],
+    }))
+    const [reviewInvite] = ok(await owner.rpc('invite_project_participant', {
+      p_workspace_id: workspaceId, p_project_id: project.out_project_id, p_email: address('designer'), p_role: 'reviewer',
+    }))
+    ok(await owner.rpc('queue_invitation_email', { p_token: reviewInvite.out_token }))
+    const reviewJob = ok(await service.from('email_outbox').select('id')
+      .eq('dedupe_key', `invitation:${reviewInvite.out_invitation_id}`).single())!
+    const beforeInvitations = captured.length
+    const projectDelivery = await (await handleEmailRequest(workerRequest({ outbox_id: reviewJob.id }))).json()
+    assert(projectDelivery.sent === 1, 'The selected project invitation is sent')
+    const reviewMail = captured.slice(beforeInvitations).find((message) => message.recipient === address('designer'))
+    assert(reviewMail?.html.includes('Landscape project') && reviewMail.html.includes('Reviewer'), 'The invitation identifies the project and role')
+    assert(reviewMail?.html.includes('Worker Studio') && reviewMail.html.includes('Accept project invitation'), 'The invitation identifies the studio and acceptance action')
+    assert(reviewMail?.html.includes('?project=' + project.out_project_id) && !reviewMail.html.includes('/set-password'), 'An existing account receives a project claim without password reset')
+    assert((await handleEmailRequest(workerRequest({ invitations_only: true }))).status === 200, 'The invitation-only batch runs')
+    const receiptAfterInvites = ok(await service.from('email_outbox').select('status').eq('template', 'access_request_received').eq('to_email', address('owner')).single())!
+    assert(receiptAfterInvites.status === 'queued', 'The invitation-only batch leaves receipts queued')
     const cron = await (await handleEmailRequest(request('local-worker-secret'))).json()
     assert(cron.sent >= 1, 'Private scheduled worker drains receipt queue')
     assert(captured.every((mail) => mail.recipient.endsWith('@example.test')), 'No real email recipients used')

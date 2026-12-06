@@ -565,6 +565,11 @@ const setRecipients = (actor, id, selected, expected = []) =>
   })
 const finalDraft = ok(await createFinal([a2]))
 reject(await setRecipients(lead, finalDraft, [contractor.participant]), '42501')
+const guestEmail = `delivery-guest-${stamp}@example.test`
+const inviteGuest = (actor, id) => actor.rpc('invite_final_delivery_recipient', {
+  p_release_id: id, p_email: guestEmail,
+})
+reject(await inviteGuest(lead, finalDraft), '42501')
 assert.equal((await milestones()).issued, 0)
 assert.equal(ok(await createFinal([a2])), finalDraft)
 assert.deepEqual(
@@ -598,6 +603,25 @@ const finalFile = sharedFinal[0].drawings[0].files[0]
 const signFile = (actor, path) => actor.storage.from('lign-files').createSignedUrl(path, 60)
 const signedFile = ok(await signFile(contractor.api, finalFile.storageRef))
 assert.equal(await (await fetch(signedFile.signedUrl)).text(), 'Package drawing ' + a2)
+reject(await inviteGuest(client.api, finalDraft), '42501')
+const guestInvitation = ok(await inviteGuest(lead, finalDraft))
+assert(guestInvitation.token && guestInvitation.pending)
+assert.deepEqual(ok(await inviteGuest(lead, finalDraft)), { token: null, pending: true })
+const guestUser = ok(await service.auth.admin.createUser({
+  email: guestEmail, password: fixture.password, email_confirm: true,
+})).user
+const guest = await login(guestEmail)
+assert.deepEqual(await sharedDelivery(guest), [])
+const guestIdentity = ok(await guest.rpc('claim_stakeholder_invitation', { p_token: guestInvitation.token }))
+assert.equal(ok(await service.from('project_participants').select('id').eq('stakeholder_id', guestIdentity)).length, 0)
+assert.equal(ok(await service.from('organization_members').select('id').eq('user_id', guestUser.id)).length, 0)
+const guestProjects = ok(await guest.rpc('list_my_shared_projects'))
+assert.deepEqual(guestProjects.map((p) => [p.project_id, p.project_role, p.issued_packages]), [[project, 'delivery', 1]])
+assert.equal(ok(await guest.from('projects').select('id').eq('id', project)).length, 0)
+assert.equal(ok(await guest.from('asset_versions').select('id').in('id', [a1, a2, b1])).length, 0)
+reject(await guest.rpc('get_project_overview', { p_project_id: project }), '42501')
+assert.equal((await sharedDelivery(guest))[0].id, finalDraft)
+assert.equal(await (await fetch(ok(await signFile(guest, finalFile.storageRef)).signedUrl)).text(), 'Package drawing ' + a2)
 assert.equal(ok(await contractor.api.from('asset_versions').select('id').in('id', [a1, a2, b1])).length, 0)
 assert.equal(ok(await contractor.api.from('releases').select('id').eq('id', finalDraft)).length, 0)
 const privateFile = ok(await service.from('version_files')
@@ -605,6 +629,18 @@ const privateFile = ok(await service.from('version_files')
   .eq('asset_version_id', b1).single()).file
 assert((await signFile(contractor.api, privateFile.storage_ref)).error)
 assert((await signFile(contractor.api, referencePath)).error)
+assert((await signFile(guest, privateFile.storage_ref)).error)
+assert((await signFile(guest, referencePath)).error)
+const revokeGuest = (actor) => actor.rpc('revoke_final_delivery_recipient', {
+  p_release_id: finalDraft, p_stakeholder_id: guestIdentity,
+})
+reject(await revokeGuest(guest), '42501')
+ok(await revokeGuest(lead))
+assert.deepEqual(await sharedDelivery(guest), [])
+assert.deepEqual(ok(await guest.rpc('list_my_shared_projects')), [])
+assert((await signFile(guest, finalFile.storageRef)).error)
+assert.deepEqual(ok(await inviteGuest(lead, finalDraft)), { token: null, pending: false })
+assert.equal((await sharedDelivery(guest))[0].id, finalDraft)
 ok(await setRecipients(lead, finalDraft, [client.participant], rosterAfterShare.selected))
 assert.deepEqual(await sharedDelivery(contractor.api), [])
 assert((await signFile(contractor.api, finalFile.storageRef)).error)
@@ -616,6 +652,14 @@ assert.equal(clientMilestones.statuses.filter(({ status }) => status !== 'remove
 const secondDraft = ok(await createFinal([b1]))
 ok(await lead.rpc('publish_release', { p_release_id: secondDraft, p_release_type: 'final' }))
 assert.equal((await milestones()).issued, 2)
+assert.deepEqual(ok(await inviteGuest(lead, secondDraft)), { token: null, pending: false })
+assert.equal((await sharedDelivery(guest)).length, 2)
+ok(await owner.rpc('revoke_stakeholder', { p_stakeholder_id: guestIdentity }))
+assert.deepEqual(await sharedDelivery(guest), [])
+const restoredGuest = ok(await inviteGuest(owner, finalDraft))
+assert(restoredGuest.token && restoredGuest.pending)
+ok(await guest.rpc('claim_stakeholder_invitation', { p_token: restoredGuest.token }))
+assert.deepEqual((await sharedDelivery(guest)).map((item) => item.id), [finalDraft])
 ok(await setRecipients(lead, secondDraft, [contractor.participant]))
 assert.deepEqual((await sharedDelivery(contractor.api)).map((item) => item.id), [secondDraft])
 ok(await lead.rpc('withdraw_release', {
@@ -659,6 +703,7 @@ writeFileSync(
     client: client.email,
     contractor: contractor.email,
     consultant: consultant.email,
+    deliveryGuest: guestEmail,
     packageId: signedPackage,
   }),
 )
