@@ -49,6 +49,7 @@ export const CAPABILITY_KEYS = [
   // Approvals
   'approval.view',
   'approval.request',
+  'approval.send',
   'approval.respond',
   'approval.cancel',
   'approval.veto',

@@ -46,7 +46,7 @@ await comment(client,'Client feedback');deny(await viewer.from('comments').inser
 const reply=await comment(lead,'Answer to the client','internal',sharedComment);assert(ok(await client.from('comments').select('id').eq('id',reply)).length===1)
 ok(await people.pending.c.rpc('claim_stakeholder_invitation',{p_token:people.pending.token}));assert.equal(ok(await people.pending.c.from('asset_versions').select('id').eq('id',version)).length,1)
 console.log('PASS drafts stay private, distinct leadership signs off, content freezes, only chosen recipients see exact approved version/files, internal discussion stays private and pending invitations inherit exact shares')
-const approval=ok(await lead.rpc('create_approval_draft',{p_project_id:project,p_design_asset_id:asset,p_version_id:version,p_policy:'single',p_approver_sh_ids:[people.client.sh],p_approver_wm_ids:[],p_title:'Client approval only for v1'}));assert.equal(ok(await client.from('approval_requests').select('id').eq('id',approval)).length,0);assert.equal(ok(await service.from('notifications').select('id').eq('subject_id',approval).eq('recipient_profile_id',people.client.userId)).length,0);assert.equal(ok(await client.rpc('get_approval',{p_approval_request_id:approval})),null);ok(await lead.rpc('send_approval_request',{p_approval_request_id:approval}));const detail=ok(await client.rpc('get_approval',{p_approval_request_id:approval}));assert.equal(detail.request.id,approval);assert.equal(ok(await other.from('approval_requests').select('id').eq('id',approval)).length,0);assert.equal(ok(await other.rpc('get_approval',{p_approval_request_id:approval})),null);ok(await client.rpc('respond_to_approval',{p_approver_slot_id:detail.slots.find(x=>x.stakeholder_id===people.client.sh).id,p_decision:'approved',p_comment:'Accept this exact version'}))
+const approval=ok(await contributor.rpc('create_approval_draft',{p_project_id:project,p_design_asset_id:asset,p_version_id:version,p_policy:'single',p_approver_sh_ids:[people.client.sh],p_approver_wm_ids:[],p_title:'Client approval only for v1'}));assert.equal(ok(await client.from('approval_requests').select('id').eq('id',approval)).length,0);assert.equal(ok(await service.from('notifications').select('id').eq('subject_id',approval).eq('recipient_profile_id',people.client.userId)).length,0);assert.equal(ok(await client.rpc('get_approval',{p_approval_request_id:approval})),null);deny(await contributor.rpc('send_approval_request',{p_approval_request_id:approval}),'42501');assert.equal(ok(await contributor.rpc('get_approval',{p_approval_request_id:approval})).request.status,'draft');assert.equal(ok(await client.rpc('get_approval',{p_approval_request_id:approval})),null);ok(await lead.rpc('send_approval_request',{p_approval_request_id:approval}));const detail=ok(await client.rpc('get_approval',{p_approval_request_id:approval}));assert.equal(detail.request.id,approval);assert.equal(ok(await other.from('approval_requests').select('id').eq('id',approval)).length,0);assert.equal(ok(await other.rpc('get_approval',{p_approval_request_id:approval})),null);ok(await client.rpc('respond_to_approval',{p_approver_slot_id:detail.slots.find(x=>x.stakeholder_id===people.client.sh).id,p_decision:'approved',p_comment:'Accept this exact version'}))
 const draftApproval = () => lead.rpc('create_approval_draft', {
   p_project_id: project, p_design_asset_id: asset, p_version_id: version,
   p_policy: 'single', p_approver_sh_ids: [people.client.sh],
@@ -121,8 +121,17 @@ for (const [id, actor] of [[publishedDelivery, studioOwner], [workspaceDelivery,
 }
 console.log('PASS inherited owners and workspace leads publish with their own audit identity; unrelated leaders, contributors and clients cannot publish')
 
+const canSend = async (api) => ok(await api.rpc('lign_has_capability', {
+  p_project_id: project, p_workspace_id: f.wsA, p_capability_key: 'approval.send',
+}))
+assert.deepEqual(await Promise.all([
+  canSend(studioOwner.api), canSend(workspaceLead.api), canSend(lead),
+  canSend(elsewhereLead.api), canSend(contributor), canSend(client),
+]), [true, true, true, false, false, false])
 const rejected = ok(await draftApproval())
-ok(await lead.rpc('send_approval_request', { p_approval_request_id: rejected }))
+deny(await elsewhereLead.api.rpc('send_approval_request', { p_approval_request_id: rejected }), '42501')
+ok(await workspaceLead.api.rpc('send_approval_request', { p_approval_request_id: rejected }))
+console.log('PASS contributors prepare private approval drafts; assigned or inherited leadership sends them')
 const rejectedDetail = ok(await client.rpc('get_approval', { p_approval_request_id: rejected }))
 ok(await client.rpc('respond_to_approval', {
   p_approver_slot_id: rejectedDetail.slots.find((slot) => slot.stakeholder_id === people.client.sh).id,

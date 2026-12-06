@@ -44,6 +44,7 @@ import type { ProjectRole } from './queries'
 export function PeoplePanel({
   person,
   data,
+  org,
   admin,
   owner,
   userId,
@@ -64,6 +65,7 @@ export function PeoplePanel({
   const [roles, setRoles] = useState(false),
     [assign, setAssign] = useState(false),
     [remove, setRemove] = useState(false),
+    [keepAssignments, setKeepAssignments] = useState(false),
     [error, setError] = useState(''),
     action = usePeopleAction()
   const lastOwner =
@@ -72,6 +74,8 @@ export function PeoplePanel({
     self = person.userId === userId
   const editable =
     admin && !self && !lastOwner && (person.studioRole !== 'owner' || owner)
+  const canRemoveStudioAuthority =
+    editable && Boolean(person.orgMemberId) && person.studioRole !== 'member'
   const lastWorkspaceOwner =
     !person.orgMemberId &&
     person.workspaces.some(
@@ -332,9 +336,15 @@ export function PeoplePanel({
               ? 'The last owner cannot be removed'
               : undefined
           }
-          onClick={() => setRemove(true)}
+          onClick={() => {
+            setError('')
+            setKeepAssignments(false)
+            setRemove(true)
+          }}
         >
-          Remove from studio
+          {admin || person.orgMemberId
+            ? 'Remove from studio'
+            : 'Remove workspace access'}
         </button>
       </DialogFooter>
     </DialogContent>
@@ -379,14 +389,31 @@ export function PeoplePanel({
           className="lign-warm people-dialog"
         >
           <DialogHeader>
-            <DialogTitle>Remove {person.name}?</DialogTitle>
+            <DialogTitle>
+              {keepAssignments
+                ? `Change ${person.name} to Member?`
+                : `Remove ${person.name}?`}
+            </DialogTitle>
             <DialogDescription>
-              {person.orgMemberId
-                ? 'This removes studio membership. Separate workspace and project assignments remain.'
-                : 'This removes their visible workspace access and its project assignments. Existing activity and decisions remain in the record.'}
+              {admin
+                ? keepAssignments
+                  ? 'Their studio-wide authority will end. Their workspace and project assignments will stay active.'
+                  : 'This revokes their access and pending invitations across this studio. Their activity and decisions remain in the record.'
+                : 'This removes their visible workspace access and its project assignments. Their activity and decisions remain in the record.'}
             </DialogDescription>
           </DialogHeader>
           <DialogBody>
+            {canRemoveStudioAuthority && (
+              <label className="flex min-h-10 items-center gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={keepAssignments}
+                  disabled={action.isPending}
+                  onChange={(event) => setKeepAssignments(event.target.checked)}
+                />
+                Change to Member and keep assigned access
+              </label>
+            )}
             {error && (
               <p role="alert" className="people-error">
                 {error}
@@ -408,11 +435,18 @@ export function PeoplePanel({
               disabled={action.isPending || !removable}
               onClick={async () => {
                 const success = await run(async () => {
-                  if (person.orgMemberId)
-                    await peopleRpc('remove_org_member', {
+                  if (canRemoveStudioAuthority && keepAssignments) {
+                    await peopleRpc('change_org_member_role', {
                       p_organization_member_id: person.orgMemberId,
+                      p_role: 'member',
                     })
-                  else {
+                  } else if (admin) {
+                    await peopleRpc('offboard_studio_person', {
+                      p_organization_id: org,
+                      p_user_id: person.userId,
+                      p_email: person.email,
+                    })
+                  } else {
                     for (const w of person.workspaces)
                       await peopleRpc('remove_workspace_member', {
                         p_workspace_member_id: w.id,
@@ -429,7 +463,7 @@ export function PeoplePanel({
                 }
               }}
             >
-              Remove
+              {keepAssignments ? 'Change to Member' : 'Remove'}
             </button>
           </DialogFooter>
         </DialogContent>

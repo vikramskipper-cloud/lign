@@ -70,7 +70,7 @@ export function ApprovalActions({ detail, caps, isBookmarked, mySlot, versionEli
     null,
   )
 
-  const canRequest = Boolean(caps?.['approval.request'])
+  const canSend = Boolean(caps?.['approval.send'])
   const canCancel = !packaged && Boolean(caps?.['approval.cancel'])
   const canExpire = !packaged && Boolean(caps?.['approval.expire'])
   const canRespond = Boolean(caps?.['approval.respond'])
@@ -108,7 +108,7 @@ export function ApprovalActions({ detail, caps, isBookmarked, mySlot, versionEli
           </div>
         )}
 
-        {status === 'draft' && canRequest && versionEligible && (
+        {status === 'draft' && canSend && versionEligible && (
           <Button size="sm" onClick={() => send.mutate(r.id)} disabled={send.isPending}>
             <Send className="mr-1 h-3.5 w-3.5" />
             {versionNumber ? `Send V${versionNumber}` : 'Send'}

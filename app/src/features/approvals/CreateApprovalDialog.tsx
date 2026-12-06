@@ -69,6 +69,8 @@ export function CreateApprovalDialog({
   const send = useSendApprovalRequest(workspaceId, projectId, versionId)
 
   const canAssignVeto = Boolean(caps.data?.['approval.veto'])
+  const canSend = Boolean(caps.data?.['approval.send'])
+  const willSend = canSend && sendImmediately
   const readiness = useReleaseReadinessForVersion(open ? versionId : undefined)
   const criticalChecks =
     (readiness.data?.critical_unassessed_count ?? 0) +
@@ -95,7 +97,7 @@ export function CreateApprovalDialog({
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (sendImmediately && criticalChecks > 0) {
+    if (willSend && criticalChecks > 0) {
       setError(
         'Check or resolve outstanding critical requirements before sending.',
       )
@@ -140,7 +142,7 @@ export function CreateApprovalDialog({
         expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
         quorumMin: policy === 'quorum' ? Number(quorumMin) : null,
       })
-      if (sendImmediately) {
+      if (willSend) {
         await send.mutateAsync(id)
       }
       onOpenChange(false)
@@ -325,15 +327,21 @@ export function CreateApprovalDialog({
                 )}
               </div>
             </FormRow>
-            <label className="flex items-center gap-2 text-xs">
-              <input
-                type="checkbox"
-                checked={sendImmediately}
-                onChange={(e) => setSendImmediately(e.target.checked)}
-                disabled={create.isPending || send.isPending}
-              />
-              Send immediately (notify approvers)
-            </label>
+            {canSend ? (
+              <label className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={sendImmediately}
+                  onChange={(e) => setSendImmediately(e.target.checked)}
+                  disabled={create.isPending || send.isPending}
+                />
+                Send immediately (notify approvers)
+              </label>
+            ) : (
+              <p className="text-sm text-[#5e5950]">
+                Save a draft for project leadership to send.
+              </p>
+            )}
             {criticalChecks > 0 && (
               <p className="text-sm text-[#b4410f]">
                 {criticalChecks} critical{' '}
@@ -364,7 +372,7 @@ export function CreateApprovalDialog({
             >
               {create.isPending || send.isPending
                 ? 'Creating…'
-                : sendImmediately
+                : willSend
                   ? `Send V${version.sequence} for approval`
                   : 'Save approval request draft'}
             </Button>
