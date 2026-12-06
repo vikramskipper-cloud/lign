@@ -25,6 +25,8 @@ import {
   DialogContent,
   DialogTitle,
   DialogDescription,
+  DialogFooter,
+  DialogHeader,
 } from '@/ui/dialog'
 import { toast } from 'sonner'
 import { humanizeError } from '@/features/shared/errors'
@@ -273,25 +275,30 @@ export function ProjectLayout() {
           if (!open && !updateStatus.isPending) setStatus(null)
         }}
       >
-        <DialogContent className="lign-warm management-dialog project-dialog">
-          <DialogTitle>
-            {status === 'archived'
-              ? 'Archive this project?'
-              : status === 'closed'
-                ? legacyMilestones ? 'Mark this project complete?' : 'Close this project?'
-                : status === 'on_hold'
-                  ? 'Put this project on hold?'
-                  : 'Resume this project?'}
-          </DialogTitle>
-          <DialogDescription>
-            {status === 'archived'
-              ? 'The project is hidden from active lists. Its work and decisions remain in the record.'
-              : status === 'closed' && !legacyMilestones
-                ? 'The project status will become Closed. Delivery progress is based on issued packages.'
-                : 'This updates project status. Existing brief, proposal and design approval requirements stay in place.'}
-          </DialogDescription>
-          <div className="project-dialog-footer">
+        <DialogContent size="md" className="lign-warm project-dialog">
+          <DialogHeader>
+            <DialogTitle>
+              {status === 'archived'
+                ? 'Archive this project?'
+                : status === 'closed'
+                  ? legacyMilestones
+                    ? 'Mark this project complete?'
+                    : 'Close this project?'
+                  : status === 'on_hold'
+                    ? 'Put this project on hold?'
+                    : 'Resume this project?'}
+            </DialogTitle>
+            <DialogDescription>
+              {status === 'archived'
+                ? 'The project is hidden from active lists. Its work and decisions remain in the record.'
+                : status === 'closed' && !legacyMilestones
+                  ? 'The project status will become Closed. Delivery progress is based on issued packages.'
+                  : 'This updates project status. Existing brief, proposal and design approval requirements stay in place.'}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
             <button
+              data-modal-cancel
               className="project-text"
               disabled={updateStatus.isPending}
               onClick={() => setStatus(null)}
@@ -299,13 +306,14 @@ export function ProjectLayout() {
               Cancel
             </button>
             <button
+              data-modal-primary
               className="project-primary"
               disabled={updateStatus.isPending}
               onClick={() => updateStatus.mutate()}
             >
               {updateStatus.isPending ? 'Saving…' : 'Confirm'}
             </button>
-          </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

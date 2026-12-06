@@ -1,3 +1,4 @@
+import { useConfirm } from '@/ui/dialog'
 import * as React from 'react'
 import { useParams } from 'react-router'
 import { UserPlus, X } from 'lucide-react'
@@ -31,6 +32,8 @@ function initials(s: string) {
 }
 
 export function ProjectPeopleScreen() {
+  const confirmAction = useConfirm()
+
   const { ws_id: wsId, proj_id: projId } = useParams<{ ws_id: string; proj_id: string }>()
   const [inviteOpen, setInviteOpen] = React.useState(false)
   const [addMemberId, setAddMemberId] = React.useState('')
@@ -191,11 +194,9 @@ export function ProjectPeopleScreen() {
                     size="icon"
                     aria-label={`Remove ${p.displayName}`}
                     disabled={removeParticipant.isPending}
-                    onClick={() => {
+                    onClick={async () => {
                       if (
-                        window.confirm(
-                          `Remove ${p.displayName} from this project? Their past work stays attributed to them.`,
-                        )
+                        (await confirmAction({ title: `Remove ${p.displayName} from this project?`, description: "Their past work stays attributed to them.", confirmLabel: "Remove project access", tone: 'danger' }))
                       ) {
                         removeParticipant.mutate(p.id)
                       }

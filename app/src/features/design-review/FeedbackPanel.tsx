@@ -14,6 +14,9 @@ import {
   DialogContent,
   DialogTitle,
   DialogDescription,
+  DialogBody,
+  DialogHeader,
+  DialogFooter,
 } from '@/ui/dialog'
 interface Feedback {
   commentId: string
@@ -151,8 +154,8 @@ export function FeedbackPanel({
           rows={comparison ? 2 : 4}
         />
         {error && <p role="alert">{error}</p>}
-        <div className="review-dialog-actions">
-          <button type="button" disabled={busy} onClick={() => setAction(null)}>
+        <DialogFooter>
+          <button type="button" data-modal-cancel disabled={busy} onClick={() => setAction(null)}>
             Cancel
           </button>
           <button
@@ -162,7 +165,7 @@ export function FeedbackPanel({
           >
             {busy ? 'Saving…' : 'Save feedback update'}
           </button>
-        </div>
+        </DialogFooter>
       </form>
     )
   }
@@ -278,49 +281,54 @@ export function FeedbackPanel({
         }}
       >
         <DialogContent
+          size={comparison ? 'xl' : 'md'}
           className={
             comparison
               ? 'lign-warm review-compare-dialog'
               : 'lign-warm review-note-dialog'
           }
         >
-          <DialogTitle>
-            {action?.kind === 'addressed'
-              ? 'Record the fix'
-              : action?.kind === 'verified'
-                ? 'Verify the fix'
-                : 'Reopen feedback'}
-          </DialogTitle>
-          <DialogDescription>
-            {action?.kind === 'addressed'
-              ? `Describe what changed in version ${query.data?.sequence}. The reviewer still needs to verify it.`
-              : action?.kind === 'verified'
-                ? `Confirm that you checked version ${action.row.targetSequence} against the original feedback.`
-                : 'Describe what still needs to change.'}
-          </DialogDescription>
-          {comparison && (
-            <div className="review-verification-context">
-              <p>
-                <strong>Original redline</strong> · {action?.row.body}
-              </p>
-              {action?.row.note && (
+          <DialogHeader>
+            <DialogTitle>
+              {action?.kind === 'addressed'
+                ? 'Record the fix'
+                : action?.kind === 'verified'
+                  ? 'Verify the fix'
+                  : 'Reopen feedback'}
+            </DialogTitle>
+            <DialogDescription>
+              {action?.kind === 'addressed'
+                ? `Describe what changed in version ${query.data?.sequence}. The reviewer still needs to verify it.`
+                : action?.kind === 'verified'
+                  ? `Confirm that you checked version ${action.row.targetSequence} against the original feedback.`
+                  : 'Describe what still needs to change.'}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            {comparison && (
+              <div className="review-verification-context">
                 <p>
-                  <strong>Fix recorded</strong> · {action.row.note}
+                  <strong>Original redline</strong> · {action?.row.body}
                 </p>
-              )}
-            </div>
-          )}
-          {comparison ? (
-            <SheetComparison
-              key={action?.row.commentId}
-              versions={versions}
-              {...comparison}
-            >
-              {feedbackForm}
-            </SheetComparison>
-          ) : (
-            feedbackForm(true)
-          )}
+                {action?.row.note && (
+                  <p>
+                    <strong>Fix recorded</strong> · {action.row.note}
+                  </p>
+                )}
+              </div>
+            )}
+            {comparison ? (
+              <SheetComparison
+                key={action?.row.commentId}
+                versions={versions}
+                {...comparison}
+              >
+                {feedbackForm}
+              </SheetComparison>
+            ) : (
+              feedbackForm(true)
+            )}
+          </DialogBody>
         </DialogContent>
       </Dialog>
     </section>

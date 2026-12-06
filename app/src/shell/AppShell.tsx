@@ -1,29 +1,215 @@
 import * as React from 'react'
-import {Link,useLocation,useNavigate} from 'react-router'
-import {Home,FolderOpen,Library,Inbox,Menu,Users,Settings,X,ChevronDown} from 'lucide-react'
-import {useOrganizationBadge} from '@/features/notifications/organizationQueries'
-import {NotificationBell} from '@/features/notifications/NotificationBell'
-import {UserMenu} from './UserMenu'
-import {Wordmark} from '@/auth/AuthShell'
-import {useNavigationContext} from './navigationContext'
-import {DropdownMenu,DropdownMenuTrigger,DropdownMenuContent,DropdownMenuItem} from '@/ui/dropdown-menu'
+import { Link, useLocation, useNavigate } from 'react-router'
+import {
+  Home,
+  FolderOpen,
+  Library,
+  Inbox,
+  Menu,
+  Users,
+  Settings,
+  ChevronDown,
+} from 'lucide-react'
+import { useOrganizationBadge } from '@/features/notifications/organizationQueries'
+import { NotificationBell } from '@/features/notifications/NotificationBell'
+import { UserMenu } from './UserMenu'
+import { Wordmark } from '@/auth/AuthShell'
+import { useNavigationContext } from './navigationContext'
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from '@/ui/dropdown-menu'
+import { Drawer } from '@/ui/dialog'
 import '@/styles/auth-theme.css'
 
 /** Global destinations only; workspace/project navigation belongs to its layout. */
-export function AppShell({children}:{children:React.ReactNode}){
- const context=useNavigationContext(),{pathname}=useLocation(),navigate=useNavigate(),badge=useOrganizationBadge(context.organizationId)
- const [navOpen,setNavOpen]=React.useState(false),drawer=React.useRef<HTMLDivElement>(null),toggle=React.useRef<HTMLButtonElement>(null)
- React.useEffect(()=>setNavOpen(false),[pathname])
- React.useEffect(()=>{const media=window.matchMedia('(min-width:1024px)');const close=()=>{if(media.matches)setNavOpen(false)};media.addEventListener('change',close);return()=>media.removeEventListener('change',close)},[])
- React.useEffect(()=>{if(!navOpen)return;const previous=document.body.style.overflow;document.body.style.overflow='hidden';drawer.current?.querySelector<HTMLElement>('select,a,button')?.focus();const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape'){setNavOpen(false);toggle.current?.focus()}if(e.key==='Tab'){const targets=Array.from(drawer.current?.querySelectorAll<HTMLElement>('a,button,select')??[]).filter(x=>!x.hasAttribute('disabled'));if(!targets.length)return;const first=targets[0],last=targets.at(-1)!;if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}};document.addEventListener('keydown',onKey);return()=>{document.body.style.overflow=previous;document.removeEventListener('keydown',onKey)}},[navOpen])
- const org=context.organizationId,overview=`/overview${org?'?org='+org:''}`,directory=`/projects${org?'?org='+org:''}`,scopedInbox=pathname.endsWith('/inbox')
- const switchOrg=(id:string)=>{setNavOpen(false);navigate(`/overview?org=${id}`)}
- const activeKey=pathname.startsWith('/settings')||pathname.startsWith('/org/')&&pathname.endsWith('/settings')?'settings':pathname.endsWith('/library')?'library':pathname==='/overview'||pathname==='/dashboard'||pathname.startsWith('/org/')&&pathname.endsWith('/overview')?'overview':(pathname==='/people'||pathname.startsWith('/org/')&&(pathname.endsWith('/people')||pathname.endsWith('/access')))?'people':scopedInbox?'inbox':pathname.startsWith('/workspace/')||pathname.startsWith('/projects')?'projects':''
- const entries=[{key:'overview',to:overview,label:'Overview',icon:<Home size={17}/>},{key:'projects',to:directory,label:'Projects',icon:<FolderOpen size={17}/>},...(org?[{key:'inbox',to:`/inbox?org=${org}`,label:'Inbox',icon:<Inbox size={17}/>}]:[]),...(context.isMember&&org?[{key:'library',to:`/library?org=${org}`,label:'Library',icon:<Library size={17}/>}]:[]),...(org?[{key:'people',to:`/people?org=${org}`,label:'People',icon:<Users size={17}/>}]:[])]
- const rail=(mobile:boolean)=><div ref={mobile?drawer:undefined} className={'app-global-rail '+(mobile?'app-global-rail-mobile':'')}>
-  <nav aria-label="Main" className="app-global-links">{mobile&&<button type="button" className="app-close-nav" onClick={()=>{setNavOpen(false);toggle.current?.focus()}} aria-label="Close navigation"><X size={18}/></button>}{entries.map(e=><Link key={e.key} to={e.to} aria-current={activeKey===e.key?'page':undefined} onClick={()=>setNavOpen(false)}><span aria-hidden="true">{e.icon}</span><span>{e.label}</span>{e.key==='inbox'&&(badge.data??0)>0&&<span className="app-global-count">{Math.min(badge.data!,99)}{badge.data!>99?'+':''}</span>}</Link>)}</nav>{context.isAdmin&&org&&<Link className="app-settings-link" to={`/settings/organisation?org=${org}`} aria-current={activeKey==='settings'?'page':undefined}><Settings size={17} aria-hidden="true"/>Settings</Link>}
- </div>
- return <div className="lign-warm app-frame"><header className="app-topbar app-global-topbar"><button ref={toggle} className="app-nav-toggle" aria-label="Open navigation" aria-expanded={navOpen} onClick={()=>setNavOpen(!navOpen)}><Menu size={20}/></button><Link className="app-brand" to={overview} aria-label="LIGN home"><Wordmark/></Link><span className="app-org-divider" aria-hidden="true">/</span><DropdownMenu><DropdownMenuTrigger asChild><button className="app-topbar-org app-org-button" aria-label="Organisation switcher"><span>{context.organizationName}</span><ChevronDown size={14} aria-hidden="true"/></button></DropdownMenuTrigger><DropdownMenuContent align="start" className="lign-warm management-popover">{context.organizations.map(o=><DropdownMenuItem key={o.id} onSelect={()=>switchOrg(o.id)} aria-current={o.id===org?'true':undefined}>{o.name}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu><span className="app-topbar-spacer"/><NotificationBell/><UserMenu/></header>
- <div className="app-frame-body"><aside className="app-global-sidebar">{rail(false)}</aside>{navOpen&&<div className="app-global-drawer" role="dialog" aria-modal="true" aria-label="Navigation" onClick={()=>{setNavOpen(false);toggle.current?.focus()}}><div onClick={e=>e.stopPropagation()}>{rail(true)}</div></div>}
- <main className="app-main">{children}</main></div></div>
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const context = useNavigationContext(),
+    { pathname } = useLocation(),
+    navigate = useNavigate(),
+    badge = useOrganizationBadge(context.organizationId)
+  const [navOpen, setNavOpen] = React.useState(false),
+    toggle = React.useRef<HTMLButtonElement>(null)
+  React.useEffect(() => setNavOpen(false), [pathname])
+  React.useEffect(() => {
+    const media = window.matchMedia('(min-width:1024px)')
+    const close = () => {
+      if (media.matches) setNavOpen(false)
+    }
+    media.addEventListener('change', close)
+    return () => media.removeEventListener('change', close)
+  }, [])
+  const org = context.organizationId,
+    overview = `/overview${org ? '?org=' + org : ''}`,
+    directory = `/projects${org ? '?org=' + org : ''}`,
+    scopedInbox = pathname.endsWith('/inbox')
+  const switchOrg = (id: string) => {
+    setNavOpen(false)
+    navigate(`/overview?org=${id}`)
+  }
+  const activeKey =
+    pathname.startsWith('/settings') ||
+    (pathname.startsWith('/org/') && pathname.endsWith('/settings'))
+      ? 'settings'
+      : pathname.endsWith('/library')
+        ? 'library'
+        : pathname === '/overview' ||
+            pathname === '/dashboard' ||
+            (pathname.startsWith('/org/') && pathname.endsWith('/overview'))
+          ? 'overview'
+          : pathname === '/people' ||
+              (pathname.startsWith('/org/') &&
+                (pathname.endsWith('/people') || pathname.endsWith('/access')))
+            ? 'people'
+            : scopedInbox
+              ? 'inbox'
+              : pathname.startsWith('/workspace/') ||
+                  pathname.startsWith('/projects')
+                ? 'projects'
+                : ''
+  const entries = [
+    {
+      key: 'overview',
+      to: overview,
+      label: 'Overview',
+      icon: <Home size={17} />,
+    },
+    {
+      key: 'projects',
+      to: directory,
+      label: 'Projects',
+      icon: <FolderOpen size={17} />,
+    },
+    ...(org
+      ? [
+          {
+            key: 'inbox',
+            to: `/inbox?org=${org}`,
+            label: 'Inbox',
+            icon: <Inbox size={17} />,
+          },
+        ]
+      : []),
+    ...(context.isMember && org
+      ? [
+          {
+            key: 'library',
+            to: `/library?org=${org}`,
+            label: 'Library',
+            icon: <Library size={17} />,
+          },
+        ]
+      : []),
+    ...(org
+      ? [
+          {
+            key: 'people',
+            to: `/people?org=${org}`,
+            label: 'People',
+            icon: <Users size={17} />,
+          },
+        ]
+      : []),
+  ]
+  const rail = (mobile: boolean) => (
+    <div
+      className={'app-global-rail ' + (mobile ? 'app-global-rail-mobile' : '')}
+    >
+      <nav aria-label="Main" className="app-global-links">
+        {entries.map((e) => (
+          <Link
+            key={e.key}
+            to={e.to}
+            aria-current={activeKey === e.key ? 'page' : undefined}
+            onClick={() => setNavOpen(false)}
+          >
+            <span aria-hidden="true">{e.icon}</span>
+            <span>{e.label}</span>
+            {e.key === 'inbox' && (badge.data ?? 0) > 0 && (
+              <span className="app-global-count">
+                {Math.min(badge.data!, 99)}
+                {badge.data! > 99 ? '+' : ''}
+              </span>
+            )}
+          </Link>
+        ))}
+      </nav>
+      {context.isAdmin && org && (
+        <Link
+          className="app-settings-link"
+          to={`/settings/organisation?org=${org}`}
+          aria-current={activeKey === 'settings' ? 'page' : undefined}
+        >
+          <Settings size={17} aria-hidden="true" />
+          Settings
+        </Link>
+      )}
+    </div>
+  )
+  return (
+    <div className="lign-warm app-frame">
+      <header className="app-topbar app-global-topbar">
+        <button
+          ref={toggle}
+          className="app-nav-toggle"
+          aria-label="Open navigation"
+          aria-expanded={navOpen}
+          onClick={() => setNavOpen(!navOpen)}
+        >
+          <Menu size={20} />
+        </button>
+        <Link className="app-brand" to={overview} aria-label="LIGN home">
+          <Wordmark />
+        </Link>
+        <span className="app-org-divider" aria-hidden="true">
+          /
+        </span>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              className="app-topbar-org app-org-button"
+              aria-label="Organisation switcher"
+            >
+              <span>{context.organizationName}</span>
+              <ChevronDown size={14} aria-hidden="true" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="start"
+            className="lign-warm management-popover"
+          >
+            {context.organizations.map((o) => (
+              <DropdownMenuItem
+                key={o.id}
+                onSelect={() => switchOrg(o.id)}
+                aria-current={o.id === org ? 'true' : undefined}
+              >
+                {o.name}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <span className="app-topbar-spacer" />
+        <NotificationBell />
+        <UserMenu />
+      </header>
+      <div className="app-frame-body">
+        <aside className="app-global-sidebar">{rail(false)}</aside>
+        <Drawer
+          open={navOpen}
+          title="Navigation"
+          onClose={() => setNavOpen(false)}
+          onCloseAutoFocus={(e) => {
+            e.preventDefault()
+            toggle.current?.focus()
+          }}
+        >
+          {rail(true)}
+        </Drawer>
+        <main className="app-main">{children}</main>
+      </div>
+    </div>
+  )
 }

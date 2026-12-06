@@ -72,7 +72,7 @@ export function DiscardDraftButton({
         Discard
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent size="sm" confirm tone="danger">
           <DialogHeader>
             <DialogTitle>Discard draft V{version.sequence}?</DialogTitle>
             <DialogDescription>
@@ -83,6 +83,7 @@ export function DiscardDraftButton({
           </DialogHeader>
           <DialogFooter>
             <Button
+              data-modal-cancel
               variant="secondary"
               size="sm"
               onClick={() => setOpen(false)}
@@ -91,6 +92,7 @@ export function DiscardDraftButton({
               Cancel
             </Button>
             <Button
+              data-modal-primary
               size="sm"
               variant="destructive"
               onClick={() => discard.mutate()}

@@ -5,6 +5,9 @@ import {
   DialogContent,
   DialogTitle,
   DialogDescription,
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
 } from '@/ui/dialog'
 import { toast } from 'sonner'
 import { humanizeError } from '@/features/shared/errors'
@@ -96,12 +99,6 @@ export function PeopleInviteModal({
   }
   const close = () => {
     if (action.isPending) return
-    if (
-      (draft || emails.length) &&
-      !results.length &&
-      !window.confirm('Discard these invitation details?')
-    )
-      return
     onClose()
   }
   const submit = async (e: React.FormEvent) => {
@@ -217,277 +214,289 @@ export function PeopleInviteModal({
       }}
     >
       <DialogContent
-        className="lign-warm management-dialog people-dialog"
+        size="md"
+        dirty={
+          results.length ? false : Boolean(draft || emails.length) || undefined
+        }
+        dismissDisabled={action.isPending}
+        initialFocusRef={input}
+        className="lign-warm people-dialog"
         aria-describedby="people-invite-description"
         onCloseAutoFocus={(e) => {
           e.preventDefault()
           document.getElementById(returnFocusId)?.focus()
         }}
       >
-        <DialogTitle>Invite people</DialogTitle>
-        <DialogDescription id="people-invite-description">
-          Choose who to invite and where they need access.
-        </DialogDescription>
-        <form className="people-form" onSubmit={submit} noValidate>
-          <label>
-            Emails
-            <div className="people-email-input">
-              {emails.map((email) => (
-                <span className="people-email-chip" key={email}>
-                  {email}
-                  <button
-                    type="button"
-                    aria-label={'Remove ' + email}
-                    disabled={action.isPending || processed.includes(email)}
-                    onClick={() =>
-                      setEmails((old) => old.filter((v) => v !== email))
+        <DialogHeader>
+          <DialogTitle>Invite people</DialogTitle>
+          <DialogDescription id="people-invite-description">
+            Choose who to invite and where they need access.
+          </DialogDescription>
+        </DialogHeader>
+        <form className="modal-form" onSubmit={submit} noValidate>
+          <DialogBody className="people-form">
+            <label>
+              Emails
+              <div className="people-email-input">
+                {emails.map((email) => (
+                  <span className="people-email-chip" key={email}>
+                    {email}
+                    <button
+                      type="button"
+                      aria-label={'Remove ' + email}
+                      disabled={action.isPending || processed.includes(email)}
+                      onClick={() =>
+                        setEmails((old) => old.filter((v) => v !== email))
+                      }
+                    >
+                      <X size={13} />
+                    </button>
+                  </span>
+                ))}
+                <input
+                  autoFocus
+                  ref={input}
+                  aria-label="Emails"
+                  inputMode="email"
+                  placeholder="name@company.com"
+                  value={draft}
+                  disabled={action.isPending}
+                  onChange={(e) => {
+                    const value = e.target.value
+                    setDraft(value)
+                    if (
+                      value.endsWith(',') &&
+                      value
+                        .slice(0, -1)
+                        .split(',')
+                        .every((x) => EMAIL_RE.test(x.trim()))
+                    ) {
+                      setEmails((old) => [
+                        ...new Set([
+                          ...old,
+                          ...value
+                            .slice(0, -1)
+                            .split(',')
+                            .map((x) => x.trim().toLowerCase()),
+                        ]),
+                      ])
+                      setDraft('')
                     }
-                  >
-                    <X size={13} />
-                  </button>
-                </span>
-              ))}
-              <input
-                autoFocus
-                ref={input}
-                aria-label="Emails"
-                inputMode="email"
-                placeholder="name@company.com"
-                value={draft}
-                disabled={action.isPending}
-                onChange={(e) => {
-                  const value = e.target.value
-                  setDraft(value)
-                  if (
-                    value.endsWith(',') &&
-                    value
-                      .slice(0, -1)
-                      .split(',')
-                      .every((x) => EMAIL_RE.test(x.trim()))
-                  ) {
-                    setEmails((old) => [
-                      ...new Set([
-                        ...old,
-                        ...value
-                          .slice(0, -1)
-                          .split(',')
-                          .map((x) => x.trim().toLowerCase()),
-                      ]),
-                    ])
-                    setDraft('')
-                  }
-                  setError('')
-                }}
-                onKeyDown={(e) => {
-                  if ((e.key === 'Enter' || e.key === ',') && draft.trim()) {
-                    e.preventDefault()
-                    commit()
-                  }
-                }}
-              />
-            </div>
-          </label>
-          <fieldset
-            className="people-invite-as"
-            disabled={action.isPending || processed.length > 0}
-          >
-            <legend>Invite as</legend>
-            <div>
-              {[
-                { id: 'team', label: 'Team member', disabled: !canTeam },
-                {
-                  id: 'external',
-                  label: 'Client / external',
-                  disabled: !projects.length,
-                },
-              ].map((t) => (
-                <label key={t.id} className={kind === t.id ? 'selected' : ''}>
-                  <input
-                    type="radio"
-                    name="invite-kind"
-                    value={t.id}
-                    checked={kind === t.id}
-                    disabled={t.disabled}
-                    onChange={() => {
-                      setKind(t.id as typeof kind)
-                      setProjectRole(
-                        t.id === 'team' ? 'contributor' : 'approver',
-                      )
-                      setSelectedProjects([])
-                      setRole('member')
-                      setError('')
-                    }}
-                  />
-                  {t.label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          {kind === 'team' ? (
-            <>
-              {!admin && (
-                <label>
-                  Workspace
-                  <select
-                    aria-label="Workspace"
-                    value={workspace}
-                    onChange={(e) => setWorkspace(e.target.value)}
-                    disabled={action.isPending || processed.length > 0}
-                  >
-                    {data.workspaces
-                      .filter((w) => permissions.workspaces[w.id])
-                      .map((w) => (
-                        <option key={w.id} value={w.id}>
-                          {w.name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              )}
-              <label>
-                {admin ? 'Studio role' : 'Workspace role'}
-                <select
-                  aria-label={admin ? 'Studio role' : 'Workspace role'}
-                  value={role}
-                  disabled={action.isPending || processed.length > 0}
-                  onChange={(e) => setRole(e.target.value)}
-                >
-                  <option value="member">{studioLabels.member}</option>
-                  {admin && <option value="admin">{studioLabels.admin}</option>}
-                </select>
-              </label>
-              <fieldset
-                className="people-project-choices"
-                disabled={
-                  action.isPending || !canAssign || processed.length > 0
-                }
-              >
-                <legend>Projects (optional)</legend>
-                {projects.map((p) => (
-                  <label key={p.id}>
+                    setError('')
+                  }}
+                  onKeyDown={(e) => {
+                    if ((e.key === 'Enter' || e.key === ',') && draft.trim()) {
+                      e.preventDefault()
+                      commit()
+                    }
+                  }}
+                />
+              </div>
+            </label>
+            <fieldset
+              className="people-invite-as"
+              disabled={action.isPending || processed.length > 0}
+            >
+              <legend>Invite as</legend>
+              <div>
+                {[
+                  { id: 'team', label: 'Team member', disabled: !canTeam },
+                  {
+                    id: 'external',
+                    label: 'Client / external',
+                    disabled: !projects.length,
+                  },
+                ].map((t) => (
+                  <label key={t.id} className={kind === t.id ? 'selected' : ''}>
                     <input
-                      type="checkbox"
-                      checked={selectedProjects.includes(p.id)}
-                      disabled={
-                        !activeEmails.every((email) =>
-                          data.people
-                            .find((person) => person.email === email)
-                            ?.workspaces.some(
-                              (w) => w.workspaceId === p.workspaceId,
-                            ),
+                      type="radio"
+                      name="invite-kind"
+                      value={t.id}
+                      checked={kind === t.id}
+                      disabled={t.disabled}
+                      onChange={() => {
+                        setKind(t.id as typeof kind)
+                        setProjectRole(
+                          t.id === 'team' ? 'contributor' : 'approver',
                         )
-                      }
-                      onChange={(e) =>
-                        setSelectedProjects((old) =>
-                          e.target.checked
-                            ? [...old, p.id]
-                            : old.filter((id) => id !== p.id),
-                        )
-                      }
+                        setSelectedProjects([])
+                        setRole('member')
+                        setError('')
+                      }}
                     />
-                    {p.name}
+                    {t.label}
                   </label>
                 ))}
-              </fieldset>
-              {!canAssign && (
-                <p className="people-muted">
-                  Project roles can be assigned after new members accept
-                  workspace access.
-                </p>
-              )}
-              {!!selectedProjects.length && (
+              </div>
+            </fieldset>
+            {kind === 'team' ? (
+              <>
+                {!admin && (
+                  <label>
+                    Workspace
+                    <select
+                      aria-label="Workspace"
+                      value={workspace}
+                      onChange={(e) => setWorkspace(e.target.value)}
+                      disabled={action.isPending || processed.length > 0}
+                    >
+                      {data.workspaces
+                        .filter((w) => permissions.workspaces[w.id])
+                        .map((w) => (
+                          <option key={w.id} value={w.id}>
+                            {w.name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                )}
+                <label>
+                  {admin ? 'Studio role' : 'Workspace role'}
+                  <select
+                    aria-label={admin ? 'Studio role' : 'Workspace role'}
+                    value={role}
+                    disabled={action.isPending || processed.length > 0}
+                    onChange={(e) => setRole(e.target.value)}
+                  >
+                    <option value="member">{studioLabels.member}</option>
+                    {admin && (
+                      <option value="admin">{studioLabels.admin}</option>
+                    )}
+                  </select>
+                </label>
+                <fieldset
+                  className="people-project-choices"
+                  disabled={
+                    action.isPending || !canAssign || processed.length > 0
+                  }
+                >
+                  <legend>Projects (optional)</legend>
+                  {projects.map((p) => (
+                    <label key={p.id}>
+                      <input
+                        type="checkbox"
+                        checked={selectedProjects.includes(p.id)}
+                        disabled={
+                          !activeEmails.every((email) =>
+                            data.people
+                              .find((person) => person.email === email)
+                              ?.workspaces.some(
+                                (w) => w.workspaceId === p.workspaceId,
+                              ),
+                          )
+                        }
+                        onChange={(e) =>
+                          setSelectedProjects((old) =>
+                            e.target.checked
+                              ? [...old, p.id]
+                              : old.filter((id) => id !== p.id),
+                          )
+                        }
+                      />
+                      {p.name}
+                    </label>
+                  ))}
+                </fieldset>
+                {!canAssign && (
+                  <p className="people-muted">
+                    Project roles can be assigned after new members accept
+                    workspace access.
+                  </p>
+                )}
+                {!!selectedProjects.length && (
+                  <label>
+                    Project role
+                    <select
+                      aria-label="Project role"
+                      value={projectRole}
+                      disabled={action.isPending}
+                      onChange={(e) =>
+                        setProjectRole(e.target.value as ProjectRole)
+                      }
+                    >
+                      {Object.entries(projectLabels).map(([id, label]) => (
+                        <option key={id} value={id}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </>
+            ) : (
+              <>
+                <label>
+                  Project
+                  <select
+                    aria-label="Project"
+                    required
+                    value={project}
+                    disabled={action.isPending || processed.length > 0}
+                    onChange={(e) => {
+                      setProject(e.target.value)
+                      setProjectRole('approver')
+                    }}
+                  >
+                    <option value="">Choose a project</option>
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <label>
                   Project role
                   <select
                     aria-label="Project role"
                     value={projectRole}
-                    disabled={action.isPending}
+                    disabled={action.isPending || processed.length > 0}
                     onChange={(e) =>
                       setProjectRole(e.target.value as ProjectRole)
                     }
                   >
-                    {Object.entries(projectLabels).map(([id, label]) => (
-                      <option key={id} value={id}>
-                        {label}
+                    {allowedExternalRoles.map((role) => (
+                      <option key={role} value={role}>
+                        {projectLabels[role]}
                       </option>
                     ))}
                   </select>
                 </label>
-              )}
-            </>
-          ) : (
-            <>
-              <label>
-                Project
-                <select
-                  aria-label="Project"
-                  required
-                  value={project}
-                  disabled={action.isPending || processed.length > 0}
-                  onChange={(e) => {
-                    setProject(e.target.value)
-                    setProjectRole('approver')
-                  }}
-                >
-                  <option value="">Choose a project</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
+                <p className="people-muted">
+                  They receive access to this project. Sign-in is required to
+                  respond.
+                </p>
+              </>
+            )}
+            {results.some((r) => r.token) && (
+              <div className="people-invite-results" role="status">
+                <p>Invitation links are also ready to share.</p>
+                {results
+                  .filter((r) => r.token)
+                  .map((r) => (
+                    <div key={r.email}>
+                      <span>{r.email}</span>
+                      <button
+                        type="button"
+                        className="people-text"
+                        onClick={() => {
+                          const link = invitationLink(r)
+                          if (link) void navigator.clipboard?.writeText(link)
+                        }}
+                      >
+                        Copy link
+                      </button>
+                    </div>
                   ))}
-                </select>
-              </label>
-              <label>
-                Project role
-                <select
-                  aria-label="Project role"
-                  value={projectRole}
-                  disabled={action.isPending || processed.length > 0}
-                  onChange={(e) =>
-                    setProjectRole(e.target.value as ProjectRole)
-                  }
-                >
-                  {allowedExternalRoles.map((role) => (
-                    <option key={role} value={role}>
-                      {projectLabels[role]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <p className="people-muted">
-                They receive access to this project. Sign-in is required to
-                respond.
+              </div>
+            )}
+            {error && (
+              <p role="alert" className="people-error">
+                {error}
               </p>
-            </>
-          )}
-          {results.some((r) => r.token) && (
-            <div className="people-invite-results" role="status">
-              <p>Invitation links are also ready to share.</p>
-              {results
-                .filter((r) => r.token)
-                .map((r) => (
-                  <div key={r.email}>
-                    <span>{r.email}</span>
-                    <button
-                      type="button"
-                      className="people-text"
-                      onClick={() => {
-                        const link = invitationLink(r)
-                        if (link) void navigator.clipboard?.writeText(link)
-                      }}
-                    >
-                      Copy link
-                    </button>
-                  </div>
-                ))}
-            </div>
-          )}
-          {error && (
-            <p role="alert" className="people-error">
-              {error}
-            </p>
-          )}
-          <footer>
+            )}
+          </DialogBody>
+          <DialogFooter>
             <button
               type="button"
               className="people-text"
@@ -497,6 +506,7 @@ export function PeopleInviteModal({
               {processed.length ? 'Done' : 'Cancel'}
             </button>
             <button
+              data-modal-primary
               className="people-primary"
               disabled={
                 action.isPending ||
@@ -509,7 +519,7 @@ export function PeopleInviteModal({
                   ? 'Retry remaining'
                   : 'Send invites'}
             </button>
-          </footer>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

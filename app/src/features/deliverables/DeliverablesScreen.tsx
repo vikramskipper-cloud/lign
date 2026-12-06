@@ -1,3 +1,4 @@
+import { useNavigationConfirm } from '@/ui/use-navigation-confirm'
 import * as React from 'react'
 import {Link,useBlocker,useNavigate,useParams} from 'react-router'
 import {useMutation,useQueryClient} from '@tanstack/react-query'
@@ -12,7 +13,15 @@ import {formatBytes} from '@/features/files/mime'
 import {FullPageLoader} from '@/ui/full-page-loader'
 import {Button} from '@/ui/button'
 import {Badge} from '@/ui/badge'
-import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogBody,
+  DialogFooter,
+} from '@/ui/dialog'
 import {relative} from '@/lib/formatDate'
 import {useDeliverableSubmissions,type DeliverableData,type DeliverableSubmission, type SubmissionStage} from './queries'
 
@@ -54,7 +63,7 @@ function SubmissionWorkspace({workspaceId,projectId,submissionId,data}:{workspac
   await Promise.all([qc.invalidateQueries({queryKey:['deliverable-submissions']}),qc.invalidateQueries({queryKey:['deliverable-version']}),qc.invalidateQueries({queryKey:['studio-overview']})])
  },onError:e=>setError(humanizeError(e))})
  const blocker=useBlocker(uploading)
- React.useEffect(()=>{if(blocker.state==='blocked'){if(window.confirm('Leave while deliverable files are uploading?'))blocker.proceed();else blocker.reset()}},[blocker])
+  useNavigationConfirm(blocker, 'Deliverable files are still uploading.')
  React.useEffect(()=>{if(!uploading)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=''};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[uploading])
  const busy=mutation.isPending||uploading
  const run=async(rpc:string,args:Record<string,unknown>)=>{setError(null);try{return {ok:true,result:await mutation.mutateAsync({rpc,args})}}catch{return {ok:false,result:null}}}
@@ -79,6 +88,76 @@ function SubmissionWorkspace({workspaceId,projectId,submissionId,data}:{workspac
    <section className={panel}><h2 className="font-semibold">Review and publication</h2>{(editable||data.canReview&&submission.stage==='submitted'&&!own)&&<label className="block space-y-2 text-sm" htmlFor="deliverable-note">{editable?'Submission note (optional)':'Review note'}<textarea id="deliverable-note" className="auth-field min-h-24" maxLength={5000} value={note} disabled={busy} onChange={e=>setNote(e.target.value)}/></label>}<div className="flex flex-wrap gap-2">{editable&&<Button disabled={busy} onClick={()=>void action('submit')}>Submit for team review</Button>}{own&&data.canSubmit&&['draft','submitted'].includes(submission.stage)&&<Button variant="secondary" disabled={busy} onClick={()=>void action('withdraw')}>Withdraw submission</Button>}{data.canReview&&submission.stage==='submitted'&&!own&&<><Button disabled={busy} onClick={()=>void action('accept')}>Accept for publication</Button><Button variant="secondary" disabled={busy||!note.trim()} onClick={()=>void action('request_changes')}>Request changes</Button></>}{data.canReview&&submission.stage==='accepted'&&<Button disabled={busy} onClick={async()=>{const result=await run('publish_version',{p_asset_version_id:submission.asset_version_id});if(result.ok)toast.success('Accepted version published')}}>Publish accepted version</Button>}{data.canReview&&submission.stage==='published'&&!submission.isCurrent&&<Button variant="secondary" disabled={busy} onClick={async()=>{const result=await run('set_current_version',{p_design_asset_id:submission.asset_id,p_version_id:submission.asset_version_id});if(result.ok)toast.success('Current design version updated')}}>Set as current design</Button>}{own&&data.canSubmit&&submission.stage==='changes_requested'&&!submission.childId&&<Button disabled={busy} onClick={()=>void create(submission)}>Create revised draft</Button>}</div>{submission.childId&&<Link className="auth-link text-sm" to={`/workspace/${workspaceId}/project/${projectId}/deliverable/${submission.childId}`}>Open revised submission</Link>}{submission.stage==='draft'&&<p className={help}>Upload completed files before submitting. Your project role continues to govern comments and all other actions.</p>}{submission.stage==='submitted'&&<p className={help}>Files are frozen while the team reviews. Authors cannot accept their own submissions.</p>}{submission.stage==='changes_requested'&&<p className={help}>Create a revised draft and upload the revised files. This earlier submission remains unchanged.</p>}{submission.stage==='accepted'&&<p className={help}>Accepted files are frozen. A project lead or contributor can now publish this version.</p>}{submission.stage==='published'&&<p className={help}>{submission.isCurrent?'This is the current design version.':'Publication preserves the existing current design. Choose “Set as current design” when this version should replace it.'}</p>}</section>
    <section className={panel}><h2 className="font-semibold">Submission history</h2>{submission.events.map(e=><div key={e.id} className="border-t border-[--color-border] pt-3"><p className={help}>{e.actorName} · {e.action.replaceAll('_',' ')} · {relative(e.created_at)}</p>{e.note&&<p className="mt-1 whitespace-pre-wrap break-words text-sm">{e.note}</p>}</div>)}</section>
   </>}
-  <Dialog open={createOpen} onOpenChange={open=>{if(!busy)setCreateOpen(open)}}><DialogContent className="lign-warm max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>New deliverable draft</DialogTitle><DialogDescription>Upload your work for team review. The team controls publication and the current design version.</DialogDescription></DialogHeader><form className="space-y-4" onSubmit={e=>{e.preventDefault();if(title.trim())void create()}}>{error&&<p role="alert" className="text-sm text-red-700">{error}</p>}<label className="block space-y-1 text-sm" htmlFor="submission-title">Deliverable title<input id="submission-title" className="auth-field" maxLength={200} required value={title} disabled={busy} onChange={e=>setTitle(e.target.value)}/></label><div className="space-y-1 text-sm"><label htmlFor="submission-asset">Existing design asset (optional)</label><select id="submission-asset" className="auth-field" value={assetId} disabled={busy} onChange={e=>setAssetId(e.target.value)}><option value="">Create a new design asset</option>{data.assets.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></div><label className="block space-y-1 text-sm" htmlFor="submission-notes">Details<textarea id="submission-notes" className="auth-field min-h-24" maxLength={5000} value={notes} disabled={busy} onChange={e=>setNotes(e.target.value)}/></label><Button type="submit" disabled={!title.trim()||busy}>{busy?'Creating…':'Create draft'}</Button></form></DialogContent></Dialog>
+  <Dialog open={createOpen} onOpenChange={open=>{if(!busy)setCreateOpen(open)}}><DialogContent size="md" className="lign-warm">
+                                                                                  <DialogHeader>
+                                                                                    <DialogTitle>New deliverable draft</DialogTitle>
+                                                                                    <DialogDescription>
+                                                                                      Upload your work for team review. The team controls publication and the
+                                                                                      current design version.
+                                                                                    </DialogDescription>
+                                                                                  </DialogHeader>
+                                                                                  <form
+                                                                                    className="modal-form"
+                                                                                    onSubmit={(e) => {
+                                                                                      e.preventDefault()
+                                                                                      if (title.trim()) void create()
+                                                                                    }}
+                                                                                  >
+                                                                                    <DialogBody className="space-y-4">
+                                                                                      {error && (
+                                                                                        <p role="alert" className="text-sm text-red-700">
+                                                                                          {error}
+                                                                                        </p>
+                                                                                      )}
+                                                                                      <label className="block space-y-1 text-sm" htmlFor="submission-title">
+                                                                                        Deliverable title
+                                                                                        <input
+                                                                                          id="submission-title"
+                                                                                          className="auth-field"
+                                                                                          maxLength={200}
+                                                                                          required
+                                                                                          value={title}
+                                                                                          disabled={busy}
+                                                                                          onChange={(e) => setTitle(e.target.value)}
+                                                                                        />
+                                                                                      </label>
+                                                                                      <div className="space-y-1 text-sm">
+                                                                                        <label htmlFor="submission-asset">
+                                                                                          Existing design asset (optional)
+                                                                                        </label>
+                                                                                        <select
+                                                                                          id="submission-asset"
+                                                                                          className="auth-field"
+                                                                                          value={assetId}
+                                                                                          disabled={busy}
+                                                                                          onChange={(e) => setAssetId(e.target.value)}
+                                                                                        >
+                                                                                          <option value="">Create a new design asset</option>
+                                                                                          {data.assets.map((a) => (
+                                                                                            <option key={a.id} value={a.id}>
+                                                                                              {a.name}
+                                                                                            </option>
+                                                                                          ))}
+                                                                                        </select>
+                                                                                      </div>
+                                                                                      <label className="block space-y-1 text-sm" htmlFor="submission-notes">
+                                                                                        Details
+                                                                                        <textarea
+                                                                                          id="submission-notes"
+                                                                                          className="auth-field min-h-24"
+                                                                                          maxLength={5000}
+                                                                                          value={notes}
+                                                                                          disabled={busy}
+                                                                                          onChange={(e) => setNotes(e.target.value)}
+                                                                                        />
+                                                                                      </label>
+                                                                                    </DialogBody>
+                                                                                    <DialogFooter>
+                                                                                      <Button type="submit" disabled={!title.trim() || busy}>
+                                                                                        {busy ? 'Creating…' : 'Create draft'}
+                                                                                      </Button>
+                                                                                    </DialogFooter>
+                                                                                  </form>
+                                                                                </DialogContent></Dialog>
  </div>
 }

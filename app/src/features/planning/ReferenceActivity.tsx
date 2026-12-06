@@ -1,3 +1,4 @@
+import { useNavigationConfirm } from '@/ui/use-navigation-confirm'
 import {
   createContext,
   useCallback,
@@ -35,19 +36,7 @@ function ReferenceNavigationGuard({
   dirty: boolean
 }) {
   const blocker = useBlocker(active || dirty)
-  useEffect(() => {
-    if (blocker.state === 'blocked') {
-      if (
-        window.confirm(
-          active
-            ? 'A reference save is in progress. Leave this page?'
-            : 'Discard unsaved reference changes?',
-        )
-      )
-        blocker.proceed()
-      else blocker.reset()
-    }
-  }, [blocker, active])
+  useNavigationConfirm(blocker, active ? 'A reference save is in progress.' : 'Your unsaved reference changes will be lost.')
   return null
 }
 export function ReferenceSaveGuard({

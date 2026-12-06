@@ -59,7 +59,7 @@ export function FilesPanel({
   const suffix = scopeQuery ? `?${scopeQuery}` : ''
 
   return (
-    <ul className="space-y-1 p-3">
+    <ul className="files-panel-list space-y-1 p-3">
       {files.map((vf) => {
         const Icon = iconFor(vf.file.mime_type)
         const active = vf.file.id === activeFileId
@@ -67,6 +67,7 @@ export function FilesPanel({
         return (
           <li key={vf.id}>
             <div
+              data-selected={active}
               className={cn(
                 'group flex items-start gap-2 rounded-[--radius-sm] border border-transparent p-2 text-sm hover:bg-[--color-surface-2]',
                 active && 'border-[--color-border-strong] bg-[--color-surface-2]',

@@ -6,6 +6,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogBody,
 } from '@/ui/dialog'
 import { Button } from '@/ui/button'
 import { Input } from '@/ui/input'
@@ -222,42 +223,53 @@ function RespondDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent size="md">
         <DialogHeader>
-          <DialogTitle>{decision === 'rejected' ? label : label + ' approval'}</DialogTitle>
+          <DialogTitle>
+            {decision === 'rejected' ? label : label + ' approval'}
+          </DialogTitle>
           <DialogDescription>
             {needsConfirm
               ? 'This decision is immutable — you cannot change it later. Please record a reason for the audit trail.'
               : 'Your decision is immutable once cast. Please record a note for the audit trail.'}
           </DialogDescription>
         </DialogHeader>
-        <FormRow label="Reason / note" required hint="3–2000 characters">
-          <Input
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            autoFocus
-            minLength={3}
-            maxLength={2000}
-            disabled={pending}
-          />
-        </FormRow>
-        {decision === 'rejected' && canVeto && (
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={castVeto}
-              onChange={(e) => setCastVeto(e.target.checked)}
+        <DialogBody>
+          <FormRow label="Reason / note" required hint="3–2000 characters">
+            <Input
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              autoFocus
+              minLength={3}
+              maxLength={2000}
               disabled={pending}
             />
-            <ShieldCheck className="h-3.5 w-3.5 text-[--color-warning]" />
-            Cast as veto (terminates the request immediately)
-          </label>
-        )}
+          </FormRow>
+          {decision === 'rejected' && canVeto && (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={castVeto}
+                onChange={(e) => setCastVeto(e.target.checked)}
+                disabled={pending}
+              />
+              <ShieldCheck className="h-3.5 w-3.5 text-[--color-warning]" />
+              Cast as veto (terminates the request immediately)
+            </label>
+          )}
+        </DialogBody>
         <DialogFooter>
-          <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)} disabled={pending}>
+          <Button
+            data-modal-cancel
+            variant="secondary"
+            size="sm"
+            onClick={() => onOpenChange(false)}
+            disabled={pending}
+          >
             Cancel
           </Button>
           <Button
+            data-modal-primary
             size="sm"
             variant={decision === 'rejected' ? 'destructive' : 'primary'}
             disabled={pending || comment.trim().length < 3}
@@ -288,21 +300,35 @@ function CancelApprovalDialog({
   }, [open])
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Cancel approval</DialogTitle>
           <DialogDescription>
             Cancellation is permanent. Please record a reason for the audit trail.
           </DialogDescription>
         </DialogHeader>
-        <FormRow label="Reason" required>
-          <Input value={reason} onChange={(e) => setReason(e.target.value)} autoFocus minLength={3} disabled={pending} />
-        </FormRow>
+        <DialogBody>
+          <FormRow label="Reason" required>
+            <Input
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              autoFocus
+              minLength={3}
+              disabled={pending}
+            />
+          </FormRow>
+        </DialogBody>
         <DialogFooter>
-          <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)} disabled={pending}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => onOpenChange(false)}
+            disabled={pending}
+          >
             Back
           </Button>
           <Button
+            data-modal-primary
             size="sm"
             variant="destructive"
             disabled={pending || reason.trim().length < 3}

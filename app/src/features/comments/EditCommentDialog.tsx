@@ -8,6 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogBody,
 } from '@/ui/dialog'
 import { Button } from '@/ui/button'
 import { supabase } from '@/lib/supabase'
@@ -59,26 +60,29 @@ export function EditCommentDialog({ comment, versionId, open, onOpenChange }: Pr
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Edit comment</DialogTitle>
           <DialogDescription>
             Previous versions are kept in the edit history.
           </DialogDescription>
         </DialogHeader>
-        <textarea
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          rows={4}
-          autoFocus
-          disabled={edit.isPending}
-          className={cn(
-            'w-full resize-y rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-3 py-2 text-sm outline-none',
-            'focus:border-[--color-border-strong] disabled:opacity-50',
-          )}
-        />
+        <DialogBody>
+          <textarea
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            rows={4}
+            autoFocus
+            disabled={edit.isPending}
+            className={cn(
+              'w-full resize-y rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-3 py-2 text-sm outline-none',
+              'focus:border-[--color-border-strong] disabled:opacity-50',
+            )}
+          />
+        </DialogBody>
         <DialogFooter>
           <Button
+            data-modal-cancel
             variant="secondary"
             size="sm"
             onClick={() => onOpenChange(false)}
@@ -87,9 +91,12 @@ export function EditCommentDialog({ comment, versionId, open, onOpenChange }: Pr
             Cancel
           </Button>
           <Button
+            data-modal-primary
             size="sm"
             onClick={() => edit.mutate()}
-            disabled={edit.isPending || !body.trim() || body.trim() === comment.body}
+            disabled={
+              edit.isPending || !body.trim() || body.trim() === comment.body
+            }
           >
             {edit.isPending ? 'Saving…' : 'Save changes'}
           </Button>

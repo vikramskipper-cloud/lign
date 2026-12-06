@@ -9,6 +9,8 @@ import {
   DialogDescription,
   DialogFooter,
   DialogTitle,
+  DialogBody,
+  DialogHeader,
 } from '@/ui/dialog'
 import { useProjectPage } from '@/features/projects/projectPageContext'
 import { useAssets } from '@/features/designs/queries'
@@ -376,13 +378,16 @@ function EditWork({
         if (!open && !save.isPending) close()
       }}
     >
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
-        <DialogTitle>Edit {row.scope.title}</DialogTitle>
-        <DialogDescription>
-          Update ownership, progress and drawings for this agreed deliverable.
-        </DialogDescription>
+      <DialogContent size="md">
+        <DialogHeader>
+          <DialogTitle>Edit {row.scope.title}</DialogTitle>
+          <DialogDescription>
+            Update ownership, progress and drawings for this agreed deliverable.
+          </DialogDescription>
+        </DialogHeader>
         <form
-          className="space-y-3"
+          className="modal-form"
+
           onSubmit={(event) => {
             event.preventDefault()
             save.mutate(
@@ -403,107 +408,111 @@ function EditWork({
             )
           }}
         >
-          <label className="block text-sm">
-            Owner
-            <select
-              aria-label="Owner"
-              className={field}
-              value={owner}
-              onChange={(event) => setOwner(event.target.value)}
-            >
-              <option value="">Unassigned</option>
-              {people
-                .filter((person) => person.role !== 'approver')
-                .map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.name}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <label className="block text-sm">
-            Target date
-            <input
-              type="date"
-              className={field}
-              value={due}
-              onChange={(event) => setDue(event.target.value)}
-            />
-          </label>
-          <label className="block text-sm">
-            Work status
-            <select
-              aria-label="Work status"
-              className={field}
-              value={progress}
-              onChange={(event) =>
-                setProgress(event.target.value as WorkProgress)
-              }
-            >
-              <option value="planned">Planned</option>
-              <option value="in_progress">In progress</option>
-              <option value="blocked">Blocked</option>
-            </select>
-          </label>
-          {progress === 'blocked' && (
+          <DialogBody className="space-y-3">
             <label className="block text-sm">
-              Blocker
-              <textarea
+              Owner
+              <select
+                aria-label="Owner"
                 className={field}
-                aria-label="Blocker"
-                value={blocker}
-                required
-                maxLength={2000}
-                onChange={(event) => setBlocker(event.target.value)}
+                value={owner}
+                onChange={(event) => setOwner(event.target.value)}
+              >
+                <option value="">Unassigned</option>
+                {people
+                  .filter((person) => person.role !== 'approver')
+                  .map((person) => (
+                    <option key={person.id} value={person.id}>
+                      {person.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className="block text-sm">
+              Target date
+              <input
+                type="date"
+                className={field}
+                value={due}
+                onChange={(event) => setDue(event.target.value)}
               />
             </label>
-          )}
-          <fieldset className="max-h-48 overflow-y-auto rounded-md border border-[#e7e1d7] p-2">
-            <legend className="text-sm">Link designs</legend>
-            {assets.isLoading && <p role="status">Loading designs…</p>}
-            {assets.isError && (
-              <p role="alert">
-                Could not load designs.{' '}
-                <button
-                  type="button"
-                  className="underline"
-                  onClick={() => void assets.refetch()}
-                >
-                  Retry
-                </button>
-              </p>
-            )}
-            {assets.data?.map((asset) => (
-              <label
-                key={asset.id}
-                className="flex min-h-10 items-center gap-2 text-sm"
+            <label className="block text-sm">
+              Work status
+              <select
+                aria-label="Work status"
+                className={field}
+                value={progress}
+                onChange={(event) =>
+                  setProgress(event.target.value as WorkProgress)
+                }
               >
-                <input
-                  type="checkbox"
-                  checked={selected.includes(asset.id)}
-                  onChange={(event) =>
-                    setSelected(
-                      event.target.checked
-                        ? [...selected, asset.id]
-                        : selected.filter((id) => id !== asset.id),
-                    )
-                  }
+                <option value="planned">Planned</option>
+                <option value="in_progress">In progress</option>
+                <option value="blocked">Blocked</option>
+              </select>
+            </label>
+            {progress === 'blocked' && (
+              <label className="block text-sm">
+                Blocker
+                <textarea
+                  className={field}
+                  aria-label="Blocker"
+                  value={blocker}
+                  required
+                  maxLength={2000}
+                  onChange={(event) => setBlocker(event.target.value)}
                 />
-                {asset.name}
               </label>
-            ))}
-            {assets.isSuccess && !assets.data.length && (
-              <p className="text-sm">Create a drawing in Design first.</p>
             )}
-          </fieldset>
+            <fieldset className="max-h-48 overflow-y-auto rounded-md border border-[#e7e1d7] p-2">
+              <legend className="text-sm">Link designs</legend>
+              {assets.isLoading && <p role="status">Loading designs…</p>}
+              {assets.isError && (
+                <p role="alert">
+                  Could not load designs.{' '}
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() => void assets.refetch()}
+                  >
+                    Retry
+                  </button>
+                </p>
+              )}
+              {assets.data?.map((asset) => (
+                <label
+                  key={asset.id}
+                  className="flex min-h-10 items-center gap-2 text-sm"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selected.includes(asset.id)}
+                    onChange={(event) =>
+                      setSelected(
+                        event.target.checked
+                          ? [...selected, asset.id]
+                          : selected.filter((id) => id !== asset.id),
+                      )
+                    }
+                  />
+                  {asset.name}
+                </label>
+              ))}
+              {assets.isSuccess && !assets.data.length && (
+                <p className="text-sm">Create a drawing in Design first.</p>
+              )}
+            </fieldset>
+          </DialogBody>
           <DialogFooter>
-            <Button type="button" variant="secondary" onClick={close}>
+            <Button
+              data-modal-cancel
+              type="button"
+              variant="secondary"
+              onClick={close}
+            >
               Cancel
             </Button>
-            <Button
-              type="submit"
-              disabled={save.isPending || !assets.isSuccess}
-            >
+            <Button type="submit" disabled={save.isPending || !assets.isSuccess}>
               Save work
             </Button>
           </DialogFooter>
@@ -541,13 +550,16 @@ function NewPackage({
         if (!open && !send.isPending) close()
       }}
     >
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
-        <DialogTitle>Send a sign-off package</DialogTitle>
-        <DialogDescription>
-          The client makes one decision for the drawing revisions listed below.
-        </DialogDescription>
+      <DialogContent size="md">
+        <DialogHeader>
+          <DialogTitle>Send a sign-off package</DialogTitle>
+          <DialogDescription>
+            The client makes one decision for the drawing revisions listed below.
+          </DialogDescription>
+        </DialogHeader>
         <form
-          className="space-y-3"
+          className="modal-form"
+
           onSubmit={(event) => {
             event.preventDefault()
             send.mutate(
@@ -580,66 +592,71 @@ function NewPackage({
             )
           }}
         >
-          <label className="block text-sm">
-            Package name
-            <input
-              required
-              maxLength={200}
-              className={field}
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-            />
-          </label>
-          <label className="block text-sm">
-            Client approver
-            <select
-              aria-label="Client approver"
-              required
-              className={field}
-              value={recipient}
-              onChange={(event) => setRecipient(event.target.value)}
-            >
-              <option value="">Choose a client approver</option>
-              {approvers.map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <fieldset className="max-h-60 space-y-2 overflow-auto">
-            <legend className="font-medium">Ready deliverables</legend>
-            {ready.map((row) => (
-              <label
-                key={row.id}
-                className="flex min-h-10 items-start gap-2 rounded-md border border-[#e7e1d7] p-2 text-sm"
+          <DialogBody className="space-y-3">
+            <label className="block text-sm">
+              Package name
+              <input
+                required
+                maxLength={200}
+                className={field}
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+              />
+            </label>
+            <label className="block text-sm">
+              Client approver
+              <select
+                aria-label="Client approver"
+                required
+                className={field}
+                value={recipient}
+                onChange={(event) => setRecipient(event.target.value)}
               >
-                <input
-                  type="checkbox"
-                  checked={selected.includes(row.id)}
-                  onChange={(event) =>
-                    setSelected(
-                      event.target.checked
-                        ? [...selected, row.id]
-                        : selected.filter((id) => id !== row.id),
-                    )
-                  }
-                />
-                <span>
-                  {row.scope.title}
-                  <small className="block text-[#5e5950]">
-                    {row.designs
-                      .map(
-                        (drawing) => `${drawing.name} · V${drawing.sequence}`,
+                <option value="">Choose a client approver</option>
+                {approvers.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <fieldset className="max-h-60 space-y-2 overflow-auto">
+              <legend className="font-medium">Ready deliverables</legend>
+              {ready.map((row) => (
+                <label
+                  key={row.id}
+                  className="flex min-h-10 items-start gap-2 rounded-md border border-[#e7e1d7] p-2 text-sm"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selected.includes(row.id)}
+                    onChange={(event) =>
+                      setSelected(
+                        event.target.checked
+                          ? [...selected, row.id]
+                          : selected.filter((id) => id !== row.id),
                       )
-                      .join(', ')}
-                  </small>
-                </span>
-              </label>
-            ))}
-          </fieldset>
+                    }
+                  />
+                  <span>
+                    {row.scope.title}
+                    <small className="block text-[#5e5950]">
+                      {row.designs
+                        .map((drawing) => `${drawing.name} · V${drawing.sequence}`)
+                        .join(', ')}
+                    </small>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          </DialogBody>
           <DialogFooter>
-            <Button type="button" variant="secondary" onClick={close}>
+            <Button
+              data-modal-cancel
+              type="button"
+              variant="secondary"
+              onClick={close}
+            >
               Cancel
             </Button>
             <Button
@@ -730,26 +747,35 @@ function PackageDetail({
             if (!open && !action.isPending) setChoice(null)
           }}
         >
-          <DialogContent>
-            <DialogTitle>{label}</DialogTitle>
-            <DialogDescription>
-              This decision applies to every listed revision in the package.
-            </DialogDescription>
-            <label className="block text-sm">
-              Decision note
-              <textarea
-                aria-label="Decision note"
-                value={note}
-                maxLength={2000}
-                className={field}
-                onChange={(event) => setNote(event.target.value)}
-              />
-            </label>
+          <DialogContent size="md">
+            <DialogHeader>
+              <DialogTitle>{label}</DialogTitle>
+              <DialogDescription>
+                This decision applies to every listed revision in the package.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogBody>
+              <label className="block text-sm">
+                Decision note
+                <textarea
+                  aria-label="Decision note"
+                  value={note}
+                  maxLength={2000}
+                  className={field}
+                  onChange={(event) => setNote(event.target.value)}
+                />
+              </label>
+            </DialogBody>
             <DialogFooter>
-              <Button variant="secondary" onClick={() => setChoice(null)}>
+              <Button
+                data-modal-cancel
+                variant="secondary"
+                onClick={() => setChoice(null)}
+              >
                 Cancel
               </Button>
               <Button
+                data-modal-primary
                 disabled={action.isPending || note.trim().length < 3}
                 onClick={() =>
                   action.mutate(

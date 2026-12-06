@@ -7,9 +7,9 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        neutral: 'bg-[--color-surface-2] text-[--color-text-muted]',
+        neutral: 'bg-[#F3EFE8] text-[#4A463F]',
         brand: 'bg-[--color-brand] text-[--color-brand-fg]',
-        success: 'bg-[--color-success]/15 text-[--color-success]',
+        success: 'bg-[#E8F1EA] text-[#2F6B43]',
         warning: 'bg-[--color-warning]/15 text-[--color-warning]',
         danger: 'bg-[--color-danger]/15 text-[--color-danger]',
         outline: 'border border-[--color-border] text-[--color-text-muted]',
@@ -20,9 +20,12 @@ const badgeVariants = cva(
 )
 
 export interface BadgeProps
-  extends React.HTMLAttributes<HTMLSpanElement>,
+  extends
+    React.HTMLAttributes<HTMLSpanElement>,
     VariantProps<typeof badgeVariants> {}
 
 export function Badge({ className, variant, ...props }: BadgeProps) {
-  return <span className={cn(badgeVariants({ variant }), className)} {...props} />
+  return (
+    <span className={cn(badgeVariants({ variant }), className)} {...props} />
+  )
 }

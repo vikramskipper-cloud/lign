@@ -506,10 +506,11 @@ try {
       exact: true,
     })
     .click()
-  projectLead.once('dialog', (d) => d.accept())
   await projectLead
     .getByRole('menuitem', { name: 'Retire', exact: true })
     .click()
+  await projectLead.getByRole('dialog', { name: 'Retire this requirement?', exact: true })
+    .getByRole('button', { name: 'Retire requirement', exact: true }).click()
   await list(projectLead)
     .getByRole('button', { name: /^Counter edge radius/ })
     .waitFor({ state: 'hidden' })

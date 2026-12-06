@@ -7,6 +7,9 @@ import {
   DialogContent,
   DialogTitle,
   DialogDescription,
+  DialogBody,
+  DialogHeader,
+  DialogCloseFooter,
 } from '@/ui/dialog'
 import { relative, absolute } from '@/lib/formatDate'
 import { actorInitials } from '@/features/notifications/inboxModel'
@@ -117,45 +120,50 @@ export function ProjectActivity({
           if (!value) close()
         }}
       >
-        <DialogContent className="lign-warm management-dialog project-dialog project-activity-dialog">
-          <DialogTitle>Project activity</DialogTitle>
-          <DialogDescription>
-            Updates from the project, newest first.
-          </DialogDescription>
-          {query.isLoading ? (
-            <p role="status">Loading activity…</p>
-          ) : query.isError ? (
-            <p role="alert">
-              Could not load activity.{' '}
-              <button
-                className="project-text"
-                onClick={() => void query.refetch()}
-              >
-                Retry
-              </button>
-            </p>
-          ) : (
-            <>
-              <Events
-                events={Array.from(
-                  new Map(
-                    query.data?.pages
-                      .flatMap((p) => p.events)
-                      .map((e) => [e.id, e]) ?? [],
-                  ).values(),
-                )}
-              />
-              {query.hasNextPage && (
-                <button
-                  className="project-text"
-                  disabled={query.isFetchingNextPage}
-                  onClick={() => void query.fetchNextPage()}
-                >
-                  Load more
+        <DialogContent
+          size="lg"
+          className="lign-warm project-dialog project-activity-dialog"
+        >
+          <DialogHeader>
+            <DialogTitle>Project activity</DialogTitle>
+            <DialogDescription>
+              Updates from the project, newest first.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            {query.isLoading ? (
+              <p role="status">Loading activity…</p>
+            ) : query.isError ? (
+              <p role="alert">
+                Could not load activity.{' '}
+                <button className="project-text" onClick={() => void query.refetch()}>
+                  Retry
                 </button>
-              )}
-            </>
-          )}
+              </p>
+            ) : (
+              <>
+                <Events
+                  events={Array.from(
+                    new Map(
+                      query.data?.pages
+                        .flatMap((p) => p.events)
+                        .map((e) => [e.id, e]) ?? [],
+                    ).values(),
+                  )}
+                />
+                {query.hasNextPage && (
+                  <button
+                    className="project-text"
+                    disabled={query.isFetchingNextPage}
+                    onClick={() => void query.fetchNextPage()}
+                  >
+                    Load more
+                  </button>
+                )}
+              </>
+            )}
+          </DialogBody>
+          <DialogCloseFooter />
         </DialogContent>
       </Dialog>
     </section>

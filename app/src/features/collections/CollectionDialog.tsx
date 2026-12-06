@@ -7,6 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogBody,
 } from '@/ui/dialog'
 import { Button } from '@/ui/button'
 import { Input } from '@/ui/input'
@@ -87,31 +88,34 @@ export function CollectionDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>{isEdit ? 'Edit collection' : 'New collection'}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={onSubmit} className="space-y-4">
-          <FormRow htmlFor="c-name" label="Name" required error={error}>
-            <Input
-              id="c-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              autoFocus
-              disabled={mutation.isPending}
-              placeholder="Kitchens"
-            />
-          </FormRow>
-          <FormRow htmlFor="c-desc" label="Description" hint="Optional.">
-            <Input
-              id="c-desc"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              disabled={mutation.isPending}
-            />
-          </FormRow>
+        <form className="modal-form" onSubmit={onSubmit}>
+          <DialogBody className="space-y-4">
+            <FormRow htmlFor="c-name" label="Name" required error={error}>
+              <Input
+                id="c-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                autoFocus
+                disabled={mutation.isPending}
+                placeholder="Kitchens"
+              />
+            </FormRow>
+            <FormRow htmlFor="c-desc" label="Description" hint="Optional.">
+              <Input
+                id="c-desc"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                disabled={mutation.isPending}
+              />
+            </FormRow>
+          </DialogBody>
           <DialogFooter>
             <Button
+              data-modal-cancel
               type="button"
               variant="secondary"
               size="sm"

@@ -1,3 +1,4 @@
+import { useConfirm } from '@/ui/dialog'
 import * as React from 'react'
 import { Link, useParams } from 'react-router'
 import { Mail, UserPlus, X } from 'lucide-react'
@@ -40,6 +41,8 @@ function ExternalProjectAccess({ directory, stakeholderId, workspaceId }: {
 }
 
 export function WorkspacePeopleScreen() {
+  const confirmAction = useConfirm()
+
   const { ws_id: wsId } = useParams<{ ws_id: string }>()
   const { user } = useSession()
   const workspace = useWorkspace(wsId)
@@ -162,11 +165,9 @@ export function WorkspacePeopleScreen() {
                       size="icon"
                       aria-label={`Remove ${m.displayName}`}
                       disabled={removeMember.isPending || (m.role === 'owner' && !canGrantOwner) || (m.role === 'admin' && !canAppointLead)}
-                      onClick={() => {
+                      onClick={async () => {
                         if (
-                          window.confirm(
-                            `Remove ${m.displayName} from the workspace? They lose access to every project in it. Their past work stays attributed to them.`,
-                          )
+                          (await confirmAction({ title: `Remove ${m.displayName} from the workspace?`, description: "They lose access to every project in it. Their past work stays attributed to them.", confirmLabel: "Remove workspace access", tone: 'danger' }))
                         ) {
                           removeMember.mutate(m.id)
                         }
@@ -223,11 +224,9 @@ export function WorkspacePeopleScreen() {
                     size="icon"
                     aria-label={`Revoke ${s.email}`}
                     disabled={revokeStakeholder.isPending}
-                    onClick={() => {
+                    onClick={async () => {
                       if (
-                        window.confirm(
-                          `Revoke access for ${s.email}? They are removed from every project in this workspace.`,
-                        )
+                        (await confirmAction({ title: `Revoke access for ${s.email}?`, description: "They are removed from every project in this workspace.", confirmLabel: "Revoke access", tone: 'danger' }))
                       ) {
                         revokeStakeholder.mutate(s.id)
                       }

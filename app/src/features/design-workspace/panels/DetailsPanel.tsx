@@ -1,3 +1,5 @@
+import { useDialogPortalContainer } from '@/ui/dialog'
+import { useConfirm } from '@/ui/dialog'
 import * as React from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -41,6 +43,8 @@ export function DetailsPanel({
   canArchive,
   canEditProject,
 }: Props) {
+  const confirmAction = useConfirm()
+
   const qc = useQueryClient()
   const navigate = useNavigate()
   const [editOpen, setEditOpen] = React.useState(false)
@@ -127,8 +131,8 @@ export function DetailsPanel({
               {canArchive && (
                 <DropdownMenuItem
                   className="text-[--color-danger]"
-                  onSelect={() => {
-                    if (window.confirm('Archive this asset?')) archive.mutate()
+                  onSelect={async () => {
+                    if ((await confirmAction({ title: 'Archive this asset?', description: "This asset will leave the active design list.", confirmLabel: "Archive asset", tone: 'danger' }))) archive.mutate()
                   }}
                 >
                   <Archive className="h-4 w-4" />
@@ -212,6 +216,7 @@ function CollectionPicker({
   onChange: (id: string | null) => void
   disabled?: boolean
 }) {
+  const modal = useDialogPortalContainer()
   const [open, setOpen] = React.useState(false)
   const selected = collections.find((c) => c.id === value)
   return (
@@ -224,7 +229,7 @@ function CollectionPicker({
           <FolderInput className="ml-1 h-3.5 w-3.5 shrink-0" />
         </Button>
       </Popover.Trigger>
-      <Popover.Portal>
+      <Popover.Portal container={modal ?? document.fullscreenElement}>
         <Popover.Content
           sideOffset={4}
           align="start"

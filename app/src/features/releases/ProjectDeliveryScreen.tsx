@@ -17,6 +17,9 @@ import {
   DialogFooter,
   DialogTitle,
   DialogTrigger,
+  DialogBody,
+  DialogHeader,
+  DialogCloseFooter,
 } from '@/ui/dialog'
 
 interface Revision {
@@ -337,29 +340,34 @@ function DownloadDrawing({ drawing }: { drawing: Revision }) {
           <Download aria-hidden="true" /> Download
         </Button>
       </DialogTrigger>
-      <DialogContent className="lign-warm">
-        <DialogTitle>Download drawing files</DialogTitle>
-        <DialogDescription>
-          {drawing.name} · V{drawing.sequence}
-        </DialogDescription>
-        {files.isPending ? (
-          <p role="status">Loading files…</p>
-        ) : files.isError ? (
-          <p role="alert">
-            Could not load files.{' '}
-            <button className={link} onClick={() => void files.refetch()}>
-              Retry
-            </button>
-          </p>
-        ) : downloadable.length === 0 ? (
-          <p className={muted}>No downloadable files on this revision.</p>
-        ) : (
-          <ul className="max-h-[42vh] divide-y divide-[#efeae2] overflow-y-auto">
-            {downloadable.map((file) => (
-              <DownloadFile key={file.id} file={file} />
-            ))}
-          </ul>
-        )}
+      <DialogContent size="lg" className="lign-warm">
+        <DialogHeader>
+          <DialogTitle>Download drawing files</DialogTitle>
+          <DialogDescription>
+            {drawing.name} · V{drawing.sequence}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          {files.isPending ? (
+            <p role="status">Loading files…</p>
+          ) : files.isError ? (
+            <p role="alert">
+              Could not load files.{' '}
+              <button className={link} onClick={() => void files.refetch()}>
+                Retry
+              </button>
+            </p>
+          ) : downloadable.length === 0 ? (
+            <p className={muted}>No downloadable files on this revision.</p>
+          ) : (
+            <ul className="modal-list">
+              {downloadable.map((file) => (
+                <DownloadFile key={file.id} file={file} />
+              ))}
+            </ul>
+          )}
+        </DialogBody>
+        <DialogCloseFooter />
       </DialogContent>
     </Dialog>
   )
@@ -394,7 +402,7 @@ function DownloadFile({ file }: { file: VersionFileRow }) {
   }
 
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-3 py-2 text-sm">
+    <li className="modal-row flex flex-wrap items-center justify-between gap-x-3 text-sm">
       <span className="min-w-0 break-words">{filename}</span>
       <Button
         variant="secondary"
@@ -472,14 +480,17 @@ function CreatePackage({
           Prepare final package
         </Button>
       </DialogTrigger>
-      <DialogContent className="lign-warm">
-        <DialogTitle>Prepare final package</DialogTitle>
-        <DialogDescription>
-          Select the exact revisions to include. The package opens as a draft
-          for you to review and publish.
-        </DialogDescription>
+      <DialogContent size="lg" className="lign-warm">
+        <DialogHeader>
+          <DialogTitle>Prepare final package</DialogTitle>
+          <DialogDescription>
+            Select the exact revisions to include. The package opens as a draft for
+            you to review and publish.
+          </DialogDescription>
+        </DialogHeader>
         <form
-          className="space-y-4"
+          className="modal-form"
+
           onSubmit={(event) => {
             event.preventDefault()
             if (
@@ -492,72 +503,76 @@ function CreatePackage({
               create.mutate()
           }}
         >
-          <label className="block text-sm font-medium">
-            Package name
-            <input
-              className="auth-field mt-1 w-full"
-              value={name}
-              maxLength={200}
-              required
-              onChange={(event) => setName(event.target.value)}
-            />
-          </label>
-          <fieldset className="max-h-[34vh] overflow-y-auto rounded-lg border border-[#e7e1d7] px-3 pb-2">
-            <legend className="px-1 text-sm font-medium">
-              Drawing revisions
-            </legend>
-            {ready.map((drawing) => (
-              <label
-                key={drawing.versionId}
-                className="flex min-h-10 cursor-pointer items-center gap-2 text-sm"
-              >
-                <input
-                  type="checkbox"
-                  checked={selected.has(drawing.versionId)}
-                  className="accent-[#c2410c]"
-                  onChange={(event) => {
-                    const checked = event.target.checked
-                    setSelected((previous) => {
-                      const next = new Set(previous)
-                      if (checked) next.add(drawing.versionId)
-                      else next.delete(drawing.versionId)
-                      return next
-                    })
-                  }}
-                />
-                {drawing.name}{' '}
-                <span className={revisionPill}>V{drawing.sequence}</span>
-              </label>
-            ))}
-          </fieldset>
-          {missing && (
-            <p role="alert" className="text-sm text-[#b4410f]">
-              A selection changed.{' '}
-              <button
-                type="button"
-                className="auth-link underline"
-                onClick={() =>
-                  setSelected(
-                    new Set(selection.map((drawing) => drawing.versionId)),
-                  )
-                }
-              >
-                Refresh selection
-              </button>
-            </p>
-          )}
-          {selection.length > 100 && (
-            <p role="alert" className="text-sm text-[#b4410f]">
-              Select up to 100 revisions per package.
-            </p>
-          )}
-          {create.isError && (
-            <p className="text-sm text-[#b4410f]" role="alert">
-              {humanizeError(create.error)}
-            </p>
-          )}
+          <DialogBody className="space-y-4">
+            <label className="block text-sm font-medium">
+              Package name
+              <input
+                className="auth-field mt-1 w-full"
+                value={name}
+                maxLength={200}
+                required
+                onChange={(event) => setName(event.target.value)}
+              />
+            </label>
+            <fieldset className="modal-list">
+              <legend className="px-1 text-sm font-medium">
+                Drawing revisions
+              </legend>
+              {ready.map((drawing) => (
+                <label
+                  key={drawing.versionId}
+                  className="modal-row flex min-h-10 cursor-pointer items-center gap-2 text-sm"
+                  data-selected={selected.has(drawing.versionId)}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selected.has(drawing.versionId)}
+                    className="accent-[#c2410c]"
+                    onChange={(event) => {
+                      const checked = event.target.checked
+                      setSelected((previous) => {
+                        const next = new Set(previous)
+                        if (checked) next.add(drawing.versionId)
+                        else next.delete(drawing.versionId)
+                        return next
+                      })
+                    }}
+                  />
+                  {drawing.name}{' '}
+                  <span className={revisionPill}>V{drawing.sequence}</span>
+                </label>
+              ))}
+            </fieldset>
+            {missing && (
+              <p role="alert" className="text-sm text-[#b4410f]">
+                A selection changed.{' '}
+                <button
+                  type="button"
+                  className="auth-link underline"
+                  onClick={() =>
+                    setSelected(
+                      new Set(selection.map((drawing) => drawing.versionId)),
+                    )
+                  }
+                >
+                  Refresh selection
+                </button>
+              </p>
+            )}
+            {selection.length > 100 && (
+              <p role="alert" className="text-sm text-[#b4410f]">
+                Select up to 100 revisions per package.
+              </p>
+            )}
+            {create.isError && (
+              <p className="text-sm text-[#b4410f]" role="alert">
+                {humanizeError(create.error)}
+              </p>
+            )}
+          </DialogBody>
           <DialogFooter>
             <Button
+              data-modal-cancel
               type="button"
               variant="ghost"
               size="lg"

@@ -1,3 +1,4 @@
+import { useConfirm } from '@/ui/dialog'
 import { useSpaceDesignCoverage } from '@/features/design-review/requirementChecks'
 import { useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -39,6 +40,8 @@ export function Component() {
   return <RequirementsView key={project.id} />
 }
 function RequirementsView() {
+  const confirmAction = useConfirm()
+
   const { project, caps } = useProjectPage(),
     [params, setParams] = useSearchParams(),
     areaQuery = useProjectAreas(project.id),
@@ -144,9 +147,7 @@ function RequirementsView() {
   }
   const retire = async (id: string) => {
     if (
-      !window.confirm(
-        'Retire this requirement? Its checks and history will remain available.',
-      )
+      !(await confirmAction({ title: 'Retire this requirement?', description: "Its checks and history will remain available.", confirmLabel: "Retire requirement", tone: 'danger' }))
     )
       return
     const result = await run(async () => {

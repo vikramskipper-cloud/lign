@@ -1,3 +1,4 @@
+import { useNavigationConfirm } from '@/ui/use-navigation-confirm'
 import {
   createContext,
   useCallback,
@@ -40,19 +41,7 @@ export function LibrarySaveGuard({ children }: { children: ReactNode }) {
     setDirty(drafts.current.size > 0)
   }, [])
   const blocker = useBlocker(() => count.current > 0 || drafts.current.size > 0)
-  useEffect(() => {
-    if (blocker.state === 'blocked') {
-      if (
-        window.confirm(
-          count.current
-            ? 'A library save is in progress. Leave this page?'
-            : 'Discard unsaved library changes?',
-        )
-      )
-        blocker.proceed()
-      else blocker.reset()
-    }
-  }, [blocker])
+  useNavigationConfirm(blocker, count.current ? 'A library save is in progress.' : 'Your unsaved library changes will be lost.')
   useEffect(() => {
     if (!active && !dirty) return
     const warn = (e: BeforeUnloadEvent) => {

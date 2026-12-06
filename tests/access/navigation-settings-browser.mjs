@@ -242,7 +242,7 @@ try {
   await p.getByRole('menuitem', { name: 'Archive', exact: true }).click()
   await p
     .getByRole('dialog')
-    .getByRole('heading', { name: 'Archive workspace', exact: true })
+    .getByRole('heading', { name: 'Archive workspace?', exact: true })
     .waitFor()
   await p
     .getByRole('dialog')

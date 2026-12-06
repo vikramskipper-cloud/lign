@@ -121,6 +121,7 @@ async function open(p) {
   await dialog(p).getByLabel('Project name', { exact: true }).waitFor()
 }
 async function fits(p) {
+  await dialog(p).evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)))
   const box = await dialog(p).boundingBox()
   assert.equal(Math.round(box.width), 520)
   assert(
@@ -128,7 +129,7 @@ async function fits(p) {
   )
   assert(
     await dialog(p)
-      .locator('.project-modal-body')
+      .locator('.modal-body')
       .evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
     'Default dialog body should not scroll',
   )
@@ -152,8 +153,15 @@ try {
       .isDisabled(),
   )
   await fits(p)
-  await p.keyboard.press('Escape')
+  assert.equal(await dialog(p).getAttribute('aria-modal'), 'true')
+  assert.equal(await dialog(p).getAttribute('data-size'), 'md')
+  const overlay = p.locator('.modal-overlay')
+  assert.equal(await overlay.evaluate((el) => getComputedStyle(el).backgroundColor), 'rgba(26, 25, 22, 0.48)')
+  assert.equal(await overlay.evaluate((el) => getComputedStyle(el).backdropFilter), 'none')
+  await p.waitForFunction(() => document.body.hasAttribute('data-scroll-locked'))
+  await p.mouse.click(4, 4)
   await dialog(p).waitFor({ state: 'hidden' })
+  await p.waitForFunction(() => document.activeElement?.textContent?.includes('New project'))
   await open(p)
   await dialog(p)
     .getByLabel('Project name', { exact: true })
@@ -247,8 +255,8 @@ try {
     .getByRole('button', { name: 'Create and write brief', exact: true })
     .click()
   await p.waitForURL((u) => u.pathname.endsWith('/brief'))
-  const id = new URL(p.url()).pathname.split('/project/')[1].split('/')[0]
-  await p.getByRole('heading', { name: 'Project brief', exact: true }).waitFor()
+  const id = /\/(?:project|projects)\/([^/]+)\/brief$/.exec(new URL(p.url()).pathname)[1]
+  await p.getByRole('navigation', { name: 'Brief sections', exact: true }).waitFor()
   const created = ok(
     await service
       .from('projects')
@@ -302,16 +310,22 @@ try {
   await dialog(p)
     .getByLabel('Project name', { exact: true })
     .fill('Unsaved project')
-  p.once('dialog', (d) => d.dismiss())
   await p.keyboard.press('Escape')
+  const discard = p.getByRole('dialog', { name: 'Discard changes?', exact: true })
+  await discard.waitFor()
+  await p.waitForFunction(() => document.activeElement?.textContent?.trim() === 'Cancel')
+  await p.mouse.click(4, 4)
+  assert(await discard.isVisible())
+  await discard.getByRole('button', { name: 'Cancel', exact: true }).click()
   await dialog(p).waitFor()
   assert.equal(
     await dialog(p).getByLabel('Project name', { exact: true }).inputValue(),
     'Unsaved project',
   )
-  p.once('dialog', (d) => d.accept())
   await dialog(p).getByRole('button', { name: 'Cancel', exact: true }).click()
+  await discard.getByRole('button', { name: 'Discard changes', exact: true }).click()
   await dialog(p).waitFor({ state: 'hidden' })
+  await p.waitForFunction(() => document.activeElement?.textContent?.includes('New project'))
   const touch = await login(true)
   await touch.goto(url)
   await open(touch)
@@ -324,7 +338,7 @@ try {
   await dialog(touch)
     .getByRole('button', { name: 'Client details', exact: true })
     .click()
-  const body = dialog(touch).locator('.project-modal-body')
+  const body = dialog(touch).locator('.modal-body')
   assert(await body.evaluate((el) => el.scrollHeight > el.clientHeight))
   assert(
     await dialog(touch)
@@ -333,6 +347,13 @@ try {
   )
   await touch.keyboard.press('Escape')
   await dialog(touch).waitFor({ state: 'hidden' })
+  await touch.setViewportSize({ width: 390, height: 844 })
+  await open(touch)
+  await dialog(touch).locator('.modal-header').waitFor()
+  await dialog(touch).evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)))
+  const mobile = await dialog(touch).boundingBox()
+  assert(Math.abs(mobile.width - 390) <= 1)
+  assert(Math.abs(mobile.y + mobile.height - 844) <= 1)
   // Name alone creates a project with the signed-in lead, and Enter submits.
   await touch.setViewportSize({ width: 1024, height: 768 })
   await touch.goto(`${base}/projects?org=${org}&workspace=${b}`)

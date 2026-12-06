@@ -273,10 +273,11 @@ try {
       .answer,
     'Another editor saved this',
   )
-  owner.once('dialog', (d) => d.accept())
   await owner
     .getByRole('button', { name: 'Reload latest brief', exact: true })
     .click()
+  await owner.getByRole('dialog', { name: 'Discard changes?', exact: true })
+    .getByRole('button', { name: 'Discard changes', exact: true }).click()
   await poll(
     async () => (await goal.inputValue()) === 'Another editor saved this',
     'Could not reload remote version',
@@ -409,7 +410,7 @@ try {
   await send
     .getByLabel('Optional message', { exact: true })
     .fill('Please review the saved brief')
-  await send.getByRole('button', { name: 'Send', exact: true }).click()
+  await send.getByRole('button', { name: 'Send for agreement', exact: true }).click()
   await send.waitFor({ state: 'hidden' })
   await owner
     .getByText('Waiting on Taylor Client', { exact: true })
@@ -521,7 +522,7 @@ try {
     .click()
   await owner
     .getByRole('dialog', { name: 'Send for agreement', exact: true })
-    .getByRole('button', { name: 'Send', exact: true })
+    .getByRole('button', { name: 'Send for agreement', exact: true })
     .click()
   await owner
     .getByRole('dialog', { name: 'Send for agreement', exact: true })

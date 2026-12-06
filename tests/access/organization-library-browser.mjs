@@ -105,11 +105,12 @@ try {
   await p.route('**/storage/v1/object/organization-library/**', uploadRoute)
   await add.getByRole('button', { name: 'Save item', exact: true }).click()
   await started
-  p.once('dialog', (d) => void d.dismiss())
   await p
     .locator('nav a[href^="/workspaces"]')
     .first()
     .evaluate((el) => el.click())
+  await p.getByRole('dialog', { name: 'Leave this page?', exact: true })
+    .getByRole('button', { name: 'Cancel', exact: true }).click()
   assert(new URL(p.url()).pathname.endsWith('/library'))
   releaseUpload()
   await add.waitFor({ state: 'hidden' })

@@ -1,3 +1,5 @@
+import { useConfirm } from '@/ui/dialog'
+import { useNavigationConfirm } from '@/ui/use-navigation-confirm'
 import * as React from 'react'
 import {
   Link,
@@ -19,6 +21,9 @@ import {
   DialogContent,
   DialogTitle,
   DialogDescription,
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
 } from '@/ui/dialog'
 import { Check, Circle, ChevronDown } from 'lucide-react'
 import { BriefQuestion } from './BriefQuestion'
@@ -200,6 +205,8 @@ function BriefEditor({
   workspaceId: string
   projectId: string
 }) {
+  const confirmAction = useConfirm()
+
   const [params, setParams] = useSearchParams()
   const qc = useQueryClient()
   const [document, setDocument] = React.useState<BriefDocument>(
@@ -373,19 +380,7 @@ function BriefEditor({
   const blocker = useBlocker(
     dirty || areaDraftDirty || referenceDirty || saving,
   )
-  React.useEffect(() => {
-    if (blocker.state === 'blocked') {
-      if (
-        window.confirm(
-          areaDraftDirty
-            ? 'Leave with unsaved brief, space or reference changes?'
-            : 'Discard unsaved brief changes?',
-        )
-      )
-        blocker.proceed()
-      else blocker.reset()
-    }
-  }, [blocker, areaDraftDirty])
+  useNavigationConfirm(blocker, areaDraftDirty ? 'Your unsaved brief, space or reference changes will be lost.' : 'Your unsaved brief changes will be lost.')
   const busy = mutation.isPending || uploading
   const history = data.revisions.find((r) => r.id === historyId)
   const shownDocument = history?.document ?? document
@@ -645,7 +640,7 @@ function BriefEditor({
       toast.error('Could not copy the link')
     }
   }
-  const statusAction = (
+  const statusAction = async (
     action: Exclude<AgreementAction, 'proposal' | null>,
   ) => {
     if (action === 'current') {
@@ -672,9 +667,7 @@ function BriefEditor({
       if (!currentRevision || !data.canRespond) return
       if (
         dirty &&
-        !window.confirm(
-          `Discard unsaved edits and review requested revision ${currentRevision.number}?`,
-        )
+        !(await confirmAction({ title: 'Discard changes?', description: `Your edits will be lost and revision ${currentRevision.number} will open.`, confirmLabel: "Discard changes", tone: 'danger' }))
       )
         return
       setDocument(currentRevision.document)
@@ -694,7 +687,7 @@ function BriefEditor({
     }
     changeTab('brief')
   }
-  const readinessAction = (target: ReadinessTarget) => {
+  const readinessAction = async (target: ReadinessTarget) => {
     if (target.kind === 'save') {
       void save()
       return
@@ -710,7 +703,7 @@ function BriefEditor({
     if (target.kind === 'reload') {
       if (
         dirty &&
-        !window.confirm('Discard local edits and load the latest saved brief?')
+        !(await confirmAction({ title: 'Discard changes?', description: "Your edits will be lost and the latest saved brief will open.", confirmLabel: "Discard changes", tone: 'danger' }))
       )
         return
       setDirty(false)
@@ -1040,11 +1033,9 @@ function BriefEditor({
             A newer brief was saved. Your edits are preserved.{' '}
             <button
               className="brief-link"
-              onClick={() => {
+              onClick={async () => {
                 if (
-                  window.confirm(
-                    'Discard local edits and load the latest brief?',
-                  )
+                  (await confirmAction({ title: 'Discard changes?', description: "Your edits will be lost and the latest brief will open.", confirmLabel: "Discard changes", tone: 'danger' }))
                 ) {
                   setDirty(false)
                   setSaveFailed(false)
@@ -1958,36 +1949,40 @@ function BriefEditor({
         busy={busy}
       />
       <Dialog open={sendOpen} onOpenChange={setSendOpen}>
-        <DialogContent className="lign-warm brief-dialog">
-          <DialogTitle>Send for agreement</DialogTitle>
-          <DialogDescription>
-            Review this saved brief, then request agreement from{' '}
-            {data.approvers
-              .filter((a) =>
-                (document.approverIds ?? [respondent]).includes(a.id),
-              )
-              .map((a) => a.name)
-              .join(', ') || 'the selected approvers'}
-            . Every selected person must agree to this saved revision.
-          </DialogDescription>
-          <label htmlFor="brief-send-message">Optional message</label>
-          <textarea
-            id="brief-send-message"
-            maxLength={2500}
-            value={sendMessage}
-            onChange={(e) => setSendMessage(e.target.value)}
-          />
-          <p className="brief-muted">
-            Your message is added to the project’s brief notes.
-          </p>
-          <div className="brief-actions">
+        <DialogContent size="md" className="lign-warm brief-dialog">
+          <DialogHeader>
+            <DialogTitle>Send for agreement</DialogTitle>
+            <DialogDescription>
+              Review this saved brief, then request agreement from{' '}
+              {data.approvers
+                .filter((a) => (document.approverIds ?? [respondent]).includes(a.id))
+                .map((a) => a.name)
+                .join(', ') || 'the selected approvers'}
+              . Every selected person must agree to this saved revision.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            <label htmlFor="brief-send-message">Optional message</label>
+            <textarea
+              id="brief-send-message"
+              maxLength={2500}
+              value={sendMessage}
+              onChange={(e) => setSendMessage(e.target.value)}
+            />
+            <p className="brief-muted">
+              Your message is added to the project’s brief notes.
+            </p>
+          </DialogBody>
+          <DialogFooter>
             <button
+              data-modal-cancel
               className="brief-secondary"
               onClick={() => setSendOpen(false)}
             >
               Cancel
             </button>
             <button
+              data-modal-primary
               className="brief-primary"
               disabled={!sendReady || busy}
               onClick={async () => {
@@ -2006,9 +2001,9 @@ function BriefEditor({
                 setSendOpen(false)
               }}
             >
-              Send
+              Send for agreement
             </button>
-          </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

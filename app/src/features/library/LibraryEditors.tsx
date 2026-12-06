@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { DialogFooter } from '@/ui/dialog'
 import { planningRpc, planningFileAccept } from '@/features/planning/queries'
 import {
   useLibraryAction,
@@ -99,22 +100,25 @@ export function CollectionForm({
         you and organisation admins can see your draft until it's published.
       </p>
       <SaveError error={action.error} />
-      <div className="library-form-footer">
+      <DialogFooter>
         <button
           type="button"
           className="library-text"
           disabled={action.busy}
+          data-modal-cancel
           onClick={onCancel}
         >
           Cancel
         </button>
         <button
+          data-modal-primary
+          type="submit"
           className="library-primary"
           disabled={action.busy || !title.trim() || !kind}
         >
           {action.busy ? 'Creating…' : 'Create collection'}
         </button>
-      </div>
+      </DialogFooter>
     </form>
   )
 }
@@ -362,12 +366,13 @@ function NewItem({
         </label>
       )}
       <SaveError error={action.error} />
-      <button
+      <DialogFooter><button
+        type="submit"
         className="library-primary"
         disabled={action.busy || !title.trim()}
       >
         {action.busy ? 'Adding…' : intent === 'link' ? 'Add link' : 'Add note'}
-      </button>
+      </button></DialogFooter>
     </form>
   )
 }

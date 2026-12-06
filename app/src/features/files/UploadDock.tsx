@@ -1,3 +1,4 @@
+import { useConfirm } from '@/ui/dialog'
 import * as React from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -285,6 +286,8 @@ function AttachedRow({
   onDrop: (e: React.DragEvent) => void
   isDragging: boolean
 }) {
+  const confirmAction = useConfirm()
+
   const [name, setName] = React.useState(vf.display_name ?? '')
   const [editing, setEditing] = React.useState(false)
   const Icon = iconFor(vf.file.mime_type)
@@ -347,8 +350,8 @@ function AttachedRow({
           size="icon"
           className="h-7 w-7 text-[--color-text-muted]"
           aria-label={`Remove ${filename}`}
-          onClick={() => {
-            if (window.confirm(`Remove "${filename}" from this draft?`)) onDetach()
+          onClick={async () => {
+            if ((await confirmAction({ title: `Remove "${filename}" from this draft?`, description: "The file will be detached from this draft.", confirmLabel: "Remove file", tone: 'danger' }))) onDetach()
           }}
         >
           <Trash2 className="h-3.5 w-3.5" />

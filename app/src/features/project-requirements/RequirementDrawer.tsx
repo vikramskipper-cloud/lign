@@ -1,3 +1,4 @@
+import { useConfirm } from '@/ui/dialog'
 import RequirementBaselinePanel from './RequirementBaselinePanel'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
@@ -6,6 +7,10 @@ import {
   DialogContent,
   DialogTitle,
   DialogDescription,
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
+  DialogCloseFooter,
 } from '@/ui/dialog'
 import { useRequirement } from '@/features/requirements/queries'
 import { useEditRequirement } from '@/features/requirements/mutations'
@@ -60,20 +65,27 @@ function RequirementLoader(props: Props & { row: SpaceRequirement }) {
       }}
     >
       <DialogContent
+        size="md"
+        placement="drawer"
         className="lign-warm requirements-drawer"
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
-        <DialogTitle>Requirement details</DialogTitle>
-        <DialogDescription>
-          {detail.isError
-            ? 'Could not load this requirement.'
-            : detail.isLoading || detail.isFetching
-              ? 'Loading requirement…'
-              : 'Requirement unavailable in this project.'}
-        </DialogDescription>
-        {detail.isError && (
-          <button onClick={() => void detail.refetch()}>Retry</button>
-        )}
+        <DialogHeader>
+          <DialogTitle>Requirement details</DialogTitle>
+          <DialogDescription>
+            {detail.isError
+              ? 'Could not load this requirement.'
+              : detail.isLoading || detail.isFetching
+                ? 'Loading requirement…'
+                : 'Requirement unavailable in this project.'}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          {detail.isError && (
+            <button onClick={() => void detail.refetch()}>Retry</button>
+          )}
+        </DialogBody>
+        <DialogCloseFooter />
       </DialogContent>
     </Dialog>
   )
@@ -92,6 +104,8 @@ function DrawerForm({
   actionError,
   initialSection,
 }: Props & { row: SpaceRequirement; detail: RequirementDetail }) {
+  const confirmAction = useConfirm()
+
   const r = detail.requirement,
     areaQuery = useRequirementAreas(r.id),
     brief = useProjectBrief(projectId),
@@ -119,10 +133,7 @@ function DrawerForm({
           ]
             .sort()
             .join()))
-  const finish = () => {
-    if (!dirty || window.confirm('Discard unsaved requirement changes?'))
-      close()
-  }
+  const finish = close
   const save = async () => {
     if (!title.trim()) {
       setError('Add requirement text.')
@@ -160,7 +171,10 @@ function DrawerForm({
       }}
     >
       <DialogContent
+        size="md"
+        placement="drawer"
         className="lign-warm requirements-drawer"
+        dirty={dirty || undefined}
         onOpenAutoFocus={(e) => {
           if (initialSection) {
             e.preventDefault()
@@ -188,192 +202,197 @@ function DrawerForm({
           )
         }}
       >
-        <DialogTitle>Requirement details</DialogTitle>
-        <DialogDescription>
-          {r.code} · {statusLabel(r.status)}
-        </DialogDescription>
-        <div className="requirements-drawer-fields">
-          <label htmlFor="requirement-text">Requirement text</label>
-          <textarea
-            id="requirement-text"
-            autoFocus
-            value={title}
-            maxLength={500}
-            disabled={!canEdit || busy}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-          <label htmlFor="requirement-check">How will this be checked?</label>
-          <textarea
-            id="requirement-check"
-            value={check}
-            maxLength={3000}
-            disabled={!canEdit || busy}
-            onChange={(e) => setCheck(e.target.value)}
-          />
-          <label htmlFor="requirement-status">Status</label>
-          {active ? (
-            <select
-              id="requirement-status"
-              value={status}
+        <DialogHeader>
+          <DialogTitle>Requirement details</DialogTitle>
+          <DialogDescription>
+            {r.code} · {statusLabel(r.status)}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          <div className="requirements-drawer-fields">
+            <label htmlFor="requirement-text">Requirement text</label>
+            <textarea
+              id="requirement-text"
+              autoFocus
+              value={title}
+              maxLength={500}
               disabled={!canEdit || busy}
-              onChange={(e) => setStatus(e.target.value as 'draft' | 'active')}
-            >
-              <option value="draft">Draft</option>
-              <option value="active">Active</option>
-            </select>
-          ) : (
-            <p id="requirement-status">Retired</p>
-          )}
-          <fieldset id="requirement-space-assignment">
-            <legend>Space</legend>
-            {areaQuery.isLoading ? (
-              <p>Loading assignments…</p>
-            ) : areaQuery.isError ? (
-              <p role="alert">
-                Could not load assignments.{' '}
-                <button onClick={() => void areaQuery.refetch()}>Retry</button>
-              </p>
-            ) : r.parent_requirement_id ? (
-              <Link
-                className="requirements-link"
-                to={`/workspace/${workspaceId}/project/${projectId}/requirement/${r.parent_requirement_id}`}
-              >
-                Parent requirement’s spaces
-              </Link>
-            ) : (
-              <>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={!spaces.length}
-                    disabled={!canSpaces || busy}
-                    onChange={() => setSpaces([])}
-                  />
-                  Whole project
-                </label>
-                {areas
-                  .filter((a) => !a.archived || spaces.includes(a.id))
-                  .map((a) => (
-                    <label key={a.id}>
-                      <input
-                        type="checkbox"
-                        checked={spaces.includes(a.id)}
-                        disabled={!canSpaces || busy || a.archived}
-                        onChange={(e) =>
-                          setSpaces(
-                            e.target.checked
-                              ? [...spaces, a.id]
-                              : spaces.filter((id) => id !== a.id),
-                          )
-                        }
-                      />
-                      {a.path}
-                    </label>
-                  ))}
-              </>
-            )}
-          </fieldset>
-          <section id="requirement-design-applicability">
-            <h3>Applies to designs</h3>
-            {r.parent_requirement_id ? (
-              <Link
-                className="requirements-link"
-                to={`/workspace/${workspaceId}/project/${projectId}/requirement/${r.parent_requirement_id}?tab=applicability`}
-              >
-                Parent requirement’s design applicability
-              </Link>
-            ) : (
-              <RequirementApplicabilityEditor
-                workspaceId={workspaceId}
-                projectId={projectId}
-                requirementId={r.id}
-                parentRequirementId={null}
-                currentAssetIds={detail.applicability_summary.asset_ids}
-                canEdit={canEdit && !busy}
-              />
-            )}
-          </section>
-          <RequirementBaselinePanel
-            projectId={projectId}
-            requirementId={r.id}
-            root={!r.parent_requirement_id}
-            brief={brief.data}
-            busy={busy || dirty}
-            onApplied={close}
-            run={run}
-          />
-          <section>
-            <h3>Linked brief question</h3>
-            {item && revision ? (
-              <Link
-                className="requirements-link"
-                to={
-                  briefUrl(projectId) +
-                  `?revision=${revision.id}&step=agreement`
-                }
-              >
-                Brief item: {item.title} · revision {revision.number}
-              </Link>
-            ) : (
-              <p className="requirements-muted">No linked question.</p>
-            )}
-          </section>
-          {r.source_ref && !source && (
-            <p className="requirements-muted">Source: {r.source_ref}</p>
-          )}
-          <section>
-            <h3>Comments</h3>
-            <RequirementDiscussionsPanel
-              workspaceId={workspaceId}
-              requirementId={r.id}
-              canComment={Boolean(caps['comment.create'])}
+              onChange={(e) => setTitle(e.target.value)}
             />
-          </section>
-          {actionError && (
-            <p role="alert" className="requirements-error">
-              {actionError}
-            </p>
-          )}
-          {error && (
-            <p role="alert" className="requirements-error">
-              {error}
-            </p>
-          )}
-          <div className="requirements-drawer-footer">
-            <button disabled={busy} onClick={finish}>
-              Cancel
-            </button>
-            {canEdit && (
-              <button
-                className="requirements-primary"
-                disabled={
-                  busy || !dirty || areaQuery.isError || areaQuery.isLoading
-                }
-                onClick={() => void save()}
+            <label htmlFor="requirement-check">How will this be checked?</label>
+            <textarea
+              id="requirement-check"
+              value={check}
+              maxLength={3000}
+              disabled={!canEdit || busy}
+              onChange={(e) => setCheck(e.target.value)}
+            />
+            <label htmlFor="requirement-status">Status</label>
+            {active ? (
+              <select
+                id="requirement-status"
+                value={status}
+                disabled={!canEdit || busy}
+                onChange={(e) => setStatus(e.target.value as 'draft' | 'active')}
               >
-                Save changes
-              </button>
+                <option value="draft">Draft</option>
+                <option value="active">Active</option>
+              </select>
+            ) : (
+              <p id="requirement-status">Retired</p>
             )}
-            {caps['requirement.archive'] && active && (
-              <button
-                className="requirements-link"
-                disabled={busy}
-                onClick={async () => {
-                  if (
-                    dirty &&
-                    !window.confirm(
-                      'Discard unsaved edits and retire this requirement?',
-                    )
-                  )
-                    return
-                  await retire(r.id)
-                }}
-              >
-                Retire
-              </button>
+            <fieldset id="requirement-space-assignment">
+              <legend>Space</legend>
+              {areaQuery.isLoading ? (
+                <p>Loading assignments…</p>
+              ) : areaQuery.isError ? (
+                <p role="alert">
+                  Could not load assignments.{' '}
+                  <button onClick={() => void areaQuery.refetch()}>Retry</button>
+                </p>
+              ) : r.parent_requirement_id ? (
+                <Link
+                  className="requirements-link"
+                  to={`/workspace/${workspaceId}/project/${projectId}/requirement/${r.parent_requirement_id}`}
+                >
+                  Parent requirement’s spaces
+                </Link>
+              ) : (
+                <>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!spaces.length}
+                      disabled={!canSpaces || busy}
+                      onChange={() => setSpaces([])}
+                    />
+                    Whole project
+                  </label>
+                  {areas
+                    .filter((a) => !a.archived || spaces.includes(a.id))
+                    .map((a) => (
+                      <label key={a.id}>
+                        <input
+                          type="checkbox"
+                          checked={spaces.includes(a.id)}
+                          disabled={!canSpaces || busy || a.archived}
+                          onChange={(e) =>
+                            setSpaces(
+                              e.target.checked
+                                ? [...spaces, a.id]
+                                : spaces.filter((id) => id !== a.id),
+                            )
+                          }
+                        />
+                        {a.path}
+                      </label>
+                    ))}
+                </>
+              )}
+            </fieldset>
+            <section id="requirement-design-applicability">
+              <h3>Applies to designs</h3>
+              {r.parent_requirement_id ? (
+                <Link
+                  className="requirements-link"
+                  to={`/workspace/${workspaceId}/project/${projectId}/requirement/${r.parent_requirement_id}?tab=applicability`}
+                >
+                  Parent requirement’s design applicability
+                </Link>
+              ) : (
+                <RequirementApplicabilityEditor
+                  workspaceId={workspaceId}
+                  projectId={projectId}
+                  requirementId={r.id}
+                  parentRequirementId={null}
+                  currentAssetIds={detail.applicability_summary.asset_ids}
+                  canEdit={canEdit && !busy}
+                />
+              )}
+            </section>
+            <RequirementBaselinePanel
+              projectId={projectId}
+              requirementId={r.id}
+              root={!r.parent_requirement_id}
+              brief={brief.data}
+              busy={busy || dirty}
+              onApplied={close}
+              run={run}
+            />
+            <section>
+              <h3>Linked brief question</h3>
+              {item && revision ? (
+                <Link
+                  className="requirements-link"
+                  to={
+                    briefUrl(projectId) + `?revision=${revision.id}&step=agreement`
+                  }
+                >
+                  Brief item: {item.title} · revision {revision.number}
+                </Link>
+              ) : (
+                <p className="requirements-muted">No linked question.</p>
+              )}
+            </section>
+            {r.source_ref && !source && (
+              <p className="requirements-muted">Source: {r.source_ref}</p>
+            )}
+            <section>
+              <h3>Comments</h3>
+              <RequirementDiscussionsPanel
+                workspaceId={workspaceId}
+                requirementId={r.id}
+                canComment={Boolean(caps['comment.create'])}
+              />
+            </section>
+            {actionError && (
+              <p role="alert" className="requirements-error">
+                {actionError}
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="requirements-error">
+                {error}
+              </p>
             )}
           </div>
-        </div>
+        </DialogBody>
+        <DialogFooter>
+          <button data-modal-cancel disabled={busy} onClick={finish}>
+            Cancel
+          </button>
+          {caps['requirement.archive'] && active && (
+            <button
+              data-modal-primary
+              className="requirements-link"
+              disabled={busy}
+              onClick={async () => {
+                if (
+                  dirty &&
+                  !(await confirmAction({
+                    title: 'Discard changes and retire this requirement?',
+                    description: 'Unsaved edits will be lost.',
+                    confirmLabel: 'Discard changes',
+                    tone: 'danger',
+                  }))
+                )
+                  return
+                await retire(r.id)
+              }}
+            >
+              Retire
+            </button>
+          )}
+          {canEdit && (
+            <button
+              className="requirements-primary"
+              disabled={busy || !dirty || areaQuery.isError || areaQuery.isLoading}
+              onClick={() => void save()}
+            >
+              Save changes
+            </button>
+          )}
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

@@ -11,6 +11,8 @@ import {
   DialogDescription,
   DialogFooter,
   DialogTitle,
+  DialogBody,
+  DialogHeader,
 } from '@/ui/dialog'
 import { useProjectAreas } from '@/features/areas/queries'
 import { useAnnotationsForVersion } from '@/features/annotations/queries'
@@ -298,46 +300,51 @@ export function DesignRequirementPanel({
           if (!open && !saveSpaces.isPending) setSpaceDraft(null)
         }}
       >
-        <DialogContent>
-          <DialogTitle>Assign design spaces</DialogTitle>
-          <DialogDescription>
-            Choose the spaces or zones this design covers. Requirements from
-            parent spaces also apply.
-          </DialogDescription>
-          <div className="max-h-[50dvh] overflow-auto">
-            {!availableSpaces.length && (
-              <Link to={requirementsUrl(projectId)} className="underline">
-                Add a space in the Brief
-              </Link>
-            )}
-            {availableSpaces.map((area) => (
-              <label
-                key={area.id}
-                className="flex min-h-10 items-center gap-3 text-sm"
-              >
-                <input
-                  type="checkbox"
-                  checked={spaceDraft?.selected.includes(area.id) ?? false}
-                  disabled={saveSpaces.isPending}
-                  onChange={(event) => {
-                    const checked = event.target.checked
-                    setSpaceDraft(
-                      (draft) =>
-                        draft && {
-                          ...draft,
-                          selected: checked
-                            ? [...draft.selected, area.id]
-                            : draft.selected.filter((id) => id !== area.id),
-                        },
-                    )
-                  }}
-                />
-                {area.path}
-              </label>
-            ))}
-          </div>
+        <DialogContent size="md">
+          <DialogHeader>
+            <DialogTitle>Assign design spaces</DialogTitle>
+            <DialogDescription>
+              Choose the spaces or zones this design covers. Requirements from parent
+              spaces also apply.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            <div className="max-h-[50dvh] overflow-auto">
+              {!availableSpaces.length && (
+                <Link to={requirementsUrl(projectId)} className="underline">
+                  Add a space in the Brief
+                </Link>
+              )}
+              {availableSpaces.map((area) => (
+                <label
+                  key={area.id}
+                  className="flex min-h-10 items-center gap-3 text-sm"
+                >
+                  <input
+                    type="checkbox"
+                    checked={spaceDraft?.selected.includes(area.id) ?? false}
+                    disabled={saveSpaces.isPending}
+                    onChange={(event) => {
+                      const checked = event.target.checked
+                      setSpaceDraft(
+                        (draft) =>
+                          draft && {
+                            ...draft,
+                            selected: checked
+                              ? [...draft.selected, area.id]
+                              : draft.selected.filter((id) => id !== area.id),
+                          },
+                      )
+                    }}
+                  />
+                  {area.path}
+                </label>
+              ))}
+            </div>
+          </DialogBody>
           <DialogFooter>
             <Button
+              data-modal-cancel
               variant="secondary"
               disabled={saveSpaces.isPending}
               onClick={() => setSpaceDraft(null)}
@@ -345,6 +352,7 @@ export function DesignRequirementPanel({
               Cancel
             </Button>
             <Button
+              data-modal-primary
               disabled={saveSpaces.isPending}
               onClick={() => {
                 if (spaceDraft) saveSpaces.mutate(spaceDraft)
@@ -435,71 +443,77 @@ function RecordCheck({
         if (!open && !record.isPending) close()
       }}
     >
-      <DialogContent>
-        <DialogTitle>
-          Check {row.context.code} on V{sequence}
-        </DialogTitle>
-        <DialogDescription>
-          {row.context.title}
-          {row.context.check && `. Check: ${row.context.check}`}
-        </DialogDescription>
+      <DialogContent size="md">
+        <DialogHeader>
+          <DialogTitle>
+            Check {row.context.code} on V{sequence}
+          </DialogTitle>
+          <DialogDescription>
+            {row.context.title}
+            {row.context.check && `. Check: ${row.context.check}`}
+          </DialogDescription>
+        </DialogHeader>
         <form
-          className="space-y-3"
+          className="modal-form"
+
           onSubmit={(event) => {
             event.preventDefault()
             if (status) record.mutate()
           }}
         >
-          <label className="block text-sm">
-            Result
-            <select
-              className="auth-field mt-1 w-full"
-              aria-label="Result"
-              required
-              value={status}
-              onChange={(event) =>
-                setStatus(event.target.value as AssessmentStatus | '')
-              }
-            >
-              <option value="">Choose a result</option>
-              {(
-                Object.entries(checkLabels) as [AssessmentStatus, string][]
-              ).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-sm">
-            Evidence markup (optional)
-            <select
-              className="auth-field mt-1 w-full"
-              aria-label="Evidence markup (optional)"
-              value={pin}
-              onChange={(event) => setPin(event.target.value)}
-            >
-              <option value="">No markup</option>
-              {marks.map((mark) => (
-                <option key={mark.id} value={mark.id}>
-                  Markup #{numbers.numberFor(mark.id)}
-                  {mark.page_number ? ` · Page ${mark.page_number}` : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-sm">
-            Note (optional)
-            <textarea
-              className="auth-field mt-1 w-full"
-              aria-label="Note (optional)"
-              maxLength={4000}
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-            />
-          </label>
+          <DialogBody className="space-y-3">
+            <label className="block text-sm">
+              Result
+              <select
+                className="auth-field mt-1 w-full"
+                aria-label="Result"
+                required
+                value={status}
+                onChange={(event) =>
+                  setStatus(event.target.value as AssessmentStatus | '')
+                }
+              >
+                <option value="">Choose a result</option>
+                {(Object.entries(checkLabels) as [AssessmentStatus, string][]).map(
+                  ([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ),
+                )}
+              </select>
+            </label>
+            <label className="block text-sm">
+              Evidence markup (optional)
+              <select
+                className="auth-field mt-1 w-full"
+                aria-label="Evidence markup (optional)"
+                value={pin}
+                onChange={(event) => setPin(event.target.value)}
+              >
+                <option value="">No markup</option>
+                {marks.map((mark) => (
+                  <option key={mark.id} value={mark.id}>
+                    Markup #{numbers.numberFor(mark.id)}
+                    {mark.page_number ? ` · Page ${mark.page_number}` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm">
+              Note (optional)
+              <textarea
+                className="auth-field mt-1 w-full"
+                aria-label="Note (optional)"
+                maxLength={4000}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+              />
+            </label>
+          </DialogBody>
           <DialogFooter>
             <Button
+              data-modal-cancel
               type="button"
               variant="secondary"
               disabled={record.isPending}

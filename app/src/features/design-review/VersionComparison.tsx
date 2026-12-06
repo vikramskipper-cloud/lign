@@ -8,6 +8,9 @@ import {
   DialogTitle,
   DialogDescription,
   DialogTrigger,
+  DialogBody,
+  DialogHeader,
+  DialogCloseFooter,
 } from '@/ui/dialog'
 import { useVersionFiles, type VersionFileRow } from '@/features/files/queries'
 import { Viewer } from '@/features/files/Viewer'
@@ -50,16 +53,21 @@ export function VersionComparison({
           <Columns2 size={16} aria-hidden="true" /> Compare versions
         </button>
       </DialogTrigger>
-      <DialogContent className="lign-warm review-compare-dialog">
-        <DialogTitle>Compare design versions</DialogTitle>
-        <DialogDescription>
-          Compare revisions by matching the same sheet on both sides.
-        </DialogDescription>
-        <SheetComparison
-          versions={versions}
-          earlierId={previous?.id ?? current?.id ?? ''}
-          laterId={previous ? (current?.id ?? '') : (later?.id ?? '')}
-        />
+      <DialogContent size="xl" className="lign-warm review-compare-dialog">
+        <DialogHeader>
+          <DialogTitle>Compare design versions</DialogTitle>
+          <DialogDescription>
+            Compare revisions by matching the same sheet on both sides.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          <SheetComparison
+            versions={versions}
+            earlierId={previous?.id ?? current?.id ?? ''}
+            laterId={previous ? (current?.id ?? '') : (later?.id ?? '')}
+          />
+        </DialogBody>
+        <DialogCloseFooter />
       </DialogContent>
     </Dialog>
   )

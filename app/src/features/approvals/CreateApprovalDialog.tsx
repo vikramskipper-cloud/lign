@@ -11,6 +11,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogBody,
 } from '@/ui/dialog'
 import { Button } from '@/ui/button'
 import { Input } from '@/ui/input'
@@ -204,161 +205,167 @@ export function CreateApprovalDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>Request approval for V{version.sequence}</DialogTitle>
           <DialogDescription>
-            {version.label && `${version.label}. `}Choose who should approve this exact revision.
+            {version.label && `${version.label}. `}Choose who should approve this
+            exact revision.
           </DialogDescription>
         </DialogHeader>
-        {Boolean(files.data?.length) && (
-          <ul className="space-y-1 text-sm text-[--color-text-muted]" aria-label="Files included in this approval">
-            {files.data?.map((file) => <li key={file.id}>{file.display_name ?? 'Drawing attachment'}</li>)}
-          </ul>
-        )}
-        <form onSubmit={onSubmit} className="space-y-4">
-          <FormRow htmlFor="a-title" label="Title">
-            <Input
-              id="a-title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              autoFocus
-              disabled={create.isPending || send.isPending}
-              placeholder="Final design approval"
-            />
-          </FormRow>
-          <FormRow htmlFor="a-desc" label="Description">
-            <Input
-              id="a-desc"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              disabled={create.isPending || send.isPending}
-            />
-          </FormRow>
-
-          <div className="grid grid-cols-2 gap-3">
-            <FormRow label="Policy">
-              <select
-                value={policy}
-                onChange={(e) => setPolicy(e.target.value as ApprovalPolicy)}
-                disabled={create.isPending || send.isPending}
-                className="h-9 w-full rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-3 text-sm"
+        <form className="modal-form" onSubmit={onSubmit}>
+          <DialogBody className="space-y-4">
+            {Boolean(files.data?.length) && (
+              <ul
+                className="modal-list text-sm text-[--color-text-muted]"
+                aria-label="Files included in this approval"
               >
-                <option value="unanimous">Unanimous (default)</option>
-                <option value="single">Single</option>
-                <option value="majority">Majority</option>
-                <option value="quorum">Quorum</option>
-                <option value="sequential">Sequential</option>
-              </select>
+                {files.data?.map((file) => (
+                  <li className="modal-row" key={file.id}>{file.display_name ?? 'Drawing attachment'}</li>
+                ))}
+              </ul>
+            )}
+            <FormRow htmlFor="a-title" label="Title">
+              <Input
+                id="a-title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                autoFocus
+                disabled={create.isPending || send.isPending}
+                placeholder="Final design approval"
+              />
             </FormRow>
-            {policy === 'quorum' && (
-              <FormRow label="Quorum minimum" required>
+            <FormRow htmlFor="a-desc" label="Description">
+              <Input
+                id="a-desc"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                disabled={create.isPending || send.isPending}
+              />
+            </FormRow>
+            <div className="grid grid-cols-2 gap-3">
+              <FormRow label="Policy">
+                <select
+                  value={policy}
+                  onChange={(e) => setPolicy(e.target.value as ApprovalPolicy)}
+                  disabled={create.isPending || send.isPending}
+                  className="h-9 w-full rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-3 text-sm"
+                >
+                  <option value="unanimous">Unanimous (default)</option>
+                  <option value="single">Single</option>
+                  <option value="majority">Majority</option>
+                  <option value="quorum">Quorum</option>
+                  <option value="sequential">Sequential</option>
+                </select>
+              </FormRow>
+              {policy === 'quorum' && (
+                <FormRow label="Quorum minimum" required>
+                  <Input
+                    type="number"
+                    value={quorumMin}
+                    onChange={(e) => setQuorumMin(e.target.value)}
+                    min={1}
+                    disabled={create.isPending || send.isPending}
+                  />
+                </FormRow>
+              )}
+              <FormRow label="Due date">
                 <Input
-                  type="number"
-                  value={quorumMin}
-                  onChange={(e) => setQuorumMin(e.target.value)}
-                  min={1}
+                  type="datetime-local"
+                  value={dueAt}
+                  onChange={(e) => setDueAt(e.target.value)}
                   disabled={create.isPending || send.isPending}
                 />
               </FormRow>
-            )}
-            <FormRow label="Due date">
-              <Input
-                type="datetime-local"
-                value={dueAt}
-                onChange={(e) => setDueAt(e.target.value)}
-                disabled={create.isPending || send.isPending}
-              />
-            </FormRow>
-            <FormRow label="Expires at (hard deadline)">
-              <Input
-                type="datetime-local"
-                value={expiresAt}
-                onChange={(e) => setExpiresAt(e.target.value)}
-                disabled={create.isPending || send.isPending}
-              />
-            </FormRow>
-          </div>
-
-          <FormRow label={`Approvers (${rosterSize} selected)`} required>
-            <div className="max-h-56 overflow-y-auto rounded-[--radius-md] border border-[--color-border] p-2">
-              {(raw.data ?? []).length === 0 ? (
-                <p className="p-2 text-xs text-[--color-text-subtle]">No participants yet.</p>
-              ) : (
-                (raw.data ?? []).map((r) => {
-                  const key = rowKey(r)
-                  const selected = isSelected(r)
-                  return (
-                    <div
-                      key={r.id}
-                      className="flex items-center gap-2 rounded-[--radius-sm] px-2 py-1 text-sm hover:bg-[--color-surface-2]"
-                    >
-                      <label className="flex flex-1 cursor-pointer items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={selected}
-                          disabled={create.isPending || send.isPending}
-                          onChange={() => toggleRow(r)}
-                        />
-                        <span className="flex-1 truncate">{displayName(r)}</span>
-                        <span className="text-[10px] text-[--color-text-subtle]">
-                          {r.role}
-                          {r.stakeholder_id ? ' · stakeholder' : ''}
-                        </span>
-                      </label>
-                      {selected && (
-                        <div className="flex items-center gap-2 text-[10px]">
-                          <label className="flex items-center gap-1">
-                            <input
-                              type="checkbox"
-                              checked={optionalMap.has(key)}
-                              onChange={(e) => {
-                                const next = new Set(optionalMap)
-                                if (e.target.checked) next.add(key)
-                                else next.delete(key)
-                                setOptionalMap(next)
-                              }}
-                            />
-                            optional
-                          </label>
-                          {canAssignVeto && (
+              <FormRow label="Expires at (hard deadline)">
+                <Input
+                  type="datetime-local"
+                  value={expiresAt}
+                  onChange={(e) => setExpiresAt(e.target.value)}
+                  disabled={create.isPending || send.isPending}
+                />
+              </FormRow>
+            </div>
+            <FormRow label={`Approvers (${rosterSize} selected)`} required>
+              <div className="rounded-[--radius-md] border border-[--color-border] p-2">
+                {(raw.data ?? []).length === 0 ? (
+                  <p className="p-2 text-xs text-[--color-text-subtle]">
+                    No participants yet.
+                  </p>
+                ) : (
+                  (raw.data ?? []).map((r) => {
+                    const key = rowKey(r)
+                    const selected = isSelected(r)
+                    return (
+                      <div
+                        key={r.id}
+                        className="flex items-center gap-2 rounded-[--radius-sm] px-2 py-1 text-sm hover:bg-[--color-surface-2]"
+                      >
+                        <label className="flex flex-1 cursor-pointer items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={selected}
+                            disabled={create.isPending || send.isPending}
+                            onChange={() => toggleRow(r)}
+                          />
+                          <span className="flex-1 truncate">{displayName(r)}</span>
+                          <span className="text-[10px] text-[--color-text-subtle]">
+                            {r.role}
+                            {r.stakeholder_id ? ' · stakeholder' : ''}
+                          </span>
+                        </label>
+                        {selected && (
+                          <div className="flex items-center gap-2 text-[10px]">
                             <label className="flex items-center gap-1">
                               <input
                                 type="checkbox"
-                                checked={vetoMap.has(key)}
+                                checked={optionalMap.has(key)}
                                 onChange={(e) => {
-                                  const next = new Set(vetoMap)
+                                  const next = new Set(optionalMap)
                                   if (e.target.checked) next.add(key)
                                   else next.delete(key)
-                                  setVetoMap(next)
+                                  setOptionalMap(next)
                                 }}
                               />
-                              veto
+                              optional
                             </label>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )
-                })
-              )}
-            </div>
-          </FormRow>
-
-          <label className="flex items-center gap-2 text-xs">
-            <input
-              type="checkbox"
-              checked={sendImmediately}
-              onChange={(e) => setSendImmediately(e.target.checked)}
-              disabled={create.isPending || send.isPending}
-            />
-            Send immediately (notify approvers)
-          </label>
-
-          {error && <p className="text-xs text-[--color-danger]">{error}</p>}
-
+                            {canAssignVeto && (
+                              <label className="flex items-center gap-1">
+                                <input
+                                  type="checkbox"
+                                  checked={vetoMap.has(key)}
+                                  onChange={(e) => {
+                                    const next = new Set(vetoMap)
+                                    if (e.target.checked) next.add(key)
+                                    else next.delete(key)
+                                    setVetoMap(next)
+                                  }}
+                                />
+                                veto
+                              </label>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+            </FormRow>
+            <label className="flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={sendImmediately}
+                onChange={(e) => setSendImmediately(e.target.checked)}
+                disabled={create.isPending || send.isPending}
+              />
+              Send immediately (notify approvers)
+            </label>
+            {error && <p className="text-xs text-[--color-danger]">{error}</p>}
+          </DialogBody>
           <DialogFooter>
             <Button
+              data-modal-cancel
               type="button"
               variant="secondary"
               size="sm"

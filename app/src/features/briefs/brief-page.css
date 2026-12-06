@@ -505,19 +505,6 @@
   padding-left: 14px;
   border-left: 2px solid #efeae2;
 }
-.brief-dialog {
-  width: 520px;
-  max-height: 85vh;
-  overflow-y: auto;
-  background: #fff;
-  border: 1px solid #e7e1d7;
-  border-radius: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 24px;
-  color: #1a1916;
-}
 .brief-thread-history {
   display: flex;
   flex-direction: column;

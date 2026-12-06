@@ -15,6 +15,9 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  DialogBody,
+  DialogHeader,
+  DialogCloseFooter,
 } from '@/ui/dialog'
 import {
   designPanelRoute,
@@ -443,54 +446,62 @@ export function DesignWorkspaceScreen() {
               if (!open) closeUtility()
             }}
           >
-            <DialogContent className="lign-warm max-h-[85dvh] overflow-auto">
-              <DialogTitle>
-                {panelRoute.dialog === 'files'
-                  ? 'Revision files'
-                  : panelRoute.dialog === 'versions'
-                    ? 'Revision history'
-                    : 'Design details'}
-              </DialogTitle>
-              <DialogDescription className="sr-only">
-                {asset.data.name}
-              </DialogDescription>
-              {panelRoute.dialog === 'details' && (
-                <DetailsPanel
-                  asset={asset.data}
-                  collections={collections.data ?? []}
-                  disciplines={disciplines.data ?? []}
-                  canEdit={Boolean(caps.data?.['asset.edit'])}
-                  canArchive={Boolean(caps.data?.['asset.archive'])}
-                  canEditProject={Boolean(caps.data?.['project.edit'])}
-                />
-              )}
-              {panelRoute.dialog === 'files' && (
-                <FilesPanel
-                  workspaceId={ws_id}
-                  projectId={proj_id}
-                  assetId={asset.data.id}
-                  versionId={activeVersion?.id ?? null}
-                  files={versionFiles.data ?? []}
-                  activeFileId={
-                    pickActiveFile(versionFiles.data ?? [], file_id).file?.file
-                      .id ?? null
-                  }
-                  isDraft={editableDraft}
-                  scopeQuery={scopeQueryStr}
-                />
-              )}
-              {panelRoute.dialog === 'versions' && (
-                <VersionsPanel
-                  workspaceId={ws_id}
-                  projectId={proj_id}
-                  assetId={asset.data.id}
-                  versions={allVersions}
-                  activeVersionId={activeVersion?.id ?? null}
-                  showLatest={Boolean(versionAccess.data?.internal)}
-                  currentVersionId={currentVersionId}
-                  scopeQuery={scopeQueryStr}
-                />
-              )}
+            <DialogContent size="lg" className="lign-warm">
+              <DialogHeader>
+                <DialogTitle>
+                  {panelRoute.dialog === 'files'
+                    ? 'Revision files'
+                    : panelRoute.dialog === 'versions'
+                      ? 'Revision history'
+                      : 'Design details'}
+                </DialogTitle>
+                <DialogDescription>
+                  {asset.data.name}
+                  {panelRoute.dialog === 'versions' &&
+                    ` · ${allVersions.length} ${allVersions.length === 1 ? 'revision' : 'revisions'}`}
+                </DialogDescription>
+              </DialogHeader>
+              <DialogBody>
+                {panelRoute.dialog === 'details' && (
+                  <DetailsPanel
+                    asset={asset.data}
+                    collections={collections.data ?? []}
+                    disciplines={disciplines.data ?? []}
+                    canEdit={Boolean(caps.data?.['asset.edit'])}
+                    canArchive={Boolean(caps.data?.['asset.archive'])}
+                    canEditProject={Boolean(caps.data?.['project.edit'])}
+                  />
+                )}
+                {panelRoute.dialog === 'files' && (
+                  <FilesPanel
+                    workspaceId={ws_id}
+                    projectId={proj_id}
+                    assetId={asset.data.id}
+                    versionId={activeVersion?.id ?? null}
+                    files={versionFiles.data ?? []}
+                    activeFileId={
+                      pickActiveFile(versionFiles.data ?? [], file_id).file?.file.id ??
+                      null
+                    }
+                    isDraft={editableDraft}
+                    scopeQuery={scopeQueryStr}
+                  />
+                )}
+                {panelRoute.dialog === 'versions' && (
+                  <VersionsPanel
+                    workspaceId={ws_id}
+                    projectId={proj_id}
+                    assetId={asset.data.id}
+                    versions={allVersions}
+                    activeVersionId={activeVersion?.id ?? null}
+                    showLatest={Boolean(versionAccess.data?.internal)}
+                    currentVersionId={currentVersionId}
+                    canSetCurrent={Boolean(caps.data?.['asset.set_current'])}
+                    scopeQuery={scopeQueryStr}
+                  />
+                )}
+              </DialogBody>
+              <DialogCloseFooter />
             </DialogContent>
           </Dialog>
         </div>

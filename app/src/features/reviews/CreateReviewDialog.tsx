@@ -9,6 +9,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogBody,
 } from '@/ui/dialog'
 import { Button } from '@/ui/button'
 import { Input } from '@/ui/input'
@@ -175,147 +176,150 @@ export function CreateReviewDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>New review</DialogTitle>
           <DialogDescription>
-            Reviews target a published version. Choose reviewers, policy, and coordinator.
+            Reviews target a published version. Choose reviewers, policy, and
+            coordinator.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={onSubmit} className="space-y-4">
-          <FormRow htmlFor="r-title" label="Title" required>
-            <Input
-              id="r-title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              autoFocus
-              disabled={create.isPending}
-              placeholder="Kitchen review, Round 1"
-            />
-          </FormRow>
-          <FormRow htmlFor="r-desc" label="Description">
-            <Input
-              id="r-desc"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              disabled={create.isPending}
-            />
-          </FormRow>
-
-          <div className="grid grid-cols-2 gap-3">
-            <FormRow label="Policy">
-              <select
-                value={policy}
-                onChange={(e) => setPolicy(e.target.value as ReviewPolicy)}
+        <form className="modal-form" onSubmit={onSubmit}>
+          <DialogBody className="space-y-4">
+            <FormRow htmlFor="r-title" label="Title" required>
+              <Input
+                id="r-title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                autoFocus
                 disabled={create.isPending}
-                className="h-9 w-full rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-3 text-sm"
-              >
-                <option value="parallel">Parallel</option>
-                <option value="sequential">Sequential</option>
-                <option value="quorum">Quorum</option>
-              </select>
+                placeholder="Kitchen review, Round 1"
+              />
             </FormRow>
-            {policy === 'quorum' && (
-              <FormRow label="Quorum minimum" required>
+            <FormRow htmlFor="r-desc" label="Description">
+              <Input
+                id="r-desc"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                disabled={create.isPending}
+              />
+            </FormRow>
+            <div className="grid grid-cols-2 gap-3">
+              <FormRow label="Policy">
+                <select
+                  value={policy}
+                  onChange={(e) => setPolicy(e.target.value as ReviewPolicy)}
+                  disabled={create.isPending}
+                  className="h-9 w-full rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-3 text-sm"
+                >
+                  <option value="parallel">Parallel</option>
+                  <option value="sequential">Sequential</option>
+                  <option value="quorum">Quorum</option>
+                </select>
+              </FormRow>
+              {policy === 'quorum' && (
+                <FormRow label="Quorum minimum" required>
+                  <Input
+                    type="number"
+                    value={quorumMin}
+                    onChange={(e) => setQuorumMin(e.target.value)}
+                    min={1}
+                    disabled={create.isPending}
+                  />
+                </FormRow>
+              )}
+              <FormRow label="Due date">
                 <Input
-                  type="number"
-                  value={quorumMin}
-                  onChange={(e) => setQuorumMin(e.target.value)}
-                  min={1}
+                  type="datetime-local"
+                  value={dueAt}
+                  onChange={(e) => setDueAt(e.target.value)}
                   disabled={create.isPending}
                 />
               </FormRow>
-            )}
-            <FormRow label="Due date">
-              <Input
-                type="datetime-local"
-                value={dueAt}
-                onChange={(e) => setDueAt(e.target.value)}
-                disabled={create.isPending}
-              />
-            </FormRow>
-          </div>
-
-          <FormRow label="Coordinator" hint="Defaults to you if unset.">
-            <select
-              value={coordinatorProfileId ?? ''}
-              onChange={(e) => setCoordinatorProfileId(e.target.value || null)}
-              disabled={create.isPending}
-              className="h-9 w-full rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-3 text-sm"
-            >
-              <option value="">— (defaults to owner)</option>
-              {(raw.data ?? [])
-                .map((r) => ({ r, pid: profileId(r) }))
-                .filter((x) => x.pid)
-                .map(({ r, pid }) => (
-                  <option key={r.id} value={pid!}>
-                    {displayName(r)}
-                    {r.stakeholder_id ? ' (stakeholder)' : ''}
-                  </option>
-                ))}
-            </select>
-          </FormRow>
-
-          <FormRow label={`Reviewers (${rosterSize} selected)`} required={openImmediately}>
-            <div className="max-h-48 overflow-y-auto rounded-[--radius-md] border border-[--color-border] p-2">
-              {(raw.data ?? []).length === 0 ? (
-                <p className="p-2 text-xs text-[--color-text-subtle]">No participants yet.</p>
-              ) : (
-                (raw.data ?? []).map((r) => {
-                  const kind = r.workspace_member_id ? 'member' : 'stakeholder'
-                  const selected = r.workspace_member_id
-                    ? selectedWm.has(r.workspace_member_id)
-                    : r.stakeholder_id
-                      ? selectedSh.has(r.stakeholder_id)
-                      : false
-                  return (
-                    <label
-                      key={r.id}
-                      className="flex cursor-pointer items-center gap-2 rounded-[--radius-sm] px-2 py-1 text-sm hover:bg-[--color-surface-2]"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selected}
-                        disabled={create.isPending}
-                        onChange={() => toggleRow(r)}
-                      />
-                      <span className="flex-1 truncate">{displayName(r)}</span>
-                      <span className="text-[10px] text-[--color-text-subtle]">
-                        {r.role}
-                        {kind === 'stakeholder' ? ' · stakeholder' : ''}
-                      </span>
-                    </label>
-                  )
-                })
-              )}
             </div>
-          </FormRow>
-
-          <div className="space-y-1 text-xs">
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={requireCommentsResolved}
-                onChange={(e) => setRequireCommentsResolved(e.target.checked)}
+            <FormRow label="Coordinator" hint="Defaults to you if unset.">
+              <select
+                value={coordinatorProfileId ?? ''}
+                onChange={(e) => setCoordinatorProfileId(e.target.value || null)}
                 disabled={create.isPending}
-              />
-              Require all review comments resolved before completion
-            </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={openImmediately}
-                onChange={(e) => setOpenImmediately(e.target.checked)}
-                disabled={create.isPending}
-              />
-              Open immediately (notify reviewers)
-            </label>
-          </div>
-
-          {error && <p className="text-xs text-[--color-danger]">{error}</p>}
-
+                className="h-9 w-full rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-3 text-sm"
+              >
+                <option value="">— (defaults to owner)</option>
+                {(raw.data ?? [])
+                  .map((r) => ({ r, pid: profileId(r) }))
+                  .filter((x) => x.pid)
+                  .map(({ r, pid }) => (
+                    <option key={r.id} value={pid!}>
+                      {displayName(r)}
+                      {r.stakeholder_id ? ' (stakeholder)' : ''}
+                    </option>
+                  ))}
+              </select>
+            </FormRow>
+            <FormRow
+              label={`Reviewers (${rosterSize} selected)`}
+              required={openImmediately}
+            >
+              <div className="rounded-[--radius-md] border border-[--color-border] p-2">
+                {(raw.data ?? []).length === 0 ? (
+                  <p className="p-2 text-xs text-[--color-text-subtle]">
+                    No participants yet.
+                  </p>
+                ) : (
+                  (raw.data ?? []).map((r) => {
+                    const kind = r.workspace_member_id ? 'member' : 'stakeholder'
+                    const selected = r.workspace_member_id
+                      ? selectedWm.has(r.workspace_member_id)
+                      : r.stakeholder_id
+                        ? selectedSh.has(r.stakeholder_id)
+                        : false
+                    return (
+                      <label
+                        key={r.id}
+                        className="flex cursor-pointer items-center gap-2 rounded-[--radius-sm] px-2 py-1 text-sm hover:bg-[--color-surface-2]"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          disabled={create.isPending}
+                          onChange={() => toggleRow(r)}
+                        />
+                        <span className="flex-1 truncate">{displayName(r)}</span>
+                        <span className="text-[10px] text-[--color-text-subtle]">
+                          {r.role}
+                          {kind === 'stakeholder' ? ' · stakeholder' : ''}
+                        </span>
+                      </label>
+                    )
+                  })
+                )}
+              </div>
+            </FormRow>
+            <div className="space-y-1 text-xs">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={requireCommentsResolved}
+                  onChange={(e) => setRequireCommentsResolved(e.target.checked)}
+                  disabled={create.isPending}
+                />
+                Require all review comments resolved before completion
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={openImmediately}
+                  onChange={(e) => setOpenImmediately(e.target.checked)}
+                  disabled={create.isPending}
+                />
+                Open immediately (notify reviewers)
+              </label>
+            </div>
+            {error && <p className="text-xs text-[--color-danger]">{error}</p>}
+          </DialogBody>
           <DialogFooter>
             <Button
+              data-modal-cancel
               type="button"
               variant="secondary"
               size="sm"

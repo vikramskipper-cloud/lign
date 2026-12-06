@@ -52,10 +52,11 @@ try {
     .getByText('Description and tags (optional)', { exact: true })
     .click()
   await dialog(author).getByLabel('Tags', { exact: true }).fill('timber, calm')
-  author.once('dialog', (d) => d.dismiss())
   await dialog(author)
     .getByRole('button', { name: 'Close', exact: true })
     .click()
+  await author.getByRole('dialog', { name: 'Discard changes?', exact: true })
+    .getByRole('button', { name: 'Cancel', exact: true }).click()
   assert.equal(
     await dialog(author)
       .getByLabel('Collection title', { exact: true })
@@ -172,18 +173,20 @@ try {
   await dialog(author)
     .getByLabel('Description', { exact: true })
     .fill('Unsaved description')
-  author.once('dialog', (d) => d.dismiss())
   await author.keyboard.press('Escape')
+  await author.getByRole('dialog', { name: 'Discard changes?', exact: true })
+    .getByRole('button', { name: 'Cancel', exact: true }).click()
   assert.equal(
     await dialog(author)
       .getByLabel('Description', { exact: true })
       .inputValue(),
     'Unsaved description',
   )
-  author.once('dialog', (d) => d.accept())
   await dialog(author)
     .getByRole('button', { name: 'Cancel', exact: true })
     .click()
+  await author.getByRole('dialog', { name: 'Discard changes?', exact: true })
+    .getByRole('button', { name: 'Discard changes', exact: true }).click()
   const lead = await login(f.people.senior)
   await lead.goto(library)
   await lead

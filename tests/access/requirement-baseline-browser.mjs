@@ -294,7 +294,7 @@ try {
     .click()
   await owner
     .getByRole('dialog', { name: 'Send for agreement', exact: true })
-    .getByRole('button', { name: 'Send', exact: true })
+    .getByRole('button', { name: 'Send for agreement', exact: true })
     .click()
   await owner
     .getByRole('dialog', { name: 'Send for agreement', exact: true })

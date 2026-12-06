@@ -1,3 +1,4 @@
+import { useDialogPortalContainer } from '@/ui/dialog'
 import * as React from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -39,6 +40,7 @@ export function DisciplineCombobox({
   const { data } = useDisciplines(projectId)
   const items = data ?? []
   const selected = items.find((d) => d.id === value)
+  const modal = useDialogPortalContainer()
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState('')
   const qc = useQueryClient()
@@ -96,7 +98,7 @@ export function DisciplineCombobox({
           <ChevronDown className="ml-1 h-4 w-4 shrink-0" />
         </Button>
       </Popover.Trigger>
-      <Popover.Portal>
+      <Popover.Portal container={modal ?? document.fullscreenElement}>
         <Popover.Content
           sideOffset={4}
           align="start"

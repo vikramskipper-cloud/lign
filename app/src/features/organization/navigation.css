@@ -347,11 +347,6 @@
   color: #5e5950;
   line-height: 1.6;
 }
-.workspace-editor-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
 .workspace-editor-link {
   color: #b4410f;
   min-height: 40px;

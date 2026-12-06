@@ -354,44 +354,6 @@
   line-height: 1.6;
   margin: 0;
 }
-.requirements-dialog {
-  width: 500px;
-  background: #fff;
-  border: 1px solid #e7e1d7;
-  border-radius: 14px;
-  color: #1a1916;
-}
-.requirements-dialog-actions {
-  display: flex;
-  gap: 12px;
-  justify-content: flex-end;
-}
-.requirements-dialog-actions > button {
-  min-height: 40px;
-  padding: 8px 12px;
-}
-.requirements-drawer {
-  position: fixed;
-  left: auto;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  width: 440px;
-  max-width: 90vw;
-  height: 100dvh;
-  max-height: 100dvh;
-  transform: none;
-  border-radius: 12px 0 0 12px;
-  background: white;
-  border: 1px solid #e7e1d7;
-  padding: 24px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  color: #1a1916;
-  font-family: 'IBM Plex Sans', sans-serif;
-}
 .requirements-drawer-fields {
   display: flex;
   flex-direction: column;
@@ -436,18 +398,6 @@
   padding-top: 16px;
   margin-top: 8px;
   border-top: 1px solid #efeae2;
-}
-.requirements-drawer-footer {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  flex-wrap: wrap;
-  padding-top: 20px;
-  border-top: 1px solid #efeae2;
-}
-.requirements-drawer-footer > button {
-  padding: 8px 12px;
-  border-radius: 8px;
 }
 .requirements-drawer [class*='rounded'] {
   border-color: #e7e1d7;
@@ -516,13 +466,6 @@
 }
 .requirements-tree-root {
   padding-left: 24px;
-}
-.requirements-drawer {
-  translate: none !important;
-}
-.requirements-drawer > button[aria-label='Close'],
-.requirements-dialog > button[aria-label='Close'] {
-  min-width: 40px;
 }
 .requirements-drawer [role='checkbox'] {
   min-height: 40px;

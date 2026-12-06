@@ -5,6 +5,9 @@ import {
   DialogContent,
   DialogTitle,
   DialogDescription,
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
 } from '@/ui/dialog'
 import {
   DropdownMenu,
@@ -387,31 +390,41 @@ export default function SpacesTree({
           if (!open && !busy) setRemove(null)
         }}
       >
-        <DialogContent className="lign-warm requirements-dialog">
-          <DialogTitle>Delete {remove?.name}?</DialogTitle>
-          <DialogDescription>
-            Its child spaces and active and draft requirements will move to{' '}
-            {active.find((a) => a.id === remove?.parent_area_id)?.name ??
-              'Whole project'}
-            . Saved agreement snapshots and retired records keep their history.
-          </DialogDescription>
-          {error && (
-            <p role="alert" className="requirements-error">
-              {error}
-            </p>
-          )}
-          <div className="requirements-dialog-actions">
-            <button onClick={() => setRemove(null)} disabled={busy}>
+        <DialogContent
+          size="sm"
+          confirm
+          tone="danger"
+          className="lign-warm requirements-dialog"
+        >
+          <DialogHeader>
+            <DialogTitle>Delete {remove?.name}?</DialogTitle>
+            <DialogDescription>
+              Its child spaces and active and draft requirements will move to{' '}
+              {active.find((a) => a.id === remove?.parent_area_id)?.name ??
+                'Whole project'}
+              . Saved agreement snapshots and retired records keep their history.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            {error && (
+              <p role="alert" className="requirements-error">
+                {error}
+              </p>
+            )}
+          </DialogBody>
+          <DialogFooter>
+            <button data-modal-cancel onClick={() => setRemove(null)} disabled={busy}>
               Cancel
             </button>
             <button
+              data-modal-primary
               className="requirements-primary"
               disabled={busy}
               onClick={() => void removeSpace()}
             >
               Delete space
             </button>
-          </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
       <Dialog
@@ -420,46 +433,51 @@ export default function SpacesTree({
           if (!open) setMoving(null)
         }}
       >
-        <DialogContent className="lign-warm requirements-dialog">
-          <DialogTitle>Move {moving?.name}</DialogTitle>
-          <DialogDescription>
-            Choose the parent space. Its sub-spaces move with it.
-          </DialogDescription>
-          <label htmlFor="move-space-parent">Parent space</label>
-          <select
-            id="move-space-parent"
-            value={parent}
-            onChange={(e) => setParent(e.target.value)}
-            disabled={busy}
-          >
-            <option value="">Whole project</option>
-            {active
-              .filter(
-                (a) =>
-                  a.id !== moving?.id &&
-                  !a.path.startsWith((moving?.path ?? '') + ' / '),
-              )
-              .map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.path}
-                </option>
-              ))}
-          </select>
-          {error && (
-            <p role="alert" className="requirements-error">
-              {error}
-            </p>
-          )}
-          <button
-            className="requirements-primary"
-            disabled={busy}
-            onClick={() => moving && void move(moving, parent || null)}
-          >
-            Move space
-          </button>
-          <div className="requirements-dialog-actions">
+        <DialogContent size="md" className="lign-warm requirements-dialog">
+          <DialogHeader>
+            <DialogTitle>Move {moving?.name}</DialogTitle>
+            <DialogDescription>
+              Choose the parent space. Its sub-spaces move with it.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            <label htmlFor="move-space-parent">Parent space</label>
+            <select
+              id="move-space-parent"
+              value={parent}
+              onChange={(e) => setParent(e.target.value)}
+              disabled={busy}
+            >
+              <option value="">Whole project</option>
+              {active
+                .filter(
+                  (a) =>
+                    a.id !== moving?.id &&
+                    !a.path.startsWith((moving?.path ?? '') + ' / '),
+                )
+                .map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.path}
+                  </option>
+                ))}
+            </select>
+            {error && (
+              <p role="alert" className="requirements-error">
+                {error}
+              </p>
+            )}
+            <button
+              className="requirements-primary"
+              disabled={busy}
+              onClick={() => moving && void move(moving, parent || null)}
+            >
+              Move space
+            </button>
+          </DialogBody>
+          <DialogFooter>
             {[-1, 1].map((delta) => (
               <button
+                data-modal-primary
                 key={delta}
                 disabled={busy}
                 onClick={() => {
@@ -481,7 +499,7 @@ export default function SpacesTree({
                 Move {delta < 0 ? 'up' : 'down'}
               </button>
             ))}
-          </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
       <Dialog
@@ -490,57 +508,66 @@ export default function SpacesTree({
           if (!open && !busy) setDetails(null)
         }}
       >
-        <DialogContent className="lign-warm requirements-dialog">
-          <DialogTitle>{details?.name} details</DialogTitle>
-          <DialogDescription>
-            Optional measurements and notes for this space.
-          </DialogDescription>
-          <label htmlFor="space-area-value">Area</label>
-          <input
-            id="space-area-value"
-            type="number"
-            min="0.0001"
-            step="any"
-            value={measurement}
-            onChange={(e) => setMeasurement(e.target.value)}
-            disabled={busy}
-          />
-          <label htmlFor="space-area-unit">Unit</label>
-          <select
-            id="space-area-unit"
-            value={unit}
-            onChange={(e) => setUnit(e.target.value)}
-            disabled={busy}
-          >
-            <option>m²</option>
-            <option>ft²</option>
-          </select>
-          <label htmlFor="space-dimensions">Dimensions</label>
-          <input
-            id="space-dimensions"
-            value={dimensions}
-            maxLength={500}
-            onChange={(e) => setDimensions(e.target.value)}
-            disabled={busy}
-          />
-          <label htmlFor="space-notes">Notes</label>
-          <textarea
-            id="space-notes"
-            value={notes}
-            maxLength={2000}
-            onChange={(e) => setNotes(e.target.value)}
-            disabled={busy}
-          />
-          {error && (
-            <p role="alert" className="requirements-error">
-              {error}
-            </p>
-          )}
-          <div className="requirements-dialog-actions">
-            <button disabled={busy} onClick={() => setDetails(null)}>
+        <DialogContent size="md" className="lign-warm requirements-dialog">
+          <DialogHeader>
+            <DialogTitle>{details?.name} details</DialogTitle>
+            <DialogDescription>
+              Optional measurements and notes for this space.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            <label htmlFor="space-area-value">Area</label>
+            <input
+              id="space-area-value"
+              type="number"
+              min="0.0001"
+              step="any"
+              value={measurement}
+              onChange={(e) => setMeasurement(e.target.value)}
+              disabled={busy}
+            />
+            <label htmlFor="space-area-unit">Unit</label>
+            <select
+              id="space-area-unit"
+              value={unit}
+              onChange={(e) => setUnit(e.target.value)}
+              disabled={busy}
+            >
+              <option>m²</option>
+              <option>ft²</option>
+            </select>
+            <label htmlFor="space-dimensions">Dimensions</label>
+            <input
+              id="space-dimensions"
+              value={dimensions}
+              maxLength={500}
+              onChange={(e) => setDimensions(e.target.value)}
+              disabled={busy}
+            />
+            <label htmlFor="space-notes">Notes</label>
+            <textarea
+              id="space-notes"
+              value={notes}
+              maxLength={2000}
+              onChange={(e) => setNotes(e.target.value)}
+              disabled={busy}
+            />
+            {error && (
+              <p role="alert" className="requirements-error">
+                {error}
+              </p>
+            )}
+          </DialogBody>
+          <DialogFooter>
+            <button
+              data-modal-cancel
+              disabled={busy}
+              onClick={() => setDetails(null)}
+            >
               Cancel
             </button>
             <button
+              data-modal-primary
               className="requirements-primary"
               disabled={busy}
               onClick={() =>
@@ -560,7 +587,7 @@ export default function SpacesTree({
             >
               Save details
             </button>
-          </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </aside>

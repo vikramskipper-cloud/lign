@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { toast } from 'sonner'
+import { useCopyLinkDialog } from '@/ui/dialog'
 
 export type LinkKind =
   | 'comment'
@@ -18,9 +19,10 @@ export type LinkKind =
 /**
  * Copies a canonical /deep/<kind>/:id URL to the clipboard.
  * Uses the current origin so links are portable across environments.
- * Falls back to window.prompt() when clipboard access is unavailable.
+ * Opens the link for manual copying when clipboard access is unavailable.
  */
 export function useCopyLink() {
+  const showCopyLink = useCopyLinkDialog()
   return React.useCallback(async (kind: LinkKind, id: string) => {
     const url = `${window.location.origin}/deep/${kind}/${id}`
     try {
@@ -31,7 +33,7 @@ export function useCopyLink() {
       }
       throw new Error('clipboard unavailable')
     } catch {
-      window.prompt('Copy link:', url)
+      showCopyLink(url)
     }
-  }, [])
+  }, [showCopyLink])
 }

@@ -283,19 +283,6 @@
    for its own padding.
 ----------------------------------------------------------------------------- */
 @media (max-width: 639px) {
-  .np-dialog {
-    width: 100% !important;
-    height: 100dvh;
-    max-height: 100dvh;
-    border-radius: 0 !important;
-    border: 0 !important;
-  }
-  .np-dialog input,
-  .np-dialog select {
-    height: 48px !important;
-    /* 16px minimum stops iOS zooming the viewport on focus. */
-    font-size: 16px !important;
-  }
   .np-footer {
     flex-direction: column-reverse;
     align-items: stretch !important;
@@ -356,8 +343,6 @@
 .app-global-links > a[aria-current="page"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px #17131008; }
 .app-global-links > a:hover { background: var(--surface); }
 .app-global-count { margin-left: auto; min-width: 18px; padding: 1px 5px; border-radius: 10px; background: var(--accent); color: white; font-size: 10px; text-align: center; }
-.app-global-drawer { position: fixed; inset: 56px 0 0; z-index: 55; background: #17131055; }
-.app-global-drawer > div { width: min(290px,85vw); height: 100%; }
 .app-close-nav { align-self: flex-end; display: grid; place-items: center; width: 36px; height: 36px; background: none; border: 1px solid var(--border-soft); border-radius: 8px; color: var(--muted); }
 .app-feed-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 16px 28px; background: var(--surface); border-bottom: 1px solid var(--border-soft); font-size: 12px; color: var(--muted); }
 .app-feed-scope select { min-width: 0; max-width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
@@ -427,4 +412,4 @@
 
 .app-global-sidebar{width:220px;flex-basis:220px}.app-org-button{display:inline-flex;gap:8px;align-items:center;padding-right:6px}.app-org-button>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.app-org-button>svg{flex:none}
 .app-global-topbar{height:56px;background:#FFFFFF;border-bottom:1px solid #E7E1D7}
-.lign-warm.management-popover{min-height:0;max-height:min(480px,var(--radix-dropdown-menu-content-available-height,80dvh));overflow-y:auto;background:#fff;border:1px solid #E7E1D7;border-radius:8px;color:#1A1916;box-shadow:0 8px 24px #1a191614}.management-popover [role=menuitem]{min-height:40px;padding:8px 12px}.lign-warm.management-dialog{min-height:0;max-height:90dvh;overflow-y:auto;background:#fff;border:1px solid #E7E1D7;border-radius:12px;color:#1A1916}.management-dialog>button{min-height:40px;min-width:40px}
+.lign-warm.management-popover{min-height:0;max-height:min(480px,var(--radix-dropdown-menu-content-available-height,80dvh));overflow-y:auto;background:#fff;border:1px solid #E7E1D7;border-radius:8px;color:#1A1916;box-shadow:0 8px 24px #1a191614}.management-popover [role=menuitem]{min-height:40px;padding:8px 12px}

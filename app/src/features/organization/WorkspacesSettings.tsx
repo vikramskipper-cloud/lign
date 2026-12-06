@@ -7,6 +7,8 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  DialogBody,
+  DialogFooter,
 } from '@/ui/dialog'
 import {
   DropdownMenu,
@@ -229,17 +231,19 @@ export default function WorkspacesSettings({ orgId }: { orgId: string }) {
           if (!v && !busy) setArchive(null)
         }}
       >
-        <DialogContent className="lign-warm management-dialog">
+        <DialogContent size="sm" confirm tone="danger" className="lign-warm">
           <DialogHeader>
-            <DialogTitle>Archive workspace</DialogTitle>
+            <DialogTitle>Archive workspace?</DialogTitle>
             <DialogDescription>
-              Archive {archive?.name}? Its projects and access history stay
-              stored. It will leave active project and workspace lists.
+              {archive?.name} will leave active workspace and project lists. Its
+              projects and access history stay stored. It will leave active project
+              and workspace lists.
             </DialogDescription>
           </DialogHeader>
-          {error && <p role="alert">{error}</p>}
-          <div className="workspace-editor-footer">
+          <DialogBody>{error && <p role="alert">{error}</p>}</DialogBody>
+          <DialogFooter>
             <button
+              data-modal-cancel
               className="management-button"
               disabled={busy}
               onClick={() => setArchive(null)}
@@ -247,6 +251,7 @@ export default function WorkspacesSettings({ orgId }: { orgId: string }) {
               Cancel
             </button>
             <button
+              data-modal-primary
               className="management-button"
               disabled={busy || archive?.id === data.defaultWorkspaceId}
               onClick={async () => {
@@ -271,7 +276,7 @@ export default function WorkspacesSettings({ orgId }: { orgId: string }) {
             >
               {busy ? 'Archiving…' : 'Archive workspace'}
             </button>
-          </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
       {creating && (
@@ -335,7 +340,7 @@ function WorkspaceEditor({
         if (!v && !busy) onClose()
       }}
     >
-      <DialogContent className="lign-warm management-dialog max-h-[90dvh] overflow-y-auto">
+      <DialogContent size="md" className="lign-warm">
         <DialogHeader>
           <DialogTitle>Workspace settings</DialogTitle>
           <DialogDescription>
@@ -343,7 +348,8 @@ function WorkspaceEditor({
           </DialogDescription>
         </DialogHeader>
         <form
-          className="workspace-editor"
+          className="modal-form"
+
           onSubmit={async (e) => {
             e.preventDefault()
             if (busy || stale) return
@@ -367,165 +373,167 @@ function WorkspaceEditor({
             }
           }}
         >
-          <label htmlFor="workspace-editor-name">
-            Name
-            <input
-              id="workspace-editor-name"
-              maxLength={120}
-              value={name}
-              disabled={busy}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
-          <label htmlFor="workspace-editor-lead">
-            Lead
-            <select
-              id="workspace-editor-lead"
-              aria-label="Workspace lead"
-              value={lead}
-              disabled={busy || members.isLoading || members.isError}
-              onChange={(e) => setLead(e.target.value)}
-            >
-              <option value="">Choose a lead</option>
-              {members.data
-                ?.filter((m) => m.status === 'active')
-                .map((m) => (
-                  <option value={m.userId} key={m.memberId}>
-                    {m.name}
-                  </option>
-                ))}
-            </select>
-          </label>
-          {members.isError && (
-            <p role="alert">
-              Could not load members.{' '}
-              <button
-                type="button"
-                className="management-text-button"
-                onClick={() => void members.refetch()}
-              >
-                Retry
-              </button>
-            </p>
-          )}
-          <section
-            className="workspace-member-list"
-            aria-label="Workspace members"
-          >
-            <h3>
-              Members (
-              {team.data?.members.filter((m) => m.status === 'active').length ??
-                w.members}
-              )
-            </h3>
-            {team.isLoading ? (
-              <p role="status">Loading members…</p>
-            ) : team.isError ? (
-              <p role="alert">
-                Could not load members.{' '}
-                <button
-                  type="button"
-                  className="management-text-button"
-                  onClick={() => void team.refetch()}
-                >
-                  Retry
-                </button>
-              </p>
-            ) : (
-              <ul>
-                {team.data?.members
-                  .filter((m) => m.status === 'active')
-                  .map((m) => (
-                    <li key={m.id}>
-                      <span>{m.displayName}</span>
-                      <span>{WORKSPACE_ROLE_LABELS[m.role]}</span>
-                    </li>
-                  ))}
-              </ul>
-            )}
-            <label>
-              New workspace member
+          <DialogBody className="workspace-editor">
+            <label htmlFor="workspace-editor-name">
+              Name
+              <input
+                id="workspace-editor-name"
+                maxLength={120}
+                value={name}
+                disabled={busy}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+            <label htmlFor="workspace-editor-lead">
+              Lead
               <select
-                aria-label="New workspace member"
-                value={newMember}
-                disabled={busy || team.isLoading || team.isError}
-                onChange={(e) => setNewMember(e.target.value)}
+                id="workspace-editor-lead"
+                aria-label="Workspace lead"
+                value={lead}
+                disabled={busy || members.isLoading || members.isError}
+                onChange={(e) => setLead(e.target.value)}
               >
-                <option value="">Choose an organisation member</option>
+                <option value="">Choose a lead</option>
                 {members.data
-                  ?.filter(
-                    (m) =>
-                      m.status === 'active' &&
-                      !team.data?.members.some(
-                        (t) =>
-                          t.profileId === m.userId && t.status === 'active',
-                      ),
-                  )
+                  ?.filter((m) => m.status === 'active')
                   .map((m) => (
-                    <option key={m.memberId} value={m.userId}>
+                    <option value={m.userId} key={m.memberId}>
                       {m.name}
                     </option>
                   ))}
               </select>
             </label>
-            <button
-              type="button"
-              className="management-button"
-              disabled={busy || !newMember || team.isError}
-              onClick={async () => {
-                if (busy || !newMember) return
-                setBusy(true)
-                setError('')
-                try {
-                  await planningRpc('assign_workspace_architect', {
-                    p_workspace_id: w.id,
-                    p_user_id: newMember,
-                    p_role: 'member',
-                  })
-                  setNewMember('')
-                  await onSaved()
-                  await team.refetch()
-                } catch (e) {
-                  setError(humanizeError(e))
-                } finally {
-                  setBusy(false)
-                }
-              }}
+            {members.isError && (
+              <p role="alert">
+                Could not load members.{' '}
+                <button
+                  type="button"
+                  className="management-text-button"
+                  onClick={() => void members.refetch()}
+                >
+                  Retry
+                </button>
+              </p>
+            )}
+            <section
+              className="workspace-member-list"
+              aria-label="Workspace members"
             >
-              Add member
-            </button>
-            <p>Changing the lead does not remove anyone from the team.</p>
-          </section>
-          <Link
-            className="workspace-editor-link"
-            to={`/people?org=${orgId}&workspace=${w.id}`}
-            onClick={onClose}
-          >
-            Manage members
-          </Link>
-          <label className="workspace-default-control">
-            <input
-              type="checkbox"
-              checked={isDefault || makeDefault}
-              disabled={busy || isDefault}
-              onChange={(e) => setMakeDefault(e.target.checked)}
-            />
-            <span>Default workspace</span>
-          </label>
-          <p>
-            {isDefault
-              ? 'Choose another workspace as default before archiving this one.'
-              : 'Use this as the organisation’s default workspace.'}
-          </p>
-          {stale && (
-            <p role="alert">
-              This workspace changed. Close and reopen settings to load the
-              latest version.
+              <h3>
+                Members (
+                {team.data?.members.filter((m) => m.status === 'active').length ??
+                  w.members}
+                )
+              </h3>
+              {team.isLoading ? (
+                <p role="status">Loading members…</p>
+              ) : team.isError ? (
+                <p role="alert">
+                  Could not load members.{' '}
+                  <button
+                    type="button"
+                    className="management-text-button"
+                    onClick={() => void team.refetch()}
+                  >
+                    Retry
+                  </button>
+                </p>
+              ) : (
+                <ul>
+                  {team.data?.members
+                    .filter((m) => m.status === 'active')
+                    .map((m) => (
+                      <li key={m.id}>
+                        <span>{m.displayName}</span>
+                        <span>{WORKSPACE_ROLE_LABELS[m.role]}</span>
+                      </li>
+                    ))}
+                </ul>
+              )}
+              <label>
+                New workspace member
+                <select
+                  aria-label="New workspace member"
+                  value={newMember}
+                  disabled={busy || team.isLoading || team.isError}
+                  onChange={(e) => setNewMember(e.target.value)}
+                >
+                  <option value="">Choose an organisation member</option>
+                  {members.data
+                    ?.filter(
+                      (m) =>
+                        m.status === 'active' &&
+                        !team.data?.members.some(
+                          (t) => t.profileId === m.userId && t.status === 'active',
+                        ),
+                    )
+                    .map((m) => (
+                      <option key={m.memberId} value={m.userId}>
+                        {m.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                className="management-button"
+                disabled={busy || !newMember || team.isError}
+                onClick={async () => {
+                  if (busy || !newMember) return
+                  setBusy(true)
+                  setError('')
+                  try {
+                    await planningRpc('assign_workspace_architect', {
+                      p_workspace_id: w.id,
+                      p_user_id: newMember,
+                      p_role: 'member',
+                    })
+                    setNewMember('')
+                    await onSaved()
+                    await team.refetch()
+                  } catch (e) {
+                    setError(humanizeError(e))
+                  } finally {
+                    setBusy(false)
+                  }
+                }}
+              >
+                Add member
+              </button>
+              <p>Changing the lead does not remove anyone from the team.</p>
+            </section>
+            <Link
+              className="workspace-editor-link"
+              to={`/people?org=${orgId}&workspace=${w.id}`}
+              onClick={onClose}
+            >
+              Manage members
+            </Link>
+            <label className="workspace-default-control">
+              <input
+                type="checkbox"
+                checked={isDefault || makeDefault}
+                disabled={busy || isDefault}
+                onChange={(e) => setMakeDefault(e.target.checked)}
+              />
+              <span>Default workspace</span>
+            </label>
+            <p>
+              {isDefault
+                ? 'Choose another workspace as default before archiving this one.'
+                : 'Use this as the organisation’s default workspace.'}
             </p>
-          )}
-          {error && <p role="alert">{error}</p>}
-          <div className="workspace-editor-footer">
+            {stale && (
+              <p role="alert">
+                This workspace changed. Close and reopen settings to load the latest
+                version.
+              </p>
+            )}
+            {error && <p role="alert">{error}</p>}
+          </DialogBody>
+          <DialogFooter>
             <button
+              data-modal-cancel
               type="button"
               className="management-button"
               disabled={busy}
@@ -534,14 +542,13 @@ function WorkspaceEditor({
               Cancel
             </button>
             <button
+              data-modal-primary
               className="management-button management-primary"
-              disabled={
-                busy || stale || !name.trim() || !lead || members.isError
-              }
+              disabled={busy || stale || !name.trim() || !lead || members.isError}
             >
               {busy ? 'Saving…' : 'Save changes'}
             </button>
-          </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

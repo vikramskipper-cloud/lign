@@ -22,6 +22,9 @@ import {
   DialogContent,
   DialogTitle,
   DialogDescription,
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
 } from '@/ui/dialog'
 import { humanizeError } from '@/features/shared/errors'
 import {
@@ -312,33 +315,38 @@ export function MarkupLayer({
         }}
       >
         <DialogContent
+          size="md"
           portalContainer={document.fullscreenElement as HTMLElement | null}
           className="lign-warm review-note-dialog"
         >
-          <DialogTitle>Add a review note</DialogTitle>
-          <DialogDescription>
-            {page ? `Page ${page} · ` : ''}
-            {audience === 'shared'
-              ? 'Visible to people this version is shared with.'
-              : 'Internal team discussion.'}
-          </DialogDescription>
-          <label htmlFor={'mark-note-' + unique}>Note</label>
-          <textarea
-            id={'mark-note-' + unique}
-            autoFocus
-            maxLength={10000}
-            value={note}
-            disabled={busy}
-            onChange={(e) => setNote(e.target.value)}
-            onKeyDown={(e) => {
-              if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-                e.preventDefault()
-                void save()
-              }
-            }}
-          />
-          {error && <p role="alert">{error}</p>}
-          <div className="review-dialog-actions">
+          <DialogHeader>
+            <DialogTitle>Add a review note</DialogTitle>
+            <DialogDescription>
+              {page ? `Page ${page} · ` : ''}
+              {audience === 'shared'
+                ? 'Visible to people this version is shared with.'
+                : 'Internal team discussion.'}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            <label htmlFor={'mark-note-' + unique}>Note</label>
+            <textarea
+              id={'mark-note-' + unique}
+              autoFocus
+              maxLength={10000}
+              value={note}
+              disabled={busy}
+              onChange={(e) => setNote(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                  e.preventDefault()
+                  void save()
+                }
+              }}
+            />
+            {error && <p role="alert">{error}</p>}
+          </DialogBody>
+          <DialogFooter>
             <button
               disabled={busy}
               onClick={() => {
@@ -349,6 +357,7 @@ export function MarkupLayer({
               Undo mark
             </button>
             <button
+              data-modal-cancel
               disabled={busy}
               onClick={() => {
                 setDraft(null)
@@ -358,13 +367,14 @@ export function MarkupLayer({
               Cancel
             </button>
             <button
+              data-modal-primary
               className="review-primary"
               disabled={busy || !note.trim()}
               onClick={() => void save()}
             >
               {busy ? 'Saving…' : 'Save note'}
             </button>
-          </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

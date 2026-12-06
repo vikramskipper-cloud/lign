@@ -1,3 +1,4 @@
+import { useConfirm } from '@/ui/dialog'
 import * as React from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -37,6 +38,8 @@ export function CollectionSidebar({
   canEdit,
   canArchive,
 }: Props) {
+  const confirmAction = useConfirm()
+
   const { data, isLoading } = useCollections(projectId)
   const [dialogOpen, setDialogOpen] = React.useState(false)
   const [editing, setEditing] = React.useState<CollectionRow | undefined>()
@@ -125,11 +128,9 @@ export function CollectionSidebar({
                     {canArchive && (
                       <DropdownMenuItem
                         className="text-[--color-danger]"
-                        onSelect={() => {
+                        onSelect={async () => {
                           if (
-                            window.confirm(
-                              `Archive "${c.name}"? Assets in this collection will move to Unfiled.`,
-                            )
+                            (await confirmAction({ title: `Archive "${c.name}"?`, description: "Assets in this collection will move to Unfiled.", confirmLabel: "Archive collection", tone: 'danger' }))
                           ) {
                             archive.mutate(c.id)
                             if (value === c.id) onChange(null)

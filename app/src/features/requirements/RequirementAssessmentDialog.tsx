@@ -6,6 +6,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogBody,
 } from '@/ui/dialog'
 import { Button } from '@/ui/button'
 import { FormRow } from '@/ui/form-row'
@@ -67,50 +68,58 @@ export function RequirementAssessmentDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Assess {requirementCode}</DialogTitle>
           <DialogDescription>
-            Record whether this version satisfies the requirement. This becomes
-            an immutable historical fact for release-readiness computation.
+            Record whether this version satisfies the requirement. This becomes an
+            immutable historical fact for release-readiness computation.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-3">
-          <FormRow label="Status">
-            <select
-              className="w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm"
-              value={status}
-              onChange={(e) => setStatus(e.target.value as AssessmentStatus)}
-            >
-              {OPTIONS.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </FormRow>
-          <FormRow label="Note (optional)">
-            <textarea
-              className="min-h-24 w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm outline-none focus-visible:ring-1 focus-visible:ring-[--color-border-strong]"
-              value={note}
-              maxLength={4000}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Compliance evidence, deviation reason, follow-up action…"
-            />
-            <div className="mt-1 text-[10px] text-[--color-text-subtle]">
-              {note.length} / 4000
-            </div>
-          </FormRow>
-        </div>
+        <DialogBody>
+          <div className="space-y-3">
+            <FormRow label="Status">
+              <select
+                className="w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as AssessmentStatus)}
+              >
+                {OPTIONS.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </FormRow>
+            <FormRow label="Note (optional)">
+              <textarea
+                className="min-h-24 w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm outline-none focus-visible:ring-1 focus-visible:ring-[--color-border-strong]"
+                value={note}
+                maxLength={4000}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Compliance evidence, deviation reason, follow-up action…"
+              />
+              <div className="mt-1 text-[10px] text-[--color-text-subtle]">
+                {note.length} / 4000
+              </div>
+            </FormRow>
+          </div>
+        </DialogBody>
         <DialogFooter>
           <Button
+            data-modal-cancel
             variant="secondary"
             size="sm"
             onClick={() => onOpenChange(false)}
           >
             Cancel
           </Button>
-          <Button size="sm" onClick={submit} disabled={assess.isPending}>
+          <Button
+            data-modal-primary
+            size="sm"
+            onClick={submit}
+            disabled={assess.isPending}
+          >
             Record
           </Button>
         </DialogFooter>

@@ -95,11 +95,12 @@ export function PublishDraftButton({
       </Button>}
 
       <Dialog open={followUpOpen} onOpenChange={setFollowUpOpen}>
-        <DialogContent>
+        <DialogContent size="sm" confirm>
           <DialogHeader>
             <DialogTitle>Set V{version.sequence} as the default preview?</DialogTitle>
             <DialogDescription>
-              This revision will open by default for people with access to it. You can change this from the revision menu.
+              This revision will open by default for people with access to it. You can
+              change this from the revision menu.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -111,7 +112,12 @@ export function PublishDraftButton({
             >
               Not now
             </Button>
-            <Button size="sm" onClick={() => setCurrent.mutate()} disabled={setCurrent.isPending}>
+            <Button
+              data-modal-primary
+              size="sm"
+              onClick={() => setCurrent.mutate()}
+              disabled={setCurrent.isPending}
+            >
               {setCurrent.isPending ? 'Saving…' : 'Set default preview'}
             </Button>
           </DialogFooter>

@@ -7,6 +7,10 @@ import {
   DialogContent,
   DialogTitle,
   DialogDescription,
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
+  DialogCloseFooter,
 } from '@/ui/dialog'
 import { useSession } from '@/auth/SessionProvider'
 import { useNavigationContext } from '@/shell/navigationContext'
@@ -309,7 +313,7 @@ function PeoplePage() {
           </button>
         </p>
       )}
-      <div className={'people-content' + (panelPerson ? ' has-panel' : '')}>
+      <div className="people-content">
         <section
           className="people-table-card"
           aria-label={viewTabs.find((t) => t[0] === tab)?.[1]}
@@ -566,24 +570,34 @@ function PeoplePage() {
           if (!open && !action.isPending) setConfirm(null)
         }}
       >
-        <DialogContent className="lign-warm management-dialog people-dialog">
-          <DialogTitle>
-            {confirm?.action === 'resend'
-              ? 'Resend invitation?'
-              : 'Revoke invitation?'}
-          </DialogTitle>
-          <DialogDescription>
-            {confirm?.action === 'resend'
-              ? 'This creates a replacement invitation. The previous link stops working; existing project assignments stay in place.'
-              : 'The invitation link will stop working. Existing accepted access is unchanged.'}
-          </DialogDescription>
-          {error && (
-            <p className="people-error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="people-dialog-footer">
+        <DialogContent
+          size="sm"
+          confirm
+          tone={confirm?.action === 'resend' ? 'default' : 'danger'}
+          className="lign-warm people-dialog"
+        >
+          <DialogHeader>
+            <DialogTitle>
+              {confirm?.action === 'resend'
+                ? 'Resend invitation?'
+                : 'Revoke invitation?'}
+            </DialogTitle>
+            <DialogDescription>
+              {confirm?.action === 'resend'
+                ? 'This creates a replacement invitation. The previous link stops working; existing project assignments stay in place.'
+                : 'The invitation link will stop working. Existing accepted access is unchanged.'}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            {error && (
+              <p className="people-error" role="alert">
+                {error}
+              </p>
+            )}
+          </DialogBody>
+          <DialogFooter>
             <button
+              data-modal-cancel
               className="people-text"
               disabled={action.isPending}
               onClick={() => setConfirm(null)}
@@ -591,6 +605,7 @@ function PeoplePage() {
               Cancel
             </button>
             <button
+              data-modal-primary
               className="people-primary"
               disabled={action.isPending}
               onClick={() => void confirmAction()}
@@ -603,7 +618,7 @@ function PeoplePage() {
                     : 'Resend'
                   : 'Revoke'}
             </button>
-          </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
       <Dialog
@@ -612,24 +627,29 @@ function PeoplePage() {
           if (!open) setReplacement(null)
         }}
       >
-        <DialogContent className="lign-warm management-dialog people-dialog">
-          <DialogTitle>Replacement invitation ready</DialogTitle>
-          <DialogDescription>
-            {replacement?.queued
-              ? 'The replacement email is queued. You can also share the new link.'
-              : 'Share the replacement link with the invitee.'}
-          </DialogDescription>
-          {replacement && invitationLink(replacement) && (
-            <button
-              className="people-primary"
-              onClick={() => {
-                const link = invitationLink(replacement)
-                if (link) void navigator.clipboard?.writeText(link)
-              }}
-            >
-              Copy link
-            </button>
-          )}
+        <DialogContent size="md" className="lign-warm people-dialog">
+          <DialogHeader>
+            <DialogTitle>Replacement invitation ready</DialogTitle>
+            <DialogDescription>
+              {replacement?.queued
+                ? 'The replacement email is queued. You can also share the new link.'
+                : 'Share the replacement link with the invitee.'}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            {replacement && invitationLink(replacement) && (
+              <button
+                className="people-primary"
+                onClick={() => {
+                  const link = invitationLink(replacement)
+                  if (link) void navigator.clipboard?.writeText(link)
+                }}
+              >
+                Copy link
+              </button>
+            )}
+          </DialogBody>
+          <DialogCloseFooter />
         </DialogContent>
       </Dialog>
     </div>

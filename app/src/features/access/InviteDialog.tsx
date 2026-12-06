@@ -8,6 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogBody,
 } from '@/ui/dialog'
 import { Button } from '@/ui/button'
 import { Input } from '@/ui/input'
@@ -118,42 +119,81 @@ export function InviteDialog({
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="max-w-[calc(100vw_-_2rem)] rounded-xl border-[#e5ddd3] bg-[#fffdf9] text-[#3a332d] sm:max-w-md">
+      <DialogContent size="lg">
         {result ? (
           <>
             <DialogHeader>
-              <DialogTitle>{result.token ? 'Invitation created' : 'Project access added'}</DialogTitle>
+              <DialogTitle>
+                {result.token ? 'Invitation created' : 'Project access added'}
+              </DialogTitle>
               <DialogDescription>
-                {result.token ? <>Send this link to {email}. {result.expiresAt && <>It expires {relative(result.expiresAt)} ({absolute(result.expiresAt)}) and can be used once.</>}</> : result.invitationId ? <>This person already has a pending invitation in this workspace. Their existing invitation link also activates access to this project. Its expiry stays the same.</> : <>This person is already active here. They can sign in to open this project with the role you assigned.</>}
+                {result.token ? (
+                  <>
+                    Send this link to {email}.{' '}
+                    {result.expiresAt && (
+                      <>
+                        It expires {relative(result.expiresAt)} (
+                        {absolute(result.expiresAt)}) and can be used once.
+                      </>
+                    )}
+                  </>
+                ) : result.invitationId ? (
+                  <>
+                    This person already has a pending invitation in this workspace.
+                    Their existing invitation link also activates access to this
+                    project. Its expiry stays the same.
+                  </>
+                ) : (
+                  <>
+                    This person is already active here. They can sign in to open
+                    this project with the role you assigned.
+                  </>
+                )}
               </DialogDescription>
             </DialogHeader>
-
-            {result.token && <div className="space-y-3">
-              <div className="flex items-center gap-2 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface-2] p-2">
-                <Link2 className="h-4 w-4 shrink-0 text-[--color-text-subtle]" />
-                <code className="min-w-0 flex-1 truncate text-xs">{inviteUrl(result.token)}</code>
-                <Button type="button" size="sm" variant="ghost" onClick={copy}>
-                  {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                </Button>
-              </div>
-              <p className="text-xs text-[--color-text-muted]">
-                Copy it now — this link cannot be shown again here. If you
-                lose it, revoke the invitation and send a new one.
-              </p>
-            </div>}
-
+            <DialogBody>
+              {result.token && (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface-2] p-2">
+                    <Link2 className="h-4 w-4 shrink-0 text-[--color-text-subtle]" />
+                    <code className="min-w-0 flex-1 truncate text-xs">
+                      {inviteUrl(result.token)}
+                    </code>
+                    <Button type="button" size="sm" variant="ghost" onClick={copy}>
+                      {copied ? (
+                        <Check className="h-4 w-4" />
+                      ) : (
+                        <Copy className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-[--color-text-muted]">
+                    Copy it now — this link cannot be shown again here. If you lose
+                    it, revoke the invitation and send a new one.
+                  </p>
+                </div>
+              )}
+            </DialogBody>
             <DialogFooter>
               <Button variant="ghost" onClick={() => reset()}>
                 Invite someone else
               </Button>
-              <Button className="rounded-lg bg-[#d9622b] text-white" onClick={() => close(false)}>Done</Button>
+              <Button
+                data-modal-primary
+                className="rounded-lg bg-[#d9622b] text-white"
+                onClick={() => close(false)}
+              >
+                Done
+              </Button>
             </DialogFooter>
           </>
         ) : (
-          <form onSubmit={submit}>
+          <form className="modal-form" onSubmit={submit}>
             <DialogHeader>
               <DialogTitle>
-                {mode === 'member' ? 'Invite a workspace member' : 'Invite an external stakeholder'}
+                {mode === 'member'
+                  ? 'Invite a workspace member'
+                  : 'Invite an external stakeholder'}
               </DialogTitle>
               <DialogDescription>
                 {mode === 'member'
@@ -161,64 +201,90 @@ export function InviteDialog({
                   : `They get access to ${projectName ?? 'this project'} only, and never a workspace role.`}
               </DialogDescription>
             </DialogHeader>
-
-            <div className="space-y-4 py-2">
-              <FormRow label="Email" htmlFor="invite-email">
-                <Input
-                  id="invite-email"
-                  type="email"
-                  required
-                  autoFocus
-                  placeholder="person@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  disabled={pending}
-                />
-              </FormRow>
-
-              {mode === 'stakeholder' && (
-                <FormRow label="Name (optional)" htmlFor="invite-name">
+            <DialogBody>
+              <div className="space-y-4 py-2">
+                <FormRow label="Email" htmlFor="invite-email">
                   <Input
-                    id="invite-name"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
+                    id="invite-email"
+                    type="email"
+                    required
+                    autoFocus
+                    placeholder="person@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
                     disabled={pending}
                   />
                 </FormRow>
-              )}
 
-              <div className="space-y-1.5">
-                <Label htmlFor="invite-role">
-                  {mode === 'member' ? 'Workspace role' : 'Project role'}
-                </Label>
-                <select
-                  id="invite-role"
-                  className="h-9 w-full rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-2 text-sm"
-                  value={mode === 'member' ? wsRole : effectiveProjectRole}
-                  disabled={pending}
-                  onChange={(e) =>
-                    mode === 'member'
-                      ? setWsRole(e.target.value as WorkspaceRole)
-                      : setProjRole(e.target.value as ProjectRole)
-                  }
-                >
-                  {(mode === 'member' ? allowedWorkspaceRoles : allowedProjectRoles).map((r) => (
-                    <option key={r} value={r}>
-                      {mode === 'member' ? WORKSPACE_ROLE_LABELS[r as WorkspaceRole] : PROJECT_ROLE_LABELS[r as ProjectRole]}
-                    </option>
-                  ))}
-                </select>
-                {mode === 'member' && wsRole === 'owner' && (
-                  <p className="text-xs text-[--color-text-muted]">
-                    Only an existing owner can invite an owner.
-                  </p>
+                {mode === 'stakeholder' && (
+                  <FormRow label="Name (optional)" htmlFor="invite-name">
+                    <Input
+                      id="invite-name"
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      disabled={pending}
+                    />
+                  </FormRow>
+                )}
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="invite-role">
+                    {mode === 'member' ? 'Workspace role' : 'Project role'}
+                  </Label>
+                  <select
+                    id="invite-role"
+                    className="h-9 w-full rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-2 text-sm"
+                    value={mode === 'member' ? wsRole : effectiveProjectRole}
+                    disabled={pending}
+                    onChange={(e) =>
+                      mode === 'member'
+                        ? setWsRole(e.target.value as WorkspaceRole)
+                        : setProjRole(e.target.value as ProjectRole)
+                    }
+                  >
+                    {(mode === 'member'
+                      ? allowedWorkspaceRoles
+                      : allowedProjectRoles
+                    ).map((r) => (
+                      <option key={r} value={r}>
+                        {mode === 'member'
+                          ? WORKSPACE_ROLE_LABELS[r as WorkspaceRole]
+                          : PROJECT_ROLE_LABELS[r as ProjectRole]}
+                      </option>
+                    ))}
+                  </select>
+                  {mode === 'member' && wsRole === 'owner' && (
+                    <p className="text-xs text-[--color-text-muted]">
+                      Only an existing owner can invite an owner.
+                    </p>
+                  )}
+                </div>
+                {mode === 'stakeholder' && (
+                  <React.Suspense
+                    fallback={
+                      <p className="text-xs">Loading invitation settings…</p>
+                    }
+                  >
+                    <InviteParticipantFields
+                      label={professionalLabel}
+                      onLabel={setProfessionalLabel}
+                      canSubmit={canSubmit}
+                      onCanSubmit={setCanSubmit}
+                      showSubmission={effectiveProjectRole === 'reviewer'}
+                      disabled={pending}
+                    />
+                  </React.Suspense>
                 )}
               </div>
-              {mode === 'stakeholder' && <React.Suspense fallback={<p className="text-xs">Loading invitation settings…</p>}><InviteParticipantFields label={professionalLabel} onLabel={setProfessionalLabel} canSubmit={canSubmit} onCanSubmit={setCanSubmit} showSubmission={effectiveProjectRole === 'reviewer'} disabled={pending}/></React.Suspense>}
-            </div>
-
+            </DialogBody>
             <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => close(false)} disabled={pending}>
+              <Button
+                data-modal-cancel
+                type="button"
+                variant="ghost"
+                onClick={() => close(false)}
+                disabled={pending}
+              >
                 Cancel
               </Button>
               <Button type="submit" disabled={pending || !email.trim()}>

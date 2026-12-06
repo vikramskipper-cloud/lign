@@ -23,6 +23,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogBody,
 } from '@/ui/dialog'
 import {
   DropdownMenu,
@@ -379,68 +380,81 @@ function AddApproverDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Add approver</DialogTitle>
           <DialogDescription>
             Only active project participants may be added.
           </DialogDescription>
         </DialogHeader>
-        <FormRow label="Participant" required>
-          <select
-            value={selectedId ?? ''}
-            onChange={(e) => setSelectedId(e.target.value || null)}
-            disabled={add.isPending}
-            className="h-9 w-full rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-3 text-sm"
-          >
-            <option value="">Select a participant…</option>
-            {available.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.workspace_member?.profile?.display_name ??
-                  r.stakeholder?.display_name ??
-                  r.stakeholder?.email ??
-                  'Unknown'}
-                {r.stakeholder_id ? ' (stakeholder)' : ''} · {r.role}
-              </option>
-            ))}
-          </select>
-        </FormRow>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={required}
-              onChange={(e) => setRequired(e.target.checked)}
+        <DialogBody>
+          <FormRow label="Participant" required>
+            <select
+              value={selectedId ?? ''}
+              onChange={(e) => setSelectedId(e.target.value || null)}
               disabled={add.isPending}
-            />
-            Required
-          </label>
-          {canAssignVeto && (
+              className="h-9 w-full rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-3 text-sm"
+            >
+              <option value="">Select a participant…</option>
+              {available.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.workspace_member?.profile?.display_name ??
+                    r.stakeholder?.display_name ??
+                    r.stakeholder?.email ??
+                    'Unknown'}
+                  {r.stakeholder_id ? ' (stakeholder)' : ''} · {r.role}
+                </option>
+              ))}
+            </select>
+          </FormRow>
+          <div className="grid grid-cols-2 gap-3">
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
-                checked={vetoPower}
-                onChange={(e) => setVetoPower(e.target.checked)}
+                checked={required}
+                onChange={(e) => setRequired(e.target.checked)}
                 disabled={add.isPending}
               />
-              Veto power
+              Required
             </label>
-          )}
-          <FormRow label="Sort order">
-            <Input
-              type="number"
-              value={sort}
-              onChange={(e) => setSort(e.target.value)}
-              min={0}
-              disabled={add.isPending}
-            />
-          </FormRow>
-        </div>
+            {canAssignVeto && (
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={vetoPower}
+                  onChange={(e) => setVetoPower(e.target.checked)}
+                  disabled={add.isPending}
+                />
+                Veto power
+              </label>
+            )}
+            <FormRow label="Sort order">
+              <Input
+                type="number"
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+                min={0}
+                disabled={add.isPending}
+              />
+            </FormRow>
+          </div>
+        </DialogBody>
         <DialogFooter>
-          <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)} disabled={add.isPending}>
+          <Button
+            data-modal-cancel
+            variant="secondary"
+            size="sm"
+            onClick={() => onOpenChange(false)}
+            disabled={add.isPending}
+          >
             Cancel
           </Button>
-          <Button size="sm" onClick={onConfirm} disabled={add.isPending || !selectedId}>
+          <Button
+            data-modal-primary
+            size="sm"
+            onClick={onConfirm}
+            disabled={add.isPending || !selectedId}
+          >
             {add.isPending ? 'Adding…' : 'Add approver'}
           </Button>
         </DialogFooter>
@@ -468,21 +482,37 @@ function RemoveApproverDialog({
   }, [open])
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent size="sm" confirm tone="danger">
         <DialogHeader>
           <DialogTitle>Remove approver</DialogTitle>
           <DialogDescription>
-            Removing {slot.display_name ?? 'this approver'}. If they've already decided, they'll be soft-removed to preserve history.
+            Removing {slot.display_name ?? 'this approver'}. If they've already
+            decided, they'll be soft-removed to preserve history.
           </DialogDescription>
         </DialogHeader>
-        <FormRow label="Reason" required>
-          <Input value={reason} onChange={(e) => setReason(e.target.value)} autoFocus minLength={3} disabled={pending} />
-        </FormRow>
+        <DialogBody>
+          <FormRow label="Reason" required>
+            <Input
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              autoFocus
+              minLength={3}
+              disabled={pending}
+            />
+          </FormRow>
+        </DialogBody>
         <DialogFooter>
-          <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)} disabled={pending}>
+          <Button
+            data-modal-cancel
+            variant="secondary"
+            size="sm"
+            onClick={() => onOpenChange(false)}
+            disabled={pending}
+          >
             Cancel
           </Button>
           <Button
+            data-modal-primary
             size="sm"
             variant="destructive"
             disabled={pending || reason.trim().length < 3}

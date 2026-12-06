@@ -1,3 +1,4 @@
+import { useConfirm } from '@/ui/dialog'
 import { useReferenceDirty } from './ReferenceActivity'
 import { useEffect, useState } from 'react'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
@@ -147,6 +148,8 @@ export default function ReferenceCardView({
   shared?: boolean
   onUploading: (busy: boolean) => void
 }) {
+  const confirmAction = useConfirm()
+
   const { user } = useSession(),
     qc = useQueryClient(),
     action = usePlanningAction(projectId),
@@ -418,11 +421,9 @@ export default function ReferenceCardView({
             <button
               className="auth-link block text-xs"
               disabled={busy}
-              onClick={() => {
+              onClick={async () => {
                 if (
-                  window.confirm(
-                    'Archive this reference? Reviewed snapshots retain their copy.',
-                  )
+                  (await confirmAction({ title: 'Archive this reference?', description: "Reviewed snapshots retain their copy.", confirmLabel: "Archive reference", tone: 'danger' }))
                 )
                   void action.run('archive_reference_card', {
                     p_card_id: card.id,

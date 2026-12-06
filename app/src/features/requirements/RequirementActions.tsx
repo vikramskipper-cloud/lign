@@ -1,3 +1,4 @@
+import { useConfirm } from '@/ui/dialog'
 import { Archive, Bookmark, BookmarkPlus, Link2, MoreHorizontal } from 'lucide-react'
 import { Button } from '@/ui/button'
 import {
@@ -30,6 +31,8 @@ export function RequirementActions({
   caps,
   isBookmarked,
 }: Props) {
+  const confirmAction = useConfirm()
+
   const copy = useCopyLink()
   const archive = useArchiveRequirement(workspaceId, projectId)
   const edit = useEditRequirement(workspaceId, projectId)
@@ -83,8 +86,8 @@ export function RequirementActions({
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                onSelect={() => {
-                  if (confirm(`Archive ${code}?`)) {
+                onSelect={async () => {
+                  if ((await confirmAction({ title: `Archive ${code}?`, description: "The requirement will leave the active list. Its history stays available.", confirmLabel: "Archive requirement", tone: 'danger' }))) {
                     archive.mutate(requirementId)
                   }
                 }}

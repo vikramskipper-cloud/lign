@@ -1,3 +1,4 @@
+import { useConfirm } from '@/ui/dialog'
 import {
   ReferenceSaveGuard,
   ReferenceSaving,
@@ -366,6 +367,8 @@ export function Component() {
   )
 }
 function ReferencePage() {
+  const confirmAction = useConfirm()
+
   const { ws_id: workspaceId = '', proj_id: projectId = '' } = useParams(),
     { user } = useSession(),
     query = useReferenceBoards(projectId),
@@ -684,11 +687,9 @@ function ReferencePage() {
                     <button
                       className="auth-link mt-3 text-xs"
                       disabled={action.busy}
-                      onClick={() => {
+                      onClick={async () => {
                         if (
-                          window.confirm(
-                            'Archive this board? Reviewed snapshots retain their references.',
-                          )
+                          (await confirmAction({ title: 'Archive this board?', description: "Reviewed snapshots retain their references.", confirmLabel: "Archive board", tone: 'danger' }))
                         )
                           void action.run('archive_reference_board', {
                             p_board_id: board.id,

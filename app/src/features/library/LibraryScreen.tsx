@@ -6,6 +6,9 @@ import {
   DialogContent,
   DialogTitle,
   DialogDescription,
+  DialogBody,
+  DialogHeader,
+  DialogFooter,
 } from '@/ui/dialog'
 import {
   DropdownMenu,
@@ -135,7 +138,6 @@ function LibraryPage() {
   }
   const close = () => {
     if (saving) return
-    if (unsaved && !window.confirm('Discard unsaved library changes?')) return
     setEditor(null)
   }
   const transition = async (kind: string, note = '') => {
@@ -477,149 +479,162 @@ function LibraryPage() {
         }}
       >
         <DialogContent
-          className={
-            'lign-warm management-dialog library-dialog' +
-            (editor?.type === 'item' ? ' library-drawer' : '')
+          size={editor?.type === 'delete' || editor?.type === 'remove' ? 'sm' : 'md'}
+          placement={editor?.type === 'item' ? 'drawer' : 'modal'}
+          className="lign-warm library-dialog"
+          dirty={unsaved}
+          dismissDisabled={saving}
+          tone={
+            editor?.type === 'delete' || editor?.type === 'remove'
+              ? 'danger'
+              : 'default'
           }
-          aria-describedby={
-            editor?.type === 'create' ? 'new-collection-description' : undefined
-          }
+          confirm={editor?.type === 'delete' || editor?.type === 'remove'}
         >
-          <DialogTitle>{editorTitle}</DialogTitle>
-          {editor?.type === 'create' ? (
-            <>
-              <DialogDescription
-                id="new-collection-description"
-                className="sr-only"
-              >
+          <DialogHeader>
+            <DialogTitle>
+              {editor?.type === 'delete'
+                ? 'Delete draft?'
+                : editor?.type === 'remove'
+                  ? 'Remove item?'
+                  : editorTitle}
+            </DialogTitle>
+            {editor?.type === 'create' && (
+              <DialogDescription>
                 Choose a title and category for your draft collection.
               </DialogDescription>
-              <CollectionForm
-                org={org}
-                onCancel={close}
-                onSaved={(newId) => {
-                  setEditor(null)
-                  update({
-                    collection: newId,
-                    view: 'contributions',
-                    mode: 'working',
-                    setup: null,
-                    item: null,
-                  })
-                  window.scrollTo(0, 0)
-                }}
-              />
-            </>
-          ) : editor?.type === 'settings' && collection ? (
-            <CollectionSettings
-              key={collection.id}
-              org={org}
-              collection={collection}
-              focus={editor.focus}
-            />
-          ) : editor?.type === 'item' && collection ? (
-            canEdit ? (
-              <ItemForm
-                key={editor.item?.id ?? editor.intent}
+            )}
+          </DialogHeader>
+          <DialogBody>
+            {editor?.type === 'create' ? (
+              <>
+                <CollectionForm
+                  org={org}
+                  onCancel={close}
+                  onSaved={(newId) => {
+                    setEditor(null)
+                    update({
+                      collection: newId,
+                      view: 'contributions',
+                      mode: 'working',
+                      setup: null,
+                      item: null,
+                    })
+                    window.scrollTo(0, 0)
+                  }}
+                />
+              </>
+            ) : editor?.type === 'settings' && collection ? (
+              <CollectionSettings
+                key={collection.id}
                 org={org}
                 collection={collection}
-                item={
-                  items.data?.find((i) => i.id === editor.item?.id) ??
-                  editor.item
-                }
-                intent={editor.intent}
-                replace={editor.replace}
-                onSaved={() => setEditor(null)}
-                editTags={() => openSettings('description')}
+                focus={editor.focus}
               />
-            ) : editor.item ? (
-              <ReadItem item={editor.item} />
-            ) : null
-          ) : editor?.type === 'submit' && collection ? (
-            <div className="library-form">
-              <p className="library-muted">
-                {items.data?.length ?? 0} items ·{' '}
-                {libraryCategoryLabel(collection.kind)}
-              </p>
-              <label>
-                Note for reviewer (optional)
-                <textarea
-                  aria-label="Note for reviewer"
-                  maxLength={3000}
-                  value={reviewNote}
-                  onChange={(e) => setReviewNote(e.target.value)}
-                  disabled={saving}
+            ) : editor?.type === 'item' && collection ? (
+              canEdit ? (
+                <ItemForm
+                  key={editor.item?.id ?? editor.intent}
+                  org={org}
+                  collection={collection}
+                  item={
+                    items.data?.find((i) => i.id === editor.item?.id) ?? editor.item
+                  }
+                  intent={editor.intent}
+                  replace={editor.replace}
+                  onSaved={() => setEditor(null)}
+                  editTags={() => openSettings('description')}
                 />
-              </label>
-              <SaveError error={action.error} />
-              <div className="library-form-footer">
-                <button
-                  className="library-text"
-                  disabled={saving}
-                  onClick={close}
-                >
-                  Cancel
-                </button>
-                <button
-                  className="library-primary"
-                  disabled={busy}
-                  onClick={async () => {
-                    if (await transition('submit', reviewNote)) setEditor(null)
-                  }}
-                >
-                  Submit
-                </button>
+              ) : editor.item ? (
+                <ReadItem item={editor.item} />
+              ) : null
+            ) : editor?.type === 'submit' && collection ? (
+              <div className="library-form">
+                <p className="library-muted">
+                  {items.data?.length ?? 0} items ·{' '}
+                  {libraryCategoryLabel(collection.kind)}
+                </p>
+                <label>
+                  Note for reviewer (optional)
+                  <textarea
+                    aria-label="Note for reviewer"
+                    maxLength={3000}
+                    value={reviewNote}
+                    onChange={(e) => setReviewNote(e.target.value)}
+                    disabled={saving}
+                  />
+                </label>
+                <SaveError error={action.error} />
+                <DialogFooter>
+                  <button
+                    data-modal-cancel
+                    className="library-text"
+                    disabled={saving}
+                    onClick={close}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    data-modal-primary
+                    className="library-primary"
+                    disabled={busy}
+                    onClick={async () => {
+                      if (await transition('submit', reviewNote)) setEditor(null)
+                    }}
+                  >
+                    Submit for review
+                  </button>
+                </DialogFooter>
               </div>
-            </div>
-          ) : editor?.type === 'delete' && collection ? (
-            <Confirm
-              message={`Delete '${collection.title}' from your drafts?`}
-              busy={saving}
-              error={action.error}
-              cancel={close}
-              label="Delete draft"
-              confirm={async () => {
-                const r = await action.run(() =>
-                  planningRpc('save_library_collection', {
-                    p_organization_id: org,
-                    p_id: collection.id,
-                    p_expected_version: collection.edit_version,
-                    p_title: collection.title,
-                    p_kind: collection.kind,
-                    p_description: collection.description,
-                    p_archive: true,
-                  }),
-                )
-                if (r.ok) back()
-              }}
-            />
-          ) : editor?.type === 'remove' && collection && editor.item ? (
-            <Confirm
-              message={`Remove '${editor.item.title}' from this collection?`}
-              busy={saving}
-              error={action.error}
-              cancel={close}
-              label="Remove"
-              confirm={async () => {
-                const item =
-                  items.data?.find((i) => i.id === editor.item?.id) ??
-                  editor.item!
-                const r = await action.run(() =>
-                  planningRpc('save_library_item', {
-                    p_collection_id: collection.id,
-                    p_id: item.id,
-                    p_expected_version: item.edit_version,
-                    p_title: item.title,
-                    p_description: item.description,
-                    p_url: item.url,
-                    p_file_id: item.file_id,
-                    p_archive: true,
-                  }),
-                )
-                if (r.ok) setEditor(null)
-              }}
-            />
-          ) : null}
+            ) : editor?.type === 'delete' && collection ? (
+              <Confirm
+                message={`'${collection.title}' will be removed from your drafts.`}
+                busy={saving}
+                error={action.error}
+                cancel={close}
+                label="Delete draft"
+                confirm={async () => {
+                  const r = await action.run(() =>
+                    planningRpc('save_library_collection', {
+                      p_organization_id: org,
+                      p_id: collection.id,
+                      p_expected_version: collection.edit_version,
+                      p_title: collection.title,
+                      p_kind: collection.kind,
+                      p_description: collection.description,
+                      p_archive: true,
+                    }),
+                  )
+                  if (r.ok) back()
+                }}
+              />
+            ) : editor?.type === 'remove' && collection && editor.item ? (
+              <Confirm
+                message={`'${editor.item.title}' will be removed from this collection.`}
+                busy={saving}
+                error={action.error}
+                cancel={close}
+                label="Remove"
+                confirm={async () => {
+                  const item =
+                    items.data?.find((i) => i.id === editor.item?.id) ?? editor.item!
+                  const r = await action.run(() =>
+                    planningRpc('save_library_item', {
+                      p_collection_id: collection.id,
+                      p_id: item.id,
+                      p_expected_version: item.edit_version,
+                      p_title: item.title,
+                      p_description: item.description,
+                      p_url: item.url,
+                      p_file_id: item.file_id,
+                      p_archive: true,
+                    }),
+                  )
+                  if (r.ok) setEditor(null)
+                }}
+              />
+            ) : null}
+          </DialogBody>
         </DialogContent>
       </Dialog>
     </div>
@@ -644,18 +659,19 @@ function Confirm({
     <div className="library-form">
       <p>{message}</p>
       <SaveError error={error} />
-      <div className="library-form-footer">
-        <button className="library-text" disabled={busy} onClick={cancel}>
+      <DialogFooter>
+        <button data-modal-cancel className="library-text" disabled={busy} onClick={cancel}>
           Cancel
         </button>
         <button
           className="library-primary"
           disabled={busy}
+          data-modal-primary
           onClick={() => void confirm()}
         >
           {label}
         </button>
-      </div>
+      </DialogFooter>
     </div>
   )
 }

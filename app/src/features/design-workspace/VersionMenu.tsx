@@ -30,6 +30,7 @@ import { qk } from '@/lib/queryKeys'
 import { invalidateAssetsForProject } from '@/features/shared/invalidate'
 import { humanizeError } from '@/features/shared/errors'
 import { relative } from '@/lib/formatDate'
+import { useSetCurrentVersion } from './useSetCurrentVersion'
 import type { AssetVersionRow } from './queries'
 
 interface Props {
@@ -70,21 +71,7 @@ export function VersionMenu({
     versions.length > 0,
   )
 
-  const setCurrent = useMutation({
-    mutationFn: async (versionId: string) => {
-      const { error } = await supabase.rpc('set_current_version', {
-        p_design_asset_id: assetId,
-        p_version_id: versionId,
-      })
-      if (error) throw error
-    },
-    onSuccess: () => {
-      toast.success('Default preview updated')
-      qc.invalidateQueries({ queryKey: qk.asset(assetId) })
-      invalidateAssetsForProject(qc, projectId)
-    },
-    onError: (err) => toast.error(humanizeError(err)),
-  })
+  const setCurrent = useSetCurrentVersion(assetId, projectId)
 
   const createDraft = useMutation({
     mutationFn: async () => {
@@ -172,7 +159,7 @@ export function VersionMenu({
                     </div>
                     <div className="review-revision-meta">
                       {showLatest && v.id === latest?.id && (
-                        <span className="review-revision-pill">Latest</span>
+                        <span className="review-revision-pill modal-pill-latest">Latest</span>
                       )}
                       <RevisionBadge
                         status={v.status}
@@ -182,9 +169,7 @@ export function VersionMenu({
                         <ApprovalStatusBadge status="approved" />
                       )}
                       {isCurrent && (
-                        <span className="review-revision-pill">
-                          <Star size={11} /> Default preview
-                        </span>
+                        <span className="review-revision-pill modal-pill-default">Default preview</span>
                       )}
                       <span>{relative(v.published_at ?? v.created_at)}</span>
                     </div>

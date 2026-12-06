@@ -2,6 +2,7 @@ import * as React from 'react'
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
 import { Check, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/cn'
+import { useDialogPortalContainer } from './dialog'
 
 export const DropdownMenu = DropdownMenuPrimitive.Root
 export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
@@ -13,25 +14,29 @@ export const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup
 export const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>
->(({ className, sideOffset = 4, ...props }, ref) => (
-  <DropdownMenuPrimitive.Portal
-    container={
-      typeof document === 'undefined'
-        ? undefined
-        : (document.fullscreenElement as HTMLElement | null)
-    }
-  >
-    <DropdownMenuPrimitive.Content
-      ref={ref}
-      sideOffset={sideOffset}
-      className={cn(
-        'z-50 min-w-[10rem] overflow-hidden rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] p-1 text-sm shadow-[--shadow-md]',
-        className,
-      )}
-      {...props}
-    />
-  </DropdownMenuPrimitive.Portal>
-))
+>(({ className, sideOffset = 4, ...props }, ref) => {
+  const dialog = useDialogPortalContainer()
+  return (
+    <DropdownMenuPrimitive.Portal
+      container={
+        dialog ??
+        (typeof document === 'undefined'
+          ? undefined
+          : (document.fullscreenElement as HTMLElement | null))
+      }
+    >
+      <DropdownMenuPrimitive.Content
+        ref={ref}
+        sideOffset={sideOffset}
+        className={cn(
+          'z-50 min-w-[10rem] overflow-hidden rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] p-1 text-sm shadow-[--shadow-md]',
+          className,
+        )}
+        {...props}
+      />
+    </DropdownMenuPrimitive.Portal>
+  )
+})
 DropdownMenuContent.displayName = DropdownMenuPrimitive.Content.displayName
 
 export const DropdownMenuItem = React.forwardRef<

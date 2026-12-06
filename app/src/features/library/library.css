@@ -551,46 +551,6 @@ button.library-tag {
   display: flex;
   gap: 12px;
 }
-.library-dialog {
-  width: 520px;
-  max-width: calc(100vw - 48px);
-  max-height: 90dvh;
-  overflow: auto;
-  min-height: 0 !important;
-  border-radius: 14px;
-  background: #fff;
-  border: 1px solid #e7e1d7;
-  padding: 28px;
-  color: #1a1916;
-  font-family: var(--font-ui);
-  gap: 20px;
-}
-.library-dialog > h2 {
-  font: 600 20px/1.4 var(--font-ui);
-  padding-right: 32px;
-  margin: 0;
-}
-.library-dialog > button:last-child {
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  top: 16px;
-  right: 16px;
-}
-.library-dialog.library-drawer {
-  left: auto;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  transform: none;
-  width: 440px;
-  max-width: 80vw;
-  max-height: 100dvh;
-  height: 100dvh;
-  border-radius: 14px 0 0 14px;
-  align-content: start;
-}
 .library-form {
   display: flex;
   flex-direction: column;
@@ -619,13 +579,6 @@ button.library-tag {
 :is(.library-form, .library-review) textarea {
   min-height: 100px;
   resize: vertical;
-}
-.library-form-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 20px;
-  padding-top: 12px;
-  border-top: 1px solid #efeae2;
 }
 .library-category-fieldset {
   border: 0;
@@ -725,10 +678,6 @@ button.library-tag {
   }
 }
 /* Tailwind's dialog centering uses the standalone translate property. */
-.library-dialog.library-drawer {
-  translate: 0 0;
-  max-height: 100dvh;
-}
 
 @media (max-width: 640px) {
   .library-grid {

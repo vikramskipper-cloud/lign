@@ -31,6 +31,8 @@ import {
   DialogDescription,
   DialogFooter,
   DialogTitle,
+  DialogBody,
+  DialogHeader,
 } from '@/ui/dialog'
 import { humanizeError } from '@/features/shared/errors'
 import { scrollWithin } from '@/features/design-review/scrollWithin'
@@ -528,6 +530,7 @@ export function PdfViewer({
       )}
       <Dialog open={exportOpen} onOpenChange={setExportOpen}>
         <DialogContent
+          size="md"
           className="lign-warm"
           onCloseAutoFocus={(event) => {
             const trigger = root.current?.querySelector<HTMLButtonElement>(
@@ -539,70 +542,71 @@ export function PdfViewer({
             }
           }}
         >
-          <DialogTitle>Download marked-up PDF</DialogTitle>
-          <DialogDescription>
-            Choose which review notes to include and how they appear.
-          </DialogDescription>
-          {review?.canExportInternal ? (
-            <fieldset className="space-y-2">
-              <legend className="mb-2 text-sm font-medium">
-                Notes to include
-              </legend>
-              <label className="flex min-h-10 items-center gap-2 text-sm">
-                <input
-                  type="radio"
-                  name={`export-notes-${id}`}
-                  checked={!includeInternal}
-                  onChange={() => setIncludeInternal(false)}
-                />
-                Shared notes only
-              </label>
-              <label className="flex min-h-10 items-center gap-2 text-sm">
-                <input
-                  type="radio"
-                  name={`export-notes-${id}`}
-                  checked={includeInternal}
-                  onChange={() => setIncludeInternal(true)}
-                />
-                Include internal notes
-              </label>
-            </fieldset>
-          ) : (
-            <p className="text-sm">Shared notes only</p>
-          )}
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">Sheet layout</legend>
-            <label className="flex min-h-10 items-center gap-2 text-sm">
-              <input
-                type="radio"
-                name={`export-layout-${id}`}
-                checked={!keepSize}
-                onChange={() => setKeepSize(false)}
-              />
-              Notes beside each sheet
-            </label>
-            <label className="flex min-h-10 items-center gap-2 text-sm">
-              <input
-                type="radio"
-                name={`export-layout-${id}`}
-                checked={keepSize}
-                onChange={() => setKeepSize(true)}
-              />
-              Original sheet size
-            </label>
-            {keepSize && (
-              <p className="text-xs text-[#5e5950]">
-                Open the PDF comments in your reader to see the full notes.
-              </p>
+          <DialogHeader>
+            <DialogTitle>Download marked-up PDF</DialogTitle>
+            <DialogDescription>
+              Choose which review notes to include and how they appear.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            {review?.canExportInternal ? (
+              <fieldset className="space-y-2">
+                <legend className="mb-2 text-sm font-medium">Notes to include</legend>
+                <label className="flex min-h-10 items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name={`export-notes-${id}`}
+                    checked={!includeInternal}
+                    onChange={() => setIncludeInternal(false)}
+                  />
+                  Shared notes only
+                </label>
+                <label className="flex min-h-10 items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name={`export-notes-${id}`}
+                    checked={includeInternal}
+                    onChange={() => setIncludeInternal(true)}
+                  />
+                  Include internal notes
+                </label>
+              </fieldset>
+            ) : (
+              <p className="text-sm">Shared notes only</p>
             )}
-          </fieldset>
-          {!hasSharedMarkup && !includeInternal && (
-            <p className="text-sm text-[#5e5950]">
-              This PDF has no shared notes.
-            </p>
-          )}
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium">Sheet layout</legend>
+              <label className="flex min-h-10 items-center gap-2 text-sm">
+                <input
+                  type="radio"
+                  name={`export-layout-${id}`}
+                  checked={!keepSize}
+                  onChange={() => setKeepSize(false)}
+                />
+                Notes beside each sheet
+              </label>
+              <label className="flex min-h-10 items-center gap-2 text-sm">
+                <input
+                  type="radio"
+                  name={`export-layout-${id}`}
+                  checked={keepSize}
+                  onChange={() => setKeepSize(true)}
+                />
+                Original sheet size
+              </label>
+              {keepSize && (
+                <p className="text-xs text-[#5e5950]">
+                  Open the PDF comments in your reader to see the full notes.
+                </p>
+              )}
+            </fieldset>
+            {!hasSharedMarkup && !includeInternal && (
+              <p className="text-sm text-[#5e5950]">This PDF has no shared notes.</p>
+            )}
+          </DialogBody>
           <DialogFooter>
             <Button
+              data-modal-cancel
               variant="secondary"
               size="lg"
               onClick={() => setExportOpen(false)}
@@ -610,6 +614,7 @@ export function PdfViewer({
               Cancel
             </Button>
             <Button
+              data-modal-primary
               size="lg"
               disabled={!hasSharedMarkup && !includeInternal}
               onClick={() => void downloadMarkup()}

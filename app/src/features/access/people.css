@@ -152,9 +152,6 @@
   gap: 24px;
   min-width: 0;
 }
-.people-content.has-panel {
-  grid-template-columns: minmax(0, 1fr) 360px;
-}
 .people-table-card {
   min-width: 0;
   background: #fff;
@@ -290,44 +287,6 @@
   white-space: pre-wrap;
   margin: 0;
 }
-.lign-warm.people-panel {
-  position: sticky;
-  top: 24px;
-  min-height: 0;
-  max-height: calc(100dvh - 100px);
-  width: 360px;
-  box-sizing: border-box;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding: 20px;
-  background: #fff;
-  border: 1px solid #e7e1d7;
-  border-radius: 12px;
-  color: #1a1916;
-  font-family: var(--font-ui);
-}
-.people-panel > header {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-.people-panel > header > div {
-  flex: 1;
-  min-width: 0;
-}
-.people-panel > header h2 {
-  font: 500 16px/1.5 var(--font-ui);
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.people-panel > header p {
-  color: #5e5950;
-  font-size: 13px;
-  margin: 4px 0 0;
-  overflow-wrap: anywhere;
-}
 .people-icon {
   display: grid;
   place-items: center;
@@ -339,9 +298,6 @@
   border-radius: 8px;
   color: #5e5950;
   cursor: pointer;
-}
-.people-panel > header > .people-icon {
-  margin: -6px -8px 0 0;
 }
 .people-panel h3 {
   font: 500 13px/1.5 var(--font-ui);
@@ -364,14 +320,6 @@
 .people-panel section > p.people-muted {
   font-size: 12px;
   margin-top: 4px;
-}
-.people-panel > footer {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  padding-top: 12px;
-  border-top: 1px solid #efeae2;
 }
 .people-remove {
   min-height: 40px;
@@ -434,52 +382,6 @@
   min-height: 40px;
   font-size: 13px;
 }
-.people-panel-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 45;
-  background: #1a191666;
-}
-.lign-warm.people-panel.people-panel-drawer {
-  position: fixed;
-  z-index: 50;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  max-height: 100dvh;
-  height: 100dvh;
-  max-width: calc(100vw - 24px);
-  border-radius: 12px 0 0 12px;
-  padding: 24px 20px;
-}
-.people-dialog {
-  width: 520px;
-  max-width: calc(100vw - 48px);
-  max-height: 90dvh;
-  overflow-y: auto;
-  border-radius: 14px !important;
-  padding: 24px;
-  color: #1a1916;
-  font-family: var(--font-ui);
-  gap: 16px;
-}
-.people-dialog > h2 {
-  font: 600 18px/1.5 var(--font-ui);
-  margin: 0;
-  padding-right: 30px;
-}
-.people-dialog > p {
-  font: 400 13px/1.6 var(--font-ui);
-  color: #5e5950;
-}
-.people-dialog > button:last-child {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  right: 12px;
-  top: 12px;
-}
 .people-form {
   display: flex;
   flex-direction: column;
@@ -502,15 +404,6 @@
   padding: 8px 10px;
   color: #1a1916;
   font: 400 13px var(--font-ui);
-}
-.people-form > footer,
-.people-dialog-footer {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 20px;
-  border-top: 1px solid #efeae2;
-  padding-top: 16px;
 }
 .people-email-input {
   display: flex;
@@ -628,9 +521,6 @@
   gap: 12px;
   overflow-wrap: anywhere;
 }
-.people-roles-dialog {
-  width: 580px;
-}
 .people-roles-dialog table {
   width: 100%;
   border-collapse: collapse;
@@ -666,9 +556,6 @@
   outline-offset: 3px;
 }
 @media (max-width: 1199px) {
-  .people-content.has-panel {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .people-page {
     padding: 40px 24px;
   }
@@ -687,4 +574,11 @@
   background: transparent;
   outline: none;
   box-shadow: none;
+}
+
+.people-panel .people-panel-heading {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  overflow-wrap: anywhere;
 }

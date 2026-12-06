@@ -11,6 +11,8 @@ import {
   DialogFooter,
   DialogTitle,
   DialogTrigger,
+  DialogBody,
+  DialogHeader,
 } from '@/ui/dialog'
 import type { RedlineFix, RedlinePerson } from './redlineFixes'
 
@@ -69,55 +71,60 @@ export function AssignFix({
           {fix ? 'Edit assignment' : 'Assign fix'}
         </button>
       </DialogTrigger>
-      <DialogContent className="lign-warm">
-        <DialogTitle>Assign fix for redline #{number}</DialogTitle>
-        <DialogDescription>
-          Only the project design team sees this assignment.
-        </DialogDescription>
+      <DialogContent size="md" className="lign-warm">
+        <DialogHeader>
+          <DialogTitle>Assign fix for redline #{number}</DialogTitle>
+          <DialogDescription>
+            Only the project design team sees this assignment.
+          </DialogDescription>
+        </DialogHeader>
         <form
-          className="space-y-4"
+          className="modal-form"
+
           onSubmit={(event) => {
             event.preventDefault()
             if (eligible && !save.isPending) save.mutate(person)
           }}
         >
-          <label className="block text-sm font-medium" htmlFor={id + '-person'}>
-            Assign to
-            <select
-              id={id + '-person'}
-              className="auth-field mt-1 w-full"
-              value={person}
-              onChange={(event) => setPerson(event.target.value)}
-              required
-            >
-              <option value="">Select a team member</option>
-              {person && !eligible && (
-                <option value={person} disabled>
-                  Former team member
-                </option>
-              )}
-              {people.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-sm font-medium" htmlFor={id + '-due'}>
-            Due date (optional)
-            <input
-              id={id + '-due'}
-              type="date"
-              className="auth-field mt-1 w-full"
-              value={due}
-              onChange={(event) => setDue(event.target.value)}
-            />
-          </label>
-          {save.isError && (
-            <p role="alert" className="text-sm text-[#b4410f]">
-              {humanizeError(save.error)}
-            </p>
-          )}
+          <DialogBody className="space-y-4">
+            <label className="block text-sm font-medium" htmlFor={id + '-person'}>
+              Assign to
+              <select
+                id={id + '-person'}
+                className="auth-field mt-1 w-full"
+                value={person}
+                onChange={(event) => setPerson(event.target.value)}
+                required
+              >
+                <option value="">Select a team member</option>
+                {person && !eligible && (
+                  <option value={person} disabled>
+                    Former team member
+                  </option>
+                )}
+                {people.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm font-medium" htmlFor={id + '-due'}>
+              Due date (optional)
+              <input
+                id={id + '-due'}
+                type="date"
+                className="auth-field mt-1 w-full"
+                value={due}
+                onChange={(event) => setDue(event.target.value)}
+              />
+            </label>
+            {save.isError && (
+              <p role="alert" className="text-sm text-[#b4410f]">
+                {humanizeError(save.error)}
+              </p>
+            )}
+          </DialogBody>
           <DialogFooter>
             {fix && (
               <Button
@@ -130,11 +137,7 @@ export function AssignFix({
                 Remove assignment
               </Button>
             )}
-            <Button
-              type="submit"
-              size="lg"
-              disabled={!eligible || save.isPending}
-            >
+            <Button type="submit" size="lg" disabled={!eligible || save.isPending}>
               {save.isPending ? 'Saving…' : 'Save assignment'}
             </Button>
           </DialogFooter>

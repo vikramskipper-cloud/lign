@@ -8,6 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogBody,
 } from '@/ui/dialog'
 import { Button } from '@/ui/button'
 import { Input } from '@/ui/input'
@@ -73,44 +74,63 @@ export function EditProjectDialog({ project, open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="lign-warm management-dialog project-dialog max-h-[90vh] overflow-y-auto">
+      <DialogContent size="md" className="lign-warm project-dialog">
         <DialogHeader>
           <DialogTitle>Edit project</DialogTitle>
-          <DialogDescription>Slug can't be changed once the project is created.</DialogDescription>
+          <DialogDescription>
+            Slug can't be changed once the project is created.
+          </DialogDescription>
         </DialogHeader>
-        <form onSubmit={onSubmit} className="space-y-4">
-          {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
-          <FormRow htmlFor="ep-name" label="Name" required>
-            <Input
-              id="ep-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={120}
-              autoFocus
-              disabled={mutation.isPending}
-            />
-          </FormRow>
-          <FormRow htmlFor="ep-code" label="Code" hint="Optional short label (e.g. KIT-2026).">
-            <Input
-              id="ep-code"
-              value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
-              maxLength={16}
-              disabled={mutation.isPending}
-            />
-          </FormRow>
-          <FormRow htmlFor="ep-desc" label="Description">
-            <Input
-              id="ep-desc"
-              maxLength={280}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              disabled={mutation.isPending}
-            />
-          </FormRow>
-          <React.Suspense fallback={<p>Loading client details…</p>}><ClientDetailsFields value={clientDetails} onChange={setClientDetails} disabled={mutation.isPending} /></React.Suspense>
+        <form className="modal-form" onSubmit={onSubmit}>
+          <DialogBody className="space-y-4">
+            {error && (
+              <p role="alert" className="text-sm text-red-700">
+                {error}
+              </p>
+            )}
+            <FormRow htmlFor="ep-name" label="Name" required>
+              <Input
+                id="ep-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={120}
+                autoFocus
+                disabled={mutation.isPending}
+              />
+            </FormRow>
+            <FormRow
+              htmlFor="ep-code"
+              label="Code"
+              hint="Optional short label (e.g. KIT-2026)."
+            >
+              <Input
+                id="ep-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                maxLength={16}
+                disabled={mutation.isPending}
+              />
+            </FormRow>
+            <FormRow htmlFor="ep-desc" label="Description">
+              <Input
+                id="ep-desc"
+                maxLength={280}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                disabled={mutation.isPending}
+              />
+            </FormRow>
+            <React.Suspense fallback={<p>Loading client details…</p>}>
+              <ClientDetailsFields
+                value={clientDetails}
+                onChange={setClientDetails}
+                disabled={mutation.isPending}
+              />
+            </React.Suspense>
+          </DialogBody>
           <DialogFooter>
             <Button
+              data-modal-cancel
               type="button"
               variant="secondary"
               size="sm"

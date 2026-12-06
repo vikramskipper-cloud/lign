@@ -8,6 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogBody,
 } from '@/ui/dialog'
 import {
   DropdownMenu,
@@ -137,34 +138,45 @@ function PublishDialog({
   )
   return (
     <Dialog open onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent>
+      <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Issue package</DialogTitle>
           <DialogDescription>
-            Issuing records the exact revisions and their approval evidence. Final and regulatory packages require all critical requirements to pass.
+            Issuing records the exact revisions and their approval evidence. Final
+            and regulatory packages require all critical requirements to pass.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-3">
-          <FormRow label="Package type">
-            <select
-              className="w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm"
-              value={type}
-              onChange={(e) => setType(e.target.value as ReleaseType | '')}
-            >
-              <option value="">Keep type ({packageTypeLabel(release.release_type)})</option>
-              {RELEASE_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {packageTypeLabel(t)}
+        <DialogBody>
+          <div className="space-y-3">
+            <FormRow label="Package type">
+              <select
+                className="w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm"
+                value={type}
+                onChange={(e) => setType(e.target.value as ReleaseType | '')}
+              >
+                <option value="">
+                  Keep type ({packageTypeLabel(release.release_type)})
                 </option>
-              ))}
-            </select>
-          </FormRow>
-        </div>
+                {RELEASE_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {packageTypeLabel(t)}
+                  </option>
+                ))}
+              </select>
+            </FormRow>
+          </div>
+        </DialogBody>
         <DialogFooter>
-          <Button variant="secondary" size="sm" onClick={onCancel}>
+          <Button
+            data-modal-cancel
+            variant="secondary"
+            size="sm"
+            onClick={onCancel}
+          >
             Cancel
           </Button>
           <Button
+            data-modal-primary
             size="sm"
             disabled={isPending}
             onClick={() => onConfirm((type || null) as ReleaseType | null)}
@@ -190,29 +202,37 @@ function WithdrawDialog({
   const [reason, setReason] = React.useState('')
   return (
     <Dialog open onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent>
+      <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Withdraw package</DialogTitle>
           <DialogDescription>
-            Withdrawing removes this package from active delivery. To issue again, prepare a new package.
-            The evidence snapshot remains locked for audit.
+            Withdrawing removes this package from active delivery. To issue again,
+            prepare a new package. The evidence snapshot remains locked for audit.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-3">
-          <FormRow label="Reason">
-            <Input
-              autoFocus
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="Required — why is this being withdrawn?"
-            />
-          </FormRow>
-        </div>
+        <DialogBody>
+          <div className="space-y-3">
+            <FormRow label="Reason">
+              <Input
+                autoFocus
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="Required — why is this being withdrawn?"
+              />
+            </FormRow>
+          </div>
+        </DialogBody>
         <DialogFooter>
-          <Button variant="secondary" size="sm" onClick={onCancel}>
+          <Button
+            data-modal-cancel
+            variant="secondary"
+            size="sm"
+            onClick={onCancel}
+          >
             Cancel
           </Button>
           <Button
+            data-modal-primary
             size="sm"
             variant="destructive"
             disabled={isPending || !reason.trim()}

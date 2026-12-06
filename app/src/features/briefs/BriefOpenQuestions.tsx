@@ -4,6 +4,10 @@ import {
   DialogContent,
   DialogTitle,
   DialogDescription,
+  DialogBody,
+  DialogHeader,
+  DialogFooter,
+  DialogClose,
 } from '@/ui/dialog'
 import type { BriefDocument } from './model'
 import type { ProjectBriefData } from './queries'
@@ -40,39 +44,53 @@ export function BriefAskDialog({
         if (!open) close()
       }}
     >
-      <DialogContent className="lign-warm brief-dialog">
-        <DialogTitle>{field?.label ?? 'Ask about the brief'}</DialogTitle>
-        <DialogDescription>
-          Clarify this question with the project team.
-        </DialogDescription>
-        <div className="brief-thread-history">
-          {threads.map((n) => (
-            <div key={n.id}>
-              <p className="brief-muted">
-                {n.authorName} · {relative(n.created_at)} ·{' '}
-                {n.resolution ? 'Resolved' : 'Open'}
-              </p>
-              <p>{n.text}</p>
-              {n.replies.map((r) => (
-                <p key={r.id}>
-                  {r.authorName}: {r.text}
+      <DialogContent size="md" className="lign-warm brief-dialog">
+        <DialogHeader>
+          <DialogTitle>{field?.label ?? 'Ask about the brief'}</DialogTitle>
+          <DialogDescription>
+            Clarify this question with the project team.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          <div className="brief-thread-history">
+            {threads.map((n) => (
+              <div key={n.id}>
+                <p className="brief-muted">
+                  {n.authorName} · {relative(n.created_at)} ·{' '}
+                  {n.resolution ? 'Resolved' : 'Open'}
                 </p>
-              ))}
-              {n.resolution && <p>Resolution: {n.resolution.text}</p>}
-            </div>
-          ))}
-        </div>
-        {data.canComment ? (
-          <>
-            <label htmlFor="brief-ask-note">Your question</label>
-            <textarea
-              id="brief-ask-note"
-              disabled={busy}
-              value={text}
-              maxLength={2500}
-              onChange={(e) => setText(e.target.value)}
-            />
+                <p>{n.text}</p>
+                {n.replies.map((r) => (
+                  <p key={r.id}>
+                    {r.authorName}: {r.text}
+                  </p>
+                ))}
+                {n.resolution && <p>Resolution: {n.resolution.text}</p>}
+              </div>
+            ))}
+          </div>
+          {data.canComment ? (
+            <>
+              <label htmlFor="brief-ask-note">Your question</label>
+              <textarea
+                id="brief-ask-note"
+                disabled={busy}
+                value={text}
+                maxLength={2500}
+                onChange={(e) => setText(e.target.value)}
+              />
+            </>
+          ) : (
+            <p className="brief-muted">You can read the clarification history.</p>
+          )}
+        </DialogBody>
+        <DialogFooter>
+          <DialogClose type="button" data-modal-cancel>
+            {data.canComment ? 'Cancel' : 'Close'}
+          </DialogClose>
+          {data.canComment && (
             <button
+              data-modal-primary
               className="brief-primary"
               disabled={!text.trim() || busy}
               onClick={async () => {
@@ -91,10 +109,8 @@ export function BriefAskDialog({
             >
               Post question
             </button>
-          </>
-        ) : (
-          <p className="brief-muted">You can read the clarification history.</p>
-        )}
+          )}
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

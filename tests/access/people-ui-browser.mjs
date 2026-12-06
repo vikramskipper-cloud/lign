@@ -146,7 +146,7 @@ const base = 'http://127.0.0.1:5179',
   row = (p, name) =>
     p
       .locator('.people-table tbody tr')
-      .filter({ has: p.getByRole('button', { name: new RegExp(name, 'i') }) }),
+      .filter({ has: p.getByRole('button', { name: new RegExp(name, 'i'), includeHidden: true }) }),
   modal = (p, name) => p.getByRole('dialog', { name, exact: true })
 async function login(person, touch = false) {
   const c = await browser.newContext({
@@ -191,6 +191,8 @@ try {
   assert.equal(await owner.locator('.people-table tbody tr').count(), 4)
   await row(owner, 'Studio owner').getByRole('button').click()
   await owner.locator('.people-panel').waitFor()
+  assert.equal(await owner.locator('.people-panel').getAttribute('aria-modal'), 'true')
+  assert.equal(await owner.locator('.people-panel').evaluate((el) => getComputedStyle(el).width), '420px')
   assert(
     await owner
       .locator('.people-panel')
@@ -490,8 +492,9 @@ try {
       .getByRole('button', { name: 'Remove from studio', exact: true })
       .isDisabled(),
   )
+  await viewer.locator('.people-panel').evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)))
   const box = await viewer.locator('.people-panel').boundingBox()
-  assert.equal(Math.round(box.width), 360)
+  assert.equal(Math.round(box.width), 420)
   assert(box.x >= 0 && box.x + box.width <= 768 + 1)
   await viewer.screenshot({ path: 'ops/.tmp/people-panel-ipad.png' })
   await viewer.keyboard.press('Escape')

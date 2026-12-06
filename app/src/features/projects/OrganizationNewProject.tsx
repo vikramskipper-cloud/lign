@@ -5,6 +5,9 @@ import {
   DialogContent,
   DialogTitle,
   DialogDescription,
+  DialogBody,
+  DialogHeader,
+  DialogCloseFooter,
 } from '@/ui/dialog'
 import { useActiveWorkspaceId } from '@/shell/useActiveWorkspace'
 import type { WorkspaceRow } from '@/shell/queries'
@@ -41,18 +44,23 @@ export default function OrganizationNewProject({
     )
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="lign-warm management-dialog">
-        <DialogTitle>New project</DialogTitle>
-        <DialogDescription>
-          You need a workspace with project creation access.
-        </DialogDescription>
-        <Link
-          className="auth-link"
-          to={`/settings/workspaces?org=${orgId}`}
-          onClick={() => onOpenChange(false)}
-        >
-          Open workspace settings
-        </Link>
+      <DialogContent size="md" className="lign-warm">
+        <DialogHeader>
+          <DialogTitle>New project</DialogTitle>
+          <DialogDescription>
+            You need a workspace with project creation access.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          <Link
+            className="auth-link"
+            to={`/settings/workspaces?org=${orgId}`}
+            onClick={() => onOpenChange(false)}
+          >
+            Open workspace settings
+          </Link>
+        </DialogBody>
+        <DialogCloseFooter />
       </DialogContent>
     </Dialog>
   )

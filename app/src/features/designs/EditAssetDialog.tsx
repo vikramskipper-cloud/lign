@@ -7,6 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogBody,
 } from '@/ui/dialog'
 import { Button } from '@/ui/button'
 import { Input } from '@/ui/input'
@@ -71,38 +72,41 @@ export function EditAssetDialog({ asset, open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Edit asset</DialogTitle>
         </DialogHeader>
-        <form onSubmit={onSubmit} className="space-y-4">
-          <FormRow htmlFor="ea-name" label="Name" required error={error}>
-            <Input
-              id="ea-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              autoFocus
-              disabled={mutation.isPending}
-            />
-          </FormRow>
-          <FormRow htmlFor="ea-code" label="Code">
-            <Input
-              id="ea-code"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              disabled={mutation.isPending}
-            />
-          </FormRow>
-          <FormRow htmlFor="ea-desc" label="Description">
-            <Input
-              id="ea-desc"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              disabled={mutation.isPending}
-            />
-          </FormRow>
+        <form className="modal-form" onSubmit={onSubmit}>
+          <DialogBody className="space-y-4">
+            <FormRow htmlFor="ea-name" label="Name" required error={error}>
+              <Input
+                id="ea-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                autoFocus
+                disabled={mutation.isPending}
+              />
+            </FormRow>
+            <FormRow htmlFor="ea-code" label="Code">
+              <Input
+                id="ea-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                disabled={mutation.isPending}
+              />
+            </FormRow>
+            <FormRow htmlFor="ea-desc" label="Description">
+              <Input
+                id="ea-desc"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                disabled={mutation.isPending}
+              />
+            </FormRow>
+          </DialogBody>
           <DialogFooter>
             <Button
+              data-modal-cancel
               type="button"
               variant="secondary"
               size="sm"

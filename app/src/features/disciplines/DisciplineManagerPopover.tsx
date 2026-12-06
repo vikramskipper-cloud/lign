@@ -1,7 +1,16 @@
+import { useConfirm } from '@/ui/dialog'
 import * as React from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import * as Popover from '@radix-ui/react-popover'
+import {
+  Dialog,
+  DialogTrigger,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogBody,
+  DialogCloseFooter,
+} from '@/ui/dialog'
 import { Plus, Check, X, Pencil, Archive } from 'lucide-react'
 import { Button } from '@/ui/button'
 import { Input } from '@/ui/input'
@@ -12,7 +21,6 @@ import { useSession } from '@/auth/SessionProvider'
 import { invalidateAssetsForProject } from '@/features/shared/invalidate'
 import { humanizeError, validateName } from '@/features/shared/errors'
 import { useDisciplines, type DisciplineRow } from './queries'
-import { cn } from '@/lib/cn'
 
 interface Props {
   workspaceId: string
@@ -33,6 +41,8 @@ export function DisciplineManagerPopover({
   canEdit,
   assetCounts,
 }: Props) {
+  const confirmAction = useConfirm()
+
   const { data, isLoading } = useDisciplines(projectId)
   const [renaming, setRenaming] = React.useState<string | null>(null)
   const [renameValue, setRenameValue] = React.useState('')
@@ -98,26 +108,14 @@ export function DisciplineManagerPopover({
   const items: DisciplineRow[] = data ?? []
 
   return (
-    <Popover.Root>
-      <Popover.Trigger asChild>{trigger}</Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          sideOffset={4}
-          align="end"
-          className={cn(
-            'z-50 w-80 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] p-3 shadow-[--shadow-md]',
-          )}
-        >
-          <div className="mb-2 flex items-center justify-between">
-            <div className="text-sm font-semibold">Disciplines</div>
-            <Popover.Close asChild>
-              <Button variant="ghost" size="icon" aria-label="Close" className="h-6 w-6">
-                <X className="h-3.5 w-3.5" />
-              </Button>
-            </Popover.Close>
-          </div>
-
-          <div className="max-h-64 space-y-1 overflow-y-auto">
+    <Dialog>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent size="lg">
+        <DialogHeader>
+          <DialogTitle>Disciplines</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
+          <div className="space-y-2">
             {isLoading ? (
               <>
                 <Skeleton className="h-7 w-full" />
@@ -144,7 +142,8 @@ export function DisciplineManagerPopover({
                           autoFocus
                           className="h-7"
                           onKeyDown={(e) => {
-                            if (e.key === 'Enter') rename.mutate({ id: d.id, name: renameValue })
+                            if (e.key === 'Enter')
+                              rename.mutate({ id: d.id, name: renameValue })
                             if (e.key === 'Escape') setRenaming(null)
                           }}
                         />
@@ -152,7 +151,9 @@ export function DisciplineManagerPopover({
                           variant="ghost"
                           size="icon"
                           className="h-7 w-7"
-                          onClick={() => rename.mutate({ id: d.id, name: renameValue })}
+                          onClick={() =>
+                            rename.mutate({ id: d.id, name: renameValue })
+                          }
                           disabled={rename.isPending}
                         >
                           <Check className="h-3.5 w-3.5" />
@@ -188,10 +189,23 @@ export function DisciplineManagerPopover({
                               size="icon"
                               className="h-6 w-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                               aria-label={`Archive ${d.name}`}
-                              title={inUse ? 'Reassign assets before archiving.' : undefined}
+                              title={
+                                inUse
+                                  ? 'Reassign assets before archiving.'
+                                  : undefined
+                              }
                               disabled={inUse}
-                              onClick={() => {
-                                if (window.confirm(`Archive "${d.name}"?`)) archive.mutate(d.id)
+                              onClick={async () => {
+                                if (
+                                  await confirmAction({
+                                    title: `Archive "${d.name}"?`,
+                                    description:
+                                      'This discipline will leave the active list.',
+                                    confirmLabel: 'Archive discipline',
+                                    tone: 'danger',
+                                  })
+                                )
+                                  archive.mutate(d.id)
                               }}
                             >
                               <Archive className="h-3.5 w-3.5" />
@@ -259,8 +273,9 @@ export function DisciplineManagerPopover({
               </Button>
             </>
           )}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+        </DialogBody>
+        <DialogCloseFooter />
+      </DialogContent>
+    </Dialog>
   )
 }

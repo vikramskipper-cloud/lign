@@ -7,6 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogBody,
 } from '@/ui/dialog'
 import { Button } from '@/ui/button'
 import { Input } from '@/ui/input'
@@ -122,7 +123,7 @@ export function CreateRequirementDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>New requirement</DialogTitle>
           <DialogDescription>
@@ -130,93 +131,101 @@ export function CreateRequirementDialog({
             iterate; publish to make it binding.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-3">
-          <FormRow label="Title" htmlFor="requirement-title" required>
-            <Input
-              id="requirement-title"
-              autoFocus
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Short, imperative statement"
-            />
-          </FormRow>
-          <FormRow label="Description">
-            <textarea
-              className="min-h-24 w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm outline-none focus-visible:ring-1 focus-visible:ring-[--color-border-strong]"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Full requirement text, references, acceptance criteria"
-            />
-          </FormRow>
-          <div className="grid grid-cols-2 gap-3">
-            <FormRow label="Priority">
-              <select
-                className="w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm"
-                value={priority}
-                onChange={(e) =>
-                  setPriority(e.target.value as RequirementPriority)
-                }
-              >
-                {PRIORITIES.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-            </FormRow>
-            <FormRow label="Due">
+        <DialogBody>
+          <div className="space-y-3">
+            <FormRow label="Title" htmlFor="requirement-title" required>
               <Input
-                type="datetime-local"
-                value={dueAt}
-                onChange={(e) => setDueAt(e.target.value)}
+                id="requirement-title"
+                autoFocus
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Short, imperative statement"
               />
             </FormRow>
-            <FormRow label="Source">
-              <select
-                className="w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm"
-                value={sourceKind}
-                onChange={(e) =>
-                  setSourceKind(e.target.value as RequirementSourceKind | '')
-                }
-              >
-                <option value="">Unset</option>
-                {SOURCE_KINDS.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
+            <FormRow label="Description">
+              <textarea
+                className="min-h-24 w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm outline-none focus-visible:ring-1 focus-visible:ring-[--color-border-strong]"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Full requirement text, references, acceptance criteria"
+              />
             </FormRow>
-            <FormRow label="Category">
-              <select
-                className="w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm"
-                value={categoryKind}
-                onChange={(e) =>
-                  setCategoryKind(
-                    e.target.value as RequirementCategoryKind | '',
-                  )
-                }
-              >
-                <option value="">Unset</option>
-                {CATEGORY_KINDS.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+            <div className="grid grid-cols-2 gap-3">
+              <FormRow label="Priority">
+                <select
+                  className="w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm"
+                  value={priority}
+                  onChange={(e) =>
+                    setPriority(e.target.value as RequirementPriority)
+                  }
+                >
+                  {PRIORITIES.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+              </FormRow>
+              <FormRow label="Due">
+                <Input
+                  type="datetime-local"
+                  value={dueAt}
+                  onChange={(e) => setDueAt(e.target.value)}
+                />
+              </FormRow>
+              <FormRow label="Source">
+                <select
+                  className="w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm"
+                  value={sourceKind}
+                  onChange={(e) =>
+                    setSourceKind(e.target.value as RequirementSourceKind | '')
+                  }
+                >
+                  <option value="">Unset</option>
+                  {SOURCE_KINDS.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </FormRow>
+              <FormRow label="Category">
+                <select
+                  className="w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm"
+                  value={categoryKind}
+                  onChange={(e) =>
+                    setCategoryKind(e.target.value as RequirementCategoryKind | '')
+                  }
+                >
+                  <option value="">Unset</option>
+                  {CATEGORY_KINDS.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </FormRow>
+            </div>
+            <React.Suspense fallback={<p>Loading area selection…</p>}>
+              <AreaPicker
+                projectId={projectId}
+                value={areaIds}
+                onChange={setAreaIds}
+                disabled={create.isPending}
+              />
+            </React.Suspense>
+            <FormRow label="Source reference">
+              <Input
+                value={sourceRef}
+                onChange={(e) => setSourceRef(e.target.value)}
+                placeholder="e.g. NFPA 13 §14.2.3 or JIRA-4821"
+              />
             </FormRow>
           </div>
-          <React.Suspense fallback={<p>Loading area selection…</p>}><AreaPicker projectId={projectId} value={areaIds} onChange={setAreaIds} disabled={create.isPending}/></React.Suspense>
-          <FormRow label="Source reference">
-            <Input
-              value={sourceRef}
-              onChange={(e) => setSourceRef(e.target.value)}
-              placeholder="e.g. NFPA 13 §14.2.3 or JIRA-4821"
-            />
-          </FormRow>
-        </div>
+        </DialogBody>
         <DialogFooter>
           <Button
+            data-modal-cancel
             variant="secondary"
             size="sm"
             onClick={() => onOpenChange(false)}
@@ -232,6 +241,7 @@ export function CreateRequirementDialog({
             Save draft
           </Button>
           <Button
+            data-modal-primary
             size="sm"
             disabled={!title.trim() || create.isPending}
             onClick={() => submit(true)}

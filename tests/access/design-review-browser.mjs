@@ -167,6 +167,17 @@ try {
   await revisionMenu.waitFor({ state: 'hidden' })
   const firstCanvas = lead.getByRole('group', { name: 'PDF page 1', exact: true }).locator('canvas')
   const previousCanvas = await firstCanvas.elementHandle()
+  await lead.getByRole('button', { name: 'Revisions · V1', exact: true }).click()
+  await lead.getByRole('menuitem', { name: 'Revision history', exact: true }).click()
+  const history = lead.getByRole('dialog', { name: 'Revision history', exact: true })
+  await history.waitFor()
+  assert.equal(await history.getAttribute('data-size'), 'lg')
+  await lead.waitForFunction(() => document.activeElement?.getAttribute('role') === 'dialog')
+  await history.getByRole('button', { name: 'Actions for V2', exact: true }).click()
+  await history.getByRole('menuitem', { name: 'Open V2', exact: true }).waitFor()
+  await lead.keyboard.press('Escape')
+  await history.locator('.modal-footer').getByRole('button', { name: 'Close dialog', exact: true }).click()
+  await history.waitFor({ state: 'hidden' })
   await lead.getByRole('button', { name: 'Design actions', exact: true }).click()
   await lead.getByRole('menuitem', { name: 'Reload document', exact: true }).click()
   await lead.waitForFunction((canvas) => !canvas.isConnected, previousCanvas)
@@ -209,7 +220,7 @@ try {
   await lead.getByRole('menuitem', { name: 'Revision files', exact: true }).click()
   const filePanel = lead.getByRole('dialog', { name: 'Revision files', exact: true })
   await filePanel.getByRole('link', { name: 'Reception concept.svg', exact: true }).waitFor()
-  await filePanel.getByRole('button', { name: 'Close', exact: true }).click()
+  await filePanel.locator('.modal-footer').getByRole('button', { name: 'Close dialog', exact: true }).click()
   await nav.getByRole('tab', { name: 'Feedback', exact: true }).click()
 
   const viewport = await lead
@@ -412,7 +423,7 @@ try {
     await compare.getByRole('button', { name: 'Pin comment', exact: true }).count(),
     0,
   )
-  await compare.getByRole('button', { name: 'Close', exact: true }).click()
+  await compare.locator('.modal-close').click()
   await lead.goto(asset + '/v/' + f.future + '/file/' + f.futureLarge.file_id)
   await lead.getByRole('button', { name: 'Find in PDF', exact: true }).click()
   const search = lead.getByRole('region', { name: 'Search this PDF' })
@@ -587,7 +598,7 @@ try {
     await dialog.getByRole('option', { name: /Private next draft/ }).count(),
     0,
   )
-  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await dialog.locator('.modal-close').click()
   await client.goto(asset + '/v/' + f.future)
   await client.getByText('Version not found', { exact: true }).waitFor()
   assert.deepEqual(errors, [])

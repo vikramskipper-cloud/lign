@@ -7,6 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogBody,
 } from '@/ui/dialog'
 import { Button } from '@/ui/button'
 import { Input } from '@/ui/input'
@@ -202,21 +203,35 @@ function CancelReviewDialog({
   }, [open])
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Cancel review</DialogTitle>
           <DialogDescription>
             Cancellation is permanent. Please record a reason for the audit trail.
           </DialogDescription>
         </DialogHeader>
-        <FormRow label="Reason" required>
-          <Input value={reason} onChange={(e) => setReason(e.target.value)} autoFocus minLength={3} disabled={pending} />
-        </FormRow>
+        <DialogBody>
+          <FormRow label="Reason" required>
+            <Input
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              autoFocus
+              minLength={3}
+              disabled={pending}
+            />
+          </FormRow>
+        </DialogBody>
         <DialogFooter>
-          <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)} disabled={pending}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => onOpenChange(false)}
+            disabled={pending}
+          >
             Back
           </Button>
           <Button
+            data-modal-primary
             size="sm"
             variant="destructive"
             disabled={pending || reason.trim().length < 3}
@@ -247,22 +262,41 @@ function ReopenReviewDialog({
   }, [open])
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Start a new round</DialogTitle>
           <DialogDescription>
-            Creates a new draft review linked to this one. The roster is inherited; edit as needed before opening.
+            Creates a new draft review linked to this one. The roster is inherited;
+            edit as needed before opening.
           </DialogDescription>
         </DialogHeader>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={carry} onChange={(e) => setCarry(e.target.checked)} disabled={pending} />
-          Carry forward active annotations
-        </label>
+        <DialogBody>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={carry}
+              onChange={(e) => setCarry(e.target.checked)}
+              disabled={pending}
+            />
+            Carry forward active annotations
+          </label>
+        </DialogBody>
         <DialogFooter>
-          <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)} disabled={pending}>
+          <Button
+            data-modal-cancel
+            variant="secondary"
+            size="sm"
+            onClick={() => onOpenChange(false)}
+            disabled={pending}
+          >
             Cancel
           </Button>
-          <Button size="sm" disabled={pending} onClick={() => onConfirm(carry)}>
+          <Button
+            data-modal-primary
+            size="sm"
+            disabled={pending}
+            onClick={() => onConfirm(carry)}
+          >
             {pending ? 'Starting…' : 'Start round'}
           </Button>
         </DialogFooter>

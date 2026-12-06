@@ -6,6 +6,9 @@ import {
   DialogContent,
   DialogTitle,
   DialogDescription,
+  DialogBody,
+  DialogHeader,
+  DialogCloseFooter,
 } from '@/ui/dialog'
 import {
   DropdownMenu,
@@ -373,35 +376,41 @@ export function ProjectHeader({
         }}
       >
         <DialogContent
-          className="lign-warm management-dialog project-dialog"
+          size="md"
+          className="lign-warm project-dialog"
           onCloseAutoFocus={(e) => {
             e.preventDefault()
             returnFocus.current?.focus()
           }}
         >
-          <DialogTitle>
-            {locked === 'design'
-              ? 'Accept the proposal first'
-              : locked === 'checking'
-                ? 'Checking project readiness'
-                : 'Agree the brief first'}
-          </DialogTitle>
-          <DialogDescription>
-            {locked === 'design'
-              ? 'Detailed design and delivery unlock after the assigned client accepts an internally reviewed proposal.'
-              : locked === 'checking'
-                ? 'Project readiness is still loading. Try this tab again in a moment.'
-                : 'Agree the brief, or activate accepted requirements for a scoped proposal, before continuing.'}
-          </DialogDescription>
-          {locked !== 'checking' && (
-            <Link
-              className="project-primary"
-              to={base + (locked === 'design' ? 'proposal' : 'brief')}
-              onClick={() => setLocked(null)}
-            >
-              {locked === 'design' ? 'Open proposal' : 'Open brief'}
-            </Link>
-          )}
+          <DialogHeader>
+            <DialogTitle>
+              {locked === 'design'
+                ? 'Accept the proposal first'
+                : locked === 'checking'
+                  ? 'Checking project readiness'
+                  : 'Agree the brief first'}
+            </DialogTitle>
+            <DialogDescription>
+              {locked === 'design'
+                ? 'Detailed design and delivery unlock after the assigned client accepts an internally reviewed proposal.'
+                : locked === 'checking'
+                  ? 'Project readiness is still loading. Try this tab again in a moment.'
+                  : 'Agree the brief, or activate accepted requirements for a scoped proposal, before continuing.'}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            {locked !== 'checking' && (
+              <Link
+                className="project-primary"
+                to={base + (locked === 'design' ? 'proposal' : 'brief')}
+                onClick={() => setLocked(null)}
+              >
+                {locked === 'design' ? 'Open proposal' : 'Open brief'}
+              </Link>
+            )}
+          </DialogBody>
+          <DialogCloseFooter />
         </DialogContent>
       </Dialog>
     </header>
