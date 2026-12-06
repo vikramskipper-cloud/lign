@@ -17,7 +17,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/ui/dialog'
-import { isRenderablePosition } from './model'
+import { isOpenDrawingMark, isRenderablePosition } from './model'
 import {
   redlineAssignmentText,
   useRedlineFixes,
@@ -95,10 +95,7 @@ export function RedlinesPanel({
 
     const threads = roots.get(mark.id) ?? []
     const openThread = threads.find((comment) => !comment.resolved_at)
-    const open =
-      mark.status === 'active' &&
-      !mark.resolved_at &&
-      (!threads.length || Boolean(openThread))
+    const open = isOpenDrawingMark(mark, threads)
     const fix = fixes.get(mark.id)
     total++
     if (open) openCount++

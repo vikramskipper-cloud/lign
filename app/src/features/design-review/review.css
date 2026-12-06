@@ -620,3 +620,68 @@ body:has(.design-review-workspace) [role='menuitem'] {
   border-bottom: 2px solid #c2410c;
   box-shadow: none;
 }
+
+
+.review-pdf-search {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  background: white;
+  border-bottom: 1px solid #e7e1d7;
+  font-size: 13px;
+}
+.review-pdf-search form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.review-pdf-search input {
+  flex: 1;
+  min-width: 130px;
+}
+.review-pdf-search input,
+.review-pdf-search form button {
+  min-height: 40px;
+  padding: 4px 9px;
+  border: 1px solid #e0d9ce;
+  border-radius: 6px;
+}
+.review-pdf-search form button:disabled {
+  opacity: 0.45;
+}
+.review-pdf-search ul {
+  max-height: min(22vh, 240px);
+  overflow-y: auto;
+}
+.review-pdf-search li button {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  min-height: 40px;
+  padding: 5px 8px;
+  text-align: left;
+  border-top: 1px solid #efeae2;
+  overflow-wrap: anywhere;
+}
+.review-pdf-search li button[aria-current],
+.review-pdf-search li button:hover {
+  background: #fbf6f1;
+}
+
+
+.review-feedback-jump {
+  max-width: 185px;
+  min-height: 40px;
+  border: 1px solid #e0d9ce;
+  border-radius: 6px;
+  background: white;
+  color: #5e5950;
+}
+
+
+.review-pdf-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}

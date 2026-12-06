@@ -25,6 +25,7 @@ import {
   sheetLabel,
   type SheetLabels,
 } from '@/features/design-review/sheetMatching'
+import { PdfSearch } from '@/features/design-review/PdfSearch'
 import { MarkupLayer } from '@/features/design-review/MarkupLayer'
 import {
   ReviewToolbar,
@@ -32,8 +33,13 @@ import {
 } from '@/features/design-review/ReviewToolbar'
 import {
   isRenderablePosition,
+  isOpenDrawingMark,
   type ReviewContext,
 } from '@/features/design-review/model'
+import {
+  useCommentsForVersion,
+  type CommentRow,
+} from '@/features/comments/queries'
 import { useAnnotationsForVersion } from '@/features/annotations/queries'
 import { useReviewFullscreen } from '@/features/design-review/useReviewFullscreen'
 import '@/features/design-review/review.css'
@@ -58,7 +64,9 @@ export function PdfViewer({
     [error, setError] = useState(''),
     [exportingMarkup, setExportingMarkup] = useState(false),
     [exportOpen, setExportOpen] = useState(false),
+    [searchOpen, setSearchOpen] = useState(false),
     [includeInternal, setIncludeInternal] = useState(false),
+    [keepSize, setKeepSize] = useState(false),
     [independentZoom, setIndependentZoom] = useState<Zoom>('fit'),
     [labels, setLabels] = useState<SheetLabels | null>(null),
     [rotation, setRotation] = useState(0),
@@ -76,6 +84,10 @@ export function PdfViewer({
     [passwordText, setPasswordText] = useState(''),
     [params] = useSearchParams(),
     annotations = useAnnotationsForVersion(review?.versionId)
+  const comments = useCommentsForVersion(
+    !comparison ? review?.versionId : undefined,
+    annotations.data?.map((mark) => mark.id) ?? [],
+  )
   const id = useId()
   const zoom = comparison?.zoom ?? independentZoom
   const setZoom = comparison?.onZoomChange ?? setIndependentZoom
@@ -83,6 +95,7 @@ export function PdfViewer({
   const requestedPage = comparison?.requestedPage
   const onPageChange = comparison?.onPageChange
   const onSheetsChange = comparison?.onSheetsChange
+  const onDocumentChange = comparison?.onDocumentChange
   const [documentSrc, setDocumentSrc] = useState(src),
     [reload, setReload] = useState(0)
   const retry = async () => {
@@ -152,6 +165,10 @@ export function PdfViewer({
       alive = false
     }
   }, [pdf])
+  useEffect(() => {
+    onDocumentChange?.(pdf)
+    return () => onDocumentChange?.(null)
+  }, [onDocumentChange, pdf])
   useEffect(() => {
     onSheetsChange?.(labels)
   }, [onSheetsChange, labels])
@@ -260,6 +277,7 @@ export function PdfViewer({
           mark.version_file_id === review.versionFileId &&
           mark.status !== 'archived' &&
           mark.page_number &&
+          mark.page_number >= 1 &&
           mark.page_number <= pdf.numPages &&
           ['page_point', 'page_region'].includes(mark.anchor_kind) &&
           isRenderablePosition(
@@ -271,6 +289,32 @@ export function PdfViewer({
   const hasSharedMarkup = exportableMarks.some(
     (mark) => mark.audience === 'shared',
   )
+  const openSheets = new Map<number, number>()
+  if (!comparison && comments.isSuccess) {
+    const threads = new Map<string, CommentRow[]>()
+    for (const comment of comments.data) {
+      if (
+        !comment.target_annotation_id ||
+        comment.parent_comment_id ||
+        comment.deleted_at
+      )
+        continue
+      const group = threads.get(comment.target_annotation_id) ?? []
+      group.push(comment)
+      threads.set(comment.target_annotation_id, group)
+    }
+    for (const mark of exportableMarks) {
+      if (
+        mark.page_number &&
+        isOpenDrawingMark(mark, threads.get(mark.id) ?? [])
+      ) {
+        openSheets.set(
+          mark.page_number,
+          (openSheets.get(mark.page_number) ?? 0) + 1,
+        )
+      }
+    }
+  }
   const downloadMarkup = async () => {
     if (!pdf || !review || exportingMarkup) return
     setExportOpen(false)
@@ -278,7 +322,10 @@ export function PdfViewer({
     try {
       const { exportReviewPdf } =
         await import('@/features/design-review/pdfExport')
-      const bytes = await exportReviewPdf(pdf, review, { includeInternal })
+      const bytes = await exportReviewPdf(pdf, review, {
+        includeInternal,
+        keepSize,
+      })
       const url = URL.createObjectURL(
         new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }),
       )
@@ -287,8 +334,9 @@ export function PdfViewer({
       link.download =
         title.replace(/\.pdf$/i, '') +
         (includeInternal
-          ? ' - internal review notes.pdf'
-          : ' - shared review notes.pdf')
+          ? ' - internal review notes'
+          : ' - shared review notes') +
+        (keepSize ? ' - original size.pdf' : '.pdf')
       document.body.appendChild(link)
       link.click()
       link.remove()
@@ -322,16 +370,33 @@ export function PdfViewer({
         fullscreenActive={fullscreen.active}
         thumbnails={thumbnails}
         toggleThumbnails={() => setThumbnails((v) => !v)}
+        searchOpen={searchOpen}
+        toggleSearch={pdf ? () => setSearchOpen((open) => !open) : undefined}
         onDownloadMarkup={
           exportableMarks.length
             ? () => {
                 setIncludeInternal(false)
+                setKeepSize(false)
                 setExportOpen(true)
               }
             : undefined
         }
         exportingMarkup={exportingMarkup}
       />
+      {searchOpen && pdf && (
+        <PdfSearch
+          key={reload}
+          pdf={pdf}
+          labels={labels}
+          onJump={jump}
+          onClose={() => {
+            setSearchOpen(false)
+            root.current
+              ?.querySelector<HTMLButtonElement>('[aria-label="Find in PDF"]')
+              ?.focus()
+          }}
+        />
+      )}
       <Dialog open={exportOpen} onOpenChange={setExportOpen}>
         <DialogContent
           className="lign-warm"
@@ -347,7 +412,7 @@ export function PdfViewer({
         >
           <DialogTitle>Download marked-up PDF</DialogTitle>
           <DialogDescription>
-            Review notes appear beside their marks on each sheet.
+            Choose which review notes to include and how they appear.
           </DialogDescription>
           {review?.canExportInternal ? (
             <fieldset className="space-y-2">
@@ -376,6 +441,32 @@ export function PdfViewer({
           ) : (
             <p className="text-sm">Shared notes only</p>
           )}
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">Sheet layout</legend>
+            <label className="flex min-h-10 items-center gap-2 text-sm">
+              <input
+                type="radio"
+                name={`export-layout-${id}`}
+                checked={!keepSize}
+                onChange={() => setKeepSize(false)}
+              />
+              Notes beside each sheet
+            </label>
+            <label className="flex min-h-10 items-center gap-2 text-sm">
+              <input
+                type="radio"
+                name={`export-layout-${id}`}
+                checked={keepSize}
+                onChange={() => setKeepSize(true)}
+              />
+              Original sheet size
+            </label>
+            {keepSize && (
+              <p className="text-xs text-[#5e5950]">
+                Open the PDF comments in your reader to see the full notes.
+              </p>
+            )}
+          </fieldset>
           {!hasSharedMarkup && !includeInternal && (
             <p className="text-sm text-[#5e5950]">
               This PDF has no shared notes.
@@ -467,6 +558,11 @@ export function PdfViewer({
                     size={size}
                     initial={first}
                     rotation={rotation}
+                    overlay={
+                      comparison?.overlay?.onPage === i + 1
+                        ? comparison.overlay
+                        : undefined
+                    }
                     zoom={zoom}
                     review={review}
                     color={color}
@@ -509,6 +605,27 @@ export function PdfViewer({
               onBlur={() => jump(Number(pageInput) || 1)}
             />
             of {pdf.numPages}
+            {openSheets.size > 0 && (
+              <select
+                aria-label="Sheets with open feedback"
+                value=""
+                className="review-feedback-jump"
+                onChange={(event) => jump(Number(event.target.value))}
+              >
+                <option value="" disabled>
+                  Open feedback ({openSheets.size}{' '}
+                  {openSheets.size === 1 ? 'sheet' : 'sheets'})
+                </option>
+                {[...openSheets]
+                  .sort(([first], [next]) => first - next)
+                  .map(([page, count]) => (
+                    <option key={page} value={page}>
+                      {sheetLabel(labels?.[page - 1]) ?? `Page ${page}`} ·{' '}
+                      {count} open
+                    </option>
+                  ))}
+              </select>
+            )}
             {sheetLabel(labels?.[current - 1]) && (
               <span
                 className="truncate"
@@ -551,6 +668,7 @@ function PageSlot({
   size,
   initial,
   rotation,
+  overlay,
   zoom,
   review,
   color,
@@ -561,6 +679,7 @@ function PageSlot({
   size: { width: number; height: number }
   initial: { width: number; height: number }
   rotation: number
+  overlay?: PdfComparison['overlay']
   zoom: Zoom
   review?: ReviewContext
   color: string
@@ -619,6 +738,20 @@ function PageSlot({
         ) : (
           <div className="review-page-status" aria-hidden="true">
             Page {page}
+          </div>
+        )}
+        {near && proxy && overlay && (
+          <div
+            className="review-pdf-overlay"
+            aria-label="Revised sheet overlay"
+            style={{ opacity: overlay.opacity }}
+          >
+            <PdfSurface
+              page={overlay.page}
+              scale={scale}
+              rotation={rotation}
+              text={false}
+            />
           </div>
         )}
         {near && proxy && review && (

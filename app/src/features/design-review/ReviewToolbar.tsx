@@ -12,6 +12,7 @@ import {
   Download,
   FileDown,
   PanelLeft,
+  Search,
 } from 'lucide-react'
 import { COLORS, type ReviewContext } from './model'
 export type Zoom = 'fit' | 'page' | number
@@ -30,6 +31,8 @@ export function ReviewToolbar({
   fullscreenActive,
   thumbnails,
   toggleThumbnails,
+  toggleSearch,
+  searchOpen,
   onDownloadMarkup,
   exportingMarkup,
 }: {
@@ -47,6 +50,8 @@ export function ReviewToolbar({
   fullscreenActive?: boolean
   thumbnails?: boolean
   toggleThumbnails?: () => void
+  toggleSearch?: () => void
+  searchOpen?: boolean
   onDownloadMarkup?: () => void
   exportingMarkup?: boolean
 }) {
@@ -64,6 +69,16 @@ export function ReviewToolbar({
           onClick={toggleThumbnails}
         >
           <PanelLeft size={18} />
+        </button>
+      )}
+      {toggleSearch && (
+        <button
+          type="button"
+          aria-label="Find in PDF"
+          aria-expanded={searchOpen}
+          onClick={toggleSearch}
+        >
+          <Search size={18} />
         </button>
       )}
       {review?.canAnnotate && (

@@ -1,4 +1,4 @@
-import type { PointPosition } from '@/features/annotations/queries'
+import type { AnnotationRow, PointPosition } from '@/features/annotations/queries'
 export type MarkTool =
   'point' | 'region' | 'pen' | 'arrow' | 'ellipse' | 'highlight'
 export type Rotation = 0 | 90 | 180 | 270
@@ -99,4 +99,9 @@ export function isRenderablePosition(
 }
 export function markColour(p: MarkPosition) {
   return /^#[a-f0-9]{6}$/i.test(p.color ?? '') ? p.color! : '#C2410C'
+}
+
+
+export function isOpenDrawingMark(mark: AnnotationRow, threads: readonly { resolved_at: string | null }[]) {
+  return mark.status === 'active' && !mark.resolved_at && (threads.length === 0 || threads.some((thread) => !thread.resolved_at))
 }

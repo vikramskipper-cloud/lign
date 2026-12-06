@@ -25,6 +25,7 @@ import {
 import { humanizeError } from '@/features/shared/errors'
 import {
   isRenderablePosition,
+  isOpenDrawingMark,
   markColour,
   rotatePoint,
   unrotatePoint,
@@ -75,11 +76,7 @@ export function MarkupLayer({
     const roots = (comments.data ?? []).filter(
       (c) => c.target_annotation_id === a.id && !c.parent_comment_id,
     )
-    return (
-      a.status !== 'active' ||
-      !!a.resolved_at ||
-      (roots.length > 0 && roots.every((c) => !!c.resolved_at))
-    )
+    return !isOpenDrawingMark(a, roots)
   }
   const mode = review.canAnnotate ? review.mode : null,
     focus = review.interactive === false ? review.focusedAnnotationId : params.get('annotation')

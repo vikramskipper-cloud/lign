@@ -55,7 +55,7 @@ async function login(person, ipad = false) {
   await signInLocal(p, base, person.email, f.password)
   return p
 }
-async function verifyExport(page, includeInternal = false, studio = true) {
+async function verifyExport(page, includeInternal = false, studio = true, keepSize = false) {
   await page.getByRole('button', { name: 'Download marked-up PDF', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Download marked-up PDF', exact: true })
   if (studio) {
@@ -64,10 +64,11 @@ async function verifyExport(page, includeInternal = false, studio = true) {
   } else {
     assert.equal(await dialog.getByText('Include internal notes', { exact: true }).count(), 0)
   }
+  if (keepSize) await dialog.getByRole('radio', { name: 'Original sheet size', exact: true }).check()
   const pending = page.waitForEvent('download')
   await dialog.getByRole('button', { name: 'Download PDF', exact: true }).click()
   const download = await pending
-  assert.match(download.suggestedFilename(), includeInternal ? /internal review notes\.pdf$/ : /shared review notes\.pdf$/)
+  assert.match(download.suggestedFilename(), keepSize ? /review notes - original size\.pdf$/ : includeInternal ? /internal review notes\.pdf$/ : /shared review notes\.pdf$/)
   const { getDocument } = await import('../../app/node_modules/pdfjs-dist/legacy/build/pdf.mjs')
   const task = getDocument({
     data: new Uint8Array(readFileSync(await download.path())),
@@ -77,9 +78,25 @@ async function verifyExport(page, includeInternal = false, studio = true) {
     const document = await task.promise
     assert.equal(document.numPages, 3)
     const text = async (index) => (await (await document.getPage(index)).getTextContent()).items.map((item) => item.str).join(' ')
-    assert.match(await text(2), /Review notes.*Increase the clear entrance width/)
-    assert.equal((await text(1)).includes('Internal cost and joinery note'), includeInternal)
-    assert.equal((await text(3)).includes('Redline the reception counter'), includeInternal)
+    if (keepSize) {
+      const first = await document.getPage(1)
+      const second = await document.getPage(2)
+      const third = await document.getPage(3)
+      assert.deepEqual(first.view, [0, 0, 600, 800])
+      assert.deepEqual(second.view, [0, 0, 600, 800])
+      assert.deepEqual(third.view, [0, 0, 600, 800])
+      assert.equal(third.rotate, 90)
+      const notes = async (pdfPage) => (await pdfPage.getAnnotations())
+        .filter((annotation) => annotation.subtype === 'Text').map((annotation) => annotation.contentsObj?.str)
+      assert((await notes(second)).some((note) => note?.includes('Increase the clear entrance width')))
+      assert.equal((await notes(first)).some((note) => note?.includes('Internal cost and joinery note')), includeInternal)
+      assert.equal((await notes(third)).some((note) => note?.includes('Redline the reception counter')), includeInternal)
+      assert.doesNotMatch(await text(2), /Review notes/)
+    } else {
+      assert.match(await text(2), /Review notes.*Increase the clear entrance width/)
+      assert.equal((await text(1)).includes('Internal cost and joinery note'), includeInternal)
+      assert.equal((await text(3)).includes('Redline the reception counter'), includeInternal)
+    }
   } finally {
     await task.destroy()
   }
@@ -107,6 +124,12 @@ try {
   assert.equal(await lead.locator('iframe').count(), 0)
   await verifyExport(lead)
   await verifyExport(lead, true)
+  await verifyExport(lead, false, true, true)
+  await verifyExport(lead, true, true, true)
+  const feedbackSheets = lead.getByRole('combobox', { name: 'Sheets with open feedback', exact: true })
+  await feedbackSheets.getByRole('option', { name: /A-102.*open/ }).waitFor({ state: 'attached' })
+  await feedbackSheets.selectOption('2')
+  await lead.getByRole('button', { name: 'Go to sheet A-102 (page 2)', exact: true }).and(lead.locator('[aria-current="page"]')).waitFor()
   await lead.getByRole('tab', { name: 'Redlines', exact: true }).click()
   const redlines = lead.getByRole('region', { name: 'Redlines on this revision' })
   await redlines.getByRole('heading', { name: 'Page 2', exact: true }).waitFor()
@@ -290,6 +313,14 @@ try {
   assert(await compare.getByLabel('Link sheets', { exact: true }).isChecked())
   await earlier.getByRole('button', { name: 'Go to sheet A-102 (page 2)', exact: true }).click()
   await later.getByRole('button', { name: 'Go to sheet A-102 (page 3)', exact: true }).and(later.locator('[aria-current="page"]')).waitFor()
+  await compare.getByLabel('Overlay sheets', { exact: true }).check()
+  await compare.getByText('Overlay requires sheets with the same size and orientation.', { exact: true }).waitFor()
+  await earlier.getByRole('button', { name: 'Go to sheet A-101 (page 1)', exact: true }).click()
+  const overlay = earlier.locator('.review-pdf-overlay')
+  await overlay.locator('canvas').waitFor()
+  await compare.getByRole('slider', { name: 'Revised sheet opacity' }).fill('72')
+  assert.equal(await overlay.evaluate((element) => Number(element.style.opacity)), 0.72)
+  await compare.getByLabel('Overlay sheets', { exact: true }).uncheck()
   await earlier.getByRole('combobox', { name: 'Zoom', exact: true }).selectOption('1.25')
   assert.equal(await later.getByRole('combobox', { name: 'Zoom', exact: true }).inputValue(), '1.25')
   await later.getByRole('button', { name: 'Go to sheet A-103 (page 2)', exact: true }).click()
@@ -305,9 +336,13 @@ try {
   )
   await compare.getByRole('button', { name: 'Close', exact: true }).click()
   await lead.goto(asset + '/v/' + f.future + '/file/' + f.futureLarge.file_id)
-  await lead
-    .getByRole('button', { name: 'Go to page 100', exact: true })
-    .click()
+  await lead.getByRole('button', { name: 'Find in PDF', exact: true }).click()
+  const search = lead.getByRole('region', { name: 'Search this PDF' })
+  await search.getByRole('searchbox', { name: 'Search PDF text', exact: true }).fill('sheet 100')
+  await search.getByRole('button', { name: 'Find', exact: true }).click()
+  await search.getByRole('button', { name: /Page 100 · 1 match/ }).click()
+  await search.getByText('1 match', { exact: true }).waitFor()
+  await search.getByRole('button', { name: 'Close search', exact: true }).click()
   await lead
     .getByRole('group', { name: 'PDF page 100', exact: true })
     .locator('canvas')
@@ -378,6 +413,7 @@ try {
     .getByRole('navigation', { name: 'PDF pages', exact: true })
     .waitFor()
   await verifyExport(client, false, false)
+  await verifyExport(client, false, false, true)
   await client.getByRole('tab', { name: 'Redlines', exact: true }).click()
   const clientRedlines = client.getByRole('region', { name: 'Redlines on this revision' })
   await clientRedlines.getByText('Increase the clear entrance width', { exact: true }).waitFor()

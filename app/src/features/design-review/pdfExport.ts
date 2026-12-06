@@ -5,6 +5,7 @@ import {
   LineCapStyle,
   PDFDocument,
   PDFName,
+  PDFHexString,
   popGraphicsState,
   pushGraphicsState,
   rgb,
@@ -34,7 +35,7 @@ const white = rgb(1, 1, 1)
 export async function exportReviewPdf(
   pdf: PDFDocumentProxy,
   review: ReviewContext,
-  options: { includeInternal?: boolean } = {},
+  options: { includeInternal?: boolean; keepSize?: boolean } = {},
 ) {
   const includeInternal = Boolean(
     review.canExportInternal && options.includeInternal,
@@ -162,13 +163,35 @@ export async function exportReviewPdf(
         })),
       )
       if (entries.length === 0) entries.push({ x: 0, body: 'No visible note.' })
-      const paragraphs = entries.map(({ x, body }) => ({
+      return { mark, heading, entries }
+    })
+    if (options.keepSize) {
+      for (const { mark, heading, entries } of notes) {
+        const rect = drawMark(page, view, mark.position, mark.number, bold)
+        const comment = document.context.obj({
+          Type: 'Annot',
+          Subtype: 'Text',
+          Rect: rect,
+          Name: 'Comment',
+          T: PDFHexString.fromText('LIGN'),
+          Subj: PDFHexString.fromText(heading),
+          Contents: PDFHexString.fromText(
+            entries.map(({ x, body }) => (x ? '  ' : '') + body).join('\n'),
+          ),
+        })
+        page.node.addAnnot(document.context.register(comment))
+      }
+      continue
+    }
+    const marginNotes = notes.map(({ mark, heading, entries }) => ({
+      mark,
+      heading,
+      paragraphs: entries.map(({ x, body }) => ({
         x,
         lines: wrapLines(body, marginWidth - padding * 2 - x, measure),
-      }))
-      return { mark, heading, paragraphs }
-    })
-    const notesHeight = notes.reduce(
+      })),
+    }))
+    const notesHeight = marginNotes.reduce(
       (height, { paragraphs }) =>
         height +
         34 +
@@ -195,7 +218,7 @@ export async function exportReviewPdf(
     // sheet has an intrinsic rotation, a cropped origin, or custom user units.
     const [rightX, rightY] = view.convertToPdfPoint(1, 0)
     const [upX, upY] = view.convertToPdfPoint(0, -1)
-    const marksByNote = notes.map(({ mark }) =>
+    const marksByNote = marginNotes.map(({ mark }) =>
       drawMark(page, view, mark.position, mark.number, bold),
     )
     page.pushOperators(
@@ -234,7 +257,7 @@ export async function exportReviewPdf(
       color: ink,
     })
     let y = -64
-    for (const [index, { heading, paragraphs }] of notes.entries()) {
+    for (const [index, { heading, paragraphs }] of marginNotes.entries()) {
       page.drawText(heading, { font: bold, size: 12, x: left, y, color: ink })
       const [targetX, targetY] = view.convertToPdfPoint(0, -y - 34)
       const link = document.context.obj({

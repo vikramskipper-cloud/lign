@@ -1,3 +1,5 @@
+import type { PDFDocumentProxy } from 'pdfjs-dist'
+import { usePdfOverlay } from './usePdfOverlay'
 import { useCallback, useState, type ReactNode } from 'react'
 import {
   Dialog,
@@ -94,6 +96,14 @@ export function SheetComparison({
   const [driver, setDriver] = useState<'left' | 'right'>('left')
   const [linkSheets, setLinkSheets] = useState(true)
   const [linkZoom, setLinkZoom] = useState(true)
+  const [leftDocument, setLeftDocument] = useState<PDFDocumentProxy | null>(
+    null,
+  )
+  const [rightDocument, setRightDocument] = useState<PDFDocumentProxy | null>(
+    null,
+  )
+  const [overlayEnabled, setOverlayEnabled] = useState(false)
+  const [opacity, setOpacity] = useState(50)
   const [manual, setManual] = useState<SheetMatches>(() => new Map())
 
   const earlier = useVersionFiles(left)
@@ -113,6 +123,13 @@ export function SheetComparison({
   const leftTarget = [...pairs].find(([, page]) => page === rightPage)?.[0]
   const rightTarget = pairs.get(leftPage)
   const matched = sheetsReady && rightTarget === rightPage
+  const overlay = usePdfOverlay({
+    earlier: leftDocument,
+    later: rightDocument,
+    earlierPage: leftPage,
+    laterPage: rightPage,
+    enabled: overlayEnabled && matched && left !== right,
+  })
   const canVerify = Boolean(
     redline &&
     original &&
@@ -185,6 +202,39 @@ export function SheetComparison({
           />
           Link zoom
         </label>
+        {bothPdf && left !== right && (
+          <label className="review-linked-scroll">
+            <input
+              type="checkbox"
+              checked={overlayEnabled}
+              onChange={(event) => setOverlayEnabled(event.target.checked)}
+            />
+            Overlay sheets
+          </label>
+        )}
+        {overlayEnabled &&
+          bothPdf &&
+          left !== right &&
+          (overlay?.page ? (
+            <label className="review-linked-scroll">
+              Revised sheet opacity
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={opacity}
+                onChange={(event) => setOpacity(Number(event.target.value))}
+              />
+              <span aria-hidden="true">{opacity}%</span>
+            </label>
+          ) : (
+            <span role="status" className="text-xs text-[#5e5950]">
+              {overlay?.error ??
+                (matched
+                  ? 'Loading overlay…'
+                  : 'Match the sheets to overlay them.')}
+            </span>
+          ))}
         {sheetsReady && (
           <>
             <button
@@ -250,6 +300,10 @@ export function SheetComparison({
               linkSheets && driver === 'right' ? leftTarget : undefined,
             onPageChange: setLeftPage,
             onSheetsChange: setLeftLabels,
+            onDocumentChange: setLeftDocument,
+            overlay: overlay?.page
+              ? { onPage: leftPage, page: overlay.page, opacity: opacity / 100 }
+              : undefined,
           }}
         />
         <ComparePane
@@ -283,6 +337,7 @@ export function SheetComparison({
               linkSheets && driver === 'left' ? rightTarget : undefined,
             onPageChange: setRightPage,
             onSheetsChange: setRightLabels,
+            onDocumentChange: setRightDocument,
           }}
         />
       </div>
