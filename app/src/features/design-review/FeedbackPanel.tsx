@@ -1,6 +1,8 @@
 import { redlineAssignmentText, useRedlineFixes } from './redlineFixes'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import type { AssetVersionRow } from '@/features/design-workspace/queries'
+import { SheetComparison } from './VersionComparison'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
@@ -33,12 +35,14 @@ interface Feedback {
 }
 export function FeedbackPanel({
   versionId,
+  versions,
   workspaceId,
   projectId,
   assetId,
   isInternal,
 }: {
   versionId: string
+  versions: AssetVersionRow[]
   workspaceId: string
   projectId: string
   assetId: string
@@ -102,6 +106,62 @@ export function FeedbackPanel({
       setBusy(false)
     }
   }
+  const comparison =
+    action?.kind === 'verified' &&
+    action.row.annotationId &&
+    action.row.targetVersionId &&
+    action.row.fileId
+      ? {
+          earlierId: action.row.sourceVersionId,
+          laterId: action.row.targetVersionId,
+          redline: {
+            fileId: action.row.fileId,
+            annotationId: action.row.annotationId,
+            page: action.row.page,
+          },
+        }
+      : null
+
+  function feedbackForm(canSave: boolean) {
+    return (
+      <form
+        className="review-feedback-form"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (canSave && !busy && note.trim()) void save()
+        }}
+      >
+        {!canSave && (
+          <p className="review-muted">
+            Match the revised sheet to the original redline to verify this fix.
+          </p>
+        )}
+        <label htmlFor="feedback-note">Review note</label>
+        <textarea
+          id="feedback-note"
+          value={note}
+          maxLength={3000}
+          disabled={busy}
+          onChange={(event) => setNote(event.target.value)}
+          rows={comparison ? 2 : 4}
+        />
+        {error && <p role="alert">{error}</p>}
+        <div className="review-dialog-actions">
+          <button type="button" disabled={busy} onClick={() => setAction(null)}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="review-primary"
+            disabled={busy || !canSave || !note.trim()}
+          >
+            {busy ? 'Saving…' : 'Save feedback update'}
+          </button>
+        </div>
+      </form>
+    )
+  }
+
   const rows =
     query.data?.rows.filter(
       (r) => filter === 'all' || r.state !== 'verified',
@@ -179,7 +239,10 @@ export function FeedbackPanel({
                 )}
                 {r.canVerify && (
                   <button onClick={() => begin(r, 'verified')}>
-                    Verify in v{r.targetSequence}
+                    {r.annotationId && r.fileId
+                      ? 'Compare and verify V'
+                      : 'Verify in v'}
+                    {r.targetSequence}
                   </button>
                 )}
                 {r.canReopen && (
@@ -196,7 +259,13 @@ export function FeedbackPanel({
           if (!open && !busy) setAction(null)
         }}
       >
-        <DialogContent className="lign-warm review-note-dialog">
+        <DialogContent
+          className={
+            comparison
+              ? 'lign-warm review-compare-dialog'
+              : 'lign-warm review-note-dialog'
+          }
+        >
           <DialogTitle>
             {action?.kind === 'addressed'
               ? 'Record the fix'
@@ -211,27 +280,29 @@ export function FeedbackPanel({
                 ? `Confirm that you checked version ${action.row.targetSequence} against the original feedback.`
                 : 'Describe what still needs to change.'}
           </DialogDescription>
-          <label htmlFor="feedback-note">Review note</label>
-          <textarea
-            id="feedback-note"
-            value={note}
-            maxLength={3000}
-            disabled={busy}
-            onChange={(e) => setNote(e.target.value)}
-          />
-          {error && <p role="alert">{error}</p>}
-          <div className="review-dialog-actions">
-            <button disabled={busy} onClick={() => setAction(null)}>
-              Cancel
-            </button>
-            <button
-              className="review-primary"
-              disabled={busy || !note.trim()}
-              onClick={() => void save()}
+          {comparison && (
+            <div className="review-verification-context">
+              <p>
+                <strong>Original redline</strong> · {action?.row.body}
+              </p>
+              {action?.row.note && (
+                <p>
+                  <strong>Fix recorded</strong> · {action.row.note}
+                </p>
+              )}
+            </div>
+          )}
+          {comparison ? (
+            <SheetComparison
+              key={action?.row.commentId}
+              versions={versions}
+              {...comparison}
             >
-              {busy ? 'Saving…' : 'Save feedback update'}
-            </button>
-          </div>
+              {feedbackForm}
+            </SheetComparison>
+          ) : (
+            feedbackForm(true)
+          )}
         </DialogContent>
       </Dialog>
     </section>

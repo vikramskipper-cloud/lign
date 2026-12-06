@@ -23,6 +23,7 @@ export interface ReviewContext {
   canAnnotate: boolean
   canExportInternal?: boolean
   interactive?: boolean
+  focusedAnnotationId?: string
 }
 export const COLORS = ['#C2410C', '#DC2626', '#2563EB', '#16803C', '#7C3AED']
 export function rotatePoint(p: PointPosition, rotation: number): PointPosition {

@@ -161,9 +161,12 @@ assert.equal((await setSpaces(client, [counter])).error?.code, '42501')
 assert.equal((await setSpaces(lead, ['10000000-0000-0000-0000-000000000001'])).error?.code, '23514')
 ok(await setSpaces(lead, [counter]))
 assert.equal((await setSpaces(lead, [store])).error?.code, 'PT409')
-function pdfFile(label, count = 3) {
+function pdfFile(label, count = 3, sheets = []) {
+  const labels = sheets.length
+    ? ` /PageLabels << /Nums [${sheets.map((sheet, index) => `${index} << /P (${sheet}) >>`).join(' ')}] >>`
+    : ''
   const objects = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Catalog /Pages 2 0 R${labels} >>`,
     `<< /Type /Pages /Kids [${Array.from({ length: count }, (_, i) => `${4 + i * 2} 0 R`).join(' ')}] /Count ${count} >>`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
   ]
@@ -236,7 +239,7 @@ const version = ok(
   ),
   pdf = await upload(
     version,
-    pdfFile('LIGN v1'),
+    pdfFile('LIGN v1', 3, ['A-101', 'A-102', 'A-103']),
     'application/pdf',
     'Reception drawings.pdf',
     'primary',
@@ -443,7 +446,7 @@ const next = ok(
   ),
   nextPdf = await upload(
     next,
-    pdfFile('LIGN v2'),
+    pdfFile('LIGN v2', 4, ['COVER', 'A-103', 'A-102', 'A-101']),
     'application/pdf',
     'Reception drawings v2.pdf',
     'primary',

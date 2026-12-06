@@ -393,6 +393,31 @@
   background: white !important;
   padding: 20px !important;
 }
+.review-verification-context {
+  max-height: 6rem;
+  overflow: auto;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.review-feedback-form {
+  flex-shrink: 0;
+  display: grid;
+  gap: 6px;
+}
+.review-feedback-form textarea {
+  width: 100%;
+  max-height: 20vh;
+  padding: 6px 8px;
+  border: 1px solid #e0d9ce;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.review-compare-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
 .review-comparison {
   display: flex;
   gap: 16px;

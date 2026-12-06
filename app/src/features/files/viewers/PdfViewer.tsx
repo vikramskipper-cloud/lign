@@ -20,6 +20,11 @@ import {
 } from '@/ui/dialog'
 import { humanizeError } from '@/features/shared/errors'
 import { scrollWithin } from '@/features/design-review/scrollWithin'
+import type { PdfComparison } from '@/features/design-review/pdfComparison'
+import {
+  sheetLabel,
+  type SheetLabels,
+} from '@/features/design-review/sheetMatching'
 import { MarkupLayer } from '@/features/design-review/MarkupLayer'
 import {
   ReviewToolbar,
@@ -37,13 +42,16 @@ export function PdfViewer({
   src,
   title,
   review,
+  comparison,
   onRetry,
 }: {
   src: string
   title: string
   review?: ReviewContext
+  comparison?: PdfComparison
   onRetry?: () => Promise<string | undefined>
 }) {
+  const initialPage = comparison?.initialPage ?? 1
   const root = useRef<HTMLDivElement>(null),
     scroll = useRef<HTMLDivElement>(null),
     [pdf, setPdf] = useState<PDFDocumentProxy | null>(null),
@@ -51,11 +59,12 @@ export function PdfViewer({
     [exportingMarkup, setExportingMarkup] = useState(false),
     [exportOpen, setExportOpen] = useState(false),
     [includeInternal, setIncludeInternal] = useState(false),
-    [zoom, setZoom] = useState<Zoom>('fit'),
+    [independentZoom, setIndependentZoom] = useState<Zoom>('fit'),
+    [labels, setLabels] = useState<SheetLabels | null>(null),
     [rotation, setRotation] = useState(0),
     [size, setSize] = useState({ width: 800, height: 700 }),
-    [current, setCurrent] = useState(1),
-    [pageInput, setPageInput] = useState('1'),
+    [current, setCurrent] = useState(initialPage),
+    [pageInput, setPageInput] = useState(String(initialPage)),
     [thumbnails, setThumbnails] = useState(true),
     [color, setColor] = useState('#C2410C'),
     [strokeWidth, setStrokeWidth] = useState(2),
@@ -68,6 +77,12 @@ export function PdfViewer({
     [params] = useSearchParams(),
     annotations = useAnnotationsForVersion(review?.versionId)
   const id = useId()
+  const zoom = comparison?.zoom ?? independentZoom
+  const setZoom = comparison?.onZoomChange ?? setIndependentZoom
+  const comparing = Boolean(comparison)
+  const requestedPage = comparison?.requestedPage
+  const onPageChange = comparison?.onPageChange
+  const onSheetsChange = comparison?.onSheetsChange
   const [documentSrc, setDocumentSrc] = useState(src),
     [reload, setReload] = useState(0)
   const retry = async () => {
@@ -76,7 +91,7 @@ export function PdfViewer({
     setReload((n) => n + 1)
   }
   const fullscreen = useReviewFullscreen(root),
-    lastPage = useRef(1),
+    lastPage = useRef(initialPage),
     lastFocused = useRef('')
   lastPage.current = current
   useEffect(() => {
@@ -120,6 +135,30 @@ export function PdfViewer({
     }
   }, [documentSrc, reload])
   useEffect(() => {
+    let alive = true
+    setLabels(null)
+    if (pdf) {
+      void pdf
+        .getPageLabels()
+        .catch(() => null)
+        .then((loaded) => {
+          if (alive)
+            setLabels(
+              loaded ?? Array.from({ length: pdf.numPages }, () => null),
+            )
+        })
+    }
+    return () => {
+      alive = false
+    }
+  }, [pdf])
+  useEffect(() => {
+    onSheetsChange?.(labels)
+  }, [onSheetsChange, labels])
+  useEffect(() => {
+    onPageChange?.(current)
+  }, [onPageChange, current])
+  useEffect(() => {
     if (!scroll.current) return
     const observer = new ResizeObserver(([e]) =>
       setSize({ width: e.contentRect.width, height: e.contentRect.height }),
@@ -145,7 +184,14 @@ export function PdfViewer({
     if (pdf) jump(lastPage.current)
   }, [pdf, jump])
   useEffect(() => {
-    const id = params.get('annotation'),
+    if (comparing) jump(requestedPage ?? lastPage.current)
+  }, [comparing, requestedPage, zoom, jump])
+
+  useEffect(() => {
+    const id =
+        review?.interactive === false
+          ? review.focusedAnnotationId
+          : params.get('annotation'),
       a = annotations.data?.find(
         (a) => a.id === id && a.version_file_id === review?.versionFileId,
       )
@@ -153,7 +199,7 @@ export function PdfViewer({
       jump(a.page_number)
       lastFocused.current = id ?? ''
     }
-  }, [params, annotations.data, review?.versionFileId, pdf, jump])
+  }, [params, annotations.data, review, pdf, jump])
   useEffect(() => {
     const focus = (e: Event) => {
       const id = (e as CustomEvent<string>).detail,
@@ -398,6 +444,7 @@ export function PdfViewer({
                     key={String(reload) + ':' + i}
                     pdf={pdf}
                     page={i + 1}
+                    label={sheetLabel(labels?.[i])}
                     selected={current === i + 1}
                     select={() => jump(i + 1)}
                   />
@@ -462,6 +509,14 @@ export function PdfViewer({
               onBlur={() => jump(Number(pageInput) || 1)}
             />
             of {pdf.numPages}
+            {sheetLabel(labels?.[current - 1]) && (
+              <span
+                className="truncate"
+                title={labels?.[current - 1] ?? undefined}
+              >
+                Sheet {sheetLabel(labels?.[current - 1])}
+              </span>
+            )}
             <button
               type="button"
               aria-label="Next page"
@@ -658,11 +713,13 @@ function PdfSurface({
 function Thumbnail({
   pdf,
   page,
+  label,
   selected,
   select,
 }: {
   pdf: PDFDocumentProxy
   page: number
+  label: string | null
   selected: boolean
   select: () => void
 }) {
@@ -692,7 +749,9 @@ function Thumbnail({
       <button
         className="review-thumbnail"
         type="button"
-        aria-label={`Go to page ${page}`}
+        aria-label={
+          label ? `Go to sheet ${label} (page ${page})` : `Go to page ${page}`
+        }
         aria-current={selected ? 'page' : undefined}
         onClick={select}
       >
@@ -706,7 +765,7 @@ function Thumbnail({
         ) : (
           <span style={{ height: 110 }}>PDF</span>
         )}
-        <span>{page}</span>
+        <span title={label ?? undefined}>{label ?? page}</span>
       </button>
     </div>
   )

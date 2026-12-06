@@ -82,7 +82,7 @@ export function MarkupLayer({
     )
   }
   const mode = review.canAnnotate ? review.mode : null,
-    focus = params.get('annotation')
+    focus = review.interactive === false ? review.focusedAnnotationId : params.get('annotation')
   const marks = (query.data ?? []).filter(
     (a) =>
       a.version_file_id === review.versionFileId &&

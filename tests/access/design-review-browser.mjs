@@ -136,7 +136,7 @@ try {
   assert(viewport.total > viewport.height)
   assert(viewport.body < viewport.screen + 10, JSON.stringify(viewport))
   assert.equal(viewport.windowScroll, 0)
-  await lead.getByRole('button', { name: 'Go to page 2', exact: true }).click()
+  await lead.getByRole('button', { name: 'Go to sheet A-102 (page 2)', exact: true }).click()
   assert.equal(await lead.evaluate(() => window.scrollY), 0)
   await lead
     .getByRole('group', { name: 'PDF page 2', exact: true })
@@ -285,21 +285,20 @@ try {
     .locator('canvas')
     .first()
     .waitFor()
-  await compare.getByLabel('Link scrolling', { exact: true }).check()
-  await compare
-    .getByRole('region', { name: 'Earlier version' })
-    .locator('[data-review-scroll=pages]')
-    .evaluate((el) => {
-      el.scrollTop = (el.scrollHeight - el.clientHeight) * 0.6
-    })
-  await lead.waitForFunction(() => {
-    const el = document.querySelectorAll(
-      '.review-compare-pane [data-review-scroll=pages]',
-    )[1]
-    return (
-      el && el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight) > 0.5
-    )
-  })
+  const earlier = compare.getByRole('region', { name: 'Earlier version' })
+  const later = compare.getByRole('region', { name: 'Later version' })
+  assert(await compare.getByLabel('Link sheets', { exact: true }).isChecked())
+  await earlier.getByRole('button', { name: 'Go to sheet A-102 (page 2)', exact: true }).click()
+  await later.getByRole('button', { name: 'Go to sheet A-102 (page 3)', exact: true }).and(later.locator('[aria-current="page"]')).waitFor()
+  await earlier.getByRole('combobox', { name: 'Zoom', exact: true }).selectOption('1.25')
+  assert.equal(await later.getByRole('combobox', { name: 'Zoom', exact: true }).inputValue(), '1.25')
+  await later.getByRole('button', { name: 'Go to sheet A-103 (page 2)', exact: true }).click()
+  await earlier.getByRole('button', { name: 'Go to sheet A-103 (page 3)', exact: true }).and(earlier.locator('[aria-current="page"]')).waitFor()
+  await later.getByRole('combobox', { name: 'Later version', exact: true }).selectOption(f.future)
+  await later.getByRole('button', { name: 'Go to page 1', exact: true }).waitFor()
+  await compare.getByText(/No match for the displayed sheets/).waitFor()
+  await compare.getByRole('button', { name: 'Match these sheets', exact: true }).click()
+  await compare.getByText(/Matched.*Page 1/).waitFor()
   assert.equal(
     await compare.getByRole('button', { name: 'Pin', exact: true }).count(),
     0,
@@ -348,12 +347,17 @@ try {
   const client = await login(f.people.client, true)
   await client.goto(asset + '/v/' + f.next + '?tab=feedback')
   await client
-    .getByRole('button', { name: 'Verify in v2', exact: true })
+    .getByRole('button', { name: 'Compare and verify V2', exact: true })
     .click()
   const verify = client.getByRole('dialog', {
     name: 'Verify the fix',
     exact: true,
   })
+  const source = verify.getByRole('region', { name: 'Earlier version' })
+  const revised = verify.getByRole('region', { name: 'Later version' })
+  await verify.getByText(/Matched.*A-102/).waitFor()
+  await source.locator(`[data-mark-id="${f.shared}"]`).waitFor()
+  await revised.getByRole('button', { name: 'Go to sheet A-102 (page 3)', exact: true }).and(revised.locator('[aria-current="page"]')).waitFor()
   await verify
     .getByLabel('Review note', { exact: true })
     .fill('Checked the revised drawing against the original comment')
@@ -382,7 +386,7 @@ try {
     .getByRole('button', { name: 'Hide discussions', exact: true })
     .click()
   await client
-    .getByRole('button', { name: 'Go to page 3', exact: true })
+    .getByRole('button', { name: 'Go to sheet A-103 (page 3)', exact: true })
     .click()
   await client
     .getByRole('group', { name: 'PDF page 3', exact: true })

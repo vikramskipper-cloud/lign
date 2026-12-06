@@ -8,6 +8,7 @@ import { ImageViewer } from './viewers/ImageViewer'
 const PdfViewer = React.lazy(() =>
   import('./viewers/PdfViewer').then((m) => ({ default: m.PdfViewer })),
 )
+import type { PdfComparison } from '@/features/design-review/pdfComparison'
 import type { ReviewContext } from '@/features/design-review/model'
 import { VideoViewer } from './viewers/VideoViewer'
 import { AudioViewer } from './viewers/AudioViewer'
@@ -18,6 +19,7 @@ import type { VersionFileRow } from './queries'
 interface Props {
   vf: VersionFileRow
   review?: ReviewContext
+  comparison?: PdfComparison
   /**
    * Optional overlay rendered inside the letterboxed image rect (APP 005).
    * Ignored for non-image kinds.
@@ -34,7 +36,7 @@ interface Props {
   }) => React.ReactNode
 }
 
-export function Viewer({ vf, review, imageOverlay, videoBelowStrip }: Props) {
+export function Viewer({ vf, review, comparison, imageOverlay, videoBelowStrip }: Props) {
   const filename = vf.display_name || `file-${vf.file.id.slice(0, 8)}`
   const kind = viewerFor(vf.file.mime_type)
   const url = useSignedUrl({
@@ -95,6 +97,7 @@ export function Viewer({ vf, review, imageOverlay, videoBelowStrip }: Props) {
             src={src}
             title={filename}
             review={review}
+            comparison={comparison}
             onRetry={async () => {
               const r = await url.refetch()
               return r.data

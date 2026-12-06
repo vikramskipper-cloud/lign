@@ -183,6 +183,7 @@ export function RightPanel({
           <TabsContent value="feedback" className="m-0">
             {activeVersionId && (
               <FeedbackPanel
+                versions={versions}
                 isInternal={showLatest}
                 versionId={activeVersionId}
                 workspaceId={workspaceId}
