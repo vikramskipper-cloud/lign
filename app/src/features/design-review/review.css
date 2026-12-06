@@ -1291,3 +1291,7 @@ body:has(.design-review-workspace) .review-revision-menu .review-revision-option
     animation: none;
   }
 }
+
+.app-frame:has([data-review-expanded='true']) :is(.app-global-topbar, .app-global-rail) {
+  visibility: hidden;
+}
