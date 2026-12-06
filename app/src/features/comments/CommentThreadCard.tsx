@@ -43,6 +43,8 @@ interface Props {
   headerLabel?: React.ReactNode
   /** Icon+action rendered next to the label — used by pins to jump-focus the viewer. */
   headerAction?: React.ReactNode
+  footer?: React.ReactNode
+  compact?: boolean
   canComment: boolean
   canResolve: boolean
   canEditOwn: boolean
@@ -65,6 +67,8 @@ export function CommentThreadCard({
   versionId,
   headerLabel,
   headerAction,
+  footer,
+  compact,
   canComment,
   canResolve,
   canEditOwn,
@@ -238,9 +242,8 @@ export function CommentThreadCard({
         participants={participants}
         currentUserId={user?.id ?? null}
         canEditOwn={canEditOwn}
-        onEdit={() => setEditOpen(true)}
-        onCopyLink={() => copy('comment', root.id)}
-        versionId={versionId}
+        onEdit={compact ? undefined : () => setEditOpen(true)}
+        onCopyLink={compact ? undefined : () => copy('comment', root.id)}
       />
 
       {replies.map((r) => (
@@ -261,7 +264,6 @@ export function CommentThreadCard({
               // via a small local trick: we render one dialog per row here.
             }}
             onCopyLink={() => copy('comment', r.id)}
-            versionId={versionId}
           />
         </div>
       ))}
@@ -300,6 +302,7 @@ export function CommentThreadCard({
         </>
       )}
 
+      {footer}
       <EditCommentDialog
         comment={root}
         versionId={versionId}
@@ -330,15 +333,13 @@ function CommentRowView({
   canEditOwn,
   onEdit,
   onCopyLink,
-  versionId,
 }: {
   comment: CommentRow
   participants: Participant[]
   currentUserId: string | null
   canEditOwn: boolean
-  onEdit: () => void
-  onCopyLink: () => void
-  versionId: string
+  onEdit?: () => void
+  onCopyLink?: () => void
 }) {
   const isOwn = currentUserId === comment.author_profile_id
   const isEdited = comment.updated_at !== comment.created_at
@@ -357,7 +358,7 @@ function CommentRowView({
         </span>
       </div>
       <CommentBody body={comment.body} participants={participants} />
-      {(canEditOwn && isOwn) || true ? (
+      {onCopyLink && (
         <div className="flex items-center gap-1 text-[10px] text-[--color-text-subtle]">
           <button
             type="button"
@@ -366,7 +367,7 @@ function CommentRowView({
           >
             Copy link
           </button>
-          {canEditOwn && isOwn && (
+          {canEditOwn && isOwn && onEdit && (
             <>
               <span aria-hidden>·</span>
               <button
@@ -378,10 +379,8 @@ function CommentRowView({
               </button>
             </>
           )}
-          {/* versionId reserved for future per-row invalidations */}
-          <span className="sr-only">{versionId}</span>
         </div>
-      ) : null}
+      )}
     </div>
   )
 }

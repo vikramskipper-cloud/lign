@@ -1,5 +1,5 @@
 import { redlineAssignmentText, useRedlineFixes } from './redlineFixes'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { AssetVersionRow } from '@/features/design-workspace/queries'
 import { SheetComparison } from './VersionComparison'
@@ -40,6 +40,7 @@ export function FeedbackPanel({
   projectId,
   assetId,
   isInternal,
+  scopeControl,
 }: {
   versionId: string
   versions: AssetVersionRow[]
@@ -47,6 +48,7 @@ export function FeedbackPanel({
   projectId: string
   assetId: string
   isInternal: boolean
+  scopeControl?: ReactNode
 }) {
   const { user } = useSession(),
     qc = useQueryClient(),
@@ -175,15 +177,21 @@ export function FeedbackPanel({
       <p className="review-muted">
         Marks stay on their original drawings. Track the fix in a later version.
       </p>
-      <label htmlFor="feedback-filter">Show</label>
-      <select
-        id="feedback-filter"
-        value={filter}
-        onChange={(e) => setFilter(e.target.value)}
-      >
-        <option value="open">Open and awaiting verification</option>
-        <option value="all">All feedback</option>
-      </select>
+      <div className="flex items-center gap-2">
+        {scopeControl}
+        <label htmlFor="feedback-filter" className="sr-only">
+          Show
+        </label>
+        <select
+          id="feedback-filter"
+          className="min-h-10 min-w-0 max-w-40 rounded-md border border-[#e0d9ce] bg-white px-2 text-sm"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        >
+          <option value="open">Open feedback</option>
+          <option value="all">All feedback</option>
+        </select>
+      </div>
       {query.isPending ? (
         <p role="status">Loading feedback…</p>
       ) : query.isError ? (

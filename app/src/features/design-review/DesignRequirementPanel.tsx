@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
@@ -46,6 +46,9 @@ export function DesignRequirementPanel({
 }) {
   const checklist = useDesignChecklist(versionId)
   const spaces = useProjectAreas(projectId)
+  const [params] = useSearchParams()
+  const requestedRequirement = params.get('requirement')
+  const requestedCard = useRef<HTMLElement>(null)
   const queryClient = useQueryClient()
   const [selected, setSelected] = useState<ChecklistRow | null>(null)
   const [spaceDraft, setSpaceDraft] = useState<{
@@ -75,6 +78,10 @@ export function DesignRequirementPanel({
     },
     onError: (error) => toast.error(humanizeError(error)),
   })
+  useEffect(() => {
+    requestedCard.current?.scrollIntoView({ block: 'nearest' })
+  }, [requestedRequirement, checklist.data])
+
   if (checklist.isLoading)
     return (
       <p className="p-4" role="status">
@@ -169,7 +176,14 @@ export function DesignRequirementPanel({
           const { context, result } = row
           const link = `${requirementsUrl(projectId)}?requirement=${row.id}${context.areas.length ? `&space=${context.areas[0].id}` : ''}`
           return (
-            <article className="review-feedback-card" key={row.id}>
+            <article
+              className="review-feedback-card"
+              key={row.id}
+              ref={row.id === requestedRequirement ? requestedCard : undefined}
+              aria-current={
+                row.id === requestedRequirement ? 'true' : undefined
+              }
+            >
               <div>
                 <Link to={link} className="font-medium underline">
                   {context.code} · {context.title}
@@ -179,22 +193,6 @@ export function DesignRequirementPanel({
                     'Whole project'}
                 </p>
               </div>
-              {context.brief ? (
-                <Link
-                  to={`${briefUrl(projectId)}?step=agreement&revision=${context.brief.revisionId}`}
-                  className="text-xs underline"
-                >
-                  Agreed brief V{context.brief.number}
-                  {context.brief.changed ? ' · Requirement changed' : ''}
-                </Link>
-              ) : (
-                <p className="review-muted">No agreed brief item linked</p>
-              )}
-              <p>
-                {context.check
-                  ? `Check: ${context.check}`
-                  : 'No check specified.'}
-              </p>
               <p className="text-xs font-medium">
                 {result?.needsRecheck
                   ? 'Recheck needed'
@@ -204,16 +202,46 @@ export function DesignRequirementPanel({
                       ? 'Draft requirement'
                       : 'Not checked'}
               </p>
-              {result?.note && (
-                <p className="review-feedback-body">{result.note}</p>
-              )}
-              {result?.annotationId && (
-                <Link
-                  className="text-xs underline"
-                  to={evidence(result.annotationId)}
-                >
-                  Open evidence markup
-                </Link>
+              {(context.brief ||
+                context.check ||
+                result?.note ||
+                result?.annotationId) && (
+                <details open={row.id === requestedRequirement}>
+                  <summary className="min-h-10 cursor-pointer py-2 text-xs font-medium text-[#5e5950]">
+                    Check and evidence
+                  </summary>
+                  <div className="space-y-2 text-sm">
+                    {context.brief ? (
+                      <Link
+                        to={`${briefUrl(projectId)}?step=agreement&revision=${context.brief.revisionId}`}
+                        className="text-xs underline"
+                      >
+                        Agreed brief V{context.brief.number}
+                        {context.brief.changed ? ' · Requirement changed' : ''}
+                      </Link>
+                    ) : (
+                      <p className="review-muted">
+                        No agreed brief item linked
+                      </p>
+                    )}
+                    <p>
+                      {context.check
+                        ? `Check: ${context.check}`
+                        : 'No check specified.'}
+                    </p>
+                    {result?.note && (
+                      <p className="review-feedback-body">{result.note}</p>
+                    )}
+                    {result?.annotationId && (
+                      <Link
+                        className="text-xs underline"
+                        to={evidence(result.annotationId)}
+                      >
+                        Open evidence markup
+                      </Link>
+                    )}
+                  </div>
+                </details>
               )}
               {canAssess && context.status === 'active' && (
                 <Button

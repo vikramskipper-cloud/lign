@@ -1,292 +1,199 @@
-import { RedlinesPanel } from '@/features/design-review/RedlinesPanel'
-import { DesignRequirementPanel } from '@/features/design-review/DesignRequirementPanel'
-import { ApprovalsTabPanel } from '@/features/approvals/ApprovalsTabPanel'
-import { FeedbackPanel } from '@/features/design-review/FeedbackPanel'
+import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
-import { DetailsPanel } from './panels/DetailsPanel'
-import { VersionsPanel } from './panels/VersionsPanel'
-import { FilesPanel } from '@/features/files/FilesPanel'
 import { CommentsPanel } from '@/features/comments/CommentsPanel'
+import { DesignRequirementPanel } from '@/features/design-review/DesignRequirementPanel'
+import { FeedbackPanel } from '@/features/design-review/FeedbackPanel'
+import { ApprovalsTabPanel } from '@/features/approvals/ApprovalsTabPanel'
 import { ReviewsTabPanel } from '@/features/reviews/ReviewsTabPanel'
-import { useCommentsForVersion } from '@/features/comments/queries'
-import { useAnnotationsForVersion } from '@/features/annotations/queries'
-import { useReviewsForVersion } from '@/features/reviews/queries'
-import type { AssetRow } from '@/features/designs/queries'
-import type { CollectionRow } from '@/features/collections/queries'
-import type { DisciplineRow } from '@/features/disciplines/queries'
+import { designPanelRoute } from './panelRoute'
 import type { AssetVersionRow } from './queries'
-import type { VersionFileRow } from '@/features/files/queries'
 
 interface Props {
   workspaceId: string
   projectId: string
-  asset: AssetRow
-  collections: CollectionRow[]
-  disciplines: DisciplineRow[]
+  assetId: string
   versions: AssetVersionRow[]
-  activeVersionId: string | null
-  activeFileId: string | null
-  isDraft: boolean
-  files: VersionFileRow[]
+  version: AssetVersionRow | null
   canEditAsset: boolean
-  canArchiveAsset: boolean
-  canEditProject: boolean
   canComment: boolean
   canResolveComment: boolean
   canEditOwnComment: boolean
+  canViewReviews: boolean
   canCreateReview: boolean
+  canViewApprovals: boolean
   canCreateApproval: boolean
-  canViewDesignRequirements: boolean
-  canAssessDesignRequirements: boolean
-  showLatest: boolean
-  activeVersionPublished: boolean
-  scopeQuery?: string
-  onFocusAnnotation?: (annotationId: string) => void
-  /** External ref for the composer trigger — the C hotkey uses this. */
-  onFocusGeneralComposerRequestedRef?: React.MutableRefObject<
-    (() => void) | null
-  >
+  canViewRequirements: boolean
+  canAssessRequirements: boolean
+  isInternal: boolean
+  internalReview?: ReactNode
+  onFocusAnnotation: (annotationId: string) => void
 }
-
-type Tab =
-  | 'details'
-  | 'files'
-  | 'comments'
-  | 'redlines'
-  | 'versions'
-  | 'reviews'
-  | 'feedback'
-  | 'approvals'
-  | 'requirements'
 
 export function RightPanel({
   workspaceId,
   projectId,
-  asset,
-  collections,
-  disciplines,
+  assetId,
   versions,
-  activeVersionId,
-  activeFileId,
-  isDraft,
-  files,
+  version,
   canEditAsset,
-  canArchiveAsset,
-  canEditProject,
   canComment,
   canResolveComment,
   canEditOwnComment,
+  canViewReviews,
   canCreateReview,
+  canViewApprovals,
   canCreateApproval,
-  canViewDesignRequirements,
-  canAssessDesignRequirements,
-  showLatest,
-  activeVersionPublished,
-  scopeQuery,
+  canViewRequirements,
+  canAssessRequirements,
+  isInternal,
+  internalReview,
   onFocusAnnotation,
 }: Props) {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const rawTab = searchParams.get('tab')
-  const version = versions.find((item) => item.id === activeVersionId)
-  const tab: Tab =
-    (rawTab === 'requirements' && canViewDesignRequirements) ||
-    rawTab === 'approvals' ||
-    rawTab === 'feedback' ||
-    rawTab === 'details' ||
-    rawTab === 'files' ||
-    rawTab === 'versions' ||
-    rawTab === 'comments' ||
-    rawTab === 'redlines' ||
-    rawTab === 'reviews'
-      ? (rawTab as Tab)
-      : 'comments'
+  const [params, setParams] = useSearchParams()
+  const route = designPanelRoute(params)
+  const showSignoff = Boolean(
+    canViewReviews || canViewApprovals || internalReview,
+  )
+  const tab =
+    (route.section === 'requirements' && !canViewRequirements) ||
+    (route.section === 'signoff' && !showSignoff)
+      ? 'feedback'
+      : route.section
 
-  const setTab = (v: string) => {
-    const next = new URLSearchParams(searchParams)
-    if (v === 'comments') next.delete('tab')
-    else next.set('tab', v)
-    setSearchParams(next, { replace: true })
+  function select(tab: string, scope = 'current') {
+    const next = new URLSearchParams(params)
+    next.set('tab', tab)
+    next.delete('signoff')
+    if (tab !== 'requirements') next.delete('requirement')
+    if (tab === 'feedback') next.set('feedback', scope)
+    else next.delete('feedback')
+    if (tab !== 'feedback' || scope === 'earlier') {
+      next.delete('comment')
+      next.delete('annotation')
+    }
+    setParams(next, { replace: true })
   }
 
-  // Unresolved-count badge on the Comments tab.
-  const annotations = useAnnotationsForVersion(activeVersionId ?? undefined)
-  const annotationIds = (annotations.data ?? []).map((a) => a.id)
-  const commentsQ = useCommentsForVersion(
-    activeVersionId ?? undefined,
-    annotationIds,
+  const scopeControl = (
+    <select
+      aria-label="Feedback scope"
+      className="min-h-10 min-w-0 flex-1 rounded-md border border-[#e0d9ce] bg-white px-2 text-sm"
+      value={route.scope}
+      onChange={(event) => select('feedback', event.target.value)}
+    >
+      <option value="current">This revision</option>
+      <option value="earlier">Earlier revisions</option>
+    </select>
   )
-  const unresolvedCount = (commentsQ.data ?? []).filter(
-    (c) =>
-      c.parent_comment_id === null && c.resolved_at === null && !c.deleted_at,
-  ).length
-
-  const reviewsQ = useReviewsForVersion(activeVersionId ?? undefined)
-  const reviewsBadgeCount = (reviewsQ.data ?? []).filter(
-    (r) =>
-      r.status === 'open' ||
-      r.status === 'in_progress' ||
-      r.status === 'waiting',
-  ).length
 
   return (
-    <div className="review-discussions flex h-full w-80 shrink-0 flex-col border-l border-[#e7e1d7] bg-white">
-      <Tabs value={tab} onValueChange={setTab} className="flex h-full flex-col">
-        <TabsList>
-          <TabsTrigger value="comments">
-            Comments
-            {unresolvedCount > 0 && (
-              <span className="ml-1">{unresolvedCount}</span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="redlines">Redlines</TabsTrigger>
-          <TabsTrigger value="feedback">Earlier feedback</TabsTrigger>
-          {canViewDesignRequirements && (
+    <aside className="review-discussions" aria-label="Drawing panel">
+      <Tabs
+        value={tab}
+        onValueChange={select}
+        className="flex h-full min-h-0 flex-col"
+      >
+        <TabsList aria-label="Drawing panel sections">
+          <TabsTrigger value="feedback">Feedback</TabsTrigger>
+          {canViewRequirements && (
             <TabsTrigger value="requirements">Requirements</TabsTrigger>
           )}
-          <TabsTrigger value="details">Details</TabsTrigger>
-          <TabsTrigger value="files">
-            Files
-            {files.length > 0 && (
-              <span className="ml-1 rounded-full bg-[--color-surface-2] px-1.5 text-[10px] text-[--color-text-muted]">
-                {files.length}
-              </span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="approvals">Approvals</TabsTrigger>
-          <TabsTrigger value="versions">Versions</TabsTrigger>
-          <TabsTrigger value="reviews">
-            Reviews
-            {reviewsBadgeCount > 0 && (
-              <span className="ml-1 rounded-full bg-[--color-state-open-bg] px-1.5 text-[10px] text-[--color-state-open]">
-                {reviewsBadgeCount}
-              </span>
-            )}
-          </TabsTrigger>
+          {showSignoff && <TabsTrigger value="signoff">Sign-off</TabsTrigger>}
         </TabsList>
         <div className="flex-1 overflow-auto">
-          <TabsContent value="redlines" className="m-0">
-            {activeVersionId && (
-              <RedlinesPanel
-                key={activeVersionId}
-                versionId={activeVersionId}
-                files={files}
-                annotations={annotations.data ?? []}
-                comments={commentsQ.data ?? []}
-                isLoading={annotations.isLoading || commentsQ.isLoading}
-                isError={annotations.isError || commentsQ.isError}
-                isInternal={showLatest}
-                onOpenDiscussion={onFocusAnnotation}
-              />
-            )}
-          </TabsContent>
           <TabsContent value="feedback" className="m-0">
-            {activeVersionId && (
-              <FeedbackPanel
-                versions={versions}
-                isInternal={showLatest}
-                versionId={activeVersionId}
-                workspaceId={workspaceId}
-                projectId={projectId}
-                assetId={asset.id}
-              />
+            {version && (
+              <>
+                {route.scope === 'earlier' ? (
+                  <FeedbackPanel
+                    key={version.id}
+                    versionId={version.id}
+                    versions={versions}
+                    isInternal={isInternal}
+                    scopeControl={scopeControl}
+                    workspaceId={workspaceId}
+                    projectId={projectId}
+                    assetId={assetId}
+                  />
+                ) : (
+                  <CommentsPanel
+                    versionId={version.id}
+                    workspaceId={workspaceId}
+                    projectId={projectId}
+                    canComment={canComment}
+                    canResolve={canResolveComment}
+                    canEditOwn={canEditOwnComment}
+                    onFocusAnnotation={onFocusAnnotation}
+                    designFeedback={{ internal: isInternal, scopeControl }}
+                  />
+                )}
+              </>
             )}
           </TabsContent>
-          {canViewDesignRequirements && version && (
+          {canViewRequirements && version && (
             <TabsContent value="requirements" className="m-0">
               <DesignRequirementPanel
                 key={version.id}
                 workspaceId={workspaceId}
                 projectId={projectId}
-                assetId={asset.id}
+                assetId={assetId}
                 versionId={version.id}
                 sequence={version.sequence}
                 canEdit={canEditAsset}
-                canAssess={canAssessDesignRequirements}
+                canAssess={canAssessRequirements}
               />
             </TabsContent>
           )}
-          <TabsContent value="details" className="m-0">
-            <DetailsPanel
-              asset={asset}
-              collections={collections}
-              disciplines={disciplines}
-              canEdit={canEditAsset}
-              canArchive={canArchiveAsset}
-              canEditProject={canEditProject}
-            />
-          </TabsContent>
-          <TabsContent value="files" className="m-0">
-            <FilesPanel
-              workspaceId={workspaceId}
-              projectId={projectId}
-              assetId={asset.id}
-              versionId={activeVersionId}
-              files={files}
-              activeFileId={activeFileId}
-              isDraft={isDraft}
-              scopeQuery={scopeQuery}
-            />
-          </TabsContent>
-          <TabsContent value="comments" className="m-0">
-            {activeVersionId ? (
-              <CommentsPanel
-                workspaceId={workspaceId}
-                projectId={projectId}
-                versionId={activeVersionId}
-                canComment={canComment}
-                canResolve={canResolveComment}
-                canEditOwn={canEditOwnComment}
-                onFocusAnnotation={onFocusAnnotation}
-              />
-            ) : (
-              <div className="p-3 text-sm text-[--color-text-muted]">
-                No version selected.
-              </div>
-            )}
-          </TabsContent>
-          <TabsContent value="versions" className="m-0">
-            <VersionsPanel
-              workspaceId={workspaceId}
-              projectId={projectId}
-              assetId={asset.id}
-              versions={versions}
-              activeVersionId={activeVersionId}
-              showLatest={showLatest}
-              currentVersionId={asset.current_version_id}
-              scopeQuery={scopeQuery}
-            />
-          </TabsContent>
-          <TabsContent value="approvals" className="m-0">
-            <ApprovalsTabPanel
-              key={activeVersionId}
-              workspaceId={workspaceId}
-              projectId={projectId}
-              assetId={asset.id}
-              version={version}
-              latestVersion={versions.reduce<AssetVersionRow | undefined>(
-                (latest, version) =>
-                  !latest || version.sequence > latest.sequence
-                    ? version
-                    : latest,
-                undefined,
+          {showSignoff && version && (
+            <TabsContent
+              value="signoff"
+              className="review-signoff-panel m-0"
+              key={version.id}
+            >
+              {internalReview && (
+                <details
+                  open={
+                    route.signoff === 'internal' || version.status === 'draft'
+                  }
+                >
+                  <summary>Internal review & sharing</summary>
+                  {internalReview}
+                </details>
               )}
-              canCreate={canCreateApproval}
-            />
-          </TabsContent>
-          <TabsContent value="reviews" className="m-0">
-            <ReviewsTabPanel
-              workspaceId={workspaceId}
-              projectId={projectId}
-              assetId={asset.id}
-              versionId={activeVersionId}
-              sequence={version?.sequence}
-              versionIsPublished={activeVersionPublished}
-              canCreate={canCreateReview}
-            />
-          </TabsContent>
+              {canViewApprovals && (
+                <details open={route.signoff !== 'reviews'}>
+                  <summary>Client approval</summary>
+                  <ApprovalsTabPanel
+                    workspaceId={workspaceId}
+                    projectId={projectId}
+                    assetId={assetId}
+                    version={version}
+                    latestVersion={versions[0]}
+                    canCreate={canCreateApproval}
+                  />
+                </details>
+              )}
+              {canViewReviews && (
+                <details
+                  open={route.signoff === 'reviews' || !canViewApprovals}
+                >
+                  <summary>Reviews</summary>
+                  <ReviewsTabPanel
+                    workspaceId={workspaceId}
+                    projectId={projectId}
+                    assetId={assetId}
+                    versionId={version.id}
+                    sequence={version.sequence}
+                    versionIsPublished={version.status === 'published'}
+                    canCreate={canCreateReview}
+                  />
+                </details>
+              )}
+            </TabsContent>
+          )}
         </div>
       </Tabs>
-    </div>
+    </aside>
   )
 }

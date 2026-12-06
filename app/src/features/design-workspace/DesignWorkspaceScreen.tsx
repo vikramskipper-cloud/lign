@@ -9,7 +9,20 @@ import {
 import { EmptyState } from '@/ui/empty-state'
 import { LoadingPage } from '@/ui/loading-page'
 import { Button } from '@/ui/button'
-import { AsyncBoundary } from '@/ui/async-boundary'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/ui/dialog'
+import {
+  designPanelRoute,
+  focusDesignFeedback,
+  type DesignUtility,
+} from './panelRoute'
+import { DetailsPanel } from './panels/DetailsPanel'
+import { VersionsPanel } from './panels/VersionsPanel'
+import { FilesPanel } from '@/features/files/FilesPanel'
 import { ErrorBoundary } from '@/ui/error-boundary'
 import { useAsset, useAssetNeighbors } from '@/features/designs/queries'
 import { useCollections } from '@/features/collections/queries'
@@ -63,16 +76,48 @@ export function DesignWorkspaceScreen() {
     file_id?: string
   }>()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [panelOpen, setPanelOpen] = React.useState(true)
+  const [panelOpen, setPanelOpen] = React.useState(
+    () =>
+      typeof window === 'undefined' ||
+      !window.matchMedia('(max-width: 1100px)').matches,
+  )
+  const panelRoute = designPanelRoute(searchParams)
   React.useEffect(() => {
     if (
-      searchParams.get('annotation') ||
-      searchParams.get('tab') === 'redlines' ||
-      searchParams.get('tab') === 'comments' ||
-      searchParams.get('tab') === 'requirements'
-    )
+      searchParams.has('annotation') ||
+      searchParams.has('comment') ||
+      searchParams.has('approval') ||
+      searchParams.has('review') ||
+      searchParams.has('requirement') ||
+      (searchParams.has('tab') && !panelRoute.dialog)
+    ) {
       setPanelOpen(true)
-  }, [searchParams])
+    }
+  }, [searchParams, panelRoute.dialog])
+
+  function openUtility(utility: DesignUtility) {
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous)
+        next.set('panel', utility)
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  function closeUtility() {
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous)
+        next.delete('panel')
+        if (['details', 'files', 'versions'].includes(next.get('tab') ?? ''))
+          next.delete('tab')
+        return next
+      },
+      { replace: true },
+    )
+  }
 
   const asset = useAsset(asset_id)
   const versions = useAssetVersions(asset_id)
@@ -83,6 +128,7 @@ export function DesignWorkspaceScreen() {
     v_id ??
     versions.data?.find((v) => v.id === asset.data?.current_version_id)?.id ??
     versions.data?.[0]?.id
+  const versionFiles = useVersionFiles(sourceVersionId)
   const versionSubmission = useVersionSubmission(sourceVersionId)
   const versionAccess = useVersionAccess(sourceVersionId)
   const [sharedFeedback, setSharedFeedback] = React.useState(false)
@@ -111,13 +157,14 @@ export function DesignWorkspaceScreen() {
 
   const focusAnnotation = React.useCallback(
     (annotationId: string) => {
+      setPanelOpen(true)
       window.dispatchEvent(
         new CustomEvent('lign:focus-design-mark', { detail: annotationId }),
       )
       setSearchParams(
         (prev) => {
-          const next = new URLSearchParams(prev)
-          next.set('tab', 'comments')
+          const next = focusDesignFeedback(prev)
+          next.delete('comment')
           next.set('annotation', annotationId)
           return next
         },
@@ -127,18 +174,14 @@ export function DesignWorkspaceScreen() {
     [setSearchParams],
   )
 
-  // Hotkeys (D23): C opens Comments + focuses composer via ?tab=comments&comment=new.
-  // We don't have a real "focus the composer" ref plumbing; the composer auto-focuses
-  // when the panel opens from ?tab=comments if no other item is focused, which is
-  // handled by CommentsPanel's CommentComposer(compactUntilFocus=true) — the user
-  // just needs to click. Simpler: set the tab; the composer's compact button is the
-  // most visible target. We add a lightweight `focus-composer` flag the panel reads.
   useWorkspaceHotkeys({
     onNewComment: () => {
+      setPanelOpen(true)
       setSearchParams(
         (prev) => {
-          const next = new URLSearchParams(prev)
-          next.set('tab', 'comments')
+          const next = focusDesignFeedback(prev)
+          next.delete('annotation')
+          next.delete('comment')
           return next
         },
         { replace: true },
@@ -279,31 +322,8 @@ export function DesignWorkspaceScreen() {
           canCreateVersion={Boolean(caps.data?.['version.upload'])}
           neighbors={neighbors.data ?? []}
           scopeQuery={scopeQueryStr}
+          onUtility={openUtility}
         />
-        {activeVersion && versionAccess.data?.internal !== false && (
-          <details key={activeVersion.id} className="review-access-band">
-            <summary>
-              {versionAccess.data?.internal
-                ? `Internal review · ${
-                    {
-                      draft: 'Draft',
-                      submitted: 'Awaiting sign-off',
-                      approved: 'Approved',
-                      changes_requested: 'Changes requested',
-                    }[versionAccess.data.stage]
-                  }`
-                : 'Internal review'}
-            </summary>
-            <React.Suspense fallback={null}>
-              <VersionAccessPanel
-                key={activeVersion.id}
-                version={activeVersion}
-                sharedFeedback={sharedFeedback}
-                onSharedFeedback={setSharedFeedback}
-              />
-            </React.Suspense>
-          </details>
-        )}
         {versionSubmission.data && (
           <p className="border-b border-[--color-border] bg-[--color-surface-2] px-4 py-2 text-xs">
             This version belongs to a deliverable submission.{' '}
@@ -316,7 +336,7 @@ export function DesignWorkspaceScreen() {
             .
           </p>
         )}
-        <div className="flex flex-1 min-h-0">
+        <div className="review-drawing-area relative flex min-h-0 flex-1">
           <main className="flex min-w-0 flex-1 flex-col">
             <ErrorBoundary>
               {versionMismatch ? (
@@ -359,42 +379,107 @@ export function DesignWorkspaceScreen() {
           </main>
           <div
             id="review-discussions"
-            style={{ display: panelOpen ? 'contents' : 'none' }}
+            className="review-drawing-panel"
+            hidden={!panelOpen}
           >
-            <AsyncBoundary>
-              <SidePanelForVersion
-                workspaceId={ws_id}
-                projectId={proj_id}
+            <RightPanel
+              workspaceId={ws_id}
+              projectId={proj_id}
+              assetId={asset.data.id}
+              versions={allVersions}
+              version={activeVersion}
+              canEditAsset={Boolean(caps.data?.['asset.edit'])}
+              canComment={Boolean(caps.data?.['comment.create'])}
+              canResolveComment={Boolean(caps.data?.['comment.resolve'])}
+              canEditOwnComment={Boolean(caps.data?.['comment.edit_own'])}
+              canViewReviews={Boolean(caps.data?.['review.view'])}
+              canCreateReview={Boolean(caps.data?.['review.create'])}
+              canViewApprovals={Boolean(caps.data?.['approval.view'])}
+              canCreateApproval={Boolean(caps.data?.['approval.request'])}
+              canViewRequirements={Boolean(
+                versionAccess.data?.internal && caps.data?.['requirement.view'],
+              )}
+              canAssessRequirements={Boolean(caps.data?.['requirement.assess'])}
+              isInternal={Boolean(versionAccess.data?.internal)}
+              internalReview={
+                activeVersion && versionAccess.data?.internal ? (
+                  <React.Suspense
+                    fallback={
+                      <p className="p-3 text-sm" role="status">
+                        Loading internal review…
+                      </p>
+                    }
+                  >
+                    <VersionAccessPanel
+                      key={activeVersion.id}
+                      version={activeVersion}
+                      sharedFeedback={sharedFeedback}
+                      onSharedFeedback={setSharedFeedback}
+                    />
+                  </React.Suspense>
+                ) : undefined
+              }
+              onFocusAnnotation={focusAnnotation}
+            />
+          </div>
+        </div>
+
+        <Dialog
+          open={Boolean(panelRoute.dialog)}
+          onOpenChange={(open) => {
+            if (!open) closeUtility()
+          }}
+        >
+          <DialogContent className="lign-warm max-h-[85dvh] overflow-auto">
+            <DialogTitle>
+              {panelRoute.dialog === 'files'
+                ? 'Revision files'
+                : panelRoute.dialog === 'versions'
+                  ? 'Revision history'
+                  : 'Design details'}
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              {asset.data.name}
+            </DialogDescription>
+            {panelRoute.dialog === 'details' && (
+              <DetailsPanel
                 asset={asset.data}
                 collections={collections.data ?? []}
                 disciplines={disciplines.data ?? []}
+                canEdit={Boolean(caps.data?.['asset.edit'])}
+                canArchive={Boolean(caps.data?.['asset.archive'])}
+                canEditProject={Boolean(caps.data?.['project.edit'])}
+              />
+            )}
+            {panelRoute.dialog === 'files' && (
+              <FilesPanel
+                workspaceId={ws_id}
+                projectId={proj_id}
+                assetId={asset.data.id}
+                versionId={activeVersion?.id ?? null}
+                files={versionFiles.data ?? []}
+                activeFileId={
+                  pickActiveFile(versionFiles.data ?? [], file_id).file?.file
+                    .id ?? null
+                }
+                isDraft={editableDraft}
+                scopeQuery={scopeQueryStr}
+              />
+            )}
+            {panelRoute.dialog === 'versions' && (
+              <VersionsPanel
+                workspaceId={ws_id}
+                projectId={proj_id}
+                assetId={asset.data.id}
                 versions={allVersions}
                 activeVersionId={activeVersion?.id ?? null}
-                isDraft={editableDraft}
-                activeFileIdParam={file_id ?? null}
-                canEditAsset={Boolean(caps.data?.['asset.edit'])}
-                canArchiveAsset={Boolean(caps.data?.['asset.archive'])}
-                canEditProject={Boolean(caps.data?.['project.edit'])}
-                canComment={Boolean(caps.data?.['comment.create'])}
-                canResolveComment={Boolean(caps.data?.['comment.resolve'])}
-                canEditOwnComment={Boolean(caps.data?.['comment.edit_own'])}
-                canCreateReview={Boolean(caps.data?.['review.create'])}
-                canCreateApproval={Boolean(caps.data?.['approval.request'])}
-                canViewDesignRequirements={Boolean(
-                  versionAccess.data?.internal &&
-                  caps.data?.['requirement.view'],
-                )}
-                canAssessDesignRequirements={Boolean(
-                  caps.data?.['requirement.assess'],
-                )}
                 showLatest={Boolean(versionAccess.data?.internal)}
-                activeVersionPublished={activeVersion?.status === 'published'}
+                currentVersionId={currentVersionId}
                 scopeQuery={scopeQueryStr}
-                onFocusAnnotation={focusAnnotation}
               />
-            </AsyncBoundary>
-          </div>
-        </div>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </DesignAudience.Provider>
   )
@@ -588,96 +673,6 @@ function ViewerRegion({
         </details>
       )}
     </>
-  )
-}
-
-interface SidePanelProps {
-  workspaceId: string
-  projectId: string
-  asset: NonNullable<ReturnType<typeof useAsset>['data']>
-  collections: ReturnType<typeof useCollections>['data'] extends infer T
-    ? Exclude<T, undefined>
-    : never
-  disciplines: ReturnType<typeof useDisciplines>['data'] extends infer T
-    ? Exclude<T, undefined>
-    : never
-  versions: ReturnType<typeof useAssetVersions>['data'] extends infer T
-    ? Exclude<T, undefined>
-    : never
-  activeVersionId: string | null
-  isDraft: boolean
-  activeFileIdParam: string | null
-  canEditAsset: boolean
-  canArchiveAsset: boolean
-  canEditProject: boolean
-  canComment: boolean
-  canResolveComment: boolean
-  canEditOwnComment: boolean
-  canCreateReview: boolean
-  canCreateApproval: boolean
-  canViewDesignRequirements: boolean
-  canAssessDesignRequirements: boolean
-  showLatest: boolean
-  activeVersionPublished: boolean
-  scopeQuery: string
-  onFocusAnnotation?: (annotationId: string) => void
-}
-
-function SidePanelForVersion({
-  workspaceId,
-  projectId,
-  asset,
-  collections,
-  disciplines,
-  versions,
-  activeVersionId,
-  isDraft,
-  activeFileIdParam,
-  canEditAsset,
-  canArchiveAsset,
-  canEditProject,
-  canComment,
-  canResolveComment,
-  canEditOwnComment,
-  canCreateReview,
-  canCreateApproval,
-  canViewDesignRequirements,
-  canAssessDesignRequirements,
-  showLatest,
-  activeVersionPublished,
-  scopeQuery,
-  onFocusAnnotation,
-}: SidePanelProps) {
-  const files = useVersionFiles(activeVersionId ?? undefined)
-  const list = files.data ?? []
-  const { file } = pickActiveFile(list, activeFileIdParam ?? undefined)
-  return (
-    <RightPanel
-      workspaceId={workspaceId}
-      projectId={projectId}
-      asset={asset}
-      collections={collections}
-      disciplines={disciplines}
-      versions={versions}
-      activeVersionId={activeVersionId}
-      activeFileId={file?.file.id ?? null}
-      isDraft={isDraft}
-      files={list}
-      canEditAsset={canEditAsset}
-      canArchiveAsset={canArchiveAsset}
-      canEditProject={canEditProject}
-      canComment={canComment}
-      canResolveComment={canResolveComment}
-      canEditOwnComment={canEditOwnComment}
-      canCreateReview={canCreateReview}
-      canCreateApproval={canCreateApproval}
-      canViewDesignRequirements={canViewDesignRequirements}
-      canAssessDesignRequirements={canAssessDesignRequirements}
-      showLatest={showLatest}
-      activeVersionPublished={activeVersionPublished}
-      scopeQuery={scopeQuery}
-      onFocusAnnotation={onFocusAnnotation}
-    />
   )
 }
 

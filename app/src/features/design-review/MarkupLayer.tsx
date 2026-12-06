@@ -1,3 +1,4 @@
+import { focusDesignFeedback } from '@/features/design-workspace/panelRoute'
 import {
   useContext,
   useEffect,
@@ -172,8 +173,8 @@ export function MarkupLayer({
       review.onModeChange(null)
       setParams(
         (prev) => {
-          const p = new URLSearchParams(prev)
-          p.set('tab', 'comments')
+          const p = focusDesignFeedback(prev)
+          p.delete('comment')
           p.set('annotation', r.data as string)
           p.delete('comment')
           return p
@@ -264,9 +265,9 @@ export function MarkupLayer({
               onClick={() =>
                 setParams(
                   (prev) => {
-                    const q = new URLSearchParams(prev)
+                    const q = focusDesignFeedback(prev)
+                    q.delete('comment')
                     q.set('annotation', a.id)
-                    q.set('tab', 'comments')
                     return q
                   },
                   { replace: true },

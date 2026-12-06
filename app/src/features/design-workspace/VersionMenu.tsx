@@ -1,6 +1,13 @@
 import { useNavigate } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, Check, Star, MoreVertical, Plus, PenLine } from 'lucide-react'
+import {
+  ChevronDown,
+  Check,
+  Star,
+  MoreVertical,
+  Plus,
+  PenLine,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/ui/button'
 import {
@@ -32,6 +39,7 @@ interface Props {
   showLatest: boolean
   canSetCurrent: boolean
   canCreateVersion: boolean
+  onOpenHistory: () => void
   scopeQuery?: string
 }
 
@@ -46,11 +54,17 @@ export function VersionMenu({
   showLatest,
   canSetCurrent,
   canCreateVersion,
+  onOpenHistory,
   scopeQuery,
 }: Props) {
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const approved = useApprovedDrawingVersions(workspaceId, projectId, assetId, versions.length > 0)
+  const approved = useApprovedDrawingVersions(
+    workspaceId,
+    projectId,
+    assetId,
+    versions.length > 0,
+  )
 
   const setCurrent = useMutation({
     mutationFn: async (versionId: string) => {
@@ -104,8 +118,15 @@ export function VersionMenu({
       <DropdownMenuTrigger asChild>
         <Button variant="secondary" size="sm">
           <span className="truncate max-w-[16rem]">{label}</span>
-          {activeVersion && <RevisionBadge status={activeVersion.status} latest={activeVersion.id === latest?.id} />}
-          {activeVersion && approved?.has(activeVersion.id) && <ApprovalStatusBadge status="approved" />}
+          {activeVersion && (
+            <RevisionBadge
+              status={activeVersion.status}
+              latest={activeVersion.id === latest?.id}
+            />
+          )}
+          {activeVersion && approved?.has(activeVersion.id) && (
+            <ApprovalStatusBadge status="approved" />
+          )}
           <ChevronDown className="ml-1 h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
@@ -121,7 +142,10 @@ export function VersionMenu({
                 }
               >
                 <PenLine className="h-4 w-4" />
-                Continue {existingDraft.id === latest?.id ? 'working' : 'older'} draft V{existingDraft.sequence}
+                Continue {existingDraft.id === latest?.id
+                  ? 'working'
+                  : 'older'}{' '}
+                draft V{existingDraft.sequence}
               </DropdownMenuItem>
             ) : (
               <DropdownMenuItem
@@ -137,7 +161,9 @@ export function VersionMenu({
         )}
         <DropdownMenuLabel>Revisions of {assetName}</DropdownMenuLabel>
         {versions.length === 0 ? (
-          <div className="px-2 py-3 text-xs text-[--color-text-subtle]">No versions yet.</div>
+          <div className="px-2 py-3 text-xs text-[--color-text-subtle]">
+            No versions yet.
+          </div>
         ) : (
           versions.map((v) => {
             const isCurrent = v.id === currentVersionId
@@ -153,7 +179,9 @@ export function VersionMenu({
                   }
                   className="flex flex-1 items-center gap-2 rounded-[--radius-sm] px-2 py-1.5 text-left text-sm hover:bg-[--color-surface-2]"
                 >
-                  <span className="font-mono text-xs text-[--color-text-muted]">V{v.sequence}</span>
+                  <span className="font-mono text-xs text-[--color-text-muted]">
+                    V{v.sequence}
+                  </span>
                   {v.label && <span className="truncate">{v.label}</span>}
                   <span className="ml-auto flex items-center gap-1.5">
                     {isCurrent && (
@@ -162,15 +190,26 @@ export function VersionMenu({
                         Default preview
                       </span>
                     )}
-                    {showLatest && v.id === latest?.id && <span className="text-xs text-[--color-text-muted]">Latest revision</span>}
-                    <RevisionBadge status={v.status} latest={v.id === latest?.id} />
-                    {approved?.has(v.id) && <ApprovalStatusBadge status="approved" />}
+                    {showLatest && v.id === latest?.id && (
+                      <span className="text-xs text-[--color-text-muted]">
+                        Latest revision
+                      </span>
+                    )}
+                    <RevisionBadge
+                      status={v.status}
+                      latest={v.id === latest?.id}
+                    />
+                    {approved?.has(v.id) && (
+                      <ApprovalStatusBadge status="approved" />
+                    )}
                     {v.published_at && (
                       <span className="text-xs text-[--color-text-subtle]">
                         {relative(v.published_at)}
                       </span>
                     )}
-                    {isActive && <Check className="h-3.5 w-3.5 text-[--color-brand]" />}
+                    {isActive && (
+                      <Check className="h-3.5 w-3.5 text-[--color-brand]" />
+                    )}
                   </span>
                 </button>
                 {canSetCurrent && (
@@ -192,7 +231,9 @@ export function VersionMenu({
                         onSelect={() => setCurrent.mutate(v.id)}
                       >
                         <Star className="h-4 w-4" />
-                        {isCurrent ? 'Already the default preview' : 'Set as default preview'}
+                        {isCurrent
+                          ? 'Already the default preview'
+                          : 'Set as default preview'}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -200,6 +241,14 @@ export function VersionMenu({
               </div>
             )
           })
+        )}
+        {versions.length > 0 && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={onOpenHistory}>
+              Revision history
+            </DropdownMenuItem>
+          </>
         )}
       </DropdownMenuContent>
     </DropdownMenu>

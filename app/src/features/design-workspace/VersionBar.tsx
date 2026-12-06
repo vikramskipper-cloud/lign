@@ -1,6 +1,18 @@
 import { VersionComparison } from '@/features/design-review/VersionComparison'
 import { Link } from 'react-router'
-import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react'
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  MoreHorizontal,
+} from 'lucide-react'
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from '@/ui/dropdown-menu'
+import type { DesignUtility } from './panelRoute'
 import { Button } from '@/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip'
 import { VersionMenu } from './VersionMenu'
@@ -13,6 +25,7 @@ import { PresenceStack } from '@/features/realtime/PresenceStack'
 interface Props {
   panelOpen?: boolean
   onTogglePanel?: () => void
+  onUtility: (utility: DesignUtility) => void
   workspaceId: string
   projectId: string
   assetId: string
@@ -32,6 +45,7 @@ interface Props {
 export function VersionBar({
   panelOpen,
   onTogglePanel,
+  onUtility,
   workspaceId,
   projectId,
   assetId,
@@ -84,9 +98,25 @@ export function VersionBar({
           showLatest={showLatest}
           canSetCurrent={canSetCurrent}
           canCreateVersion={canCreateVersion}
+          onOpenHistory={() => onUtility('versions')}
           scopeQuery={scopeQuery}
         />
       </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button size="lg" variant="ghost" aria-label="Design actions">
+            <MoreHorizontal />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => onUtility('details')}>
+            Design details
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => onUtility('files')}>
+            Revision files
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <VersionComparison
         versions={versions}
         activeVersionId={activeVersion?.id ?? null}
@@ -97,7 +127,7 @@ export function VersionBar({
         aria-controls="review-discussions"
         onClick={onTogglePanel}
       >
-        {panelOpen ? 'Hide discussions' : 'Show discussions'}
+        {panelOpen ? 'Hide panel' : 'Show panel'}
       </button>
       <PresenceStack versionId={activeVersion?.id ?? null} />
       {activeVersion && (

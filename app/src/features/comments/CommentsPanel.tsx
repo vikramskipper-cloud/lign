@@ -5,7 +5,12 @@ import { EmptyState } from '@/ui/empty-state'
 import { Skeleton } from '@/ui/skeleton'
 import { Button } from '@/ui/button'
 import { useVersionFiles } from '@/features/files/queries'
-import { describeMark } from '@/features/design-review/model'
+import { AssignFix } from '@/features/design-review/AssignFix'
+import {
+  redlineAssignmentText,
+  useRedlineFixes,
+} from '@/features/design-review/redlineFixes'
+import { describeMark, isOpenDrawingMark } from '@/features/design-review/model'
 import { useSession } from '@/auth/SessionProvider'
 import { useCommentsForVersion, type CommentRow } from './queries'
 import {
@@ -27,6 +32,7 @@ interface Props {
   canEditOwn: boolean
   /** Callback to focus a pin in the viewer when the user clicks the pin header. */
   onFocusAnnotation?: (annotationId: string) => void
+  designFeedback?: { internal: boolean; scopeControl: React.ReactNode }
 }
 
 /**
@@ -42,9 +48,15 @@ export function CommentsPanel({
   canResolve,
   canEditOwn,
   onFocusAnnotation,
+  designFeedback,
 }: Props) {
   const [searchParams, setSearchParams] = useSearchParams()
-  const filter = (searchParams.get('comments') as CommentFilter | null) ?? 'all'
+  const defaultFilter = designFeedback ? 'unresolved' : 'all'
+  const requested = searchParams.get('comments') as CommentFilter | null
+  const filter =
+    requested === 'assigned' && !designFeedback?.internal
+      ? defaultFilter
+      : (requested ?? defaultFilter)
   const focusedCommentId = searchParams.get('comment')
   const focusedAnnotationId = searchParams.get('annotation')
 
@@ -58,12 +70,20 @@ export function CommentsPanel({
   const participants = useProjectParticipants(projectId)
   const numbering = useAnnotationNumbering(versionId)
   const { user } = useSession()
+  const assignments = useRedlineFixes(
+    versionId,
+    Boolean(designFeedback?.internal),
+  )
+  const fixes = new Map(
+    assignments.data?.fixes.map((fix) => [fix.annotationId, fix]),
+  )
+  const people = assignments.data?.people ?? []
 
   const setFilter = (v: CommentFilter) => {
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev)
-        if (v === 'all') next.delete('comments')
+        if (v === defaultFilter) next.delete('comments')
         else next.set('comments', v)
         return next
       },
@@ -81,7 +101,7 @@ export function CommentsPanel({
     )
   }
 
-  if (comments.isError) {
+  if (comments.isError || annotations.isError) {
     return (
       <div className="p-3">
         <EmptyState
@@ -90,7 +110,10 @@ export function CommentsPanel({
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => comments.refetch()}
+              onClick={() => {
+                void comments.refetch()
+                void annotations.refetch()
+              }}
             >
               Retry
             </Button>
@@ -109,14 +132,118 @@ export function CommentsPanel({
     filter,
     user?.id ?? null,
     participants.data ?? [],
+    new Set(fixes.keys()),
+    focusedAnnotationId,
+    focusedCommentId,
   )
+  const barePins = (annotations.data ?? []).filter(
+    (mark) =>
+      mark.status === 'active' &&
+      !all.some(
+        (comment) =>
+          !comment.deleted_at && comment.target_annotation_id === mark.id,
+      ) &&
+      (mark.id === focusedAnnotationId ||
+        filter === 'all' ||
+        filter === 'unresolved' ||
+        (filter === 'assigned' && fixes.has(mark.id))),
+  )
+  const marksByPage = new Map<
+    string,
+    { file: string; page: number | null; threads: Thread[] }
+  >()
+  for (const thread of grouped.pins) {
+    const mark = annotationMap.get(thread.root.target_annotation_id ?? '')
+    if (designFeedback && mark?.status === 'archived') continue
+    if (
+      designFeedback &&
+      mark &&
+      filter === 'unresolved' &&
+      mark.id !== focusedAnnotationId &&
+      thread.root.id !== focusedCommentId &&
+      !thread.replies.some((reply) => reply.id === focusedCommentId) &&
+      !isOpenDrawingMark(mark, [thread.root])
+    )
+      continue
+    const file =
+      files.data?.find((item) => item.id === mark?.version_file_id)
+        ?.display_name ?? ''
+    const key = designFeedback
+      ? (mark?.version_file_id ?? '') + ':' + (mark?.page_number ?? '')
+      : ''
+    const group = marksByPage.get(key) ?? {
+      file,
+      page: mark?.page_number ?? null,
+      threads: [],
+    }
+    group.threads.push(thread)
+    marksByPage.set(key, group)
+  }
+  const rootsByMark = new Map<string, CommentRow[]>()
+  for (const comment of all) {
+    if (
+      comment.deleted_at ||
+      comment.parent_comment_id ||
+      !comment.target_annotation_id
+    )
+      continue
+    const roots = rootsByMark.get(comment.target_annotation_id) ?? []
+    roots.push(comment)
+    rootsByMark.set(comment.target_annotation_id, roots)
+  }
+  const markGroups = [...marksByPage.values()].sort(
+    (first, second) =>
+      first.file.localeCompare(second.file) ||
+      (first.page ?? 0) - (second.page ?? 0),
+  )
+  const assignmentFor = (mark: AnnotationRow) => {
+    const fix = fixes.get(mark.id)
+    const canAssign =
+      assignments.data?.canAssign &&
+      (fix || people.length > 0) &&
+      (fix || isOpenDrawingMark(mark, rootsByMark.get(mark.id) ?? [])) &&
+      ['point', 'region', 'page_point', 'page_region'].includes(
+        mark.anchor_kind,
+      )
+    if (!fix && !canAssign) return null
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 border-t border-[#efeae2] text-xs">
+        {fix && <p>{redlineAssignmentText(fix, people)}</p>}
+        {canAssign && (
+          <AssignFix
+            annotationId={mark.id}
+            number={numbering.numberFor(mark.id)}
+            fix={fix}
+            people={people}
+          />
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-3 p-3">
-      <div className="flex items-center justify-between">
-        <CommentFilterBar value={filter} onChange={setFilter} />
+      <div className="flex items-center justify-between gap-2">
+        {designFeedback?.scopeControl}
+        <CommentFilterBar
+          value={filter}
+          onChange={setFilter}
+          showAssigned={Boolean(assignments.data)}
+        />
       </div>
 
+      {assignments.isError && (
+        <p role="alert" className="text-xs">
+          Could not load assignments.{' '}
+          <button
+            type="button"
+            className="auth-link"
+            onClick={() => void assignments.refetch()}
+          >
+            Retry
+          </button>
+        </p>
+      )}
       {canComment && (
         <CommentComposer
           target={{
@@ -130,18 +257,16 @@ export function CommentsPanel({
         />
       )}
 
-      {grouped.pins.length === 0 &&
+      {markGroups.length === 0 &&
       grouped.general.length === 0 &&
-      !(annotations.data ?? []).some(
-        (a) =>
-          a.status === 'active' &&
-          !all.some((c) => c.target_annotation_id === a.id),
-      ) ? (
+      barePins.length === 0 ? (
         <EmptyState
           title={
-            filter === 'all'
-              ? 'No comments yet'
-              : `No comments match "${filterLabel(filter)}"`
+            designFeedback && filter === 'unresolved'
+              ? 'No open feedback'
+              : filter === 'all'
+                ? 'No comments yet'
+                : `No comments match "${filterLabel(filter)}"`
           }
           description={
             filter === 'all' ? 'Start a discussion above.' : undefined
@@ -160,16 +285,34 @@ export function CommentsPanel({
         />
       ) : (
         <>
-          {grouped.pins.length > 0 && (
-            <section className="space-y-2">
+          {markGroups.map(({ file, page, threads }) => (
+            <section
+              key={threads[0].root.id}
+              className="space-y-2"
+              aria-label={
+                designFeedback
+                  ? [file, page ? 'Page ' + page : 'Drawing marks']
+                      .filter(Boolean)
+                      .join(' · ')
+                  : 'Pins'
+              }
+            >
               <SectionHeader icon={<MapPin className="h-3.5 w-3.5" />}>
-                Pins
+                {designFeedback
+                  ? [file, page ? 'Page ' + page : 'Drawing marks']
+                      .filter(Boolean)
+                      .join(' · ')
+                  : 'Pins'}
               </SectionHeader>
-              {grouped.pins.map(({ root, replies }) => {
+              {threads.map(({ root, replies }, index) => {
                 const ann = root.target_annotation_id
                   ? annotationMap.get(root.target_annotation_id)
                   : undefined
                 const num = ann ? numbering.numberFor(ann.id) : undefined
+                const firstThread =
+                  threads.findIndex(
+                    (thread) => thread.root.target_annotation_id === ann?.id,
+                  ) === index
                 return (
                   <CommentThreadCard
                     key={root.id}
@@ -179,7 +322,11 @@ export function CommentsPanel({
                     workspaceId={workspaceId}
                     projectId={projectId}
                     versionId={versionId}
-                    headerLabel={`${files.data?.find((f) => f.id === ann?.version_file_id)?.display_name ?? ''} · ${ann ? describeMark(ann.anchor_kind, ann.page_number) : 'Pin'} · #${num ?? '?'}`}
+                    headerLabel={
+                      designFeedback
+                        ? `Redline #${num ?? '?'}`
+                        : `${files.data?.find((f) => f.id === ann?.version_file_id)?.display_name ?? ''} · ${ann ? describeMark(ann.anchor_kind, ann.page_number) : 'Pin'} · #${num ?? '?'}`
+                    }
                     headerAction={
                       ann && onFocusAnnotation ? (
                         <button
@@ -192,11 +339,18 @@ export function CommentsPanel({
                         </button>
                       ) : undefined
                     }
+                    footer={
+                      designFeedback && ann && firstThread
+                        ? assignmentFor(ann)
+                        : undefined
+                    }
+                    compact={Boolean(designFeedback)}
                     canComment={canComment}
                     canResolve={canResolve}
                     canEditOwn={canEditOwn}
                     focused={
                       root.id === focusedCommentId ||
+                      replies.some((reply) => reply.id === focusedCommentId) ||
                       (Boolean(root.target_annotation_id) &&
                         root.target_annotation_id === focusedAnnotationId)
                     }
@@ -204,7 +358,7 @@ export function CommentsPanel({
                 )
               })}
             </section>
-          )}
+          ))}
           {grouped.general.length > 0 && (
             <section className="space-y-2">
               <SectionHeader icon={<MessageSquare className="h-3.5 w-3.5" />}>
@@ -219,10 +373,14 @@ export function CommentsPanel({
                   workspaceId={workspaceId}
                   projectId={projectId}
                   versionId={versionId}
+                  compact={Boolean(designFeedback)}
                   canComment={canComment}
                   canResolve={canResolve}
                   canEditOwn={canEditOwn}
-                  focused={root.id === focusedCommentId}
+                  focused={
+                    root.id === focusedCommentId ||
+                    replies.some((reply) => reply.id === focusedCommentId)
+                  }
                 />
               ))}
             </section>
@@ -234,11 +392,8 @@ export function CommentsPanel({
            * from the panel.
            */}
           <BarePinsSection
-            annotations={(annotations.data ?? []).filter(
-              (a) =>
-                a.status === 'active' &&
-                !all.some((c) => c.target_annotation_id === a.id),
-            )}
+            annotations={barePins}
+            assignmentFor={designFeedback ? assignmentFor : undefined}
             numbering={numbering}
             focusedAnnotationId={focusedAnnotationId}
             workspaceId={workspaceId}
@@ -270,6 +425,7 @@ function SectionHeader({
 
 function BarePinsSection({
   annotations,
+  assignmentFor,
   numbering,
   focusedAnnotationId,
   workspaceId,
@@ -279,6 +435,7 @@ function BarePinsSection({
   onFocusAnnotation,
 }: {
   annotations: AnnotationRow[]
+  assignmentFor?: (mark: AnnotationRow) => React.ReactNode
   numbering: ReturnType<typeof useAnnotationNumbering>
   focusedAnnotationId: string | null
   workspaceId: string
@@ -317,9 +474,11 @@ function BarePinsSection({
                 </button>
               )}
               <span className="text-xs font-semibold">
-                Pin #{numbering.numberFor(a.id) ?? '?'}
+                {assignmentFor ? 'Redline' : 'Pin'} #
+                {numbering.numberFor(a.id) ?? '?'}
               </span>
             </div>
+            {assignmentFor?.(a)}
             {canComment && (
               <CommentComposer
                 target={{
@@ -350,6 +509,9 @@ function groupThreads(
   filter: CommentFilter,
   currentUserId: string | null,
   participants: import('@/features/participants/queries').Participant[],
+  assigned: Set<string>,
+  focusedAnnotation: string | null,
+  focusedComment: string | null,
 ): { pins: Thread[]; general: Thread[] } {
   const roots = all.filter((c) => c.parent_comment_id === null)
   const byParent = new Map<string, CommentRow[]>()
@@ -362,7 +524,17 @@ function groupThreads(
   }
 
   const passes = (root: CommentRow, replies: CommentRow[]): boolean => {
-    if (filter === 'all') return true
+    if (
+      filter === 'all' ||
+      root.id === focusedComment ||
+      replies.some((reply) => reply.id === focusedComment) ||
+      (focusedAnnotation && root.target_annotation_id === focusedAnnotation)
+    )
+      return true
+    if (filter === 'assigned')
+      return (
+        !!root.target_annotation_id && assigned.has(root.target_annotation_id)
+      )
     if (filter === 'unresolved') return root.resolved_at === null
     if (filter === 'mine')
       return [root, ...replies].some(
@@ -397,5 +569,7 @@ function filterLabel(f: CommentFilter): string {
     ? 'Unresolved'
     : f === 'mine'
       ? 'Mine'
-      : '@ Mentions me'
+      : f === 'assigned'
+        ? 'Assigned fixes'
+        : '@ Mentions me'
 }
