@@ -20,7 +20,23 @@ export async function handleEmailRequest(request: Request): Promise<Response> {
     const workerToken = Deno.env.get('EMAIL_WORKER_TOKEN')
     const isWorker = Boolean(workerToken && bearer === workerToken)
     let outboxId: string | null = null
-    if (!isWorker) {
+    if (isWorker) {
+      try {
+        const text = await request.text()
+        const body: unknown = text.trim() ? JSON.parse(text) : {}
+        if (!body || typeof body !== 'object' || Array.isArray(body)) return reply({ error: 'Expected a JSON object' }, 400)
+        if (Object.keys(body).some((key) => key !== 'outbox_id')) return reply({ error: 'Unsupported worker request field' }, 400)
+        if ('outbox_id' in body) {
+          const id = body.outbox_id
+          if (typeof id !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
+            return reply({ error: 'outbox_id must be a UUID' }, 400)
+          }
+          outboxId = id
+        }
+      } catch {
+        return reply({ error: 'Expected a JSON object' }, 400)
+      }
+    } else {
       const { data: identity, error } = await service.auth.getUser(bearer)
       if (error || !identity.user) return reply({ error: 'Authentication required' }, 401)
       const { data: admin } = await service.from('platform_admins').select('profile_id').eq('profile_id', identity.user.id).maybeSingle()

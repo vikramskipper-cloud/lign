@@ -87,6 +87,36 @@ Deno.test('email worker: real approval → provider handoff → password activat
     ok(await staffClient.rpc('resend_access_welcome', { p_request_id: access.id }))
     assert((await (await handleEmailRequest(request(staffToken, access.id))).json()).sent === 1, 'Staff resend works for existing account')
     assert(captured.at(-1)!.html.includes('type=recovery'), 'Existing user receives recovery activation, not signup')
+    const org = ok(await owner.from('organizations').select('id').eq('name', 'Worker Studio').single())!
+    const [invite] = ok(await owner.rpc('invite_org_member', {
+      p_organization_id: org.id, p_email: address('designer'), p_role: 'member',
+    }))
+    ok(await owner.rpc('queue_invitation_email', { p_token: invite.out_token }))
+    const inviteJob = ok(await service.from('email_outbox').select('id').eq('dedupe_key', `invitation:${invite.out_invitation_id}`).single())!
+    const workerRequest = (body: unknown) => new Request('http://127.0.0.1/functions/v1/send-emails', {
+      method: 'POST', headers: { Authorization: 'Bearer local-worker-secret' }, body: JSON.stringify(body),
+    })
+    const beforeTargeted = captured.length
+    assert((await handleEmailRequest(workerRequest({ outbox_id: 'bad-id' }))).status === 400, 'An invalid outbox ID must not fall back to sending the queue')
+    assert((await handleEmailRequest(workerRequest({ outboxId: inviteJob.id }))).status === 400, 'An unknown field must not fall back to sending the queue')
+    assert(captured.length === beforeTargeted, 'Invalid requests make no provider calls')
+    const targeted = await (await handleEmailRequest(workerRequest({ outbox_id: inviteJob.id }))).json()
+    assert(targeted.sent === 1 && targeted.failed === 0, 'Only the selected job is sent')
+    assert(captured.length === beforeTargeted + 1 && captured.at(-1)!.recipient === address('designer'), 'The selected designer receives the invitation')
+    assert(captured.at(-1)!.html.includes('Worker Studio'), 'The email names the invited studio')
+    const designerLink = captured.at(-1)!.html.match(/href="([^"]*\/set-password[^"]*)"/)?.[1]
+    assert(designerLink, 'The designer invitation includes a password setup link')
+    const designerParams = new URLSearchParams(new URL(designerLink!.replaceAll('&amp;', '&')).hash.slice(1))
+    const designer = createClient(config.API_URL, config.ANON_KEY, options)
+    ok(await designer.auth.verifyOtp({ type: 'invite', token_hash: designerParams.get('token_hash')! }))
+    ok(await designer.auth.updateUser({ password }))
+    ok(await designer.rpc('accept_org_invitation', { p_token: invite.out_token }))
+    const designerId = ok(await designer.auth.getUser()).user!.id
+    const membership = ok(await service.from('organization_members').select('role, status')
+      .eq('organization_id', org.id).eq('user_id', designerId).single())!
+    assert(membership.role === 'member' && membership.status === 'active', 'The designer joins as an active studio member')
+    const receipt = ok(await service.from('email_outbox').select('status').eq('template', 'access_request_received').eq('to_email', address('owner')).single())!
+    assert(receipt.status === 'queued', 'The unrelated receipt stays queued')
     const cron = await (await handleEmailRequest(request('local-worker-secret'))).json()
     assert(cron.sent >= 1, 'Private scheduled worker drains receipt queue')
     assert(captured.every((mail) => mail.recipient.endsWith('@example.test')), 'No real email recipients used')
