@@ -62,15 +62,21 @@ def main(argv):
     policy_renames = re.findall(
         r'alter\s+policy\s+"?([a-z0-9_]+)"?\s+on\s+(?:public\.)?'
         r'"?([a-z0-9_]+)"?\s+rename\s+to\s+"?([a-z0-9_]+)"?', low)
+    function_renames = re.findall(
+        r'alter\s+function\s+(?:public\.)?"?([a-z0-9_]+)"?\s*\([^)]*\)'
+        r'\s+rename\s+to\s+"?([a-z0-9_]+)"?', low)
 
-    def policy_origins(name, table):
+    def origins(name, renames):
         sources = {name}
         while True:
-            expanded = sources | {old for old, parent, new in policy_renames
-                                  if parent == table and new in sources}
+            expanded = sources | {old for old, new in renames if new in sources}
             if expanded == sources:
                 return sources
             sources = expanded
+
+    def policy_origins(name, table):
+        return origins(name, [(old, new) for old, parent, new in policy_renames
+                              if parent == table])
 
     prod = collections.defaultdict(list)
     for line in open(argv[1], encoding="utf-8"):
@@ -96,6 +102,10 @@ def main(argv):
                     re.search(CREATE[kind].format(n=re.escape(source)), low, re.S)
                     for source in policy_origins(name, parent) - {name}):
                 counts["ok-renamed"] += 1
+            elif kind == "FUNCTION" and any(
+                    re.search(CREATE[kind].format(n=re.escape(source)), low, re.S)
+                    for source in origins(name, function_renames) - {name}):
+                counts["ok-renamed"] += 1
             elif kind == "INDEX" and re.search(r"\b" + re.escape(name) + r"\b", low):
                 counts["ok-constraint"] += 1        # index backing a named constraint
             elif kind == "INDEX" and (name.endswith("_pkey") or name.endswith("_key")) and parent in tables:
@@ -119,6 +129,9 @@ def main(argv):
         if kind == "POLICY":
             for name, table, _ in prod[kind]:
                 renamed.update(policy_origins(name, table) - {name})
+        elif kind == "FUNCTION":
+            for name in live:
+                renamed.update(origins(name, function_renames) - {name})
         unexplained = gone - dropped - renamed
         print(f"  {kind:<9} created={len(made):>4}  live={len(made & live):>4}  "
               f"dropped={len(gone & dropped):>3}  renamed={len(gone & renamed):>3}  "
@@ -141,7 +154,7 @@ def main(argv):
                 defined[m.group(1).lower()].add(hashlib.md5(text[start:end].encode()).hexdigest())
     matched = 0
     for name, args, live_md5 in prod["FUNCTION"]:
-        if live_md5 in defined.get(name, ()):
+        if any(live_md5 in defined.get(source, ()) for source in origins(name, function_renames)):
             matched += 1
         else:
             problems.append(f"BODY      FUNCTION  {name}({args[:60]}) differs from every migration definition")
