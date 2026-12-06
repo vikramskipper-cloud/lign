@@ -213,6 +213,11 @@ try {
   await modal(owner, 'What can each role do?')
     .getByRole('columnheader', { name: 'Abilities', exact: true })
     .waitFor()
+  const roleGuide = modal(owner, 'What can each role do?')
+  for (const role of ['Workspace Owner', 'Workspace Lead (Admin)', 'Delivery recipient']) {
+    await roleGuide.getByRole('rowheader', { name: role, exact: true }).waitFor()
+  }
+  await roleGuide.getByRole('row', { name: /Contributor.*prepare client approval drafts/ }).waitFor()
   await modal(owner, 'What can each role do?')
     .getByRole('button', { name: 'Close', exact: true })
     .click()

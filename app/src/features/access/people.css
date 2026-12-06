@@ -537,9 +537,15 @@
   font-weight: 500;
   color: #5e5950;
 }
-.people-roles-dialog td:first-child {
+.people-roles-dialog th[scope='row'] {
   font-weight: 500;
   min-width: 120px;
+  color: #1a1916;
+}
+.people-roles-dialog th[scope='rowgroup'] {
+  background: #f7f5f0;
+  color: #1a1916;
+  font-weight: 600;
 }
 .people-sr-only-label {
   font-size: 0;

@@ -624,23 +624,69 @@ export function RolesModal({
   close: () => void
   returnFocus?: () => void
 }) {
-  const rows = [
-    [
-      'Studio owner',
-      'Manage all workspaces and projects, and studio ownership.',
-    ],
-    ['Studio admin', 'Manage all workspaces and projects.'],
-    ['Studio member', 'Access assigned workspaces and projects.'],
-    ['Workspace owner / admin', 'Manage that workspace and its projects.'],
-    ['Workspace member', 'Access assigned projects in that workspace.'],
-    [
-      'Lead',
-      'Manage a project and invite external reviewers and approvers. Invitation records are managed by workspace admins.',
-    ],
-    ['Contributor', 'Create design work and coordinate reviews and releases.'],
-    ['Reviewer', 'Review assigned work, comment and annotate.'],
-    ['Approver', 'Respond to assigned approval requests for shared releases.'],
-    ['Observer', 'Read-only access to work shared with them.'],
+  const groups = [
+    {
+      scope: 'Studio',
+      rows: [
+        ['Studio Owner', 'Manage the whole studio and its ownership.'],
+        [
+          'Studio Admin',
+          'Manage people, workspaces, and projects across the studio.',
+        ],
+        [
+          'Studio Member',
+          'Work in the workspaces and projects assigned to them.',
+        ],
+      ],
+    },
+    {
+      scope: 'Workspace',
+      rows: [
+        [
+          'Workspace Owner',
+          'Manage the workspace, its team, and its projects. The last owner needs a replacement before removal.',
+        ],
+        [
+          'Workspace Lead (Admin)',
+          'Oversee all projects in their workspace and assign studio members to its team. Studio leadership appoints workspace leads.',
+        ],
+        [
+          'Workspace Member',
+          'Work on assigned projects within that workspace.',
+        ],
+      ],
+    },
+    {
+      scope: 'Project',
+      rows: [
+        [
+          'Project Lead',
+          'Manage the project and its team, invite external reviewers and approvers, send client approval requests, and issue final packages.',
+        ],
+        [
+          'Contributor',
+          'Upload and revise drawings, submit them for internal review, and prepare client approval drafts.',
+        ],
+        [
+          'Reviewer',
+          'Review shared drawings, comment, and add redlines. Can submit deliverables when granted access.',
+        ],
+        [
+          'Approver',
+          'Review shared work and respond to assigned approval requests.',
+        ],
+        ['Observer (Viewer)', 'View work shared with them.'],
+      ],
+    },
+    {
+      scope: 'Shared delivery',
+      rows: [
+        [
+          'Delivery recipient',
+          'Preview and download the issued drawing packages shared with them.',
+        ],
+      ],
+    },
   ]
   return (
     <Dialog
@@ -662,27 +708,33 @@ export function RolesModal({
         <DialogHeader>
           <DialogTitle>What can each role do?</DialogTitle>
           <DialogDescription>
-            Studio and workspace administration inherit access. Project roles
-            grant creative and review abilities; individual assignments and
-            sharing rules still apply.
+            A person can hold a studio role, a workspace role, and different
+            roles on individual projects.
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
           <table>
             <thead>
               <tr>
-                <th>Role</th>
-                <th>Abilities</th>
+                <th scope="col">Role</th>
+                <th scope="col">Abilities</th>
               </tr>
             </thead>
-            <tbody>
-              {rows.map(([role, abilities]) => (
-                <tr key={role}>
-                  <td>{role}</td>
-                  <td>{abilities}</td>
+            {groups.map(({ scope, rows }) => (
+              <tbody key={scope}>
+                <tr>
+                  <th colSpan={2} scope="rowgroup">
+                    {scope}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
+                {rows.map(([role, abilities]) => (
+                  <tr key={role}>
+                    <th scope="row">{role}</th>
+                    <td>{abilities}</td>
+                  </tr>
+                ))}
+              </tbody>
+            ))}
           </table>
         </DialogBody>
         <DialogCloseFooter />
