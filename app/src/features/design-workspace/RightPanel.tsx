@@ -1,15 +1,16 @@
+import { isOpenDrawingMark } from '@/features/design-review/model'
 import { ReviewSelect } from '@/features/design-review/ReviewSelect'
 import { useAnnotationsForVersion } from '@/features/annotations/queries'
 import { useCommentsForVersion } from '@/features/comments/queries'
 import type { ReactNode } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
 import { CommentsPanel } from '@/features/comments/CommentsPanel'
 import { DesignRequirementPanel } from '@/features/design-review/DesignRequirementPanel'
 import { FeedbackPanel } from '@/features/design-review/FeedbackPanel'
 import { ApprovalsTabPanel } from '@/features/approvals/ApprovalsTabPanel'
 import { ReviewsTabPanel } from '@/features/reviews/ReviewsTabPanel'
-import { designPanelRoute } from './panelRoute'
+import { designPanelRoute, feedbackRevisionParams } from './panelRoute'
 import type { AssetVersionRow } from './queries'
 
 interface Props {
@@ -64,15 +65,36 @@ export function RightPanel({
     comments.data?.filter(
       (comment) => !comment.parent_comment_id && !comment.deleted_at,
     ) ?? []
-  const archived = new Set(
-    annotations.data
-      ?.filter((mark) => mark.status === 'archived')
-      .map((mark) => mark.id),
+  const threadsByMark = new Map<string, typeof roots>()
+  let openCount = 0
+  for (const thread of roots) {
+    if (thread.target_annotation_id) {
+      const threads = threadsByMark.get(thread.target_annotation_id) ?? []
+      threads.push(thread)
+      threadsByMark.set(thread.target_annotation_id, threads)
+    } else if (!thread.resolved_at) {
+      openCount += 1
+    }
+  }
+  for (const mark of annotations.data ?? []) {
+    const threads = threadsByMark.get(mark.id) ?? []
+    if (isOpenDrawingMark(mark, threads))
+      openCount += threads.filter((thread) => !thread.resolved_at).length || 1
+  }
+
+  const latest = versions[0]
+  const returnVersion = versions.find(
+    (candidate) =>
+      candidate.id === params.get('feedbackReturn') &&
+      version &&
+      candidate.sequence > version.sequence,
   )
-  const openCount = roots.filter(
-    (comment) =>
-      !comment.resolved_at && !archived.has(comment.target_annotation_id ?? ''),
-  ).length
+  const olderRevision = version && latest && version.sequence < latest.sequence
+  const earlierAvailable = versions.some(
+    (candidate) => version && candidate.sequence < version.sequence,
+  )
+  const revisionHref = (id: string, scope: 'current' | 'earlier') =>
+    `/workspace/${workspaceId}/project/${projectId}/asset/${assetId}/v/${id}?${feedbackRevisionParams(params, scope)}`
   const showSignoff = Boolean(
     canViewReviews || canViewApprovals || internalReview,
   )
@@ -82,13 +104,18 @@ export function RightPanel({
       ? 'feedback'
       : route.section
 
-  function select(tab: string, scope = 'current') {
+  function select(tab: string, scope?: 'current' | 'earlier') {
     const next = new URLSearchParams(params)
     next.set('tab', tab)
     next.delete('signoff')
     if (tab !== 'requirements') next.delete('requirement')
-    if (tab === 'feedback') next.set('feedback', scope)
-    else next.delete('feedback')
+    if (tab === 'feedback') {
+      const previous = params.get('feedback')
+      next.set(
+        'feedback',
+        scope ?? (previous === 'earlier' ? 'earlier' : 'current'),
+      )
+    } else if (route.section === 'feedback') next.set('feedback', route.scope)
     if (tab !== 'feedback' || scope === 'earlier') {
       next.delete('comment')
       next.delete('annotation')
@@ -97,12 +124,16 @@ export function RightPanel({
   }
 
   const scopeControl = (
-    <ReviewSelect
+    <ReviewSelect<'current' | 'earlier'>
       label="Feedback scope"
       value={route.scope}
       options={[
         { value: 'current', label: 'This revision' },
-        { value: 'earlier', label: 'Earlier revisions' },
+        {
+          value: 'earlier',
+          label: 'Earlier revisions',
+          disabled: !earlierAvailable,
+        },
       ]}
       onChange={(scope) => select('feedback', scope)}
     />
@@ -120,7 +151,7 @@ export function RightPanel({
             value="feedback"
             aria-label="Feedback"
             aria-description={
-              openCount > 0 ? `${openCount} open feedback items` : undefined
+              openCount > 0 ? `${openCount} open on this revision` : undefined
             }
           >
             Feedback{' '}
@@ -139,6 +170,24 @@ export function RightPanel({
           <TabsContent value="feedback" className="m-0">
             {version && (
               <>
+                {olderRevision && (
+                  <div className="review-feedback-revision">
+                    <span>Viewing V{version.sequence}</span>
+                    {returnVersion && (
+                      <Link to={revisionHref(returnVersion.id, 'earlier')}>
+                        Back to V{returnVersion.sequence} feedback
+                      </Link>
+                    )}
+                    {returnVersion?.id !== latest.id && (
+                      <Link to={revisionHref(latest.id, 'current')}>
+                        {isInternal
+                          ? 'Go to latest'
+                          : 'Go to newest shared revision'}{' '}
+                        (V{latest.sequence})
+                      </Link>
+                    )}
+                  </div>
+                )}
                 {route.scope === 'earlier' ? (
                   <FeedbackPanel
                     key={version.id}

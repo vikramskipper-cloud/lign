@@ -21,7 +21,11 @@ import { useAnnotationNumbering } from '@/features/annotations/numbering'
 import { useProjectParticipants } from '@/features/participants/queries'
 import { CommentComposer } from './CommentComposer'
 import { CommentThreadCard } from './CommentThreadCard'
-import { CommentFilterBar, type CommentFilter } from './CommentFilterBar'
+import {
+  CommentFilterBar,
+  isCommentFilter,
+  type CommentFilter,
+} from './CommentFilterBar'
 
 interface Props {
   workspaceId: string
@@ -52,11 +56,12 @@ export function CommentsPanel({
 }: Props) {
   const [searchParams, setSearchParams] = useSearchParams()
   const defaultFilter = designFeedback ? 'unresolved' : 'all'
-  const requested = searchParams.get('comments') as CommentFilter | null
+  const requested = searchParams.get('comments')
   const filter =
-    requested === 'assigned' && !designFeedback?.internal
-      ? defaultFilter
-      : (requested ?? defaultFilter)
+    isCommentFilter(requested) &&
+    (requested !== 'assigned' || designFeedback?.internal)
+      ? requested
+      : defaultFilter
   const focusedCommentId = searchParams.get('comment')
   const focusedAnnotationId = searchParams.get('annotation')
 
@@ -127,6 +132,15 @@ export function CommentsPanel({
   const annotationMap = new Map<string, AnnotationRow>(
     (annotations.data ?? []).map((a) => [a.id, a]),
   )
+  const focusedComment = focusedCommentId
+    ? all.find((comment) => comment.id === focusedCommentId)
+    : undefined
+  const linkedMark = focusedAnnotationId ?? focusedComment?.target_annotation_id
+  const unavailableFeedback =
+    (focusedCommentId && !focusedComment) ||
+    (linkedMark &&
+      (!annotationMap.has(linkedMark) ||
+        annotationMap.get(linkedMark)?.status === 'archived'))
   const grouped = groupThreads(
     all,
     filter,
@@ -145,7 +159,7 @@ export function CommentsPanel({
       ) &&
       (mark.id === focusedAnnotationId ||
         filter === 'all' ||
-        filter === 'unresolved' ||
+        (filter === 'unresolved' && isOpenDrawingMark(mark, [])) ||
         (filter === 'assigned' && fixes.has(mark.id))),
   )
   const marksByPage = new Map<
@@ -242,6 +256,11 @@ export function CommentsPanel({
         />
       </div>
 
+      {designFeedback && unavailableFeedback && (
+        <p role="status" className="review-muted">
+          The linked feedback is no longer available on this revision.
+        </p>
+      )}
       {assignments.isError && (
         <p role="alert" className="text-xs">
           Could not load assignments.{' '}

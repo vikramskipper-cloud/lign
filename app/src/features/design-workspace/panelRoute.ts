@@ -18,12 +18,16 @@ export function designPanelRoute(params: URLSearchParams) {
           (!tab && (params.has('approval') || params.has('review')))
         ? 'signoff'
         : 'feedback'
+  const scope: 'current' | 'earlier' =
+    tab === 'feedback' &&
+    !params.has('annotation') &&
+    !params.has('comment') &&
+    [null, 'earlier'].includes(params.get('feedback'))
+      ? 'earlier'
+      : 'current'
   return {
     section,
-    scope:
-      tab === 'feedback' && params.get('feedback') !== 'current'
-        ? 'earlier'
-        : 'current',
+    scope,
     signoff:
       params.get('signoff') ??
       (tab === 'reviews' || params.has('review') ? 'reviews' : null),
@@ -38,5 +42,19 @@ export function focusDesignFeedback(params: URLSearchParams) {
   next.delete('panel')
   next.delete('requirement')
   next.delete('signoff')
+  return next
+}
+
+export function feedbackRevisionParams(
+  params: URLSearchParams,
+  scope: 'current' | 'earlier',
+) {
+  const next = new URLSearchParams({ tab: 'feedback', feedback: scope })
+  for (const key of ['from', 'discipline']) {
+    const value = params.get(key)
+    if (value) next.set(key, value)
+  }
+  if (scope === 'earlier' && params.get('historyFilter') === 'all')
+    next.set('historyFilter', 'all')
   return next
 }

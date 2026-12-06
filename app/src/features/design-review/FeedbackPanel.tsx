@@ -1,7 +1,8 @@
+import { feedbackRevisionParams } from '@/features/design-workspace/panelRoute'
 import { ReviewSelect } from './ReviewSelect'
 import { redlineAssignmentText, useRedlineFixes } from './redlineFixes'
 import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import type { AssetVersionRow } from '@/features/design-workspace/queries'
 import { SheetComparison } from './VersionComparison'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -51,9 +52,10 @@ export function FeedbackPanel({
   isInternal: boolean
   scopeControl?: ReactNode
 }) {
+  const [params, setParams] = useSearchParams()
+  const filter = params.get('historyFilter') === 'all' ? 'all' : 'open'
   const { user } = useSession(),
     qc = useQueryClient(),
-    [filter, setFilter] = useState('open'),
     [action, setAction] = useState<{
       row: Feedback
       kind: 'addressed' | 'verified' | 'reopened'
@@ -187,7 +189,12 @@ export function FeedbackPanel({
             { value: 'open', label: 'Open feedback' },
             { value: 'all', label: 'All feedback' },
           ]}
-          onChange={setFilter}
+          onChange={(value) => {
+            const next = new URLSearchParams(params)
+            if (value === 'all') next.set('historyFilter', 'all')
+            else next.delete('historyFilter')
+            setParams(next, { replace: true })
+          }}
         />
       </div>
       {query.isPending ? (
@@ -206,6 +213,11 @@ export function FeedbackPanel({
       ) : (
         rows.map((r) => {
           const fix = r.annotationId ? fixes.get(r.annotationId) : undefined
+          const original = feedbackRevisionParams(params, 'current')
+          original.set('feedbackReturn', versionId)
+          if (filter === 'all') original.set('historyFilter', 'all')
+          if (r.annotationId) original.set('annotation', r.annotationId)
+          else original.set('comment', r.commentId)
           return (
             <article key={r.commentId} className="review-feedback-card">
               <p className="review-muted">
@@ -233,7 +245,7 @@ export function FeedbackPanel({
                 </p>
               )}
               <Link
-                to={`/workspace/${workspaceId}/project/${projectId}/asset/${assetId}/v/${r.sourceVersionId}${r.fileId ? '/file/' + r.fileId : ''}?tab=comments&${r.annotationId ? 'annotation=' + r.annotationId : 'comment=' + r.commentId}`}
+                to={`/workspace/${workspaceId}/project/${projectId}/asset/${assetId}/v/${r.sourceVersionId}${r.fileId ? '/file/' + r.fileId : ''}?${original}`}
               >
                 Open original feedback →
               </Link>

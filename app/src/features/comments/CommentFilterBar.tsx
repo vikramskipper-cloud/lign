@@ -18,6 +18,10 @@ const LABELS: Record<CommentFilter, string> = {
   assigned: 'Assigned fixes',
 }
 
+export function isCommentFilter(value: string | null): value is CommentFilter {
+  return value !== null && Object.hasOwn(LABELS, value)
+}
+
 export function CommentFilterBar({
   value,
   onChange,

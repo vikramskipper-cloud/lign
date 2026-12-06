@@ -1245,3 +1245,24 @@ body:has(.design-review-workspace) .review-revision-menu .review-revision-option
   border-left: 1px solid #efeae2;
   border-radius: 0 7px 7px 0;
 }
+
+.review-feedback-revision {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  padding: 2px 16px;
+  border-bottom: 1px solid #efeae2;
+  background: #fbf9f6;
+  color: #5e5950;
+  font-size: 12px;
+}
+
+.review-feedback-revision a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: #b4410f;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

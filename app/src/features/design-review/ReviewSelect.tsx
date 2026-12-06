@@ -15,7 +15,7 @@ export function ReviewSelect<Value extends string | number>({
 }: {
   label: string
   value: Value
-  options: readonly { value: Value; label: string }[]
+  options: readonly { value: Value; label: string; disabled?: boolean }[]
   onChange: (value: Value) => void
   className?: string
 }) {
@@ -39,6 +39,7 @@ export function ReviewSelect<Value extends string | number>({
           <DropdownMenuCheckboxItem
             key={option.value}
             checked={option.value === value}
+            disabled={option.disabled}
             onSelect={() => onChange(option.value)}
           >
             {option.label}

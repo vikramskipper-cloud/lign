@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { designPanelRoute, focusDesignFeedback } from './panelRoute'
+import {
+  designPanelRoute,
+  feedbackRevisionParams,
+  focusDesignFeedback,
+} from './panelRoute'
 
 describe('drawing panel links', () => {
   it('preserves earlier feedback and sends comment and redline links to this revision', () => {
@@ -16,6 +20,28 @@ describe('drawing panel links', () => {
       section: 'feedback',
       scope: 'current',
     })
+  })
+
+  it('prioritizes linked feedback and falls back from invalid scope values', () => {
+    for (const query of [
+      'tab=feedback&feedback=earlier&annotation=mark',
+      'tab=feedback&comment=thread',
+      'tab=feedback&feedback=invalid',
+    ]) {
+      expect(designPanelRoute(new URLSearchParams(query)).scope).toBe('current')
+    }
+  })
+
+  it('drops revision-specific focus when navigating to a different revision', () => {
+    const params = new URLSearchParams(
+      'feedbackReturn=v2&annotation=mark&historyFilter=all&from=unfiled&discipline=design',
+    )
+    expect(feedbackRevisionParams(params, 'earlier').toString()).toBe(
+      'tab=feedback&feedback=earlier&from=unfiled&discipline=design&historyFilter=all',
+    )
+    expect(feedbackRevisionParams(params, 'current').toString()).toBe(
+      'tab=feedback&feedback=current&from=unfiled&discipline=design',
+    )
   })
 
   it('keeps requirements, reviews, approvals and revision history reachable', () => {
