@@ -555,7 +555,6 @@ export function Component() {
                 if (!open) setCreating(null)
               }}
               onCreated={(id) => {
-                void qc.invalidateQueries({ queryKey: ['project-portfolio'] })
                 navigate(
                   '/projects?' +
                     new URLSearchParams({ org: orgId, workspace: id }),

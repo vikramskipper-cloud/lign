@@ -251,15 +251,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span>{context.organizationName}</span>
           </span>
         )}
-        {context.isMember && studioWorkspaces.length > 0 && (
+        {org && context.isMember && (studioWorkspaces.length > 0 || context.isAdmin) && (
           <>
             <span className="app-org-divider app-workspace-divider" aria-hidden="true">
               /
             </span>
             <StudioWorkspaceSwitcher
+              key={org}
+              organizationId={org}
               workspaces={studioWorkspaces}
               selectedId={selectedWorkspace}
+              canCreate={context.isAdmin}
               onSelect={switchWorkspace}
+              onCreated={(id) => {
+                navigate('/projects?' + new URLSearchParams({ org, workspace: id }))
+              }}
             />
           </>
         )}

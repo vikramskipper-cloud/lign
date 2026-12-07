@@ -171,7 +171,19 @@ try {
   await page.getByRole('dialog').waitFor()
   await page.getByLabel('Project name', { exact: false }).waitFor()
   await page.keyboard.press('Escape')
-  await page.getByRole('link', { name: 'All projects', exact: true }).click()
+  const switcher = page.getByRole('button', { name: 'Switch workspace' })
+  const guide = page.getByRole('dialog', { name: 'How workspaces work' })
+  await switcher.click()
+  await page.getByRole('menuitem', { name: 'How workspaces work' }).click()
+  await guide.getByText('When to add one').waitFor()
+  await page.keyboard.press('Escape')
+  await guide.waitFor({ state: 'hidden' })
+  await switcher.evaluate((button) => {
+    if (document.activeElement !== button) throw new Error('Workspace switcher did not regain focus')
+  })
+  await switcher.click()
+  await page.getByRole('menuitem', { name: 'How workspaces work' }).click()
+  await guide.getByRole('button', { name: 'View all projects' }).click()
   await page.getByRole('heading', { name: 'Projects', exact: true }).waitFor()
   await page.getByRole('button', { name: 'Switch workspace' }).click()
   await page.getByRole('menuitem', { name: 'Architecture' }).click()
@@ -229,8 +241,26 @@ try {
     expected.map((p) => p.name),
   )
   assert.equal(await page.locator('.home-count').count(), 0)
+
+  await switcher.click()
+  await page.getByRole('menuitem', { name: 'New workspace', exact: true }).click()
+  const create = page.getByRole('dialog', { name: 'New workspace', exact: true })
+  await create.getByLabel('Workspace name').fill('Furniture')
+  await create.getByRole('button', { name: 'Create workspace' }).click()
+  await page.waitForURL((url) =>
+    url.pathname === '/projects' && Boolean(url.searchParams.get('workspace')),
+  )
+  const workspace = new URL(page.url()).searchParams.get('workspace')
+  assert.equal(
+    ok(await api.from('workspaces').select('name').eq('id', workspace).single()).name,
+    'Furniture',
+  )
+  await switcher.getByText('Furniture', { exact: true }).waitFor()
+  await page.getByText('No active projects.', { exact: true }).waitFor()
+  await switcher.click()
+  await page.getByRole('menuitem', { name: 'Furniture', exact: true }).waitFor()
   console.log(
-    'PASS real-data home, recent-five ordering, navigation, keyboard tabs, creation handoff, workspace filter, empty states, iPad overflow and independent queue failure',
+    'PASS real-data home, recent-five ordering, navigation, keyboard tabs, creation handoff, workspace filter, empty states, iPad overflow, independent queue failure, workspace help and creation',
   )
 } catch (e) {
   console.log((await page.locator('body').innerText()).slice(-4500))

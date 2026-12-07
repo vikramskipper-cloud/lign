@@ -1,6 +1,8 @@
+import { lazy, Suspense, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { Check, ChevronDown } from 'lucide-react'
+import { Check, ChevronDown, CircleHelp, Plus } from 'lucide-react'
 import { Button } from '@/ui/button'
+import { DialogClose, Modal } from '@/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -78,51 +80,157 @@ export function WorkspaceSwitcher({ currentWorkspaceId, currentName, iconOnly=fa
 }
 
 interface StudioWorkspaceSwitcherProps {
+  organizationId: string
   workspaces: { id: string; name: string }[]
   selectedId: string | null
+  canCreate: boolean
   onSelect: (id: string | null) => void
+  onCreated: (id: string) => void
 }
 
+const NewWorkspaceDialog = lazy(() =>
+  import('@/features/workspaces/NewWorkspaceDialog').then(({ NewWorkspaceDialog }) => ({
+    default: NewWorkspaceDialog,
+  })),
+)
+
 export function StudioWorkspaceSwitcher({
+  organizationId,
   workspaces,
   selectedId,
+  canCreate,
   onSelect,
+  onCreated,
 }: StudioWorkspaceSwitcherProps) {
+  const [dialog, setDialog] = useState<'guide' | 'create' | null>(null)
+  const pendingDialog = useRef<typeof dialog>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
   const selected = workspaces.find((workspace) => workspace.id === selectedId)
   const title = selected?.name ?? (selectedId ? 'Unavailable workspace' : 'All workspaces')
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="app-topbar-org app-org-button app-workspace-button"
-          aria-label="Switch workspace"
-          aria-description={title}
-          title={title}
-        >
-          <span>{title}</span>
-          <ChevronDown size={14} aria-hidden="true" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="lign-warm management-popover app-workspace-menu">
-        <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
-        <DropdownMenuItem onSelect={() => onSelect(null)} aria-current={!selectedId ? 'true' : undefined}>
-          <span className="flex-1">All workspaces</span>
-          {!selectedId && <Check size={16} aria-hidden="true" />}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        {workspaces.map((workspace) => (
-          <DropdownMenuItem
-            key={workspace.id}
-            onSelect={() => onSelect(workspace.id)}
-            aria-current={workspace.id === selectedId ? 'true' : undefined}
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            ref={trigger}
+            type="button"
+            className="app-topbar-org app-org-button app-workspace-button"
+            aria-label="Switch workspace"
+            aria-description={title}
+            title={title}
           >
-            <span className="min-w-0 flex-1 break-words">{workspace.name}</span>
-            {workspace.id === selectedId && <Check size={16} aria-hidden="true" />}
+            <span>{title}</span>
+            <ChevronDown size={14} aria-hidden="true" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          className="lign-warm management-popover app-workspace-menu"
+          onCloseAutoFocus={(event) => {
+            if (!pendingDialog.current) return
+            event.preventDefault()
+            trigger.current?.focus()
+            setDialog(pendingDialog.current)
+            pendingDialog.current = null
+          }}
+        >
+          <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
+          <DropdownMenuItem onSelect={() => onSelect(null)} aria-current={!selectedId ? 'true' : undefined}>
+            <span className="flex-1">All workspaces</span>
+            {!selectedId && <Check size={16} aria-hidden="true" />}
           </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <DropdownMenuSeparator />
+          {workspaces.map((workspace) => (
+            <DropdownMenuItem
+              key={workspace.id}
+              onSelect={() => onSelect(workspace.id)}
+              aria-current={workspace.id === selectedId ? 'true' : undefined}
+            >
+              <span className="min-w-0 flex-1 break-words">{workspace.name}</span>
+              {workspace.id === selectedId && <Check size={16} aria-hidden="true" />}
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuSeparator />
+          {canCreate && (
+            <DropdownMenuItem
+              onSelect={() => {
+                pendingDialog.current = 'create'
+              }}
+            >
+              <Plus size={16} aria-hidden="true" />
+              <span>New workspace</span>
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem
+            onSelect={() => {
+              pendingDialog.current = 'guide'
+            }}
+          >
+            <CircleHelp size={16} aria-hidden="true" />
+            <span>How workspaces work</span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {dialog === 'guide' && (
+        <Modal
+          size="md"
+          title="How workspaces work"
+          subtitle="A workspace groups projects that share a team, a lead, or a part of your practice."
+          className="lign-warm"
+          onClose={() => setDialog(null)}
+          footer={
+            <>
+              <DialogClose type="button">Close</DialogClose>
+              <Button
+                type="button"
+                onClick={() => {
+                  setDialog(null)
+                  onSelect(null)
+                }}
+              >
+                View all projects
+              </Button>
+            </>
+          }
+        >
+          <dl className="space-y-3">
+            <div>
+              <dt className="font-semibold">When to add one</dt>
+              <dd>
+                Start with one. Add another when teams or leads manage separate groups of
+                projects, such as Residential and Commercial, or London and Bengaluru.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-semibold">Who can see what</dt>
+              <dd>
+                Studio owners and admins can see every workspace. A workspace lead
+                oversees its projects. External guests see the projects they’re invited to.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-semibold">How to switch</dt>
+              <dd>
+                Choose a workspace here to filter Projects. Overview brings together the
+                work you can see across the studio.
+              </dd>
+            </div>
+          </dl>
+        </Modal>
+      )}
+      {dialog === 'create' && canCreate && (
+        <Suspense fallback={<span className="sr-only" role="status">Loading workspace form…</span>}>
+          <NewWorkspaceDialog
+            organizationId={organizationId}
+            open
+            onOpenChange={(open) => {
+              if (!open) setDialog(null)
+            }}
+            onCreated={onCreated}
+          />
+        </Suspense>
+      )}
+    </>
   )
 }

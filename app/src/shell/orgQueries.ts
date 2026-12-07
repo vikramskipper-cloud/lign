@@ -90,6 +90,7 @@ export function useCreateWorkspace() {
         qc.invalidateQueries({ queryKey: ['access-check'], refetchType: 'all' }),
         qc.invalidateQueries({ queryKey: ['organizations'], refetchType: 'all' }),
         qc.invalidateQueries({ queryKey: ['studio-overview'] }),
+        qc.invalidateQueries({ queryKey: ['project-portfolio'] }),
         qc.invalidateQueries({ queryKey: ['access-directory'] }),
       ])
     },

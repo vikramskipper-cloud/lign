@@ -59,8 +59,7 @@ export function NewWorkspaceDialog({ open, onOpenChange, organizationId,onCreate
         <DialogHeader>
           <DialogTitle>New workspace</DialogTitle>
           <DialogDescription>
-            You remain the owner. Assign a workspace lead and architects to run its
-            projects.
+            Give this workspace a name and choose who will lead its projects.
           </DialogDescription>
         </DialogHeader>
         <form className="modal-form" onSubmit={submit}>
@@ -80,7 +79,7 @@ export function NewWorkspaceDialog({ open, onOpenChange, organizationId,onCreate
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 disabled={create.isPending}
-                placeholder="e.g. Residential studio"
+                placeholder="e.g. Residential"
               />
             </div>
             {!organizationId && options.length > 1 && (
