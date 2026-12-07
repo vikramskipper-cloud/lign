@@ -31,6 +31,7 @@ export function PeopleInviteModal({
   onInvited,
   preset,
   externalOnly = false,
+  teamOnly = false,
   returnFocusId = 'people-invite-trigger',
 }: {
   org: string
@@ -38,9 +39,10 @@ export function PeopleInviteModal({
   permissions: PeoplePermissions
   admin: boolean
   onClose: () => void
-  onInvited: () => void
+  onInvited?: () => void
   preset?: { projectId: string; role?: ProjectRole }
   externalOnly?: boolean
+  teamOnly?: boolean
   returnFocusId?: string
 }) {
   const canTeam =
@@ -195,7 +197,7 @@ export function PeopleInviteModal({
     setEmails(activeEmails)
     setDraft('')
     if (done.length) {
-      onInvited()
+      onInvited?.()
       const queued = sent.filter((s) => s.queued).length
       toast.success(
         queued
@@ -304,7 +306,7 @@ export function PeopleInviteModal({
                   {
                     id: 'external',
                     label: 'Client / external',
-                    disabled: !projects.length,
+                    disabled: teamOnly || !projects.length,
                   },
                 ].map((t) => (
                   <label key={t.id} className={kind === t.id ? 'selected' : ''}>

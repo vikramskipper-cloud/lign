@@ -206,8 +206,11 @@ export function projectActivitySentence(
     'proposal_revision',
     'brief_revision',
   ])
+  const recordId = /^(?:[a-z_]+:)?[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
   const subject =
-    raw && !enumSubjects.has(raw) && raw !== event.eventType ? raw : undefined
+    raw && !enumSubjects.has(raw) && raw !== event.eventType && !recordId.test(raw)
+      ? raw
+      : undefined
   const actor = event.actor?.trim() || 'LIGN',
     object = subject || 'the project'
   const phrases: Record<string, string> = {

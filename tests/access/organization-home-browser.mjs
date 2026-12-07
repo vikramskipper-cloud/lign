@@ -174,9 +174,21 @@ try {
   await switcher.click()
   await page.getByRole('menuitem', { name: 'Architecture', exact: true }).click()
   await page.getByRole('heading', { name: 'Architecture', exact: true }).waitFor()
+  await page.getByText('3 projects in progress', { exact: false }).waitFor()
+  const workspaceCard = page.getByRole('region', { name: 'Workspace', exact: true })
+  await workspaceCard.getByRole('list', { name: '1 workspace member' }).waitFor()
+  assert.equal(new URL(await workspaceCard.getByRole('link', { name: 'Settings' }).getAttribute('href'), base).searchParams.get('workspace'), workspaces[0])
+  await page.getByRole('button', { name: 'New project in Architecture', exact: true }).click()
+  const scopedCreate = page.getByRole('dialog', { name: 'New project' })
+  await scopedCreate.getByLabel('Project name').waitFor()
+  const newProjectWorkspace = scopedCreate.getByRole('combobox', { name: 'Workspace', exact: true })
+  assert.equal(await newProjectWorkspace.inputValue(), workspaces[0])
+  assert.equal(await newProjectWorkspace.getByRole('option').count(), 1)
+  await page.keyboard.press('Escape')
+  await scopedCreate.waitFor({ state: 'hidden' })
   assert.equal(new URL(page.url()).pathname, new URL(home).pathname)
   assert.equal(new URL(page.url()).searchParams.get('workspace'), workspaces[0])
-  await page.getByRole('region', { name: 'Recent projects', exact: true }).waitFor()
+  await page.getByRole('region', { name: 'Active projects table', exact: true }).waitFor()
   const scopedProjects = await page.locator('.home-project-table tbody tr td:first-child a').allTextContents()
   assert.equal(scopedProjects.length, 3)
   assert(scopedProjects.every((name) => name.startsWith('Architecture ')))
@@ -186,7 +198,7 @@ try {
   await page.reload()
   await page.getByRole('heading', { name: 'Architecture', exact: true }).waitFor()
   await page.getByRole('tab', { name: 'Needs you 3', exact: true }).waitFor()
-  await page.getByRole('link', { name: 'View workspace projects' }).click()
+  await page.getByRole('link', { name: 'All projects' }).click()
   await page.waitForURL((url) =>
     url.pathname === '/projects' && url.searchParams.get('workspace') === workspaces[0],
   )
@@ -334,8 +346,62 @@ try {
   await page.getByText('No active projects.', { exact: true }).waitFor()
   await switcher.click()
   await page.getByRole('menuitem', { name: 'Furniture', exact: true }).waitFor()
+
+  await page.unroute(rpc)
+  const furnitureHome = `${home}?workspace=${workspace}`
+  await page.goto(furnitureHome)
+  await page.getByText('A new workspace. Three steps and your first project is moving.').waitFor()
+  const setup = page.getByRole('region', { name: 'Set up this workspace.' })
+  assert.equal(await setup.getByRole('listitem').count(), 3)
+  assert.equal(await setup.getByRole('button', { name: 'After your first project' }).isDisabled(), true)
+  assert.equal(await page.getByRole('heading', { name: 'Active projects' }).count(), 0)
+  assert.equal(await page.getByRole('heading', { name: 'Recent activity' }).count(), 0)
+  await page.screenshot({ path: 'ops/.tmp/home-workspace-setup.png', fullPage: true })
+  await setup.getByRole('button', { name: 'Invite team' }).click()
+  await invite.getByRole('combobox', { name: 'Workspace', exact: true }).waitFor()
+  assert.equal(await invite.getByRole('combobox', { name: 'Workspace', exact: true }).inputValue(), workspace)
+  assert.equal(await invite.getByRole('radio', { name: 'Client / external' }).isDisabled(), true)
+  await page.keyboard.press('Escape')
+  await invite.waitFor({ state: 'hidden' })
+
+  const lead = ok(await api.from('workspace_members').select('id')
+    .eq('workspace_id', workspace).eq('user_id', f.people.owner.userId).single()).id
+  const result = ok(await api.rpc('create_project_with_client', {
+    p_workspace_id: workspace, p_name: 'Chair concept', p_lead_member_id: lead, p_client_emails: [],
+  }))
+  const projectId = result[0].out_project_id
+  await page.reload()
+  await setup.getByText('Done', { exact: true }).waitFor()
+  await setup.getByRole('button', { name: 'Invite client' }).click()
+  await invite.getByRole('radio', { name: 'Client / external' }).waitFor()
+  assert.equal(await invite.getByRole('radio', { name: 'Client / external' }).isChecked(), true)
+  assert.equal(await invite.getByRole('combobox', { name: 'Project', exact: true }).getByRole('option', { name: 'Chair concept', exact: true }).count(), 1)
+  await page.keyboard.press('Escape')
+  await invite.waitFor({ state: 'hidden' })
+
+  ok(await api.rpc('invite_workspace_member', {
+    p_workspace_id: workspace, p_email: `furniture-team-${stamp}@example.com`, p_role: 'member', p_expires_in_days: 14,
+  }))
+  ok(await api.rpc('invite_project_participant', {
+    p_workspace_id: workspace, p_project_id: projectId, p_email: `furniture-client-${stamp}@example.com`,
+    p_role: 'approver',
+  }))
+  await page.reload()
+  await page.getByRole('link', { name: 'Chair concept', exact: true }).waitFor()
+  await page.getByRole('list', { name: '1 workspace member' }).waitFor()
+  assert.equal(await setup.count(), 0)
+
+  ok(await service.from('projects').update({ status: 'closed' }).eq('id', projectId))
+  await page.reload()
+  await page.getByText("You're all caught up in Furniture.", { exact: true }).waitFor()
+  await page.getByText('No active projects right now.', { exact: true }).waitFor()
+  await page.getByRole('table').getByRole('button', { name: 'New project', exact: true }).waitFor()
+  await page.getByRole('checkbox', { name: 'Show completed (1)' }).check()
+  await page.getByRole('link', { name: 'Chair concept', exact: true }).waitFor()
+  assert(!/sh:[a-f0-9-]+/i.test(await page.locator('.studio-activity-list').innerText()))
+  assert.deepEqual(errors, [])
   console.log(
-    'PASS real-data home, active project ordering, completed toggle, activity, keyboard tabs, first-run invite, empty states, iPad overflow, independent queue failure, workspace-scoped Overview, workspace help and creation',
+    'PASS real-data home, active project ordering, completed toggle, activity, keyboard tabs, first-run invite, empty states, iPad overflow, independent queue failure, workspace setup, scoped invitations, completed workspace, workspace help and creation',
   )
 } catch (e) {
   console.log((await page.locator('body').innerText()).slice(-4500))

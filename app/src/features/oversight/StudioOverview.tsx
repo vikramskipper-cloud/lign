@@ -12,12 +12,19 @@ import {
 } from '@/features/projects/portfolio'
 import { orderAttention, type AttentionItem, type OverviewHub } from './hub'
 import { greeting, waitingAge, type homeQueues, type HomeTask } from './homeModel'
+import type { WorkspaceRow } from '@/shell/queries'
+import {
+  useWorkspaceOverviewDetails,
+  WorkspaceCard,
+  WorkspaceInvite,
+  WorkspaceSetup,
+} from './WorkspaceOverviewDetails'
 
 type Queues = ReturnType<typeof homeQueues>
 type QueueTab = { id: string; label: string; tasks: HomeTask[] }
 type Event = OverviewHub['projects'][number]['summary']['activity'][number] & {
   project: string
-  workspace: string
+  workspace: string | null
 }
 
 const stageNames = ['Brief', 'Proposal', 'Design', 'Delivery'] as const
@@ -87,7 +94,7 @@ function WaitTime({ since, now }: { since: string; now: Date }) {
   )
 }
 
-function StudioQueue({ groups, now }: { groups: QueueTab[]; now: Date }) {
+function StudioQueue({ groups, now, scoped }: { groups: QueueTab[]; now: Date; scoped: boolean }) {
   const [requested, setRequested] = useState<string>()
   const [limit, setLimit] = useState(4)
   const selected = groups.find((group) => group.id === requested) ?? groups[0]
@@ -141,7 +148,7 @@ function StudioQueue({ groups, now }: { groups: QueueTab[]; now: Date }) {
                 <div className="home-task-copy">
                   <p className="home-task-title">{title}</p>
                   <p className="home-task-meta">
-                    {[task.projectName, task.workspaceName, task.typeLabel ?? label.stage].filter(Boolean).join(' · ')}
+                    {[task.projectName, scoped ? null : task.workspaceName, task.typeLabel ?? label.stage].filter(Boolean).join(' · ')}
                     {task.since && <> · <WaitTime since={task.since} now={now} /></>}
                   </p>
                 </div>
@@ -179,15 +186,17 @@ function Stage({ phase }: { phase?: string }) {
 }
 
 function ActiveProjects({
-  orgId, query, actionsByProject, now,
+  orgId, workspaceId, query, actionsByProject, now, emptyAction,
 }: {
   orgId: string
+  workspaceId?: string
+  emptyAction?: ReactNode
   query: ReturnType<typeof usePortfolioProjects>
   actionsByProject: Map<string, AttentionItem[]>
   now: Date
 }) {
   const [showCompleted, setShowCompleted] = useState(false)
-  const completed = usePortfolioProjects(showCompleted ? orgId : undefined, '', 'closed', '', 1)
+  const completed = usePortfolioProjects(showCompleted ? orgId : undefined, workspaceId ?? '', 'closed', '', 1)
   const activeRows = query.data?.rows ?? []
   const completedRows = showCompleted ? completed.data?.rows ?? [] : []
   const activeDetails = usePortfolioProjectDetails(orgId, activeRows.map((project) => project.id))
@@ -195,6 +204,9 @@ function ActiveProjects({
   const rows = [...activeRows, ...completedRows]
   const phasesFailed = activeDetails.isError || completedDetails.isError
   const total = (query.data?.total ?? 0) + (showCompleted ? completed.data?.total ?? 0 : 0)
+  const filters = new URLSearchParams({ org: orgId })
+  if (workspaceId) filters.set('workspace', workspaceId)
+  const columnCount = workspaceId ? 4 : 5
   function projectRow(project: PortfolioProject) {
     const isComplete = project.status === 'closed'
     const detail = isComplete ? completedDetails.data?.[project.id] : activeDetails.data?.[project.id]
@@ -209,7 +221,7 @@ function ActiveProjects({
           <Link to={`/workspace/${project.workspace_id}/project/${project.id}/overview`}>{project.name}</Link>
           {isComplete && <Badge variant="success">Completed</Badge>}
         </td>
-        <td>{project.workspace_name}</td>
+        {!workspaceId && <td>{project.workspace_name}</td>}
         <td><Stage phase={detail?.phase} /></td>
         <td>
           {next ? (
@@ -234,7 +246,7 @@ function ActiveProjects({
             <input type="checkbox" checked={showCompleted} onChange={(event) => setShowCompleted(event.target.checked)} />
             Show completed ({query.data?.counts.closed ?? 0})
           </label>
-          <Link className="home-all-projects" to={`/projects?org=${orgId}`}>
+          <Link className="home-all-projects" to={`/projects?${filters}`}>
             All projects <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </div>
@@ -261,22 +273,31 @@ function ActiveProjects({
         )}
         {!query.isError && (
           <div className="home-table-scroll" role="region" aria-label="Active projects table" tabIndex={0}>
-            <table className="home-project-table studio-project-table">
+            <table className="home-project-table studio-project-table" data-scoped={Boolean(workspaceId)}>
               <thead>
                 <tr>
                   <th scope="col">Project</th>
-                  <th scope="col">Workspace</th>
+                  {!workspaceId && <th scope="col">Workspace</th>}
                   <th scope="col">Stage</th>
                   <th scope="col">Waiting on</th>
                   <th scope="col" className="home-updated">Updated</th>
                 </tr>
               </thead>
               <tbody>
-                {query.isLoading ? <tr><td colSpan={5}>Loading projects…</td></tr>
+                {query.isLoading ? <tr><td colSpan={columnCount}>Loading projects…</td></tr>
                   : <>
-                      {!activeRows.length && <tr><td colSpan={5}>No active projects right now.</td></tr>}
+                      {!activeRows.length && (
+                        <tr>
+                          <td colSpan={columnCount}>
+                            <div className="workspace-projects-empty">
+                              <span>No active projects right now.</span>
+                              {emptyAction}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
                       {rows.map(projectRow)}
-                      {showCompleted && completed.isLoading && <tr><td colSpan={5}>Loading completed projects…</td></tr>}
+                      {showCompleted && completed.isLoading && <tr><td colSpan={columnCount}>Loading completed projects…</td></tr>}
                     </>}
               </tbody>
             </table>
@@ -302,7 +323,7 @@ function ActivityList({ events }: { events: Event[] }) {
             <div>
               <p><strong>{actor}</strong>{projectActivitySentence(event).slice(actor.length)}</p>
               <p className="studio-meta">
-                {event.project} · {event.workspace} · <time dateTime={event.at} title={absolute(event.at)}>{relative(event.at)}</time>
+                {event.project}{event.workspace && ` · ${event.workspace}`} · <time dateTime={event.at} title={absolute(event.at)}>{relative(event.at)}</time>
               </p>
             </div>
           </li>
@@ -338,24 +359,42 @@ function RecentActivity({ events, loading, failed }: { events: Event[]; loading:
 }
 
 export function StudioOverview({
-  orgId, name, now, queues, retryQueue, data, projects, newProject, canInvite, creationError,
+  orgId, workspace, isAdmin, name, now, queues, retryQueue, data, projects, newProject, canInvite, creationError,
 }: {
   orgId: string
+  workspace?: WorkspaceRow
+  isAdmin: boolean
   name: string
   now: Date
   queues?: Queues
   retryQueue?: () => void
   data?: OverviewHub
   projects: ReturnType<typeof usePortfolioProjects>
-  newProject: ReactNode
+  newProject: (label: string, primary?: boolean) => ReactNode
   canInvite: boolean
   creationError: ReactNode
 }) {
   const groups = queues && queueGroups(queues)
   const counts = projects.data?.counts
-  const firstRun = counts && counts.all === 0 && counts.archived === 0
+  const firstRun = counts && counts.all === 0 && counts.archived === 0 && (!workspace || canInvite)
+  const active = counts?.active ?? 0
+  const decisions = queues?.mine.length ?? 0
+  const caughtUp = Boolean(workspace && counts && groups && !groups.length && active === 0 && !firstRun && !retryQueue)
+  const { directory, members, settingsLead, inviting, setInviting } = useWorkspaceOverviewDetails(orgId, workspace, isAdmin)
+  const teamDone = members.length > 1 || Boolean(directory.data?.invitations.some((invite) =>
+    invite.scope === 'workspace' && invite.workspaceId === workspace?.id,
+  ))
+  const clientDone = Boolean(directory.data?.people.some((person) =>
+    person.projects.some((project) =>
+      project.workspaceId === workspace?.id && project.source === 'external' && project.role === 'approver',
+    ),
+  ))
+  const showSetup = workspace && (firstRun ||
+    (active > 0 && canInvite && directory.isSuccess && (!teamDone || !clientDone)))
+  const inviteReady = canInvite && directory.isSuccess
+  const workspaceLead = settingsLead ?? data?.workspaces.find((entry) => entry.id === workspace?.id)?.lead ?? null
   const events = (data?.projects ?? []).flatMap((project) => project.summary.activity.map((event) => ({
-    ...event, project: project.name, workspace: project.workspaceName,
+    ...event, project: project.name, workspace: workspace ? null : project.workspaceName,
   }))).sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id))
   const actionsByProject = new Map<string, AttentionItem[]>()
   if (queues) {
@@ -367,18 +406,47 @@ export function StudioOverview({
     }
   }
 
+  const summary = firstRun
+    ? workspace ? 'A new workspace. Three steps and your first project is moving.' : 'No projects yet. Start one to get things moving.'
+    : retryQueue ? 'Attention counts are temporarily unavailable.' : null
+  const workspaceSummary = workspace && counts && groups ? (
+    caughtUp ? (
+      <p className="studio-caught-up">
+        <CheckCircle2 size={20} aria-hidden="true" />
+        You're all caught up in {workspace.name}.
+      </p>
+    ) : (
+      <p className="studio-summary">
+        {decisions > 0 && <strong>{decisions} {decisions === 1 ? 'decision needs' : 'decisions need'} you</strong>}
+        {decisions > 0 && active > 0 && ' · '}
+        {active > 0 && `${active} ${active === 1 ? 'project' : 'projects'} in progress`}
+        {decisions === 0 && active === 0 && groups.length > 0 && "See what's next for this workspace."}
+      </p>
+    )
+  ) : null
+  const setup = showSetup && (
+    <WorkspaceSetup
+      newProject={newProject('New project')}
+      projectDone={!firstRun}
+      teamDone={teamDone}
+      clientDone={clientDone}
+      canInvite={inviteReady}
+      onInvite={setInviting}
+    />
+  )
+
   return (
     <div className="org-home studio-overview">
       <header className="home-heading">
         <div>
-          <p className="brand-eyebrow">Overview / All workspaces</p>
-          <h1>{greeting(now.getHours())}, <em>{name}</em>.</h1>
-          {firstRun ? <p className="studio-summary">No projects yet. Start one to get things moving.</p>
-            : retryQueue ? <p className="studio-summary">Attention counts are temporarily unavailable.</p>
+          <p className="brand-eyebrow">{workspace ? 'Workspace' : 'Overview / All workspaces'}</p>
+          <h1>{workspace ? workspace.name : <>{greeting(now.getHours())}, <em>{name}</em>.</>}</h1>
+          {summary ? <p className="studio-summary">{summary}</p>
+            : workspace ? workspaceSummary ?? <p className="studio-summary" role="status">Checking what needs attention…</p>
             : groups ? <StudioSummary groups={groups} />
             : <p className="studio-summary" role="status">Checking what needs attention…</p>}
         </div>
-        {!firstRun && newProject}
+        {!firstRun && newProject(workspace ? 'New project in ' + workspace.name : 'New project')}
       </header>
       {creationError}
       {!firstRun && retryQueue && (
@@ -386,18 +454,51 @@ export function StudioOverview({
           Could not load what's next. <button className="home-retry" onClick={retryQueue}>Try again</button>
         </div>
       )}
-      {!firstRun && !retryQueue && groups && groups.length > 0 && <StudioQueue groups={groups} now={now} />}
+      {!firstRun && !retryQueue && groups && groups.length > 0 && (
+        <StudioQueue groups={groups} now={now} scoped={Boolean(workspace)} />
+      )}
       <div className="studio-overview-lower">
-        {firstRun ? (
+        {firstRun ? setup ?? (
           <div className="home-card studio-first-run">
-            {newProject}
+            {newProject('New project')}
             {canInvite && <Link className="home-button" to={`/people?org=${orgId}&invite=1`}>Invite people</Link>}
           </div>
-        ) : <ActiveProjects orgId={orgId} query={projects} actionsByProject={actionsByProject} now={now} />}
-        {(!firstRun || events.length > 0) && (
-          <RecentActivity events={events} loading={!data} failed={Boolean(retryQueue) && !data} />
+        ) : (
+          <div className="workspace-overview-main">
+            <ActiveProjects
+              orgId={orgId}
+              workspaceId={workspace?.id}
+              query={projects}
+              actionsByProject={actionsByProject}
+              now={now}
+              emptyAction={caughtUp ? newProject('New project', false) : undefined}
+            />
+            {setup}
+          </div>
+        )}
+        {(workspace || !firstRun || events.length > 0) && (
+          <div className="workspace-overview-aside">
+            {workspace && (
+              <WorkspaceCard
+                workspace={workspace}
+                lead={workspaceLead}
+                members={members}
+                loadingPeople={directory.isLoading}
+                peopleFailed={directory.isError}
+                canManage={canInvite}
+                isAdmin={isAdmin}
+                onInvite={() => setInviting('people')}
+              />
+            )}
+            {(!firstRun || events.length > 0) && (
+              <RecentActivity events={events} loading={!data} failed={Boolean(retryQueue) && !data} />
+            )}
+          </div>
         )}
       </div>
+      {workspace && inviting && directory.data && (
+        <WorkspaceInvite workspace={workspace} data={directory.data} mode={inviting} onClose={() => setInviting(null)} />
+      )}
     </div>
   )
 }
