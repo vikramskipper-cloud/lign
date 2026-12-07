@@ -76,3 +76,53 @@ export function WorkspaceSwitcher({ currentWorkspaceId, currentName, iconOnly=fa
     </DropdownMenu>
   )
 }
+
+interface StudioWorkspaceSwitcherProps {
+  workspaces: { id: string; name: string }[]
+  selectedId: string | null
+  onSelect: (id: string | null) => void
+}
+
+export function StudioWorkspaceSwitcher({
+  workspaces,
+  selectedId,
+  onSelect,
+}: StudioWorkspaceSwitcherProps) {
+  const selected = workspaces.find((workspace) => workspace.id === selectedId)
+  const title = selected?.name ?? (selectedId ? 'Unavailable workspace' : 'All workspaces')
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="app-topbar-org app-org-button app-workspace-button"
+          aria-label="Switch workspace"
+          aria-description={title}
+          title={title}
+        >
+          <span>{title}</span>
+          <ChevronDown size={14} aria-hidden="true" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="lign-warm management-popover app-workspace-menu">
+        <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
+        <DropdownMenuItem onSelect={() => onSelect(null)} aria-current={!selectedId ? 'true' : undefined}>
+          <span className="flex-1">All workspaces</span>
+          {!selectedId && <Check size={16} aria-hidden="true" />}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {workspaces.map((workspace) => (
+          <DropdownMenuItem
+            key={workspace.id}
+            onSelect={() => onSelect(workspace.id)}
+            aria-current={workspace.id === selectedId ? 'true' : undefined}
+          >
+            <span className="min-w-0 flex-1 break-words">{workspace.name}</span>
+            {workspace.id === selectedId && <Check size={16} aria-hidden="true" />}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}

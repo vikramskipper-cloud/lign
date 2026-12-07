@@ -106,6 +106,14 @@ async function login(person) {
   await signInLocal(p, 'http://127.0.0.1:5179', person.email, f.password)
   return p
 }
+async function switchWorkspace(page, name, expectedId) {
+  const trigger = page.getByRole('banner').getByRole('button', { name: 'Switch workspace' })
+  await trigger.click()
+  await page.getByRole('menuitem', { name, exact: true }).click()
+  await page.waitForURL((url) => url.pathname === '/projects' &&
+    url.searchParams.get('workspace') === expectedId)
+  assert.equal(await trigger.getAttribute('aria-description'), name)
+}
 const base = 'http://127.0.0.1:5179',
   projects = `${base}/projects?org=${org}`,
   settings = `${base}/settings/workspaces?org=${org}`
@@ -144,9 +152,7 @@ try {
   await p.getByRole('tab', { name: /Closed/ }).click()
   await p.getByRole('link', { name: /Completed Furniture/ }).waitFor()
   await p.getByRole('tab', { name: /All/ }).click()
-  await p
-    .getByRole('combobox', { name: 'Workspace', exact: true })
-    .selectOption(first)
+  await switchWorkspace(p, 'Default studio', first)
   await p
     .getByRole('searchbox', { name: 'Search name or code' })
     .fill('Courtyard')
@@ -166,20 +172,81 @@ try {
   await p.waitForURL((url) => url.pathname === '/projects' && url.searchParams.get('q') === 'Courtyard' && url.searchParams.get('workspace') === first)
   await p.getByRole('link', { name: /Courtyard House/ }).waitFor()
   await p.getByRole('button', { name: 'New workspace', exact: true }).click()
-  await p.getByRole('dialog', { name: 'New workspace' }).waitFor()
-  await p.keyboard.press('Escape')
-  await p.getByRole('dialog', { name: 'New workspace' }).waitFor({ state: 'hidden' })
-  await p.screenshot({
-    path: 'ops/.tmp/navigation-projects-desktop.png',
-    fullPage: true,
-  })
+  const createWorkspace = p.getByRole('dialog', { name: 'New workspace' })
+  await createWorkspace.getByLabel('Workspace name', { exact: true }).fill('Switching test workspace')
+  await createWorkspace.getByRole('button', { name: 'Create workspace', exact: true }).click()
+  await p.waitForURL((url) => url.pathname === '/projects' && url.searchParams.get('workspace') !== first)
+  const createdWorkspace = new URL(p.url()).searchParams.get('workspace')
+  assert(createdWorkspace)
+  const workspaceSwitcher = p.getByRole('banner').getByRole('button', { name: 'Switch workspace' })
+  await workspaceSwitcher.getByText('Switching test workspace', { exact: true }).waitFor()
+  await p.getByText('No active projects.', { exact: true }).waitFor()
+  assert.equal(await p.getByRole('link', { name: /Courtyard House/ }).count(), 0)
+  await p.reload()
+  await workspaceSwitcher.getByText('Switching test workspace', { exact: true }).waitFor()
+
   await p.getByRole('button', { name: 'New project', exact: true }).click()
-  await p
-    .getByRole('dialog')
-    .getByRole('combobox', { name: 'Workspace', exact: true })
-    .selectOption(first)
-  await p.getByLabel('Project name', { exact: false }).waitFor()
-  await p.keyboard.press('Escape')
+  const newProject = p.getByRole('dialog', { name: 'New project' })
+  assert.equal(await newProject.getByLabel('Workspace', { exact: true }).inputValue(), createdWorkspace)
+  await newProject.getByLabel('Project name', { exact: false }).fill('Workspace switch brief check')
+  await newProject.getByRole('button', { name: 'Create and write brief' }).click()
+  await p.waitForURL((url) => url.pathname.startsWith('/workspace/' + createdWorkspace + '/project/') &&
+    url.pathname.endsWith('/brief'))
+  const createdProject = new URL(p.url()).pathname.split('/')[4]
+  assert.equal(ok(await service.from('projects').select('workspace_id')
+    .eq('id', createdProject).single()).workspace_id, createdWorkspace)
+
+  // Hold autosave back to exercise navigation with a genuinely unsaved brief.
+  const saveBrief = '**/rpc/save_project_brief_with_approvers'
+  await p.route(saveBrief, (route) => route.abort('failed'))
+  const briefField = p.locator('textarea:visible').first()
+  await briefField.fill('Unsaved workspace-switch test')
+  const originalBriefPath = new URL(p.url()).pathname
+  await workspaceSwitcher.click()
+  await p.getByRole('menuitem', { name: 'Default studio', exact: true }).click()
+  const leave = p.getByRole('dialog', { name: 'Leave this page?' })
+  await leave.getByRole('button', { name: 'Cancel', exact: true }).click()
+  assert.equal(new URL(p.url()).pathname, originalBriefPath)
+  assert.equal(await briefField.inputValue(), 'Unsaved workspace-switch test')
+  assert.equal(await workspaceSwitcher.getAttribute('aria-description'), 'Switching test workspace')
+  assert.equal(await p.evaluate(() => localStorage.getItem('lign.lastWorkspaceId')), createdWorkspace)
+  await workspaceSwitcher.click()
+  await p.getByRole('menuitem', { name: 'Default studio', exact: true }).click()
+  await leave.getByRole('button', { name: 'Leave page', exact: true }).click()
+  await p.waitForURL((url) => url.pathname === '/projects' && url.searchParams.get('workspace') === first)
+  await p.unroute(saveBrief)
+  await p.getByRole('link', { name: /Courtyard House/ }).waitFor()
+  assert.equal(await p.getByRole('link', { name: /Workspace switch brief check/ }).count(), 0)
+  await p.getByRole('tab', { name: /All/ }).click()
+  await p.getByRole('searchbox', { name: 'Search name or code' }).fill('Studio Refurbishment')
+  await switchWorkspace(p, 'Design team', second)
+  assert.equal(new URL(p.url()).searchParams.get('q'), 'Studio Refurbishment')
+  assert.equal(new URL(p.url()).searchParams.get('status'), 'all')
+  await p.getByRole('link', { name: /Studio Refurbishment/ }).waitFor()
+
+  // A studio owner who belongs to several organisations only sees workspaces from the current one.
+  const otherStudioWorkspace = ok(await service.from('workspaces').select('name').eq('id', f.wsA).single()).name
+  await workspaceSwitcher.click()
+  assert.equal(await p.getByRole('menuitem', { name: otherStudioWorkspace, exact: true }).count(), 0)
+  await p.getByRole('menuitem', { name: 'All workspaces', exact: true }).click()
+  await p.waitForURL((url) => url.pathname === '/projects' && !url.searchParams.has('workspace'))
+  await p.getByRole('searchbox', { name: 'Search name or code' }).fill('')
+  await p.getByRole('link', { name: /Courtyard House/ }).waitFor()
+  await p.getByRole('link', { name: /Workspace switch brief check/ }).waitFor()
+  await p.screenshot({ path: 'ops/.tmp/navigation-projects-desktop.png', fullPage: true })
+
+  const junior = await login(f.people.junior)
+  await junior.goto(projects)
+  const juniorSwitcher = junior.getByRole('banner').getByRole('button', { name: 'Switch workspace' })
+  await juniorSwitcher.click()
+  await junior.getByRole('menuitem', { name: 'Default studio', exact: true }).waitFor()
+  assert.equal(await junior.getByRole('menuitem', { name: 'Design team', exact: true }).count(), 0)
+  assert.equal(await junior.getByRole('menuitem', { name: 'Switching test workspace', exact: true }).count(), 0)
+  await junior.getByRole('menuitem', { name: 'Default studio', exact: true }).click()
+  await junior.waitForURL((url) => url.searchParams.get('workspace') === first)
+  await junior.getByRole('link', { name: /Courtyard House/ }).waitFor()
+  assert.equal(await junior.getByRole('button', { name: 'New project', exact: true }).count(), 0)
+  await junior.close()
   for (const url of [
     `/workspaces/${first}`,
     `/workspaces/${first}/projects`,
@@ -285,6 +352,9 @@ try {
     .getByRole('button', { name: 'Cancel', exact: true })
     .click()
   await p.getByRole('button', { name: 'Samples team', exact: true }).waitFor()
+  await workspaceSwitcher.click()
+  await p.getByRole('menuitem', { name: 'Samples team', exact: true }).waitFor()
+  await p.keyboard.press('Escape')
   await p.screenshot({
     path: 'ops/.tmp/navigation-workspaces-desktop.png',
     fullPage: true,
@@ -328,6 +398,10 @@ try {
     await p.setViewportSize(viewport)
     await p.goto(projects)
     await p.getByRole('link', { name: /Courtyard House/ }).waitFor()
+    await switchWorkspace(p, 'Switching test workspace', createdWorkspace)
+    await p.getByRole('link', { name: /Workspace switch brief check/ }).waitFor()
+    await switchWorkspace(p, 'Default studio', first)
+    await p.getByRole('link', { name: /Courtyard House/ }).waitFor()
     assert(
       await p.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth + 1,
@@ -368,7 +442,7 @@ try {
     .waitFor()
   assert.deepEqual(errors, [])
   console.log(
-    'PASS desktop/iPad Projects, URL filters, named project lead, archive recovery, all redirects, unchanged project details, settings tabs/actions/default protection and workspace-filtered People',
+    'PASS desktop/iPad Projects, workspace creation and scoped switching, URL filters, archive recovery, all redirects, unchanged project details, settings tabs/actions/default protection and workspace-filtered People',
   )
 } catch (e) {
   for (const c of contexts)

@@ -15,6 +15,8 @@ import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { UserMenu } from './UserMenu'
 import { Wordmark } from '@/auth/AuthShell'
 import { useNavigationContext } from './navigationContext'
+import { useRouteWorkspaceId } from './useRouteWorkspaceId'
+import { StudioWorkspaceSwitcher } from './WorkspaceSwitcher'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -32,6 +34,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const context = useNavigationContext(),
     { pathname, search } = useLocation(),
     navigate = useNavigate()
+  const routeWorkspace = useRouteWorkspaceId()
+  const currentParams = new URLSearchParams(search)
   const chats = useInternalChats(context.organizationId, context.isMember)
   const unreadChats = chats.data?.filter((chat) => chat.unread).length ?? 0
   const [navOpen, setNavOpen] = React.useState(false),
@@ -48,12 +52,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const org = context.organizationId,
     overview = `/overview${org ? '?org=' + org : ''}`,
     directory = pathname.startsWith('/workspace/') || pathname.startsWith('/projects/')
-      ? savedProjectsPath(org, new URLSearchParams(search).get('projectsFrom'))
+      ? savedProjectsPath(org, currentParams.get('projectsFrom'))
       : `/projects${org ? '?org=' + org : ''}`,
     externalOnly = !context.isMember && Boolean(shared.data?.length)
   const switchOrg = (id: string) => {
     setNavOpen(false)
     navigate(`/overview?org=${id}`)
+  }
+  const studioWorkspaces = context.workspaces.filter(
+    (workspace) =>
+      workspace.organization_id === org && workspace.status === 'active',
+  )
+  const selectedWorkspace =
+    routeWorkspace ?? currentParams.get('workspace') ?? currentParams.get('ws')
+  const switchWorkspace = (id: string | null) => {
+    if (!org || (pathname === '/projects' && selectedWorkspace === id)) return
+    const next =
+      pathname === '/projects' ? new URLSearchParams(search) : new URLSearchParams()
+    next.set('org', org)
+    next.delete('ws')
+    next.delete('page')
+    if (id) next.set('workspace', id)
+    else next.delete('workspace')
+    const destination = '/projects?' + next.toString()
+    if (destination !== pathname + search) navigate(destination)
   }
   const activeKey =
     pathname.startsWith('/settings') ||
@@ -213,6 +235,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
+        {context.isMember && studioWorkspaces.length > 0 && (
+          <>
+            <span className="app-org-divider app-workspace-divider" aria-hidden="true">
+              /
+            </span>
+            <StudioWorkspaceSwitcher
+              workspaces={studioWorkspaces}
+              selectedId={selectedWorkspace}
+              onSelect={switchWorkspace}
+            />
+          </>
+        )}
         <span className="app-topbar-spacer" />
         <NotificationBell />
         <UserMenu />

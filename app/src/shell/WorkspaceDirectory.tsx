@@ -88,7 +88,7 @@ export function Component() {
       (old) => {
         const next = new URLSearchParams(old)
         next.delete('ws')
-        if (key !== 'workspace' && scope) next.set('workspace', scope)
+        if (scope) next.set('workspace', scope)
         if (key !== 'page') next.delete('page')
         if (value) next.set(key, value)
         else next.delete(key)
@@ -160,14 +160,19 @@ export function Component() {
       </div>
     )
 
-  const workspaces = portfolio.data?.workspaces ?? []
-  const selectedWorkspace = workspaces.find(
-    (workspace) => workspace.id === scope,
+  const selectedWorkspace = context.workspaces.find(
+    (workspace) =>
+      workspace.id === scope &&
+      workspace.status === 'active' &&
+      workspace.organization_id === orgId,
   )
   const counts = portfolio.data?.counts
   const allowedWorkspaces = context.workspaces.filter((workspace) =>
     manageable.data?.includes(workspace.id),
   )
+  const canCreateProject = scope
+    ? allowedWorkspaces.some((workspace) => workspace.id === scope)
+    : context.isAdmin || allowedWorkspaces.length > 0
   const active = counts?.active ?? 0
   const displayPage = portfolio.data?.page ?? page
   const pageCount = portfolio.data?.pages ?? 1
@@ -201,7 +206,7 @@ export function Component() {
               New workspace
             </button>
           )}
-          {(context.isAdmin || allowedWorkspaces.length > 0) && (
+          {canCreateProject && (
             <button
               className="management-button management-primary"
               disabled={manageable.isLoading || manageable.isError}
@@ -264,30 +269,6 @@ export function Component() {
               onChange={(event) => setFilter('q', event.target.value)}
             />
           </label>
-          {(workspaces.length > 1 || scope) && (
-            <label>
-              <span className="sr-only">Workspace</span>
-              <select
-                aria-label="Workspace"
-                value={scope}
-                onChange={(event) => setFilter('workspace', event.target.value)}
-              >
-                <option value="">All workspaces</option>
-                {workspaces.map((workspace) => (
-                  <option key={workspace.id} value={workspace.id}>
-                    {workspace.name}
-                  </option>
-                ))}
-                {scope && !selectedWorkspace && (
-                  <option value={scope}>
-                    {context.workspaces.find(
-                      (workspace) => workspace.id === scope,
-                    )?.name ?? 'Unavailable workspace'}
-                  </option>
-                )}
-              </select>
-            </label>
-          )}
         </div>
       </div>
       {manageable.isError && (

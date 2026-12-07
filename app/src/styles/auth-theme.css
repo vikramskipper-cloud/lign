@@ -413,3 +413,21 @@
 .app-global-sidebar{width:220px;flex-basis:220px}.app-org-button{display:inline-flex;gap:8px;align-items:center;padding-right:6px}.app-org-button>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.app-org-button>svg{flex:none}
 .app-global-topbar{height:56px;background:#FFFFFF;border-bottom:1px solid #E7E1D7}
 .lign-warm.management-popover{min-height:0;max-height:min(480px,var(--radix-dropdown-menu-content-available-height,80dvh));overflow-y:auto;background:#fff;border:1px solid #E7E1D7;border-radius:8px;color:#1A1916;box-shadow:0 8px 24px #1a191614}.management-popover [role=menuitem]{min-height:40px;padding:8px 12px}
+
+.app-global-topbar .app-workspace-button {
+  max-width: min(26vw, 280px);
+}
+.app-workspace-divider {
+  flex: none;
+}
+.app-workspace-menu {
+  min-width: 240px;
+  max-width: min(340px, calc(100vw - 32px));
+  max-height: var(--radix-dropdown-menu-content-available-height);
+  overflow-y: auto;
+}
+@media (max-width: 900px) {
+  .app-global-topbar .app-org-button {
+    max-width: 27vw;
+  }
+}
