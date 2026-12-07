@@ -431,3 +431,7 @@
     max-width: 27vw;
   }
 }
+
+.app-topbar-org.app-studio-name {
+  cursor: default;
+}

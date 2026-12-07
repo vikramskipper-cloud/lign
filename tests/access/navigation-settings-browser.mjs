@@ -247,6 +247,57 @@ try {
   await junior.getByRole('link', { name: /Courtyard House/ }).waitFor()
   assert.equal(await junior.getByRole('button', { name: 'New project', exact: true }).count(), 0)
   await junior.close()
+  // A project invitation from another studio does not add a studio switcher option.
+  const otherStudio = ok(await service.from('organizations').select('name').eq('id', f.orgId).single())
+  const thisStudio = ok(await service.from('organizations').select('name').eq('id', org).single())
+  const outsideProject = ok(await service.from('projects').select('name').eq('id', f.pA1).single())
+  const studioTester = { email: 'studio-switch-' + Date.now() + '@example.test' }
+  const testUser = ok(await service.auth.admin.createUser({
+    ...studioTester, password: f.password, email_confirm: true,
+  })).user
+  async function grantStudio(organizationId) {
+    ok(await service.from('organization_members').insert({
+      organization_id: organizationId, user_id: testUser.id,
+      role: 'member', status: 'active', activated_at: new Date().toISOString(),
+    }))
+  }
+  await grantStudio(org)
+  ok(await owner.rpc('assign_workspace_architect', {
+    p_workspace_id: first, p_user_id: testUser.id, p_role: 'member',
+  }))
+  const invitation = ok(await owner.rpc('invite_project_participant', {
+    p_workspace_id: f.wsA, p_project_id: f.pA1,
+    p_email: studioTester.email, p_role: 'observer',
+  }))[0]
+  const oneStudio = await login(studioTester)
+  await oneStudio.goto(base + '/invite/' + invitation.out_token)
+  await oneStudio.getByRole('button', { name: 'Accept invitation', exact: true }).click()
+  await oneStudio.getByText("You're in.", { exact: true }).waitFor()
+  await oneStudio.goto(projects)
+  const singleHeader = oneStudio.getByRole('banner')
+  await singleHeader.getByText(thisStudio.name, { exact: true }).waitFor()
+  assert.equal(await singleHeader.getByRole('button', { name: 'Organisation switcher' }).count(), 0)
+  await singleHeader.getByRole('button', { name: 'Switch workspace' }).waitFor()
+  await oneStudio.getByRole('link', { name: 'Shared projects', exact: true }).click()
+  await oneStudio.getByRole('link', { name: outsideProject.name, exact: true }).click()
+  await singleHeader.getByRole('link', { name: 'Back to ' + thisStudio.name, exact: true }).click()
+  await oneStudio.waitForURL((url) => url.pathname === '/overview' && url.searchParams.get('org') === org)
+  await oneStudio.close()
+
+  await grantStudio(f.orgId)
+  const twoStudios = await login(studioTester)
+  await twoStudios.goto(projects)
+  const multiHeader = twoStudios.getByRole('banner')
+  const studioSwitcher = multiHeader.getByRole('button', { name: 'Organisation switcher' })
+  await studioSwitcher.click()
+  assert.equal(await twoStudios.getByRole('menuitem').count(), 2)
+  await twoStudios.getByRole('menuitem', { name: otherStudio.name, exact: true }).click()
+  await twoStudios.waitForURL((url) => url.pathname === '/overview' && url.searchParams.get('org') === f.orgId)
+  await studioSwitcher.getByText(otherStudio.name, { exact: true }).waitFor()
+  await twoStudios.getByRole('link', { name: 'Projects', exact: true }).click()
+  await twoStudios.waitForURL((url) => url.pathname === '/projects' && url.searchParams.get('org') === f.orgId)
+  await twoStudios.close()
+
   for (const url of [
     `/workspaces/${first}`,
     `/workspaces/${first}/projects`,
@@ -442,7 +493,7 @@ try {
     .waitFor()
   assert.deepEqual(errors, [])
   console.log(
-    'PASS desktop/iPad Projects, workspace creation and scoped switching, URL filters, archive recovery, all redirects, unchanged project details, settings tabs/actions/default protection and workspace-filtered People',
+    'PASS desktop/iPad Projects, workspace and studio switching, external project isolation, URL filters, archive recovery, all redirects, unchanged project details, settings tabs/actions/default protection and workspace-filtered People',
   )
 } catch (e) {
   for (const c of contexts)

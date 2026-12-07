@@ -59,6 +59,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setNavOpen(false)
     navigate(`/overview?org=${id}`)
   }
+  const onlyStudio = context.organizations.length === 1 ? context.organizations[0] : undefined
   const studioWorkspaces = context.workspaces.filter(
     (workspace) =>
       workspace.organization_id === org && workspace.status === 'active',
@@ -210,31 +211,44 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <span className="app-org-divider" aria-hidden="true">
           /
         </span>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              className="app-topbar-org app-org-button"
-              aria-label="Organisation switcher"
-            >
-              <span>{context.organizationName}</span>
-              <ChevronDown size={14} aria-hidden="true" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="start"
-            className="lign-warm management-popover"
-          >
-            {context.organizations.map((o) => (
-              <DropdownMenuItem
-                key={o.id}
-                onSelect={() => switchOrg(o.id)}
-                aria-current={o.id === org ? 'true' : undefined}
+        {context.organizations.length > 1 ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                className="app-topbar-org app-org-button"
+                aria-label="Organisation switcher"
               >
-                {o.name}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+                <span>{context.organizationName}</span>
+                <ChevronDown size={14} aria-hidden="true" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="start"
+              className="lign-warm management-popover"
+            >
+              {context.organizations.map((studio) => (
+                <DropdownMenuItem
+                  key={studio.id}
+                  onSelect={() => switchOrg(studio.id)}
+                  aria-current={studio.id === org ? 'true' : undefined}
+                >
+                  {studio.name}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : onlyStudio && !context.isMember ? (
+          <Link
+            className="app-topbar-org app-org-button"
+            to={'/overview?' + new URLSearchParams({ org: onlyStudio.id })}
+          >
+            <span>Back to {onlyStudio.name}</span>
+          </Link>
+        ) : (
+          <span className="app-topbar-org app-org-button app-studio-name">
+            <span>{context.organizationName}</span>
+          </span>
+        )}
         {context.isMember && studioWorkspaces.length > 0 && (
           <>
             <span className="app-org-divider app-workspace-divider" aria-hidden="true">
