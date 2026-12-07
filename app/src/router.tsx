@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate, Outlet, useLocation, useParams } from 'react-router'
 import { useAccessCheck } from '@/auth/useAccessCheck'
+import { useIsDedicatedPlatformAdmin } from '@/features/access/accessRequests'
 import { FullPageLoader } from '@/ui/full-page-loader'
 import { AuthGate } from '@/auth/AuthGate'
 import { SignInScreen } from '@/auth/SignInScreen'
@@ -104,8 +105,10 @@ function NotificationDeepLink() {
  */
 function RequireWorkspace() {
   const access = useAccessCheck()
+  const operator = useIsDedicatedPlatformAdmin()
   const location = useLocation()
-  if (access.isLoading) return <FullPageLoader label="Signing you in" />
+  if (access.isLoading || operator.isLoading) return <FullPageLoader label="Signing you in" />
+  if (operator.data) return <Navigate to="/admin" replace />
   if (location.pathname === '/access-requests') return <Outlet />
   if (access.data?.needsWorkspace) return <Navigate to="/welcome" replace />
   return <Outlet />
@@ -155,6 +158,15 @@ export const router = createBrowserRouter([
   // point at /signin, and one page served from two URLs is the thing this
   // rename is undoing.
   { path: '/sign-in', element: <SignInScreen /> },
+  { path: '/admin/sign-in', element: <SignInScreen platform /> },
+  {
+    path: '/admin',
+    lazy: () => import('@/features/platform-admin/PlatformAdminPortal'),
+    children: [
+      { index: true, lazy: () => import('@/features/access/access-requests.route') },
+      { path: 'owners', lazy: () => import('@/features/platform-admin/OwnerAccounts') },
+    ],
+  },
   { path: '/signin', element: <Alias to="/sign-in" /> },
   { path: '/sign-up', element: <Navigate to="/request-access" replace /> },
   { path: '/signup', element: <Navigate to="/request-access" replace /> },

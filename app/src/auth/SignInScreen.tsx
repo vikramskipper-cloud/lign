@@ -46,14 +46,14 @@ function messageFor(error: unknown): string {
   return "Couldn't reach Lign. Check your connection and try again."
 }
 
-export function SignInScreen() {
+export function SignInScreen({ platform = false }: { platform?: boolean }) {
   const { session, isLoading } = useSession()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
 
   const [email, setEmail] = React.useState('')
   const [password, setPassword] = React.useState('')
-  const [keepSignedIn, setKeepSignedIn] = React.useState(true)
+  const [keepSignedIn, setKeepSignedIn] = React.useState(!platform)
   const [showPassword, setShowPassword] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const [invalidField, setInvalidField] = React.useState<FieldError>(null)
@@ -65,7 +65,7 @@ export function SignInScreen() {
   // Ref, not state: a double click can fire twice before React re-renders.
   const inFlight = React.useRef(false)
 
-  const redirectTo = resolveRedirect(searchParams)
+  const redirectTo = platform ? '/admin' : resolveRedirect(searchParams)
 
   React.useEffect(() => {
     if (error) errorRef.current?.focus()
@@ -142,10 +142,10 @@ export function SignInScreen() {
           className="auth-display"
           style={{ fontSize: 'clamp(34px, 5vw, 36px)', lineHeight: 1.1, margin: 0 }}
         >
-          Sign in
+          {platform ? 'LIGN Admin sign in' : 'Sign in'}
         </h1>
         <p style={{ margin: '8px 0 0', fontSize: 14.5, color: 'var(--muted)' }}>
-          Use the work email your account was created with.
+          {platform ? 'Use your dedicated LIGN platform admin account.' : 'Use the work email your account was created with.'}
         </p>
 
         {error && (
@@ -270,13 +270,15 @@ export function SignInScreen() {
           {submitting ? 'Signing in…' : 'Sign in'}
         </button>
 
-        <p style={{ margin: '18px 0 0', fontSize: 13, lineHeight: 1.55, color: 'var(--muted)' }}>
-          Access is invite-only during the beta. Clients are added to a project by its lead —{' '}
-          <Link className="auth-link" to={REQUEST_ACCESS_HREF}>
-            request access
-          </Link>
-          .
-        </p>
+        {!platform && (
+          <p style={{ margin: '18px 0 0', fontSize: 13, lineHeight: 1.55, color: 'var(--muted)' }}>
+            Access is invite-only during the beta. Clients are added to a project by its lead —{' '}
+            <Link className="auth-link" to={REQUEST_ACCESS_HREF}>
+              request access
+            </Link>
+            .
+          </p>
+        )}
 
         <div className="lg:hidden" style={{ marginTop: 32 }}>
           <BuildString />

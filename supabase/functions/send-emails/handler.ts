@@ -74,6 +74,7 @@ export async function handleEmailRequest(request: Request): Promise<Response> {
       }
       try {
         const approved = job.template === 'access_request_approved'
+        const adminSetup = job.template === 'platform_admin_setup'
         const invitation = ['org_invitation', 'workspace_member_invitation', 'stakeholder_invitation'].includes(job.template)
         let returnTo = '/dashboard'
         if (approved) {
@@ -83,6 +84,21 @@ export async function handleEmailRequest(request: Request): Promise<Response> {
           const { data: access, error } = await query.order('decided_at', { ascending: false }).limit(1).single()
           if (error || !access?.company) throw new Error('Approved request needs a company name')
           job.payload = { ...job.payload, name: access.name, company: access.company, request_id: access.id }
+        }
+        if (adminSetup) {
+          const profileId = job.payload.profile_id
+          if (typeof profileId !== 'string') throw new Error('Missing platform admin account')
+          const { data: operator, error: operatorError } = await service.from('platform_admins')
+            .select('profile:profiles!platform_admins_profile_id_fkey(email)')
+            .eq('profile_id', profileId).maybeSingle()
+          const profile = operator?.profile as unknown as { email: string } | null
+          const { data: separate, error: separationError } = await service.rpc('lign_platform_account_is_separate', {
+            p_user_id: profileId,
+          })
+          if (operatorError || separationError || !separate || profile?.email.toLowerCase() !== job.to_email.toLowerCase()) {
+            throw new Error('Platform admin account is no longer eligible')
+          }
+          returnTo = '/admin'
         }
         if (invitation) {
           returnTo = invitationRoute(job.payload)
@@ -101,10 +117,11 @@ export async function handleEmailRequest(request: Request): Promise<Response> {
           job.payload.claim_url = new URL(returnTo, appUrl).toString()
         }
         let passwordUrl = typeof job.payload.activation_url === 'string' ? job.payload.activation_url : undefined
-        if ((approved || invitation) && !passwordUrl) {
+        if ((approved || invitation || adminSetup) && !passwordUrl) {
           const { data: profile, error: lookupError } = await service.from('profiles').select('id').eq('email', job.to_email).maybeSingle()
           if (lookupError) throw lookupError
-          if (approved || !profile) {
+          if (adminSetup && !profile) throw new Error('Platform admin account no longer exists')
+          if (approved || adminSetup || !profile) {
             let type: 'invite' | 'recovery' = profile ? 'recovery' : 'invite'
             let result = await service.auth.admin.generateLink(type === 'invite'
               ? { type: 'invite', email: job.to_email, options: { data: { display_name: String(job.payload.name || job.to_email) } } }

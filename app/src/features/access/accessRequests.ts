@@ -35,6 +35,20 @@ export type TeamSize = (typeof TEAM_SIZES)[number]
 /** Mirrors the server regex in submit_access_request. */
 export const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
+export function useIsDedicatedPlatformAdmin() {
+  const { user } = useSession()
+  return useQuery({
+    queryKey: ['dedicated-platform-admin', user?.id],
+    enabled: Boolean(user),
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('lign_is_dedicated_platform_admin')
+      if (error) throw error
+      return data === true
+    },
+  })
+}
+
 export interface AccessRequestInput {
   name: string
   email: string
@@ -130,6 +144,7 @@ export interface AccessRequest {
   note: string | null
   createdAt: string
   decidedAt: string | null
+  foundedOrganizationId: string | null
   decidedBy: { name: string } | null
 }
 
@@ -151,7 +166,7 @@ export function useAccessRequests(
       let q = supabase
         .from('access_requests')
         .select(
-          'id, name, email, phone, company, company_role, team_size, status, note, created_at, decided_at, ' +
+          'id, name, email, phone, company, company_role, team_size, status, note, created_at, decided_at, founded_organization_id, ' +
             'decided_by:profiles!access_requests_decided_by_profile_id_fkey(display_name, email)',
         )
         .order('created_at', { ascending: false })
@@ -172,6 +187,7 @@ export function useAccessRequests(
         note: string | null
         created_at: string
         decided_at: string | null
+        founded_organization_id: string | null
         decided_by: { display_name: string | null; email: string } | null
       }
       return ((data ?? []) as unknown as Raw[]).map((r) => ({
@@ -186,6 +202,7 @@ export function useAccessRequests(
         note: r.note,
         createdAt: r.created_at,
         decidedAt: r.decided_at,
+        foundedOrganizationId: r.founded_organization_id,
         decidedBy: r.decided_by
           ? { name: r.decided_by.display_name ?? r.decided_by.email }
           : null,

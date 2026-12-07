@@ -35,6 +35,13 @@ export function renderEmail(job: EmailJob, passwordUrl?: string): { subject: str
     return { subject: 'Your LIGN access request', html: `<p>Hi ${name},</p><p>Thank you for your interest. We cannot approve your access request at this time.</p>` }
   }
   const button = passwordUrl ? `<p><a href="${escapeHtml(passwordUrl)}">Set your password</a></p><p>This secure link expires in one hour and can only be used once. If it expires, request a new password link from the sign-in page.</p>` : ''
+  if (job.template === 'platform_admin_setup') {
+    if (!passwordUrl) throw new Error('Platform admin password setup link required')
+    return {
+      subject: 'Set up your LIGN Admin account',
+      html: `<p>Hi ${name},</p><p>Set a password for your dedicated LIGN Admin account. Then sign in with ${escapeHtml(job.to_email)}.</p>${button}`,
+    }
+  }
   if (job.template === 'access_request_approved') {
     if (!passwordUrl) throw new Error('Password setup link required')
     return {

@@ -88,7 +88,12 @@ export function SetPasswordScreen() {
         {done ? (
           <>
             <p role="status" style={{ marginTop: 16, color: 'var(--muted)' }}>Your password is set. Sign in to access LIGN.</p>
-            <button className="auth-btn-primary" style={{ marginTop: 20 }} onClick={() => navigate(`/sign-in?returnTo=${encodeURIComponent(link?.returnTo ?? '/dashboard')}`, { replace: true })}>Continue to sign in</button>
+            <button className="auth-btn-primary" style={{ marginTop: 20 }} onClick={() => navigate(
+              link?.returnTo === '/admin'
+                ? '/admin/sign-in'
+                : `/sign-in?returnTo=${encodeURIComponent(link?.returnTo ?? '/dashboard')}`,
+              { replace: true },
+            )}>Continue to sign in</button>
           </>
         ) : (
           <form onSubmit={submit} aria-busy={busy}>

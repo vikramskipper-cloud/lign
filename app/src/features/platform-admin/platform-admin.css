@@ -1,0 +1,108 @@
+.platform-admin {
+  min-height: 100dvh;
+  color: #1a1916;
+  background: #f7f5f0;
+  font-family: var(--font-ui);
+}
+.platform-admin-topbar {
+  background: white;
+  border-bottom: 1px solid #e7e1d7;
+  min-height: 64px;
+  padding: 8px 24px;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.platform-admin-brand,
+.platform-admin-account,
+.platform-admin-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.platform-admin-brand > span:last-child {
+  padding-left: 12px;
+  border-left: 1px solid #e7e1d7;
+  color: #5e5950;
+}
+.platform-admin-account {
+  font-size: 14px;
+}
+.platform-admin-account > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.platform-admin-main {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px;
+}
+.platform-admin-toolbar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.platform-admin-toolbar nav {
+  display: flex;
+  gap: 8px;
+}
+.platform-admin-toolbar nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: #5e5950;
+  text-decoration: none;
+}
+.platform-admin-toolbar nav a[aria-current="page"] {
+  color: #1a1916;
+  font-weight: 600;
+  background: white;
+}
+.platform-admin-owners {
+  margin-top: 24px;
+}
+.platform-admin-owners h1,
+.platform-admin-access h1 {
+  margin: 0;
+  font-size: 30px;
+}
+.platform-admin-owners .platform-admin-toolbar input {
+  width: min(100%, 280px);
+}
+.platform-admin-table {
+  margin-top: 16px;
+  overflow-x: auto;
+  border: 1px solid #e7e1d7;
+  border-radius: 12px;
+  background: white;
+}
+.platform-admin-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.platform-admin-table td,
+.platform-admin-table th {
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 1px solid #efeae2;
+}
+.platform-admin-table td div {
+  color: #5e5950;
+  font-size: 13px;
+}
+.platform-admin-table tr:last-child td {
+  border-bottom: 0;
+}
+.platform-admin-fields {
+  display: grid;
+  gap: 8px;
+}
+.platform-admin-fields label {
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.platform-admin-error {
+  color: #b42318;
+}

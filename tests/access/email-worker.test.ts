@@ -41,6 +41,28 @@ Deno.test('email worker: real approval → provider handoff → password activat
     return actualFetch(input, init)
   }
   try {
+    const initialOperator = ok(await service.auth.admin.createUser({
+      email: address('platform-setup'), email_confirm: false,
+    })).user!
+    ok(await service.from('platform_admins').insert({ profile_id: initialOperator.id }))
+    const setupJob = ok(await service.rpc('queue_platform_admin_setup', { p_profile_id: initialOperator.id }))
+    const setupResponse = await handleEmailRequest(new Request('http://127.0.0.1/functions/v1/send-emails', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer local-worker-secret', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ outbox_id: setupJob }),
+    }))
+    assert((await setupResponse.json()).sent === 1, 'Dedicated admin setup was delivered')
+    const setupHtml = captured.find((email) => email.recipient === address('platform-setup'))!.html
+    const setupLink = new URL(setupHtml.match(/href="([^"]+)"/)![1].replaceAll('&amp;', '&'))
+    const setupParams = new URLSearchParams(setupLink.hash.slice(1))
+    assert(setupParams.get('returnTo') === '/admin', 'Setup opens the admin portal')
+    const newOperator = createClient(config.API_URL, config.ANON_KEY, options)
+    ok(await newOperator.auth.verifyOtp({ type: 'recovery', token_hash: setupParams.get('token_hash')! }))
+    ok(await newOperator.auth.updateUser({ password }))
+    assert(ok(await newOperator.rpc('lign_is_dedicated_platform_admin')) === true, 'Recipient is a dedicated platform admin')
+    assert(ok(await newOperator.rpc('complete_approved_access_profile')) === null, 'Staff activation does not create a studio')
+    assert((await newOperator.rpc('create_organization', { p_name: 'Staff cannot own a studio' })).error?.code === '42501',
+      'A dedicated operator cannot become a studio owner')
     assert((await handleEmailRequest(request(''))).status === 401, 'Anonymous worker invocation must fail')
     const staff = ok(await service.auth.admin.createUser({ email: address('staff'), password, email_confirm: true })).user!
     ok(await service.from('platform_admins').insert({ profile_id: staff.id }))
@@ -73,10 +95,11 @@ Deno.test('email worker: real approval → provider handoff → password activat
     providerStatus = 202
     const sent = await (await handleEmailRequest(request(staffToken, access.id))).json()
     assert(sent.sent === 1 && sent.failed === 0, 'Retry is sent')
-    assert(captured.length === 2 && captured[0].html === captured[1].html, 'Retry uses the same welcome link')
+    const ownerMessages = captured.filter((email) => email.recipient === address('owner'))
+    assert(ownerMessages.length === 2 && ownerMessages[0].html === ownerMessages[1].html, 'Retry uses the same welcome link')
     const delivered = ok(await outbox())
     assert(delivered.status === 'sent' && Object.keys(delivered.payload).length === 0, 'Sent job clears tokens')
-    assert(captured[1].recipient === address('owner') && captured[1].html.includes('organisation owner'), 'Email addresses the approved owner')
+    assert(ownerMessages[1].html.includes('organisation owner'), 'Email addresses the approved owner')
     const activation = new URL(savedLink)
     const params = new URLSearchParams(activation.hash.slice(1))
     const owner = createClient(config.API_URL, config.ANON_KEY, options)

@@ -26,12 +26,15 @@ begin;
 do $$
 declare
   ---------------------------------------------------------------- edit these
-  v_email  text := 'demo@lign.test';
+  v_email  text := '';
   v_action text := 'grant';          -- 'grant' or 'revoke'
   ----------------------------------------------------------------------------
   v_target uuid;
   v_actor  uuid;
 begin
+  if nullif(btrim(v_email), '') is null then
+    raise exception 'Set v_email to a dedicated LIGN staff login.';
+  end if;
   if v_action not in ('grant', 'revoke') then
     raise exception 'action must be grant or revoke, got %', v_action;
   end if;
