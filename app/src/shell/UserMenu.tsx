@@ -12,15 +12,13 @@ import { Avatar, AvatarFallback } from '@/ui/avatar'
 import { Button } from '@/ui/button'
 import { useSession } from '@/auth/SessionProvider'
 
-function initials(email: string | null | undefined): string {
-  if (!email) return '?'
-  const local = email.split('@')[0]
-  return local.slice(0, 2).toUpperCase()
-}
+import { useProfileName } from '@/auth/useProfileName'
+import { profileInitials } from '@/lib/profileInitials'
 
 export function UserMenu() {
   const { user, signOut } = useSession()
   const navigate = useNavigate()
+  const profileName = useProfileName()
 
   const handleSignOut = async () => {
     await signOut()
@@ -32,7 +30,7 @@ export function UserMenu() {
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" aria-label="Account menu">
           <Avatar className="h-7 w-7">
-            <AvatarFallback>{initials(user?.email)}</AvatarFallback>
+            <AvatarFallback>{profileInitials(profileName ?? user?.email)}</AvatarFallback>
           </Avatar>
         </Button>
       </DropdownMenuTrigger>

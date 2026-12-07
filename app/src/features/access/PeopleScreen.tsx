@@ -1,3 +1,4 @@
+import { profileInitials } from '@/lib/profileInitials'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Search } from 'lucide-react'
@@ -22,7 +23,6 @@ import {
   usePeopleAction,
 } from './peopleQueries'
 import {
-  initials,
   isTeam,
   matchesPerson,
   personProjects,
@@ -388,7 +388,7 @@ function PeoplePage() {
                               }
                             >
                               <span className="people-avatar">
-                                {initials(related?.name ?? i.email)}
+                                {profileInitials(related?.name ?? i.email)}
                               </span>
                               <span>
                                 <strong>{related?.name ?? i.email}</strong>
@@ -493,7 +493,7 @@ function PeoplePage() {
                               onClick={() => setSelected(p.id)}
                             >
                               <span className="people-avatar">
-                                {initials(p.name)}
+                                {profileInitials(p.name)}
                               </span>
                               <span>
                                 <strong>{p.name}</strong>

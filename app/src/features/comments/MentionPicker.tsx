@@ -1,3 +1,4 @@
+import { profileInitials } from '@/lib/profileInitials'
 import * as React from 'react'
 import { cn } from '@/lib/cn'
 import type { MentionPerson } from './parseMentions'
@@ -83,7 +84,7 @@ export function MentionPicker({
           )}
         >
           <div className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--color-surface-2)] text-[10px] font-medium text-[var(--color-text-muted)]">
-            {p.displayName.slice(0, 1).toUpperCase()}
+            {profileInitials(p.displayName)}
           </div>
           <div className="min-w-0 flex-1">
             <div className="truncate">{p.displayName}</div>

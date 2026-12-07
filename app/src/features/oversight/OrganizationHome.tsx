@@ -3,11 +3,11 @@ import { Link, useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
 import { useNavigationContext } from '@/shell/navigationContext'
 import type { WorkspaceRow } from '@/shell/queries'
-import { useSession } from '@/auth/SessionProvider'
+import { useProfileName } from '@/auth/useProfileName'
 import { FullPageLoader } from '@/ui/full-page-loader'
 import { usePortfolioProjects } from '@/features/projects/portfolio'
 import { useOverviewHub } from './hub'
-import { useHomeProfile, useManageableWorkspaces, useReviewAssignments } from './homeQueries'
+import { useManageableWorkspaces, useReviewAssignments } from './homeQueries'
 import { homeQueues } from './homeModel'
 import { StudioOverview } from './StudioOverview'
 import './home.css'
@@ -64,8 +64,7 @@ function Home({
   workspaces: WorkspaceRow[]
   isAdmin: boolean
 }) {
-  const { user } = useSession()
-  const profile = useHomeProfile()
+  const profileName = useProfileName()
   const overview = useOverviewHub(orgId, workspace?.id, !isAdmin)
   const projects = usePortfolioProjects(orgId, workspace?.id ?? '', 'active', '', 1)
   const manageable = useManageableWorkspaces(orgId, workspaces)
@@ -88,8 +87,7 @@ function Home({
     ? homeQueues({ ...overviewData, projects: queueProjects }, assignments.data, true)
     : undefined
   const failedQueue = overview.isError ? overview : assignments.isError ? assignments : null
-  const displayName = profile.data ?? user?.user_metadata?.display_name ?? user?.user_metadata?.full_name
-  const name = (typeof displayName === 'string' ? displayName.trim().split(/\s+/)[0] : '') || 'there'
+  const name = profileName?.split(/\s+/)[0] || 'there'
   const available = workspaces.filter((w) => manageable.data?.includes(w.id))
   const canCreate = isAdmin || available.length > 0
   const newProject = (label: string, primary = true) => canCreate ? (

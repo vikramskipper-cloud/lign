@@ -1,3 +1,4 @@
+import { profileInitials } from '@/lib/profileInitials'
 import * as React from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
@@ -25,7 +26,6 @@ import { humanizeError } from '@/features/shared/errors'
 import { useSession } from '@/auth/SessionProvider'
 import { relative, absolute } from '@/lib/formatDate'
 import { cn } from '@/lib/cn'
-import { actorInitials } from '@/features/notifications/inboxModel'
 import { CommentBody } from './CommentBody'
 import { CommentComposer } from './CommentComposer'
 import { EditCommentDialog } from './EditCommentDialog'
@@ -352,7 +352,7 @@ function CommentRowView({
           {comment.author?.avatar_url ? (
             <img src={comment.author.avatar_url} alt="" />
           ) : (
-            actorInitials(comment.author?.display_name ?? 'Unknown')
+            profileInitials(comment.author?.display_name ?? 'Unknown')
           )}
         </span>
       )}

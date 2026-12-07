@@ -1,8 +1,9 @@
+import { profileInitials } from '@/lib/profileInitials'
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Check } from 'lucide-react'
 import { Badge } from '@/ui/badge'
-import { initials, type PeopleData } from '@/features/access/peopleModel'
+import type { PeopleData } from '@/features/access/peopleModel'
 import { usePeopleDirectory, usePeoplePermissions } from '@/features/access/peopleQueries'
 import { useWorkspaceSettings } from '@/features/organization/workspaceSettings'
 import type { WorkspaceRow } from '@/shell/queries'
@@ -57,7 +58,7 @@ export function WorkspaceCard({
             {members.length > 0 ? (
               <ul className="workspace-overview-avatars" aria-label={`${members.length} workspace ${members.length === 1 ? 'member' : 'members'}`}>
                 {members.slice(0, 5).map((member) => (
-                  <li key={member.id} title={member.name} aria-label={member.name}>{initials(member.name)}</li>
+                  <li key={member.id} title={member.name} aria-label={member.name}>{profileInitials(member.name)}</li>
                 ))}
                 {members.length > 5 && <li aria-label={`${members.length - 5} more members`}>+{members.length - 5}</li>}
               </ul>

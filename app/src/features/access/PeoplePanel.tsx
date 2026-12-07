@@ -1,3 +1,4 @@
+import { profileInitials } from '@/lib/profileInitials'
 import { useConfirm } from '@/ui/dialog'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -32,7 +33,6 @@ import {
   type PreparedInvite,
 } from './peopleInvites'
 import {
-  initials,
   personProjects,
   projectLabels,
   studioLabels,
@@ -126,7 +126,7 @@ export function PeoplePanel({
       }}
     >
       <DialogHeader className="people-panel-heading">
-        <span className="people-avatar large">{initials(person.name)}</span>
+        <span className="people-avatar large">{profileInitials(person.name)}</span>
         <div>
           <DialogTitle>{person.name}</DialogTitle>
           <DialogDescription>{person.email}</DialogDescription>

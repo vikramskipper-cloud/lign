@@ -1,12 +1,8 @@
+import { profileInitials } from '@/lib/profileInitials'
 import { Avatar, AvatarFallback } from '@/ui/avatar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { useVersionPresence } from './usePresence'
-
-function initials(email: string): string {
-  const local = email.split('@')[0] ?? ''
-  return local.slice(0, 2).toUpperCase() || '?'
-}
 
 const MAX_SHOWN = 3
 
@@ -32,7 +28,7 @@ export function PresenceStack({ versionId }: { versionId: string | null }) {
         <div className="flex items-center -space-x-2" role="group" aria-label={label}>
           {shown.map((p) => (
             <Avatar key={p.profileId} className="h-6 w-6 ring-2 ring-[var(--color-surface)]">
-              <AvatarFallback className="text-[10px]">{initials(p.email)}</AvatarFallback>
+              <AvatarFallback className="text-[10px]">{profileInitials(p.email)}</AvatarFallback>
             </Avatar>
           ))}
           {overflow > 0 && (

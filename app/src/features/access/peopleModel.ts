@@ -17,14 +17,6 @@ export const workspaceLabels: Record<WorkspaceRole, string> = {
   admin: 'Admin',
   member: 'Member',
 }
-export const initials = (name: string) =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((s) => s[0])
-    .join('')
-    .toUpperCase() || '?'
 export type PeopleTab = 'team' | 'external' | 'invited'
 export interface PeopleProject {
   id: string

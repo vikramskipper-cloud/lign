@@ -30,22 +30,6 @@ export function useManageableWorkspaces(
     },
   })
 }
-export function useHomeProfile() {
-  const { user } = useSession()
-  return useQuery({
-    queryKey: ['home-profile', user?.id],
-    enabled: Boolean(user),
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('display_name')
-        .eq('id', user!.id)
-        .maybeSingle()
-      if (error) throw error
-      return data?.display_name as string | null
-    },
-  })
-}
 export function useReviewAssignments(
   orgId: string | undefined,
   reviewIds: string[],

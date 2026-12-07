@@ -1,10 +1,12 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { ArrowRight, CheckCircle2, Eye, FileText, Library, PenLine, Users } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Eye, FileText, Folder, Library, PenLine, Users } from 'lucide-react'
 import { Badge } from '@/ui/badge'
 import { Modal } from '@/ui/dialog'
 import { absolute, relative } from '@/lib/formatDate'
-import { projectActivitySentence } from '@/features/projects/projectOverviewModel'
+import { profileInitials } from '@/lib/profileInitials'
+import { useReleasesDashboard } from '@/features/releases/queries'
+import { groupStudioActivity, type StudioEvent } from './studioActivity'
 import {
   usePortfolioProjectDetails,
   usePortfolioProjects,
@@ -22,11 +24,6 @@ import {
 
 type Queues = ReturnType<typeof homeQueues>
 type QueueTab = { id: string; label: string; tasks: HomeTask[] }
-type Event = OverviewHub['projects'][number]['summary']['activity'][number] & {
-  project: string
-  workspace: string | null
-}
-
 const stageNames = ['Brief', 'Proposal', 'Design', 'Delivery'] as const
 const taskLabels = {
   brief: { icon: FileText, stage: 'Brief', action: 'Open brief' },
@@ -186,21 +183,38 @@ function Stage({ phase }: { phase?: string }) {
 }
 
 function ActiveProjects({
-  orgId, workspaceId, query, actionsByProject, now, emptyAction,
+  orgId, workspaceId, query, actionsByProject, now, emptyAction, startProject,
 }: {
   orgId: string
   workspaceId?: string
   emptyAction?: ReactNode
+  startProject?: ReactNode
   query: ReturnType<typeof usePortfolioProjects>
   actionsByProject: Map<string, AttentionItem[]>
   now: Date
 }) {
   const [showCompleted, setShowCompleted] = useState(false)
-  const completed = usePortfolioProjects(showCompleted ? orgId : undefined, workspaceId ?? '', 'closed', '', 1)
+  const completedCount = query.data?.counts.closed ?? 0
+  const completedOnly = !workspaceId && query.isSuccess && query.data.counts.active === 0 && completedCount > 0
+  const emptyCard = completedOnly && !showCompleted
+  const checkbox = useRef<HTMLInputElement>(null)
+  const viewCompleted = useRef<HTMLButtonElement>(null)
+  const moveFocus = useRef(false)
+  useEffect(() => {
+    if (!moveFocus.current) return
+    moveFocus.current = false
+    if (showCompleted) checkbox.current?.focus()
+    else viewCompleted.current?.focus()
+  }, [showCompleted])
+  const completed = usePortfolioProjects(showCompleted || completedOnly ? orgId : undefined, workspaceId ?? '', 'closed', '', 1)
   const activeRows = query.data?.rows ?? []
+  const recentCompleted = completedOnly ? completed.data?.rows.slice(0, 3) ?? [] : []
   const completedRows = showCompleted ? completed.data?.rows ?? [] : []
   const activeDetails = usePortfolioProjectDetails(orgId, activeRows.map((project) => project.id))
-  const completedDetails = usePortfolioProjectDetails(orgId, completedRows.map((project) => project.id))
+  const completedDetails = usePortfolioProjectDetails(orgId, (showCompleted ? completedRows : recentCompleted).map((project) => project.id))
+  const allDelivered = recentCompleted.length === completedCount &&
+    query.data?.counts.on_hold === 0 &&
+    recentCompleted.every((project) => completedDetails.data?.[project.id]?.phase === 'Delivered')
   const rows = [...activeRows, ...completedRows]
   const phasesFailed = activeDetails.isError || completedDetails.isError
   const total = (query.data?.total ?? 0) + (showCompleted ? completed.data?.total ?? 0 : 0)
@@ -242,16 +256,68 @@ function ActiveProjects({
       <div className="home-project-heading studio-section-heading">
         <h2 id="home-projects">Active projects</h2>
         <div className="studio-project-tools">
-          <label>
-            <input type="checkbox" checked={showCompleted} onChange={(event) => setShowCompleted(event.target.checked)} />
-            Show completed ({query.data?.counts.closed ?? 0})
-          </label>
+          {!emptyCard && (
+            <label>
+              <input
+                ref={checkbox}
+                type="checkbox"
+                checked={showCompleted}
+                onChange={(event) => {
+                  moveFocus.current = completedOnly
+                  setShowCompleted(event.target.checked)
+                }}
+              />
+              Show completed ({completedCount})
+            </label>
+          )}
           <Link className="home-all-projects" to={`/projects?${filters}`}>
             All projects <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </div>
       </div>
-      <div className="home-card">
+      {emptyCard ? (
+        <>
+          <div className="home-card studio-completed-empty">
+            <span className="home-icon-tile" aria-hidden="true"><Folder size={20} /></span>
+            <h3>No projects in progress</h3>
+            <p>
+              {allDelivered && "Everything's delivered. "}
+              Start the next one, or reopen a completed project if more work comes in.
+            </p>
+            <div className="studio-completed-actions">
+              {startProject}
+              <button ref={viewCompleted} className="home-button" onClick={() => {
+                moveFocus.current = true
+                setShowCompleted(true)
+              }}>View completed ({completedCount})</button>
+            </div>
+          </div>
+          <div className="studio-recent-completed">
+            <div className="home-project-heading">
+              <h3>Recently completed</h3>
+              <Link className="home-all-projects" to={`/projects?org=${orgId}&status=closed`}>
+                View all <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+            </div>
+            <div className="home-card">
+              {completed.isError ? (
+                <p className="home-empty" role="alert">
+                  Could not load completed projects.{' '}
+                  <button className="home-retry" onClick={() => void completed.refetch()}>Try again</button>
+                </p>
+              ) : recentCompleted.length ? (
+                <ul className="studio-completed-list">
+                  {recentCompleted.map((project) => (
+                    <CompletedProject key={project.id} project={project} delivered={completedDetails.data?.[project.id]?.phase === 'Delivered'} />
+                  ))}
+                </ul>
+              ) : <p className="home-empty" role="status">
+                {completed.isLoading ? 'Loading completed projects…' : 'No completed projects to show.'}
+              </p>}
+            </div>
+          </div>
+        </>
+      ) : <div className="home-card">
         {query.isError && (
           <div className="home-empty" role="alert">
             Could not load active projects. <button className="home-retry" onClick={() => void query.refetch()}>Try again</button>
@@ -286,7 +352,7 @@ function ActiveProjects({
               <tbody>
                 {query.isLoading ? <tr><td colSpan={columnCount}>Loading projects…</td></tr>
                   : <>
-                      {!activeRows.length && (
+                      {!activeRows.length && !completedOnly && (
                         <tr>
                           <td colSpan={columnCount}>
                             <div className="workspace-projects-empty">
@@ -306,22 +372,47 @@ function ActiveProjects({
         {total > rows.length && !completed.isLoading && (
           <p className="studio-truncated">Showing {rows.length} of {total} projects</p>
         )}
-      </div>
+      </div>}
     </section>
   )
 }
 
-function ActivityList({ events }: { events: Event[] }) {
+function CompletedProject({ project, delivered }: { project: PortfolioProject; delivered: boolean }) {
+  const releases = useReleasesDashboard(delivered ? project.workspace_id : undefined, project.id, 'released', {
+    releaseType: ['final'],
+    limit: 1,
+  })
+  const deliveredAt = releases.data?.[0]?.out_released_at
+  return (
+    <li>
+      <Link to={`/workspace/${project.workspace_id}/project/${project.id}/overview`}>
+        <strong>{project.name}</strong>
+        <span className="studio-meta">{project.workspace_name}</span>
+        <Badge variant={delivered ? 'success' : 'neutral'}>{delivered ? 'Delivered' : 'Completed'}</Badge>
+        {deliveredAt && (
+          <time className="studio-meta" dateTime={deliveredAt} title={absolute(deliveredAt)}>
+            {new Date(deliveredAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+          </time>
+        )}
+      </Link>
+    </li>
+  )
+}
+
+function ActivityList({ events }: { events: ReturnType<typeof groupStudioActivity> }) {
   return (
     <ul className="studio-activity-list">
-      {events.map((event) => {
+      {events.map(({ event, detail, count }) => {
         const actor = event.actor?.trim() || 'LIGN'
-        const initials = actor.split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase()
         return (
           <li key={event.id}>
-            <span className="studio-activity-avatar" aria-hidden="true">{initials}</span>
+            <span className="studio-activity-avatar" aria-hidden="true">{profileInitials(actor)}</span>
             <div>
-              <p><strong>{actor}</strong>{projectActivitySentence(event).slice(actor.length)}</p>
+              <p>
+                <strong>{actor}</strong> {detail.action}
+                {detail.object && <strong>{detail.object}</strong>}{detail.suffix}
+                {count > 1 && <span className="studio-meta"> · {count}×</span>}
+              </p>
               <p className="studio-meta">
                 {event.project}{event.workspace && ` · ${event.workspace}`} · <time dateTime={event.at} title={absolute(event.at)}>{relative(event.at)}</time>
               </p>
@@ -333,8 +424,9 @@ function ActivityList({ events }: { events: Event[] }) {
   )
 }
 
-function RecentActivity({ events, loading, failed }: { events: Event[]; loading: boolean; failed: boolean }) {
+function RecentActivity({ events, loading, failed }: { events: StudioEvent[]; loading: boolean; failed: boolean }) {
   const [expanded, setExpanded] = useState(false)
+  const grouped = groupStudioActivity(events)
   return (
     <section aria-labelledby="studio-activity" className="studio-activity">
       <div className="home-project-heading">
@@ -345,13 +437,13 @@ function RecentActivity({ events, loading, failed }: { events: Event[]; loading:
       </div>
       <div className="home-card">
         {events.length
-          ? <ActivityList events={events.slice(0, 5)} />
+          ? <ActivityList events={grouped.slice(0, 5)} />
           : <p className="home-empty">{failed ? 'Activity is temporarily unavailable.'
             : loading ? 'Loading recent activity…' : 'No recent activity.'}</p>}
       </div>
       {expanded && (
         <Modal size="lg" title="Recent activity" onClose={() => setExpanded(false)}>
-          <ActivityList events={events} />
+          <ActivityList events={grouped} />
         </Modal>
       )}
     </section>
@@ -394,7 +486,7 @@ export function StudioOverview({
   const inviteReady = canInvite && directory.isSuccess
   const workspaceLead = settingsLead ?? data?.workspaces.find((entry) => entry.id === workspace?.id)?.lead ?? null
   const events = (data?.projects ?? []).flatMap((project) => project.summary.activity.map((event) => ({
-    ...event, project: project.name, workspace: workspace ? null : project.workspaceName,
+    ...event, projectId: project.id, project: project.name, workspace: workspace ? null : project.workspaceName, shared: project.summary.shared,
   }))).sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id))
   const actionsByProject = new Map<string, AttentionItem[]>()
   if (queues) {
@@ -472,6 +564,7 @@ export function StudioOverview({
               actionsByProject={actionsByProject}
               now={now}
               emptyAction={caughtUp ? newProject('New project', false) : undefined}
+              startProject={!workspace ? newProject('New project') : undefined}
             />
             {setup}
           </div>

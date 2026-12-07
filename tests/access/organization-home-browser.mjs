@@ -301,15 +301,70 @@ try {
   assert.equal(await page.locator('.home-count').count(), 0)
 
   const projectsRpc = '**/rest/v1/rpc/list_studio_projects'
-  await page.route(projectsRpc, (r) => r.fulfill({
-    json: {
-      rows: [], workspaces: [], counts: { active: 0, on_hold: 0, closed: 1, all: 1, archived: 0 },
-      total: 0, pages: 1, page: 1,
-    },
-  }))
+  const detailsRpc = '**/rest/v1/rpc/get_studio_project_list_details'
+  const releaseRpc = '**/rest/v1/rpc/list_releases_dashboard'
+  const deliveryDate = '2026-12-06T06:26:42.265435+00:00'
+  const closedId = hub.projects.find((project) => project.name === closedName).id
+  await page.route(projectsRpc, (r) => r.request().postDataJSON().p_status === 'closed'
+    ? r.fallback()
+    : r.fulfill({
+        json: {
+          rows: [], workspaces: [], counts: { active: 0, on_hold: 0, closed: 1, all: 1, archived: 0 },
+          total: 0, pages: 1, page: 1,
+        },
+      }))
+  await page.route(detailsRpc, (r) => r.fulfill({ json: {
+    [closedId]: { phase: 'Delivered', actions: [] },
+  } }))
+  await page.route(releaseRpc, (r) => r.fulfill({ json: [{ out_released_at: deliveryDate }] }))
+  const activityEvents = [
+    { id: 'update-one', eventType: 'project.updated', subject: 'Final Entrance', at: '2026-12-06T10:00:00Z' },
+    { id: 'update-two', eventType: 'project.updated', subject: 'Final Entrance', at: '2026-12-06T09:00:00Z' },
+    { id: 'revision', eventType: 'project.updated', subject: 'v3', at: '2026-12-06T08:00:00Z' },
+    { id: 'sign-off', eventType: 'approval.sent', subject: 'North Gate V3 design sign-off', at: '2026-12-06T07:00:00Z' },
+  ].map((event) => ({ ...event, actor: 'Studio owner' }))
+  await page.route(rpc, (r) => r.fulfill({ json: {
+    ...hub,
+    library: [],
+    projects: [{
+      ...sampledProject,
+      summary: {
+        ...sampledProject.summary,
+        actions: [],
+        activity: activityEvents,
+        shared: [{ name: 'Arrival and welcome desk', revision: 3 }],
+      },
+    }],
+  } }))
   await page.reload()
-  await page.getByText('No active projects right now.', { exact: true }).waitFor()
-  await page.getByRole('checkbox', { name: 'Show completed (1)' }).waitFor()
+  await page.getByRole('heading', { name: 'No projects in progress' }).waitFor()
+  const activeProjects = page.getByRole('region', { name: 'Active projects', exact: true })
+  assert.equal(await activeProjects.getByRole('table').count(), 0)
+  assert.equal(await activeProjects.getByRole('checkbox', { name: 'Show completed (1)' }).count(), 0)
+  await activeProjects.getByText("Everything's delivered.", { exact: false }).waitFor()
+  const recent = activeProjects.locator('.studio-completed-list')
+  await recent.getByRole('link', { name: new RegExp(closedName) }).getByText('Delivered', { exact: true }).waitFor()
+  await recent.locator('time').waitFor()
+  assert.equal(await recent.locator('time').getAttribute('datetime'), deliveryDate)
+  assert.equal(new URL(await activeProjects.getByRole('link', { name: 'View all', exact: true }).getAttribute('href'), base).searchParams.get('status'), 'closed')
+  const activityFeed = page.getByRole('region', { name: 'Recent activity', exact: true })
+  await activityFeed.getByText('· 2×', { exact: true }).waitFor()
+  assert.equal(await activityFeed.getByRole('listitem').count(), 3)
+  assert.equal(await activityFeed.getByText('Arrival and welcome desk', { exact: true }).evaluate((node) => node.tagName), 'STRONG')
+  await activityFeed.getByText('updated design', { exact: false }).waitFor()
+  assert.equal(await activityFeed.locator('.studio-activity-avatar').first().textContent(),
+    await page.getByRole('button', { name: 'Account menu' }).textContent())
+  await activeProjects.getByRole('button', { name: 'View completed (1)' }).click()
+  await activeProjects.getByRole('table').getByRole('link', { name: closedName }).waitFor()
+  const completedFilter = activeProjects.getByRole('checkbox', { name: 'Show completed (1)' })
+  assert(await completedFilter.isChecked())
+  assert(await completedFilter.evaluate((input) => document.activeElement === input))
+  await completedFilter.click()
+  await completedFilter.waitFor({ state: 'hidden' })
+  await activeProjects.getByRole('heading', { name: 'No projects in progress' }).waitFor()
+  await page.screenshot({ path: 'ops/.tmp/home-completed-only.png', fullPage: true })
+  await page.unroute(detailsRpc)
+  await page.unroute(releaseRpc)
   await page.route(projectsRpc, (r) => r.fulfill({
     json: {
       rows: [], workspaces: [], counts: { active: 0, on_hold: 0, closed: 0, all: 0, archived: 0 },
@@ -420,7 +475,7 @@ try {
   assert(!/sh:[a-f0-9-]+/i.test(await page.locator('.studio-activity-list').innerText()))
   assert.deepEqual(errors, [])
   console.log(
-    'PASS real-data home, active project ordering, completed toggle, activity, keyboard tabs, first-run invite, empty states, iPad overflow, independent queue failure, workspace setup, scoped invitations, closed and reopened workspace projects, workspace help and creation',
+    'PASS real-data home, active project ordering, completed toggle, activity, keyboard tabs, first-run invite, empty states, iPad overflow, independent queue failure, completed-only Overview, grouped activity, workspace setup, scoped invitations, closed and reopened workspace projects, workspace help and creation',
   )
 } catch (e) {
   console.log((await page.locator('body').innerText()).slice(-4500))

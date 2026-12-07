@@ -1,3 +1,4 @@
+import { profileInitials } from '@/lib/profileInitials'
 import { useConfirm } from '@/ui/dialog'
 import * as React from 'react'
 import { Link, useParams } from 'react-router'
@@ -26,10 +27,6 @@ import {
   type WorkspaceRole,
 } from './queries'
 import { useChangeMemberRole, useRemoveMember, useRevokeInvitation, useRevokeStakeholder } from './mutations'
-
-function initials(s: string) {
-  return s.slice(0, 2).toUpperCase()
-}
 
 function ExternalProjectAccess({ directory, stakeholderId, workspaceId }: {
   directory: ReturnType<typeof useAccessDirectory>; stakeholderId: string; workspaceId: string
@@ -124,7 +121,7 @@ export function WorkspacePeopleScreen() {
                   className="flex flex-wrap items-center gap-3 rounded-[var(--radius-md)] px-2 py-2 hover:bg-[var(--color-surface-2)]"
                 >
                   <Avatar className="h-8 w-8">
-                    <AvatarFallback>{initials(m.displayName)}</AvatarFallback>
+                    <AvatarFallback>{profileInitials(m.displayName)}</AvatarFallback>
                   </Avatar>
                   <div className="min-w-0 flex-1 basis-52">
                     <div className="flex flex-wrap items-center gap-2">
@@ -203,7 +200,7 @@ export function WorkspacePeopleScreen() {
                 className="flex flex-wrap items-center gap-3 rounded-[var(--radius-md)] px-2 py-2 hover:bg-[var(--color-surface-2)]"
               >
                 <Avatar className="h-8 w-8">
-                  <AvatarFallback>{initials(s.displayName ?? s.email)}</AvatarFallback>
+                  <AvatarFallback>{profileInitials(s.displayName ?? s.email)}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1 basis-52">
                   <div className="truncate text-sm font-medium">{s.displayName ?? s.email}</div>

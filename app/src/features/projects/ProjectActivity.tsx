@@ -1,3 +1,4 @@
+import { profileInitials } from '@/lib/profileInitials'
 import { Link, useSearchParams } from 'react-router'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useSession } from '@/auth/SessionProvider'
@@ -12,7 +13,6 @@ import {
   DialogCloseFooter,
 } from '@/ui/dialog'
 import { relative, absolute } from '@/lib/formatDate'
-import { actorInitials } from '@/features/notifications/inboxModel'
 import { projectActivitySentence } from './projectOverviewModel'
 import type { ProjectSummary } from '@/features/oversight/hub'
 type Event = ProjectSummary['activity'][number]
@@ -22,7 +22,7 @@ function Events({ events }: { events: Event[] }) {
       {events.map((event) => (
         <li key={event.id}>
           <span className="project-person-avatar" aria-hidden="true">
-            {actorInitials(event.actor)}
+            {profileInitials(event.actor)}
           </span>
           <p>{projectActivitySentence(event)}</p>
           <time dateTime={event.at} title={absolute(event.at)}>

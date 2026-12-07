@@ -1,9 +1,9 @@
+import { profileInitials } from '@/lib/profileInitials'
 import { Link, useNavigate } from 'react-router'
 import { Archive, Check, Mail } from 'lucide-react'
 import { absolute, relative } from '@/lib/formatDate'
 import type { Notification } from './types'
 import {
-  actorInitials,
   updateHref,
   updateSentence,
   updateTypeLabel,
@@ -43,7 +43,7 @@ export function InboxUpdateRow({
         aria-label={unread ? 'Unread' : undefined}
       />
       <span className="inbox-avatar" aria-hidden="true">
-        {actorInitials(actor)}
+        {profileInitials(actor)}
       </span>
       <Link
         className="inbox-update-link"

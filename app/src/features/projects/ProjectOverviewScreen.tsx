@@ -1,9 +1,9 @@
+import { profileInitials } from '@/lib/profileInitials'
 import { Link } from 'react-router'
 import { Check, Clock3, Minus } from 'lucide-react'
 import { useProjectBrief } from '@/features/briefs/queries'
 import { useProposal } from '@/features/planning/queries'
 import { useProjectAccess } from '@/features/access/queries'
-import { actorInitials } from '@/features/notifications/inboxModel'
 import { relative, absolute } from '@/lib/formatDate'
 import { useProjectPage } from './projectPageContext'
 import {
@@ -496,7 +496,7 @@ function Person({ name, label }: { name: string; label: string }) {
   return (
     <li>
       <span className="project-person-avatar" aria-hidden="true">
-        {actorInitials(name)}
+        {profileInitials(name)}
       </span>
       <div>
         <strong>{name}</strong>

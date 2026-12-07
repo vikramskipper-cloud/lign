@@ -275,18 +275,6 @@ export function updateSentence(n: Notification) {
         (n.category === 'mentions' ? 'mentioned you in' : 'updated'))
   return `${actor} ${verb} ${object}${n.event_type === 'design.internal_review_requested' ? ' for internal review' : ''}`
 }
-export function actorInitials(name: string) {
-  return (
-    name
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((p) => p[0])
-      .join('')
-      .toUpperCase() || 'L'
-  )
-}
 export function updateHref(n: Notification, orgId: string) {
   const dl = n.payload?.deep_link,
     id = dl?.id,
