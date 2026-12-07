@@ -2,26 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
 import type { WorkspaceRow } from '@/shell/queries'
-export function useProjectUpdates(orgId?: string) {
-  const { user } = useSession()
-  return useQuery({
-    queryKey: ['home-project-updates', user?.id, orgId],
-    enabled: Boolean(user && orgId),
-    refetchInterval: 30_000,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('projects')
-        .select('id,updated_at,workspace:workspaces!inner(organization_id)')
-        .eq('workspace.organization_id', orgId!)
-        .eq('workspace.status', 'active')
-        .is('archived_at', null)
-        .neq('status', 'archived')
-        .order('updated_at', { ascending: false })
-      if (error) throw error
-      return data as { id: string; updated_at: string }[]
-    },
-  })
-}
 export function useManageableWorkspaces(
   orgId: string | undefined,
   workspaces: WorkspaceRow[],

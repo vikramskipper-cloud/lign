@@ -1,4 +1,4 @@
-// Read-only against local fixtures; no production calls or data writes.
+// Uses a small synthetic studio on the isolated local stack.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -32,34 +32,48 @@ ok(
     password: f.password,
   }),
 )
-const org = ok(
-  await api
-    .from('workspaces')
-    .select('organization_id')
-    .eq('id', f.wsA)
-    .single(),
-).organization_id
-const updates = ok(
-  await api
-    .from('projects')
-    .select('id,updated_at,workspace:workspaces!inner(organization_id)')
-    .eq('workspace.organization_id', org)
-    .is('archived_at', null)
-    .neq('status', 'archived')
-    .order('updated_at', { ascending: false }),
-)
-const hub = ok(
-  await api.rpc('get_overview_hub', {
+const service = createClient(cfg.API_URL, cfg.SERVICE_ROLE_KEY, {
+  auth: { persistSession: false, autoRefreshToken: false },
+})
+const stamp = Date.now()
+const org = ok(await service.from('organizations')
+  .insert({ name: 'Overview test studio', slug: `overview-test-${stamp}` })
+  .select('id').single()).id
+ok(await service.from('organization_members').insert({
+  organization_id: org,
+  user_id: f.people.owner.userId,
+  role: 'owner',
+  status: 'active',
+  activated_at: new Date().toISOString(),
+}))
+const workspaces = []
+for (const name of ['Architecture', 'Interiors']) {
+  const workspace = ok(await api.rpc('create_workspace_team', {
+    p_name: name,
     p_organization_id: org,
-    p_workspace_id: null,
-    p_personal: false,
-  }),
-)
-const byId = new Map(updates.map((p) => [p.id, p.updated_at])),
-  expected = hub.projects
-    .filter((p) => byId.has(p.id))
-    .sort((a, b) => byId.get(b.id).localeCompare(byId.get(a.id)))
-    .slice(0, 5)
+    p_lead_user_id: null,
+    p_member_user_ids: [],
+  }))
+  workspaces.push(workspace)
+  const lead = ok(await service.from('workspace_members').select('id')
+    .eq('workspace_id', workspace).eq('user_id', f.people.owner.userId).single()).id
+  for (const project of ['Northgate', 'Courtyard', 'Showroom']) {
+    ok(await api.rpc('create_project_with_client', {
+      p_workspace_id: workspace,
+      p_name: `${name} ${project}`,
+      p_lead_member_id: lead,
+      p_client_emails: [],
+    }))
+  }
+}
+const expected = ok(await api.from('projects').select('id,name,updated_at')
+  .in('workspace_id', workspaces)
+  .order('updated_at', { ascending: false }).order('id').limit(5))
+const hub = ok(await api.rpc('get_overview_hub', {
+  p_organization_id: org,
+  p_workspace_id: null,
+  p_personal: false,
+}))
 const { chromium } = await import(
     process.env.PLAYWRIGHT_MODULE ?? 'playwright'
   ),
@@ -84,8 +98,8 @@ const base = 'http://127.0.0.1:5179',
   home = `${base}/org/${org}/overview`
 try {
   await signInLocal(page, base, f.people.owner.email, f.password)
-  await page.clock.setFixedTime(new Date('2026-12-02T03:30:00Z'))
-  await page.goto(home)
+  await page.clock.setFixedTime(new Date(`${new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())}T11:00:00+05:30`))
+  await page.goto(home + '?workspace=' + workspaces[0])
   await page.getByRole('heading', { name: /Good morning, / }).waitFor()
   await page.getByRole('tab', { name: /Needs you/ }).waitFor()
   await page
@@ -110,18 +124,18 @@ try {
   assert.deepEqual(await nav.getByRole('link').allTextContents(), [
     'Overview',
     'Projects',
-    `Inbox${await nav
+    `Messages${await nav
       .locator('.app-global-count')
       .textContent()
       .catch(() => '')}`,
     'Library',
     'People',
   ])
-  await page
-    .locator('header')
-    .first()
-    .getByRole('button', { name: 'Organisation switcher', exact: true })
-    .waitFor()
+  await page.getByRole('button', { name: 'Switch workspace' }).getByText('All workspaces').waitFor()
+  assert.equal(
+    await page.getByRole('columnheader', { name: 'Next step' }).count(),
+    0,
+  )
   const links = await page
     .locator('.home-project-table tbody tr td:first-child a')
     .allTextContents()
@@ -147,6 +161,7 @@ try {
     'true',
   )
   await page.keyboard.press('Home')
+  await active.blur()
   await page.screenshot({ path: 'ops/.tmp/home-desktop.png', fullPage: true })
   const settings = await page
     .locator('.app-global-sidebar .app-settings-link')
@@ -158,17 +173,13 @@ try {
   await page.keyboard.press('Escape')
   await page.getByRole('link', { name: 'All projects', exact: true }).click()
   await page.getByRole('heading', { name: 'Projects', exact: true }).waitFor()
-  await page.getByLabel('Workspace', { exact: true }).selectOption(f.wsA)
-  assert.equal(new URL(page.url()).searchParams.get('workspace'), f.wsA)
-  await page.goto(`${base}/settings/workspaces?org=${org}`)
-  await page.getByRole('button', { name: 'New workspace', exact: true }).click()
-  await page
-    .getByRole('dialog')
-    .getByRole('heading', { name: 'New workspace', exact: true })
-    .waitFor()
-  await page.keyboard.press('Escape')
-  await page.goto(home)
-  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Switch workspace' }).click()
+  await page.getByRole('menuitem', { name: 'Architecture' }).click()
+  await page.waitForURL((url) => url.searchParams.get('workspace') === workspaces[0])
+  await page.getByRole('link', { name: 'Overview', exact: true }).click()
+  await page.waitForURL((url) => url.pathname === '/overview')
+  assert.equal(new URL(page.url()).searchParams.get('workspace'), null)
+  await page.setViewportSize({ width: 820, height: 1180 })
   await page.getByRole('heading', { name: /Good morning, / }).waitFor()
   await page
     .getByRole('region', { name: 'Recent projects', exact: true })
@@ -178,7 +189,7 @@ try {
       () => document.documentElement.scrollWidth <= innerWidth + 1,
     ),
   )
-  await page.screenshot({ path: 'ops/.tmp/home-mobile.png', fullPage: true })
+  await page.screenshot({ path: 'ops/.tmp/home-ipad.png', fullPage: true })
   await page
     .getByRole('button', { name: 'Open navigation', exact: true })
     .click()
@@ -206,8 +217,20 @@ try {
     .waitFor()
   assert.deepEqual(errors, [])
   assert.equal(await page.getByRole('alert').count(), 0)
+
+  // The project links stay available when the separate attention request fails.
+  await page.route('**/rest/v1/rpc/get_overview_hub', (r) =>
+    r.fulfill({ status: 503, json: { message: 'Queue unavailable' } }),
+  )
+  await page.reload()
+  await page.getByRole('alert').filter({ hasText: "Could not load what's next." }).waitFor()
+  assert.deepEqual(
+    await page.locator('.home-project-table tbody tr td:first-child a').allTextContents(),
+    expected.map((p) => p.name),
+  )
+  assert.equal(await page.locator('.home-count').count(), 0)
   console.log(
-    'PASS real-data home, recent-five ordering, navigation, keyboard tabs, creation handoff, workspace filter, empty states and mobile drawer/overflow',
+    'PASS real-data home, recent-five ordering, navigation, keyboard tabs, creation handoff, workspace filter, empty states, iPad overflow and independent queue failure',
   )
 } catch (e) {
   console.log((await page.locator('body').innerText()).slice(-4500))

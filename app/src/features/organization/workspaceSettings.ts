@@ -37,7 +37,7 @@ export function useRefreshWorkspaceSettings() {
         'workspace',
         'access-directory',
         'overview-hub',
-        'home-project-updates',
+        'project-portfolio',
         'project-create-workspaces',
         'org-members',
         'access-check',

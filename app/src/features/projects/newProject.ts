@@ -118,6 +118,7 @@ export function useCreateProject(workspaceId: string) {
       qc.invalidateQueries({ queryKey: ['project-portfolio'] })
       qc.invalidateQueries({ queryKey: ['home'] })
       qc.invalidateQueries({ queryKey: ['studio-overview'] })
+      qc.invalidateQueries({ queryKey: ['overview-hub'] })
     },
   })
 }

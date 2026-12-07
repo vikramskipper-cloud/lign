@@ -64,8 +64,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     (workspace) =>
       workspace.organization_id === org && workspace.status === 'active',
   )
-  const selectedWorkspace =
-    routeWorkspace ?? currentParams.get('workspace') ?? currentParams.get('ws')
+  const onStudioOverview =
+    pathname === '/overview' ||
+    (pathname.startsWith('/org/') && pathname.endsWith('/overview'))
+  const selectedWorkspace = onStudioOverview
+    ? null
+    : routeWorkspace ?? currentParams.get('workspace') ?? currentParams.get('ws')
   const switchWorkspace = (id: string | null) => {
     if (!org || (pathname === '/projects' && selectedWorkspace === id)) return
     const next =
@@ -84,9 +88,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       ? 'settings'
       : pathname.endsWith('/library')
         ? 'library'
-        : pathname === '/overview' ||
-            pathname === '/dashboard' ||
-            (pathname.startsWith('/org/') && pathname.endsWith('/overview'))
+        : onStudioOverview || pathname === '/dashboard'
           ? 'overview'
           : pathname === '/people' ||
               (pathname.startsWith('/org/') &&

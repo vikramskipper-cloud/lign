@@ -118,7 +118,6 @@ export function Component() {
           ['overview-hub'],
           ['home'],
           ['studio-overview'],
-          ['home-project-updates'],
           ['shared-projects'],
           qk.project(project.id),
           qk.projects(project.workspace_id),

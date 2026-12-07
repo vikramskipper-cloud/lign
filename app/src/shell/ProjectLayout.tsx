@@ -163,7 +163,6 @@ export function ProjectLayout() {
           'overview-hub',
           'home',
           'studio-overview',
-          'home-project-updates',
           'project-portfolio',
           'project-portfolio-details',
           'shared-projects',

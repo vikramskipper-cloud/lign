@@ -9,16 +9,20 @@ import {
   FileInput,
   Plus,
   ArrowRight,
+  CheckCircle2,
 } from 'lucide-react'
 import { useNavigationContext } from '@/shell/navigationContext'
 import { useSession } from '@/auth/SessionProvider'
 import { FullPageLoader } from '@/ui/full-page-loader'
 import { relative, absolute } from '@/lib/formatDate'
+import {
+  usePortfolioProjectDetails,
+  usePortfolioProjects,
+} from '@/features/projects/portfolio'
 import { attentionLabels, orderAttention, useOverviewHub } from './hub'
 import {
   useHomeProfile,
   useManageableWorkspaces,
-  useProjectUpdates,
   useReviewAssignments,
 } from './homeQueries'
 import {
@@ -43,6 +47,8 @@ const icons = {
   library: Library,
   submission: FileInput,
 }
+const initialTaskLimit = 4
+
 function taskVerb(task: HomeTask) {
   if (task.verb) return task.verb
   switch (task.kind) {
@@ -67,12 +73,21 @@ export default function OrganizationHome() {
     orgId = org_id ?? context.organizationId,
     { user } = useSession(),
     profile = useHomeProfile(),
-    overview = useOverviewHub(orgId,undefined,!context.isAdmin),
-    updates = useProjectUpdates(orgId),
+    overview = useOverviewHub(
+      context.isLoading ? undefined : orgId,
+      undefined,
+      !context.isAdmin,
+    ),
+    recent = usePortfolioProjects(orgId, '', 'all', '', 1),
+    projects = recent.data?.rows.slice(0, 5) ?? [],
+    details = usePortfolioProjectDetails(
+      orgId,
+      projects.map((project) => project.id),
+    ),
     manageable = useManageableWorkspaces(orgId, context.workspaces)
   const [now, setNow] = useState(() => new Date()),
     [tab, setTab] = useState<HomeTab>('mine'),
-    [limit, setLimit] = useState(6),
+    [limit, setLimit] = useState(initialTaskLimit),
     [creating, setCreating] = useState(false),
     tabRefs = useRef<(HTMLButtonElement | null)[]>([])
   useEffect(() => {
@@ -85,26 +100,26 @@ export default function OrganizationHome() {
         .map((a) => a.id.replace(/^review-/, '')),
     ),
     assignments = useReviewAssignments(orgId, reviewIds)
-  if (overview.isLoading || context.isLoading)
-    return <FullPageLoader label="Loading overview" />
-  if (overview.isError || !overview.data)
-    return (
-      <div className="org-home">
-        <h1>Overview unavailable</h1>
-        <p role="alert">Could not load your organisation overview.</p>
-        <button className="home-button" onClick={() => void overview.refetch()}>
-          Try again
-        </button>
-      </div>
-    )
-  const data = overview.data,
-    queues = homeQueues(data, assignments.data ?? [], assignments.isSuccess),
-    rows = orderAttention(queues[tab]),
-    timestamp = new Map(updates.data?.map((p) => [p.id, p.updated_at]) ?? []),
-    projects = data.projects
-      .filter((p) => timestamp.has(p.id))
-      .sort((a, b) => timestamp.get(b.id)!.localeCompare(timestamp.get(a.id)!))
-      .slice(0, 5)
+  if (context.isLoading) return <FullPageLoader label="Loading overview" />
+  if (!orgId) return <p className="org-home">No studio selected.</p>
+
+  const queues =
+      overview.data && assignments.isSuccess
+        ? homeQueues(overview.data, assignments.data, true)
+        : undefined,
+    isOverdue = (task: HomeTask) =>
+      Boolean(task.dueAt && new Date(task.dueAt).getTime() < now.getTime()),
+    rows = queues
+      ? orderAttention(queues[tab]).sort(
+          (a, b) => Number(isOverdue(b)) - Number(isOverdue(a)),
+        )
+      : [],
+    failedQueue = overview.isError
+      ? overview
+      : assignments.isError ? assignments : null,
+    showWorkspace =
+      (recent.data?.workspaces.length ?? 0) > 1 ||
+      new Set(projects.map((project) => project.workspace_id)).size > 1
   const displayName =
       profile.data ??
       user?.user_metadata?.display_name ??
@@ -119,7 +134,7 @@ export default function OrganizationHome() {
     canCreate = context.isAdmin || available.length > 0
   const selectTab = (id: HomeTab) => {
     setTab(id)
-    setLimit(6)
+    setLimit(initialTaskLimit)
   }
   return (
     <div className="org-home">
@@ -129,10 +144,10 @@ export default function OrganizationHome() {
             {greeting(now.getHours())}, {name}
           </h1>
           <p className="home-summary">
-            {assignments.isSuccess
-              ? homeSummary(queues.mine.length, queues.waiting.length)
-              : assignments.isError
-                ? 'Some assignment details are unavailable.'
+            {failedQueue
+              ? 'Attention counts are temporarily unavailable.'
+              : queues
+                ? homeSummary(queues.mine.length, queues.waiting.length)
                 : 'Checking what needs attention…'}
           </p>
         </div>
@@ -191,13 +206,11 @@ export default function OrganizationHome() {
                 }}
               >
                 {t.label}
-                <span
-                  className={
-                    'home-count ' + (queues[t.id].length ? 'has-count' : '')
-                  }
-                >
-                  {queues[t.id].length}
-                </span>
+                {!failedQueue && queues && (
+                  <span className={'home-count ' + (queues[t.id].length ? 'has-count' : '')}>
+                    {queues[t.id].length}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -208,23 +221,15 @@ export default function OrganizationHome() {
           aria-labelledby={'home-tab-' + tab}
           tabIndex={0}
         >
-          {assignments.isError && (
-            <p role="alert" className="home-empty">
-              Could not check reviewer assignments.{' '}
-              <button
-                className="auth-link"
-                onClick={() => void assignments.refetch()}
-              >
-                Retry
+          {failedQueue ? (
+            <div className="home-empty" role="alert">
+              Could not load what's next.{' '}
+              <button className="home-retry" onClick={() => void failedQueue.refetch()}>
+                Try again
               </button>
-            </p>
-          )}
-          {tab === 'missing' && !assignments.isSuccess ? (
-            <p className="home-empty" role="status">
-              {assignments.isError
-                ? 'Missing-team results are unavailable.'
-                : 'Checking team assignments…'}
-            </p>
+            </div>
+          ) : !queues ? (
+            <p className="home-empty" role="status">Loading what’s next…</p>
           ) : rows.length ? (
             <>
               <ul className="home-task-list">
@@ -242,12 +247,21 @@ export default function OrganizationHome() {
                       <div className="home-task-copy">
                         <p className="home-task-title">{task.title}</p>
                         <p className="home-task-meta">
-                          {task.projectName} ·{' '}
-                          {task.typeLabel ?? attentionLabels[task.kind]}
+                          {[
+                            task.projectName,
+                            task.workspaceName,
+                            task.typeLabel ?? attentionLabels[task.kind],
+                          ].filter(Boolean).join(' · ')}
+                        </p>
+                        <p className="home-task-meta">
+                          {tab === 'missing'
+                            ? 'Needs assignment'
+                            : task.canAct
+                              ? 'You'
+                              : task.responsible}
                           {task.since && (
                             <>
-                              {' '}
-                              ·{' '}
+                              {' · '}
                               <span
                                 className={aged ? 'home-aged' : undefined}
                                 title={absolute(task.since)}
@@ -256,7 +270,11 @@ export default function OrganizationHome() {
                               </span>
                             </>
                           )}
-                          {!task.since && ' · Waiting for assignment'}
+                          {isOverdue(task) && (
+                            <span className="home-aged" title={absolute(task.dueAt ?? undefined)}>
+                              {' · Overdue'}
+                            </span>
+                          )}
                         </p>
                       </div>
                       <Link
@@ -280,7 +298,8 @@ export default function OrganizationHome() {
               )}
             </>
           ) : (
-            <p className="home-empty">
+            <p className="home-empty home-queue-empty">
+              {tab === 'mine' && <CheckCircle2 size={20} aria-hidden="true" />}
               {homeTabs.find((t) => t.id === tab)!.empty}
             </p>
           )}
@@ -290,7 +309,7 @@ export default function OrganizationHome() {
         <div className="home-project-heading">
           <h2 id="home-projects">Projects</h2>
           <Link
-            to={`/projects?org=${data.organizationId}`}
+            to={`/projects?org=${orgId}`}
             className="home-all-projects"
           >
             All projects
@@ -298,82 +317,86 @@ export default function OrganizationHome() {
           </Link>
         </div>
         <div className="home-card">
-          {updates.isLoading ? (
+          {recent.isLoading ? (
             <p className="home-empty" role="status">
               Loading recent projects…
             </p>
-          ) : updates.isError ? (
-            <p className="home-empty" role="alert">
+          ) : recent.isError ? (
+            <div className="home-empty" role="alert">
               Could not load recent projects.{' '}
               <button
-                className="auth-link"
-                onClick={() => void updates.refetch()}
+                className="home-retry"
+                onClick={() => void recent.refetch()}
               >
-                Retry
+                Try again
               </button>
-            </p>
-          ) : projects.length ? (
-            <div
-              className="home-table-scroll"
-              role="region"
-              aria-label="Recent projects"
-              tabIndex={0}
-            >
-              <table className="home-project-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Project</th>
-                    {data.workspaces.length > 1 && (
-                      <th scope="col">Workspace</th>
-                    )}
-                    <th scope="col">Phase</th>
-                    <th scope="col">Next step</th>
-                    <th scope="col">Lead</th>
-                    <th scope="col" className="home-updated">
-                      Updated
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {projects.map((p) => {
-                    const next = orderAttention(p.summary.actions)[0]
-                    return (
-                      <tr key={p.id}>
-                        <td>
-                          <Link
-                            to={`/workspace/${p.workspaceId}/project/${p.id}/overview`}
-                          >
-                            {p.name}
-                          </Link>
-                        </td>
-                        {data.workspaces.length > 1 && (
-                          <td>{p.workspaceName}</td>
-                        )}
-                        <td>
-                          <span className="home-phase">{p.summary.phase}</span>
-                        </td>
-                        <td>
-                          {next ? (
-                            <Link to={next.to}>{next.title}</Link>
-                          ) : (
-                            'No pending decisions'
-                          )}
-                        </td>
-                        <td>{p.summary.lead}</td>
-                        <td className="home-updated">
-                          <time
-                            dateTime={timestamp.get(p.id)}
-                            title={absolute(timestamp.get(p.id))}
-                          >
-                            {relative(timestamp.get(p.id))}
-                          </time>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
             </div>
+          ) : projects.length ? (
+            <>
+              {details.isError && (
+                <div className="home-project-notice" role="alert">
+                  Project phases and leads could not refresh.{' '}
+                  <button className="home-retry" onClick={() => void details.refetch()}>
+                    Try again
+                  </button>
+                </div>
+              )}
+              <div
+                className="home-table-scroll"
+                role="region"
+                aria-label="Recent projects"
+                tabIndex={0}
+              >
+                <table className="home-project-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Project</th>
+                      {showWorkspace && (
+                        <th scope="col">Workspace</th>
+                      )}
+                      <th scope="col">Phase</th>
+                      <th scope="col">Lead</th>
+                      <th scope="col" className="home-updated">
+                        Updated
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {projects.map((p) => {
+                      const detail = details.data?.[p.id]
+                      return (
+                        <tr key={p.id}>
+                          <td>
+                            <Link
+                              to={`/workspace/${p.workspace_id}/project/${p.id}/overview`}
+                            >
+                              {p.name}
+                            </Link>
+                          </td>
+                          {showWorkspace && (
+                            <td>{p.workspace_name}</td>
+                          )}
+                          <td>
+                            {detail?.phase ? (
+                              <span className="home-phase">{detail.phase}</span>
+                            ) : '—'}
+                          </td>
+                          <td>{detail?.lead ?? '—'}</td>
+                          <td className="home-updated">
+                            <time
+                              dateTime={p.updated_at}
+                              title={absolute(p.updated_at)}
+                            >
+                              {relative(p.updated_at)}
+                            </time>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           ) : (
             <p className="home-empty">
               No projects yet. Create your first project to get started.
@@ -384,7 +407,7 @@ export default function OrganizationHome() {
       {creating && (
         <Suspense fallback={<p role="status">Loading project form…</p>}>
           <OrganizationNewProject
-            orgId={data.organizationId}
+            orgId={orgId}
             workspaces={available}
             open={creating}
             onOpenChange={setCreating}
