@@ -689,31 +689,10 @@
 }
 
 .studio-completed-empty {
-  display: grid;
-  justify-items: start;
-  gap: 8px;
-  padding: 28px;
-}
-.studio-completed-empty .home-icon-tile {
-  width: 40px;
-  margin-bottom: 6px;
-  background: var(--lilac);
-  color: var(--violet);
-}
-.studio-completed-empty h3 {
-  font-size: 16px;
-  font-weight: var(--heading-weight);
-}
-.studio-completed-empty p {
+  margin: 0;
+  padding: 16px 20px;
   color: var(--text-2);
   font-size: 14px;
-  line-height: 1.5;
-}
-.studio-completed-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
 }
 .studio-recent-completed {
   margin-top: 20px;

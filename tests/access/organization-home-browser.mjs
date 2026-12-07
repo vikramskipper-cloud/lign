@@ -224,9 +224,7 @@ try {
   assert.equal(await guide.evaluate((dialog) => getComputedStyle(dialog).outlineStyle), 'none')
   await page.keyboard.press('Escape')
   await guide.waitFor({ state: 'hidden' })
-  await switcher.evaluate((button) => {
-    if (document.activeElement !== button) throw new Error('Workspace switcher did not regain focus')
-  })
+  await switcher.and(page.locator(':focus')).waitFor()
   await switcher.click()
   await page.getByRole('menuitem', { name: 'How workspaces work' }).click()
   await guideCreate.click()
@@ -336,8 +334,8 @@ try {
   } }))
   await page.route(releaseRpc, (r) => r.fulfill({ json: [{ out_released_at: deliveryDate }] }))
   const activityEvents = [
-    { id: 'update-one', eventType: 'project.updated', subject: 'Final Entrance', at: '2026-12-06T10:00:00Z' },
-    { id: 'update-two', eventType: 'project.updated', subject: 'Final Entrance', at: '2026-12-06T09:00:00Z' },
+    { id: 'update-one', eventType: 'project.updated', subject: 'Arrival and welcome desk', at: '2026-12-06T10:00:00Z' },
+    { id: 'update-two', eventType: 'project.updated', subject: 'Arrival and welcome desk', at: '2026-12-06T09:00:00Z' },
     { id: 'revision', eventType: 'project.updated', subject: 'v3', at: '2026-12-06T08:00:00Z' },
     { id: 'sign-off', eventType: 'approval.sent', subject: 'North Gate V3 design sign-off', at: '2026-12-06T07:00:00Z' },
   ].map((event) => ({ ...event, actor: 'Studio owner' }))
@@ -355,11 +353,13 @@ try {
     }],
   } }))
   await page.reload()
-  await page.getByRole('heading', { name: 'No projects in progress' }).waitFor()
   const activeProjects = page.getByRole('region', { name: 'Active projects', exact: true })
+  const emptyCard = activeProjects.getByText('No projects in progress.', { exact: true })
+  await emptyCard.waitFor()
   assert.equal(await activeProjects.getByRole('table').count(), 0)
   assert.equal(await activeProjects.getByRole('checkbox', { name: 'Show completed (1)' }).count(), 0)
-  await activeProjects.getByText("Everything's delivered.", { exact: false }).waitFor()
+  assert.equal(await activeProjects.getByRole('button').count(), 0)
+  await activeProjects.getByRole('link', { name: 'All projects', exact: true }).waitFor()
   const recent = activeProjects.locator('.studio-completed-list')
   await recent.getByRole('link', { name: new RegExp(closedName) }).getByText('Delivered', { exact: true }).waitFor()
   await recent.locator('time').waitFor()
@@ -368,18 +368,10 @@ try {
   const activityFeed = page.getByRole('region', { name: 'Recent activity', exact: true })
   await activityFeed.getByText('· 2×', { exact: true }).waitFor()
   assert.equal(await activityFeed.getByRole('listitem').count(), 3)
-  assert.equal(await activityFeed.getByText('Arrival and welcome desk', { exact: true }).evaluate((node) => node.tagName), 'STRONG')
-  await activityFeed.getByText('updated design', { exact: false }).waitFor()
+  const namedDesignUpdate = activityFeed.getByRole('listitem').filter({ hasText: 'updated design Arrival and welcome desk' })
+  assert.equal(await namedDesignUpdate.getByText('Arrival and welcome desk', { exact: true }).evaluate((node) => node.tagName), 'STRONG')
   assert.equal(await activityFeed.locator('.studio-activity-avatar').first().textContent(),
     await page.getByRole('button', { name: 'Account menu' }).textContent())
-  await activeProjects.getByRole('button', { name: 'View completed (1)' }).click()
-  await activeProjects.getByRole('table').getByRole('link', { name: closedName }).waitFor()
-  const completedFilter = activeProjects.getByRole('checkbox', { name: 'Show completed (1)' })
-  assert(await completedFilter.isChecked())
-  assert(await completedFilter.evaluate((input) => document.activeElement === input))
-  await completedFilter.click()
-  await completedFilter.waitFor({ state: 'hidden' })
-  await activeProjects.getByRole('heading', { name: 'No projects in progress' }).waitFor()
   await page.screenshot({ path: 'ops/.tmp/home-completed-only.png', fullPage: true })
   await page.unroute(detailsRpc)
   await page.unroute(releaseRpc)

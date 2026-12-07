@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { ArrowRight, CheckCircle2, Eye, FileText, Folder, Library, PenLine, Users } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Eye, FileText, Library, PenLine, Users } from 'lucide-react'
 import { Badge } from '@/ui/badge'
 import { Modal } from '@/ui/dialog'
 import { absolute, relative } from '@/lib/formatDate'
@@ -183,12 +183,11 @@ function Stage({ phase }: { phase?: string }) {
 }
 
 function ActiveProjects({
-  orgId, workspaceId, query, actionsByProject, now, emptyAction, startProject,
+  orgId, workspaceId, query, actionsByProject, now, emptyAction,
 }: {
   orgId: string
   workspaceId?: string
   emptyAction?: ReactNode
-  startProject?: ReactNode
   query: ReturnType<typeof usePortfolioProjects>
   actionsByProject: Map<string, AttentionItem[]>
   now: Date
@@ -196,25 +195,12 @@ function ActiveProjects({
   const [showCompleted, setShowCompleted] = useState(false)
   const completedCount = query.data?.counts.closed ?? 0
   const completedOnly = !workspaceId && query.isSuccess && query.data.counts.active === 0 && completedCount > 0
-  const emptyCard = completedOnly && !showCompleted
-  const checkbox = useRef<HTMLInputElement>(null)
-  const viewCompleted = useRef<HTMLButtonElement>(null)
-  const moveFocus = useRef(false)
-  useEffect(() => {
-    if (!moveFocus.current) return
-    moveFocus.current = false
-    if (showCompleted) checkbox.current?.focus()
-    else viewCompleted.current?.focus()
-  }, [showCompleted])
   const completed = usePortfolioProjects(showCompleted || completedOnly ? orgId : undefined, workspaceId ?? '', 'closed', '', 1)
   const activeRows = query.data?.rows ?? []
   const recentCompleted = completedOnly ? completed.data?.rows.slice(0, 3) ?? [] : []
   const completedRows = showCompleted ? completed.data?.rows ?? [] : []
   const activeDetails = usePortfolioProjectDetails(orgId, activeRows.map((project) => project.id))
-  const completedDetails = usePortfolioProjectDetails(orgId, (showCompleted ? completedRows : recentCompleted).map((project) => project.id))
-  const allDelivered = recentCompleted.length === completedCount &&
-    query.data?.counts.on_hold === 0 &&
-    recentCompleted.every((project) => completedDetails.data?.[project.id]?.phase === 'Delivered')
+  const completedDetails = usePortfolioProjectDetails(orgId, (showCompleted && !completedOnly ? completedRows : recentCompleted).map((project) => project.id))
   const rows = [...activeRows, ...completedRows]
   const phasesFailed = activeDetails.isError || completedDetails.isError
   const total = (query.data?.total ?? 0) + (showCompleted ? completed.data?.total ?? 0 : 0)
@@ -256,16 +242,12 @@ function ActiveProjects({
       <div className="home-project-heading studio-section-heading">
         <h2 id="home-projects">Active projects</h2>
         <div className="studio-project-tools">
-          {!emptyCard && (
+          {!completedOnly && (
             <label>
               <input
-                ref={checkbox}
                 type="checkbox"
                 checked={showCompleted}
-                onChange={(event) => {
-                  moveFocus.current = completedOnly
-                  setShowCompleted(event.target.checked)
-                }}
+                onChange={(event) => setShowCompleted(event.target.checked)}
               />
               Show completed ({completedCount})
             </label>
@@ -275,23 +257,9 @@ function ActiveProjects({
           </Link>
         </div>
       </div>
-      {emptyCard ? (
+      {completedOnly ? (
         <>
-          <div className="home-card studio-completed-empty">
-            <span className="home-icon-tile" aria-hidden="true"><Folder size={20} /></span>
-            <h3>No projects in progress</h3>
-            <p>
-              {allDelivered && "Everything's delivered. "}
-              Start the next one, or reopen a completed project if more work comes in.
-            </p>
-            <div className="studio-completed-actions">
-              {startProject}
-              <button ref={viewCompleted} className="home-button" onClick={() => {
-                moveFocus.current = true
-                setShowCompleted(true)
-              }}>View completed ({completedCount})</button>
-            </div>
-          </div>
+          <p className="home-card studio-completed-empty">No projects in progress.</p>
           <div className="studio-recent-completed">
             <div className="home-project-heading">
               <h3>Recently completed</h3>
@@ -564,7 +532,6 @@ export function StudioOverview({
               actionsByProject={actionsByProject}
               now={now}
               emptyAction={caughtUp ? newProject('New project', false) : undefined}
-              startProject={!workspace ? newProject('New project') : undefined}
             />
             {setup}
           </div>
