@@ -4,6 +4,7 @@ import {
   useAccessRequests,
   useEmailOutbox,
   useResendAccessWelcome,
+  type AccessRequest,
 } from '@/features/access/accessRequests'
 import { Button } from '@/ui/button'
 import { Input } from '@/ui/input'
@@ -23,10 +24,19 @@ export function Component() {
       welcomeByEmail.set(email.toEmail, email.status)
     }
   }
-  const rows = (owners.data ?? []).filter(({ name, email, company }) =>
-    [name, email, company].some((value) =>
-      value.toLowerCase().includes(search.trim().toLowerCase()),
-    ),
+  const latestByEmail = new Map<string, AccessRequest>()
+  for (const owner of owners.data ?? []) {
+    const shown = latestByEmail.get(owner.email)
+    if (
+      !shown ||
+      (!shown.foundedOrganizationId && owner.foundedOrganizationId)
+    ) {
+      latestByEmail.set(owner.email, owner)
+    }
+  }
+  const query = search.trim().toLowerCase()
+  const rows = [...latestByEmail.values()].filter(({ name, email, company }) =>
+    [name, email, company].some((value) => value.toLowerCase().includes(query)),
   )
   return (
     <section className="platform-admin-owners">
@@ -71,7 +81,7 @@ export function Component() {
               {rows.map((owner) => {
                 const delivery = welcomeByEmail.get(owner.email)
                 const status = owner.foundedOrganizationId
-                  ? 'Active'
+                  ? 'Activated'
                   : delivery === 'failed'
                     ? 'Email failed'
                     : delivery === 'queued'
