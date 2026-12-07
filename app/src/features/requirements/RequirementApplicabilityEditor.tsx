@@ -66,7 +66,7 @@ export function RequirementApplicabilityEditor({
 
   if (isSub) {
     return (
-      <div className="rounded-[--radius-md] border border-dashed border-[--color-border] bg-[--color-surface-2] p-4 text-sm text-[--color-text-muted]">
+      <div className="rounded-[var(--radius-md)] border border-dashed border-[var(--color-border)] bg-[var(--color-surface-2)] p-4 text-sm text-[var(--color-text-muted)]">
         <p>
           Sub-requirements inherit applicability from their parent.
         </p>
@@ -106,7 +106,7 @@ export function RequirementApplicabilityEditor({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2 text-xs text-[--color-text-muted]">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--color-text-muted)]">
         <span>
           {selected.size === 0
             ? 'Project-wide (applies to every design asset in the project).'
@@ -144,13 +144,13 @@ export function RequirementApplicabilityEditor({
         onChange={(e) => setSearch(e.target.value)}
       />
       {assetsQ.isLoading ? (
-        <p className="text-sm text-[--color-text-muted]">Loading assets…</p>
+        <p className="text-sm text-[var(--color-text-muted)]">Loading assets…</p>
       ) : filtered.length === 0 ? (
-        <p className="text-sm text-[--color-text-muted]">
+        <p className="text-sm text-[var(--color-text-muted)]">
           No assets in this project.
         </p>
       ) : (
-        <ul className="max-h-96 divide-y divide-[--color-border] overflow-auto rounded-[--radius-md] border border-[--color-border]">
+        <ul className="max-h-96 divide-y divide-[var(--color-border)] overflow-auto rounded-[var(--radius-md)] border border-[var(--color-border)]">
           {filtered.map((a) => {
             const isSel = selected.has(a.id)
             return (
@@ -159,8 +159,8 @@ export function RequirementApplicabilityEditor({
                 className={
                   'flex cursor-pointer items-center gap-2 px-3 py-2 text-sm ' +
                   (isSel
-                    ? 'bg-[--color-surface-2] hover:bg-[--color-surface-2]'
-                    : 'hover:bg-[--color-surface-2]')
+                    ? 'bg-[var(--color-surface-2)] hover:bg-[var(--color-surface-2)]'
+                    : 'hover:bg-[var(--color-surface-2)]')
                 }
                 onClick={() => toggle(a.id)}
                 aria-checked={isSel}
@@ -172,15 +172,15 @@ export function RequirementApplicabilityEditor({
                   className={
                     'flex h-4 w-4 items-center justify-center rounded border ' +
                     (isSel
-                      ? 'border-[--color-state-open] bg-[--color-state-open] text-white'
-                      : 'border-[--color-border]')
+                      ? 'border-[var(--color-state-open)] bg-[var(--color-state-open)] text-white'
+                      : 'border-[var(--color-border)]')
                   }
                 >
                   {isSel && <Check className="h-3 w-3" />}
                 </span>
                 <span className="flex-1 truncate">{a.name}</span>
                 {a.code && (
-                  <span className="font-mono text-[10px] text-[--color-text-subtle]">
+                  <span className="font-mono text-[10px] text-[var(--color-text-subtle)]">
                     {a.code}
                   </span>
                 )}

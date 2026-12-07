@@ -65,7 +65,7 @@ export function OrgInviteClaimScreen() {
 
         {error ? (
           <>
-            <h1 className="auth-display" style={{ fontSize: 'clamp(28px, 5vw, 34px)', lineHeight: 1.1, margin: 0 }}>
+            <h1 className="auth-display" style={{ margin: 0 }}>
               Can&apos;t accept this invitation
             </h1>
             <div
@@ -92,7 +92,7 @@ export function OrgInviteClaimScreen() {
           </>
         ) : (
           <>
-            <h1 className="auth-display" style={{ fontSize: 'clamp(28px, 5vw, 34px)', lineHeight: 1.1, margin: 0 }}>
+            <h1 className="auth-display" style={{ margin: 0 }}>
               Joining the organisation…
             </h1>
             <p style={{ margin: '12px 0 0', fontSize: 15, lineHeight: 1.6, color: 'var(--muted)' }}>

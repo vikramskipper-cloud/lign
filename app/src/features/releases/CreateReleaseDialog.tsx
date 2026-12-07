@@ -81,7 +81,7 @@ export function CreateReleaseDialog({
             </FormRow>
             <FormRow label="Notes">
               <textarea
-                className="min-h-24 w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm outline-none focus-visible:ring-1 focus-visible:ring-[--color-border-strong]"
+                className="min-h-24 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-sm outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-border-strong)]"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Optional context, changelog, distribution notes"
@@ -90,7 +90,7 @@ export function CreateReleaseDialog({
             <div className="grid grid-cols-2 gap-3">
               <FormRow label="Package type">
                 <select
-                  className="w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm"
+                  className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-sm"
                   value={releaseType}
                   onChange={(e) =>
                     setReleaseType(e.target.value as ReleaseType | '')

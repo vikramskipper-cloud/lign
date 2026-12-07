@@ -65,8 +65,8 @@ export function CollectionSidebar({
   const items = data ?? []
 
   return (
-    <aside className="flex h-full w-56 shrink-0 flex-col gap-1 border-r border-[--color-border] bg-[--color-surface] p-3">
-      <div className="mb-1 px-2 text-xs font-medium uppercase tracking-wide text-[--color-text-subtle]">
+    <aside className="flex h-full w-56 shrink-0 flex-col gap-1 border-r border-[var(--color-border)] bg-[var(--color-surface)] p-3">
+      <div className="mb-1 px-2 text-xs font-medium uppercase tracking-wide text-[var(--color-text-subtle)]">
         Collections
       </div>
 
@@ -83,7 +83,7 @@ export function CollectionSidebar({
         onSelect={() => onChange('unfiled')}
       />
 
-      <div className="my-2 h-px bg-[--color-border]" />
+      <div className="my-2 h-px bg-[var(--color-border)]" />
 
       {isLoading ? (
         <div className="space-y-1">
@@ -91,7 +91,7 @@ export function CollectionSidebar({
           <Skeleton className="h-7 w-full" />
         </div>
       ) : items.length === 0 ? (
-        <p className="px-2 py-1 text-xs text-[--color-text-subtle]">No collections yet.</p>
+        <p className="px-2 py-1 text-xs text-[var(--color-text-subtle)]">No collections yet.</p>
       ) : (
         items.map((c) => (
           <div key={c.id} className="group relative">
@@ -127,7 +127,7 @@ export function CollectionSidebar({
                     )}
                     {canArchive && (
                       <DropdownMenuItem
-                        className="text-[--color-danger]"
+                        className="text-[var(--color-danger)]"
                         onSelect={async () => {
                           if (
                             (await confirmAction({ title: `Archive "${c.name}"?`, description: "Assets in this collection will move to Unfiled.", confirmLabel: "Archive collection", tone: 'danger' }))
@@ -151,7 +151,7 @@ export function CollectionSidebar({
 
       {canCreate && (
         <>
-          <div className="my-2 h-px bg-[--color-border]" />
+          <div className="my-2 h-px bg-[var(--color-border)]" />
           <Button
             variant="ghost"
             size="sm"
@@ -197,10 +197,10 @@ function SidebarItem({
       type="button"
       onClick={onSelect}
       className={cn(
-        'flex w-full items-center gap-2 rounded-[--radius-sm] px-2 py-1.5 text-left text-sm',
+        'flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-sm',
         active
-          ? 'bg-[--color-surface-2] text-[--color-text] font-medium'
-          : 'text-[--color-text-muted] hover:bg-[--color-surface-2] hover:text-[--color-text]',
+          ? 'bg-[var(--color-surface-2)] text-[var(--color-text)] font-medium'
+          : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-text)]',
       )}
     >
       {icon}

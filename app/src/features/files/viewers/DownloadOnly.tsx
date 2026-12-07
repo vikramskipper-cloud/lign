@@ -18,7 +18,7 @@ export function DownloadOnly({ src, mime, filename, sizeBytes }: Props) {
       </div>
       <div className="space-y-1 text-center">
         <p className="text-sm font-medium">{filename}</p>
-        <p className="text-xs text-[--color-text-subtle]">
+        <p className="text-xs text-[var(--color-text-subtle)]">
           {formatBytes(sizeBytes)} · Preview not available in the browser
         </p>
       </div>

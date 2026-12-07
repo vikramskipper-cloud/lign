@@ -38,13 +38,13 @@ export class ErrorBoundary extends React.Component<Props, State> {
         <div className="flex h-full min-h-[240px] items-center justify-center p-6">
           <Card className="max-w-md">
             <CardHeader>
-              <div className="flex items-center gap-2 text-[--color-danger]">
+              <div className="flex items-center gap-2 text-[var(--color-danger)]">
                 <AlertTriangle className="h-4 w-4" />
                 <CardTitle>Something went wrong</CardTitle>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              <p className="text-sm text-[--color-text-muted]">
+              <p className="text-sm text-[var(--color-text-muted)]">
                 {this.state.error.message || 'An unexpected error occurred.'}
               </p>
               <Button variant="secondary" size="sm" onClick={this.reset}>

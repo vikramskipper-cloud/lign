@@ -6,7 +6,7 @@ import {
   type ReadinessTarget,
 } from './readiness'
 import type { BriefDocument } from './model'
-const help = 'text-xs leading-relaxed text-[#786b60]'
+const help = 'text-xs leading-relaxed text-[var(--muted)]'
 export default function BriefReadiness({
   data,
   document,
@@ -110,7 +110,7 @@ export default function BriefReadiness({
     return (
       <li
         key={check.id}
-        className="space-y-2 rounded-lg border border-[#e5ddd3] bg-white p-3"
+        className="space-y-2 rounded-lg border border-[var(--line)] bg-white p-3"
       >
         <p className="text-sm font-semibold">{check.title}</p>
         <p className={help}>{check.detail}</p>
@@ -138,7 +138,7 @@ export default function BriefReadiness({
   return (
     <section
       aria-label="Brief readiness"
-      className="space-y-4 rounded-xl border border-[#e5ddd3] bg-[#fffdf9] p-5"
+      className="space-y-4 rounded-xl border border-[var(--line)] bg-[var(--white)] p-5"
     >
       <header className="space-y-2">
         <h2 className="text-lg font-semibold">Readiness check</h2>
@@ -157,7 +157,7 @@ export default function BriefReadiness({
       {result.automatic && result.automatic.items.length > 0 && (
         <aside
           aria-label="Automatic responsibility"
-          className="space-y-2 rounded-lg bg-[#f3eee6] p-3"
+          className="space-y-2 rounded-lg bg-[var(--paper-2)] p-3"
         >
           <p className="text-sm">
             <strong>Automatic assignment:</strong>{' '}

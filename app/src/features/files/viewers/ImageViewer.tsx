@@ -4,7 +4,7 @@ import {
   type Zoom,
 } from '@/features/design-review/ReviewToolbar'
 import { MarkupLayer } from '@/features/design-review/MarkupLayer'
-import type { ReviewContext } from '@/features/design-review/model'
+import { DEFAULT_MARK_COLOR, type ReviewContext } from '@/features/design-review/model'
 import { useReviewFullscreen } from '@/features/design-review/useReviewFullscreen'
 import '@/features/design-review/review.css'
 export function ImageViewer({
@@ -28,7 +28,7 @@ export function ImageViewer({
     [size, setSize] = useState({ width: 800, height: 700 }),
     [zoom, setZoom] = useState<Zoom>('page'),
     [rotation, setRotation] = useState(0),
-    [color, setColor] = useState('#C2410C'),
+    [color, setColor] = useState(DEFAULT_MARK_COLOR),
     [strokeWidth, setStrokeWidth] = useState(2),
     [failed, setFailed] = useState(false)
   const [displaySrc, setDisplaySrc] = useState(src),

@@ -80,7 +80,7 @@ export function RequirementAssessmentDialog({
           <div className="space-y-3">
             <FormRow label="Status">
               <select
-                className="w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm"
+                className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-sm"
                 value={status}
                 onChange={(e) => setStatus(e.target.value as AssessmentStatus)}
               >
@@ -93,13 +93,13 @@ export function RequirementAssessmentDialog({
             </FormRow>
             <FormRow label="Note (optional)">
               <textarea
-                className="min-h-24 w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm outline-none focus-visible:ring-1 focus-visible:ring-[--color-border-strong]"
+                className="min-h-24 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-sm outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-border-strong)]"
                 value={note}
                 maxLength={4000}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Compliance evidence, deviation reason, follow-up action…"
               />
-              <div className="mt-1 text-[10px] text-[--color-text-subtle]">
+              <div className="mt-1 text-[10px] text-[var(--color-text-subtle)]">
                 {note.length} / 4000
               </div>
             </FormRow>

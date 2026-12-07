@@ -13,7 +13,7 @@ export function WorkspaceReleasesScreen() {
       projectId={null}
       heading="Packages"
       subheading={
-        <p className="text-sm text-[--color-text-muted]">
+        <p className="text-sm text-[var(--color-text-muted)]">
           Delivery packages across this workspace.
         </p>
       }

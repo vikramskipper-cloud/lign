@@ -46,7 +46,7 @@ export function Viewer({ vf, review, comparison, imageOverlay, videoBelowStrip }
 
   if (url.isLoading) {
     return (
-      <div className="flex h-full w-full items-center justify-center text-[--color-text-muted]">
+      <div className="flex h-full w-full items-center justify-center text-[var(--color-text-muted)]">
         <Loader2 className="h-4 w-4 animate-spin" />
       </div>
     )

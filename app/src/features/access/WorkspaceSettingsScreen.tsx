@@ -77,7 +77,7 @@ export function WorkspaceSettingsScreen() {
     <div className="mx-auto w-full max-w-2xl space-y-6 p-6">
       <div>
         <h1 className="text-xl font-semibold">Workspace settings</h1>
-        <p className="mt-1 text-sm text-[--color-text-muted]">
+        <p className="mt-1 text-sm text-[var(--color-text-muted)]">
           Applies to every project in this workspace.
         </p>
       </div>
@@ -147,7 +147,7 @@ export function WorkspaceSettingsScreen() {
                     )}
                   </div>
                 ) : (
-                  <p className="text-sm text-[--color-text-muted]">
+                  <p className="text-sm text-[var(--color-text-muted)]">
                     Only workspace admins and owners can change these.
                   </p>
                 )}

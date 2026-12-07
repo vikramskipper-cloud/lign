@@ -44,7 +44,7 @@ export function AssetCard({
     scopeQuery ? `?${scopeQuery}` : ''
   }`
   return (
-    <Card className="p-4 transition-colors hover:border-[--color-border-strong]">
+    <Card className="p-4 transition-colors hover:border-[var(--color-border-strong)]">
       <Link
         to={href}
         className={cn(
@@ -53,14 +53,14 @@ export function AssetCard({
         )}
       >
         <div className="[grid-area:name] flex items-center gap-2 min-w-0">
-          <span className="truncate text-sm font-semibold text-[--color-text]">{asset.name}</span>
+          <span className="truncate text-sm font-semibold text-[var(--color-text)]">{asset.name}</span>
         </div>
         {/* Reserved slot for future Favorite indicator (APP 003 §3.3). */}
         <span
           aria-hidden="true"
           className="asset-card__favorite-slot [grid-area:fav] h-6 w-6"
         />
-        <div className="[grid-area:meta] flex flex-wrap items-center gap-1.5 text-xs text-[--color-text-subtle]">
+        <div className="[grid-area:meta] flex flex-wrap items-center gap-1.5 text-xs text-[var(--color-text-subtle)]">
           {!hideDisciplineChip && disciplineName && <DisciplineChip name={disciplineName} />}
           {latestRevision && (
             <span className="inline-flex flex-wrap items-center gap-1">
@@ -72,12 +72,12 @@ export function AssetCard({
             <span>Default preview V{currentVersionSequence}</span>
           )}
           {asset.status !== 'active' && <StatusBadge status={asset.status} />}
-          {asset.scope_proposal_revision_id && <span className="rounded bg-amber-50 px-1.5 py-0.5">Accepted partial scope</span>}
+          {asset.scope_proposal_revision_id && <span className="rounded bg-attention-fill px-1.5 py-0.5">Accepted partial scope</span>}
           {asset.code && <span className="font-mono">{asset.code}</span>}
           <span aria-hidden>·</span>
           <span title={absolute(asset.updated_at)}>updated {relative(asset.updated_at)}</span>
         </div>
-        <div className="[grid-area:thumb] mt-1 h-24 overflow-hidden rounded-[--radius-md]">
+        <div className="[grid-area:thumb] mt-1 h-24 overflow-hidden rounded-[var(--radius-md)]">
           <AssetCardThumb currentVersionId={asset.current_version_id} />
         </div>
       </Link>

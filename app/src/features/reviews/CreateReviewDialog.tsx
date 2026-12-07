@@ -210,7 +210,7 @@ export function CreateReviewDialog({
                   value={policy}
                   onChange={(e) => setPolicy(e.target.value as ReviewPolicy)}
                   disabled={create.isPending}
-                  className="h-9 w-full rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-3 text-sm"
+                  className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm"
                 >
                   <option value="parallel">Parallel</option>
                   <option value="sequential">Sequential</option>
@@ -242,7 +242,7 @@ export function CreateReviewDialog({
                 value={coordinatorProfileId ?? ''}
                 onChange={(e) => setCoordinatorProfileId(e.target.value || null)}
                 disabled={create.isPending}
-                className="h-9 w-full rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-3 text-sm"
+                className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm"
               >
                 <option value="">— (defaults to owner)</option>
                 {(raw.data ?? [])
@@ -260,9 +260,9 @@ export function CreateReviewDialog({
               label={`Reviewers (${rosterSize} selected)`}
               required={openImmediately}
             >
-              <div className="rounded-[--radius-md] border border-[--color-border] p-2">
+              <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] p-2">
                 {(raw.data ?? []).length === 0 ? (
-                  <p className="p-2 text-xs text-[--color-text-subtle]">
+                  <p className="p-2 text-xs text-[var(--color-text-subtle)]">
                     No participants yet.
                   </p>
                 ) : (
@@ -276,7 +276,7 @@ export function CreateReviewDialog({
                     return (
                       <label
                         key={r.id}
-                        className="flex cursor-pointer items-center gap-2 rounded-[--radius-sm] px-2 py-1 text-sm hover:bg-[--color-surface-2]"
+                        className="flex cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1 text-sm hover:bg-[var(--color-surface-2)]"
                       >
                         <input
                           type="checkbox"
@@ -285,7 +285,7 @@ export function CreateReviewDialog({
                           onChange={() => toggleRow(r)}
                         />
                         <span className="flex-1 truncate">{displayName(r)}</span>
-                        <span className="text-[10px] text-[--color-text-subtle]">
+                        <span className="text-[10px] text-[var(--color-text-subtle)]">
                           {r.role}
                           {kind === 'stakeholder' ? ' · stakeholder' : ''}
                         </span>
@@ -315,7 +315,7 @@ export function CreateReviewDialog({
                 Open immediately (notify reviewers)
               </label>
             </div>
-            {error && <p className="text-xs text-[--color-danger]">{error}</p>}
+            {error && <p className="text-xs text-[var(--color-danger)]">{error}</p>}
           </DialogBody>
           <DialogFooter>
             <Button

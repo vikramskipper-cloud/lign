@@ -35,14 +35,14 @@ export function RequirementsTabPanel({
 
   if (!versionId) {
     return (
-      <div className="p-3 text-sm text-[--color-text-muted]">
+      <div className="p-3 text-sm text-[var(--color-text-muted)]">
         Select a version to view applicable requirements.
       </div>
     )
   }
 
   if (q.isLoading) {
-    return <p className="p-3 text-xs text-[--color-text-muted]">Loading…</p>
+    return <p className="p-3 text-xs text-[var(--color-text-muted)]">Loading…</p>
   }
   const rows = q.data ?? []
 
@@ -65,11 +65,11 @@ export function RequirementsTabPanel({
         {rows.map((r) => (
           <li
             key={r.out_requirement_id}
-            className="flex items-start gap-2 rounded-[--radius-sm] border border-transparent p-2 hover:border-[--color-border] hover:bg-[--color-surface-2]"
+            className="flex items-start gap-2 rounded-[var(--radius-sm)] border border-transparent p-2 hover:border-[var(--color-border)] hover:bg-[var(--color-surface-2)]"
           >
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <span className="rounded bg-[--color-surface-2] px-1.5 py-0.5 font-mono text-[10px] text-[--color-text-muted]">
+                <span className="rounded bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--color-text-muted)]">
                   {r.out_code}
                 </span>
                 <Link
@@ -79,7 +79,7 @@ export function RequirementsTabPanel({
                   {r.out_title}
                 </Link>
               </div>
-              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-[--color-text-subtle]">
+              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-[var(--color-text-subtle)]">
                 {r.out_is_project_wide && <span>project-wide</span>}
                 {r.out_assessment_status && (
                   <StateBadge
@@ -88,7 +88,7 @@ export function RequirementsTabPanel({
                   />
                 )}
                 {!r.out_assessment_status && (
-                  <span className="text-[--color-warning]">
+                  <span className="text-[var(--color-warning)]">
                     Not yet assessed
                   </span>
                 )}

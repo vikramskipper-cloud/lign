@@ -192,7 +192,7 @@ export function CreateApprovalDialog({
           <DialogBody className="space-y-4">
             {Boolean(files.data?.length) && (
               <ul
-                className="modal-list text-sm text-[--color-text-muted]"
+                className="modal-list text-sm text-[var(--color-text-muted)]"
                 aria-label="Files included in this approval"
               >
                 {files.data?.map((file) => (
@@ -224,7 +224,7 @@ export function CreateApprovalDialog({
                   value={policy}
                   onChange={(e) => setPolicy(e.target.value as ApprovalPolicy)}
                   disabled={create.isPending || send.isPending}
-                  className="h-9 w-full rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-3 text-sm"
+                  className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm"
                 >
                   <option value="unanimous">Unanimous (default)</option>
                   <option value="single">Single</option>
@@ -262,9 +262,9 @@ export function CreateApprovalDialog({
               </FormRow>
             </div>
             <FormRow label={`Approvers (${rosterSize} selected)`} required>
-              <div className="rounded-[--radius-md] border border-[--color-border] p-2">
+              <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] p-2">
                 {(raw.data ?? []).length === 0 ? (
-                  <p className="p-2 text-xs text-[--color-text-subtle]">
+                  <p className="p-2 text-xs text-[var(--color-text-subtle)]">
                     No active project approvers are available.
                   </p>
                 ) : (
@@ -274,7 +274,7 @@ export function CreateApprovalDialog({
                     return (
                       <div
                         key={r.id}
-                        className="flex items-center gap-2 rounded-[--radius-sm] px-2 py-1 text-sm hover:bg-[--color-surface-2]"
+                        className="flex items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1 text-sm hover:bg-[var(--color-surface-2)]"
                       >
                         <label className="flex flex-1 cursor-pointer items-center gap-2">
                           <input
@@ -284,7 +284,7 @@ export function CreateApprovalDialog({
                             onChange={() => toggleRow(r)}
                           />
                           <span className="flex-1 truncate">{displayName(r)}</span>
-                          <span className="text-[10px] text-[--color-text-subtle]">
+                          <span className="text-[10px] text-[var(--color-text-subtle)]">
                             {r.role}
                             {r.stakeholder_id ? ' · stakeholder' : ''}
                           </span>
@@ -338,12 +338,12 @@ export function CreateApprovalDialog({
                 Send immediately (notify approvers)
               </label>
             ) : (
-              <p className="text-sm text-[#5e5950]">
+              <p className="text-sm text-[var(--muted)]">
                 Save a draft for project leadership to send.
               </p>
             )}
             {criticalChecks > 0 && (
-              <p className="text-sm text-[#b4410f]">
+              <p className="text-sm text-[var(--violet-text)]">
                 {criticalChecks} critical{' '}
                 {criticalChecks === 1
                   ? 'requirement needs'
@@ -352,7 +352,7 @@ export function CreateApprovalDialog({
                 draft.
               </p>
             )}
-            {error && <p className="text-xs text-[--color-danger]">{error}</p>}
+            {error && <p className="text-xs text-[var(--color-danger)]">{error}</p>}
           </DialogBody>
           <DialogFooter>
             <Button

@@ -28,7 +28,7 @@ export function NoAccessScreen() {
           <Wordmark />
         </div>
 
-        <h1 className="auth-display" style={{ fontSize: 'clamp(30px, 5vw, 36px)', lineHeight: 1.1, margin: 0 }}>
+        <h1 className="auth-display" style={{ margin: 0 }}>
           No access yet
         </h1>
         <p style={{ margin: '12px 0 0', fontSize: 15, lineHeight: 1.6, color: 'var(--muted)' }}>

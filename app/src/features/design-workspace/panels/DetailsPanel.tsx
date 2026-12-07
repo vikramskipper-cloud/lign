@@ -108,10 +108,10 @@ export function DetailsPanel({
       {asset.scope_proposal_revision_id&&<section className="space-y-2 rounded-lg border p-3"><h3 className="font-medium">Accepted partial scope</h3><p>This design covers {asset.accepted_requirement_ids?.length??0} accepted requirements. Its original scope stays attached as the brief evolves.</p><Link className="auth-link" to={`/workspace/${asset.workspace_id}/project/${asset.project_id}/proposal?revision=${asset.scope_proposal_revision_id}`}>View accepted proposal</Link></section>}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
-          <p className="text-xs uppercase tracking-wide text-[--color-text-subtle]">Asset</p>
+          <p className="text-xs uppercase tracking-wide text-[var(--color-text-subtle)]">Asset</p>
           <p className="truncate text-sm font-semibold">{asset.name}</p>
           {asset.code && (
-            <p className="font-mono text-xs text-[--color-text-muted]">{asset.code}</p>
+            <p className="font-mono text-xs text-[var(--color-text-muted)]">{asset.code}</p>
           )}
         </div>
         {(canEdit || canArchive) && (
@@ -130,7 +130,7 @@ export function DetailsPanel({
               )}
               {canArchive && (
                 <DropdownMenuItem
-                  className="text-[--color-danger]"
+                  className="text-[var(--color-danger)]"
                   onSelect={async () => {
                     if ((await confirmAction({ title: 'Archive this asset?', description: "This asset will leave the active design list.", confirmLabel: "Archive asset", tone: 'danger' }))) archive.mutate()
                   }}
@@ -145,7 +145,7 @@ export function DetailsPanel({
       </div>
 
       {asset.description && (
-        <p className="text-xs text-[--color-text-muted]">{asset.description}</p>
+        <p className="text-xs text-[var(--color-text-muted)]">{asset.description}</p>
       )}
 
       <Field label="Status">
@@ -196,13 +196,13 @@ export function DetailsPanel({
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
-      <p className="text-[10px] uppercase tracking-wide text-[--color-text-subtle]">{label}</p>
+      <p className="text-[10px] uppercase tracking-wide text-[var(--color-text-subtle)]">{label}</p>
       <div className="min-h-[24px]">{children}</div>
     </div>
   )
 }
 function Muted({ children }: { children: React.ReactNode }) {
-  return <span className="text-[--color-text-subtle]">{children}</span>
+  return <span className="text-[var(--color-text-subtle)]">{children}</span>
 }
 
 function CollectionPicker({
@@ -223,7 +223,7 @@ function CollectionPicker({
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
         <Button variant="secondary" size="sm" disabled={disabled} className="w-full justify-between font-normal">
-          <span className={cn(!selected && 'text-[--color-text-muted]')}>
+          <span className={cn(!selected && 'text-[var(--color-text-muted)]')}>
             {selected?.name ?? 'Unfiled'}
           </span>
           <FolderInput className="ml-1 h-3.5 w-3.5 shrink-0" />
@@ -233,7 +233,7 @@ function CollectionPicker({
         <Popover.Content
           sideOffset={4}
           align="start"
-          className="z-50 w-[--radix-popover-trigger-width] min-w-[12rem] rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] p-1 shadow-[--shadow-md]"
+          className="z-50 w-[var(--radix-popover-trigger-width)] min-w-[12rem] rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-[var(--shadow-md)]"
         >
           <button
             type="button"
@@ -241,11 +241,11 @@ function CollectionPicker({
               onChange(null)
               setOpen(false)
             }}
-            className="flex w-full items-center rounded-[--radius-sm] px-2 py-1.5 text-left text-sm hover:bg-[--color-surface-2]"
+            className="flex w-full items-center rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-sm hover:bg-[var(--color-surface-2)]"
           >
-            <span className="text-[--color-text-muted]">Unfiled</span>
+            <span className="text-[var(--color-text-muted)]">Unfiled</span>
           </button>
-          {collections.length > 0 && <div className="my-1 h-px bg-[--color-border]" />}
+          {collections.length > 0 && <div className="my-1 h-px bg-[var(--color-border)]" />}
           {collections.map((c) => (
             <button
               key={c.id}
@@ -254,7 +254,7 @@ function CollectionPicker({
                 onChange(c.id)
                 setOpen(false)
               }}
-              className="flex w-full items-center rounded-[--radius-sm] px-2 py-1.5 text-left text-sm hover:bg-[--color-surface-2]"
+              className="flex w-full items-center rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-sm hover:bg-[var(--color-surface-2)]"
             >
               {c.name}
             </button>

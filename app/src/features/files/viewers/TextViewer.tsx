@@ -58,7 +58,7 @@ export function TextViewer({ src, sizeBytes }: Props) {
     return <Centered>Couldn't load preview: {state.message}</Centered>
   }
   return (
-    <pre className="h-full w-full overflow-auto bg-[--color-surface] p-4 font-mono text-xs text-[--color-text]">
+    <pre className="h-full w-full overflow-auto bg-[var(--color-surface)] p-4 font-mono text-xs text-[var(--color-text)]">
       {state.text}
     </pre>
   )
@@ -66,7 +66,7 @@ export function TextViewer({ src, sizeBytes }: Props) {
 
 function Centered({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex h-full w-full items-center justify-center bg-[--color-surface-2] p-6 text-sm text-[--color-text-muted]">
+    <div className="flex h-full w-full items-center justify-center bg-[var(--color-surface-2)] p-6 text-sm text-[var(--color-text-muted)]">
       {children}
     </div>
   )

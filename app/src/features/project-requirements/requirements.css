@@ -2,11 +2,11 @@
   max-width: 1200px;
   padding: 24px 24px 0;
   margin: 0 auto;
-  font-family: 'IBM Plex Sans', sans-serif;
+  font-family: var(--font-sans);
 }
 .brief-view-navigation > div {
   display: inline-flex;
-  background: #efeae2;
+  background: var(--paper-2);
   border-radius: 10px;
   padding: 4px;
   gap: 3px;
@@ -17,19 +17,19 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  color: #5e5950;
+  color: var(--muted);
   font-size: 14px;
   border-radius: 7px;
 }
 .brief-view-navigation a[aria-current] {
-  background: white;
-  color: #1a1916;
+  background: var(--white);
+  color: var(--ink);
   font-weight: 600;
-  box-shadow: 0 1px 4px #1a191612;
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--ink) 7%, transparent);
 }
 .brief-view-navigation a span {
   font-size: 12px;
-  background: #f3efe8;
+  background: var(--paper-2);
   padding: 1px 6px;
   border-radius: 6px;
   font-variant-numeric: tabular-nums;
@@ -41,10 +41,8 @@
   max-width: 1200px;
   margin: auto;
   padding: 24px;
-  color: #1a1916;
-  font:
-    14px 'IBM Plex Sans',
-    sans-serif;
+  color: var(--ink);
+  font: 14px var(--font-sans);
   align-items: start;
 }
 .requirements-page *,
@@ -52,7 +50,7 @@
 .requirements-dialog * {
   box-sizing: border-box;
   min-width: 0;
-  border-color: #e7e1d7;
+  border-color: var(--line);
 }
 .requirements-page button,
 .requirements-drawer button,
@@ -69,7 +67,7 @@
 .requirements-drawer :focus-visible,
 .requirements-dialog :focus-visible,
 .brief-view-navigation :focus-visible {
-  outline: 2px solid #c2410c;
+  outline: 2px solid var(--violet);
   outline-offset: 2px;
 }
 .requirements-page input,
@@ -78,48 +76,46 @@
 .requirements-drawer textarea,
 .requirements-drawer select,
 .requirements-dialog input {
-  font:
-    14px 'IBM Plex Sans',
-    sans-serif;
+  font: 14px var(--font-sans);
   min-height: 44px;
-  border: 1px solid #e0d9ce;
-  border-radius: 8px;
+  border: 1px solid var(--input-line);
+  border-radius: var(--radius-field);
   padding: 10px 12px;
-  color: #1a1916;
-  background: white;
+  color: var(--ink);
+  background: var(--white);
   max-width: 100%;
   width: 100%;
 }
 .requirements-muted {
-  color: #5e5950;
+  color: var(--muted);
   font-size: 13px;
 }
 .requirements-link {
-  color: #b4410f;
+  color: var(--violet-text);
   background: none;
   text-align: left;
 }
 .requirements-primary {
-  background: #c2410c !important;
-  color: #fff !important;
-  border: 1px solid #c2410c;
-  border-radius: 8px;
+  background: var(--deep) !important;
+  color: var(--white) !important;
+  border: 1px solid var(--deep);
+  border-radius: var(--radius-pill);
   padding: 10px 16px;
-  font-weight: 500;
+  font-weight: 600;
 }
 .requirements-error {
-  border: 1px solid #e5c9bf;
+  border: 1px solid var(--danger-line);
   border-radius: 8px;
   padding: 12px;
-  background: #fff8f5;
-  color: #8d2b17;
+  background: var(--lilac);
+  color: var(--danger);
 }
 .requirements-spaces-card {
   position: sticky;
   top: 24px;
-  background: white;
-  border: 1px solid #e7e1d7;
-  border-radius: 12px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
   overflow: hidden;
   padding: 12px 0;
 }
@@ -133,7 +129,7 @@
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
-  color: #5e5950;
+  color: var(--muted);
   margin: 0;
 }
 .requirements-spaces-header button,
@@ -144,7 +140,7 @@
   justify-content: center;
   min-width: 40px;
   flex-shrink: 0;
-  color: #5e5950;
+  color: var(--muted);
 }
 .requirements-tree-row {
   display: flex;
@@ -154,7 +150,7 @@
   border-radius: 0;
 }
 .requirements-tree-row.is-selected {
-  background: #fdf4ef;
+  background: var(--lilac);
   font-weight: 600;
 }
 .requirements-tree-name {
@@ -174,7 +170,7 @@
 }
 .requirements-tree-name small {
   font-size: 12px;
-  color: #5e5950;
+  color: var(--muted);
   font-weight: 400;
   padding: 0 4px;
 }
@@ -199,18 +195,18 @@
 }
 .requirements-add-space {
   margin: 12px 16px 0;
-  color: #b4410f;
+  color: var(--violet-text);
   display: block;
   padding: 0 4px;
 }
 .requirements-space-edit {
   padding: 8px 12px;
-  background: #fbf9f6;
+  background: var(--paper);
 }
 .requirements-space-edit > div {
   display: flex;
   gap: 16px;
-  color: #b4410f;
+  color: var(--violet-text);
 }
 .requirements-main {
   display: flex;
@@ -232,7 +228,7 @@
 }
 .requirements-space-header label {
   font-size: 13px;
-  color: #5e5950;
+  color: var(--muted);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -240,13 +236,13 @@
 }
 .requirements-path {
   font-size: 13px;
-  color: #5e5950;
+  color: var(--muted);
   margin: 0;
 }
 .requirements-list-card {
-  background: white;
-  border: 1px solid #e7e1d7;
-  border-radius: 12px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
   overflow: hidden;
 }
 .requirements-quick-add {
@@ -254,8 +250,8 @@
   align-items: center;
   gap: 10px;
   padding: 10px 18px;
-  border-bottom: 1px solid #efeae2;
-  color: #5e5950;
+  border-bottom: 1px solid var(--paper-2);
+  color: var(--muted);
 }
 .requirements-quick-add input {
   border: 0;
@@ -271,7 +267,7 @@
   align-items: start;
   gap: 12px;
   padding: 16px 18px;
-  border-bottom: 1px solid #efeae2;
+  border-bottom: 1px solid var(--paper-2);
 }
 .space-requirement-row:last-child {
   border: 0;
@@ -287,16 +283,16 @@
   margin-top: 8px;
 }
 .status-active {
-  background: #e8f1ea;
-  color: #2f6b43;
+  background: var(--success-fill);
+  color: var(--success);
 }
 .status-draft {
-  background: #f3efe8;
-  color: #4a463f;
+  background: var(--paper-2);
+  color: var(--text-2);
 }
 .status-retired {
-  background: #f3efe8;
-  color: #5e5950;
+  background: var(--paper-2);
+  color: var(--muted);
   text-decoration: line-through;
 }
 .space-requirement-content {
@@ -317,7 +313,7 @@
 }
 .space-requirement-content small {
   font-size: 13px;
-  color: #5e5950;
+  color: var(--muted);
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -327,29 +323,29 @@
   align-items: center;
   justify-content: center;
   min-width: 40px;
-  color: #5e5950;
+  color: var(--muted);
 }
 .requirements-inherited-divider {
-  background: #fbf9f6;
-  color: #5e5950;
+  background: var(--paper);
+  color: var(--muted);
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.04em;
   padding: 12px 18px;
-  border-top: 1px solid #efeae2;
-  border-bottom: 1px solid #efeae2;
+  border-top: 1px solid var(--paper-2);
+  border-bottom: 1px solid var(--paper-2);
 }
 .space-requirement-row.is-inherited {
-  background: #fdfcfa;
+  background: var(--paper);
 }
 .is-inherited .space-requirement-content > span {
   font-size: 14px;
-  color: #4a463f;
+  color: var(--text-2);
   font-weight: 400;
 }
 .requirements-empty {
   padding: 24px;
-  color: #5e5950;
+  color: var(--muted);
   font-size: 14px;
   line-height: 1.6;
   margin: 0;
@@ -370,7 +366,7 @@
 }
 .requirements-drawer fieldset {
   padding: 12px;
-  border: 1px solid #e7e1d7;
+  border: 1px solid var(--line);
   border-radius: 8px;
   display: flex;
   flex-direction: column;
@@ -397,10 +393,10 @@
 .requirements-drawer section {
   padding-top: 16px;
   margin-top: 8px;
-  border-top: 1px solid #efeae2;
+  border-top: 1px solid var(--paper-2);
 }
 .requirements-drawer [class*='rounded'] {
-  border-color: #e7e1d7;
+  border-color: var(--line);
 }
 .brief-space-summary {
   display: flex;
@@ -452,7 +448,8 @@
   }
   .requirements-spaces-card {
     position: sticky;
-  }
+  border-radius: var(--radius-card);
+}
   .requirements-tree-more {
     opacity: 1;
   }
@@ -474,7 +471,7 @@
   font-size: 12px !important;
 }
 .requirements-agreed {
-  color: #2f6b43;
+  color: var(--success);
   font-weight: 500;
 }
 .requirement-baseline-panel {
@@ -487,8 +484,8 @@
   flex-direction: column;
   gap: 12px;
   padding: 14px;
-  background: #fbf9f6;
-  border: 1px solid #e7e1d7;
+  background: var(--paper);
+  border: 1px solid var(--line);
   border-radius: 8px;
 }
 .requirement-baseline-apply label:has(input[type='checkbox']) {
@@ -502,7 +499,7 @@
   flex-wrap: wrap;
   gap: 8px 16px;
   margin-bottom: 16px;
-  color: #5e5950;
+  color: var(--muted);
   font-size: 14px;
 }
 .requirements-space-summary p {

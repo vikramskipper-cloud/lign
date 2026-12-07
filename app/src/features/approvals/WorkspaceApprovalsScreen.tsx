@@ -13,7 +13,7 @@ export function WorkspaceApprovalsScreen() {
       projectId={null}
       heading="Approvals"
       subheading={
-        <p className="text-sm text-[--color-text-muted]">
+        <p className="text-sm text-[var(--color-text-muted)]">
           All approval requests across every project in this workspace.
         </p>
       }

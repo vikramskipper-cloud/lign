@@ -209,7 +209,7 @@ export function DesignRequirementPanel({
                 result?.note ||
                 result?.annotationId) && (
                 <details open={row.id === requestedRequirement}>
-                  <summary className="min-h-10 cursor-pointer py-2 text-xs font-medium text-[#5e5950]">
+                  <summary className="min-h-10 cursor-pointer py-2 text-xs font-medium text-[var(--muted)]">
                     Check and evidence
                   </summary>
                   <div className="space-y-2 text-sm">

@@ -12,8 +12,8 @@ import type {
 import { reviewGroups, type ReviewArea } from './reviewModel'
 import type { ReadinessTarget } from './readiness'
 import type { ReactNode } from 'react'
-const panel = 'space-y-4 rounded-xl border border-[#e5ddd3] bg-[#fffdf9] p-5'
-const help = 'text-xs leading-relaxed text-[#786b60]'
+const panel = 'space-y-4 rounded-xl border border-[var(--line)] bg-[var(--white)] p-5'
+const help = 'text-xs leading-relaxed text-[var(--muted)]'
 export function useBriefDirection(projectId: string, enabled: boolean) {
   const { user } = useSession()
   return useQuery({
@@ -84,7 +84,7 @@ export default function BriefReviewPackage({
   const renderItem = (item: BriefItem) => (
     <article
       key={item.id}
-      className="space-y-2 rounded-lg border border-[#e5ddd3] bg-white p-4"
+      className="space-y-2 rounded-lg border border-[var(--line)] bg-white p-4"
     >
       <p className={help}>
         {item.kind === 'mandatory'
@@ -155,19 +155,19 @@ export default function BriefReviewPackage({
             ? `Saved package · revision ${revision.number}`
             : 'Brief package for review'}
         </h2>
-        <p className="text-sm text-[#786b60]">
+        <p className="text-sm text-[var(--muted)]">
           {revision
             ? 'This is the exact saved package requested for agreement.'
             : 'Review the overall needs, commitments and selected direction together before requesting agreement.'}
         </p>
         {!revision && dirty && (
-          <p role="status" className="text-sm text-[#8a4a17]">
+          <p role="status" className="text-sm text-[var(--attention)]">
             This preview includes unsaved edits. Save before requesting
             agreement.
           </p>
         )}
         {revision && dirty && (
-          <p className="text-sm text-[#8a4a17]">
+          <p className="text-sm text-[var(--attention)]">
             Your local draft edits are excluded from this saved package.
           </p>
         )}
@@ -215,7 +215,7 @@ export default function BriefReviewPackage({
           {document.fields.map((f) => (
             <div
               key={f.id}
-              className="space-y-1 border-b border-[#efe8df] pb-3 last:border-0"
+              className="space-y-1 border-b border-[var(--line)] pb-3 last:border-0"
             >
               <dt className="text-sm font-semibold">{f.label}</dt>
               <dd className="whitespace-pre-wrap break-words text-sm">

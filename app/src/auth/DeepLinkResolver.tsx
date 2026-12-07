@@ -233,7 +233,7 @@ function Placeholder({ kind, id }: { kind: Kind; id: string | undefined }) {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-[--color-text-muted]">
+          <p className="text-sm text-[var(--color-text-muted)]">
             The real resolver will fetch the {kind}'s workspace and project and forward you to the
             Design Workspace with the right panel focused.
           </p>

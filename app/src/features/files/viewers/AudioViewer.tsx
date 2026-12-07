@@ -8,7 +8,7 @@ interface Props {
 
 export function AudioViewer({ src, mime, filename }: Props) {
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-[--color-surface-2] p-8">
+    <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-[var(--color-surface-2)] p-8">
       <div className="h-40 w-40">
         <MimePlaceholder mime={mime} filename={filename} size="lg" />
       </div>

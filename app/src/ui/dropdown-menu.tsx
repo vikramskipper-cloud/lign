@@ -29,7 +29,7 @@ export const DropdownMenuContent = React.forwardRef<
         ref={ref}
         sideOffset={sideOffset}
         className={cn(
-          'z-50 min-w-[10rem] overflow-hidden rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] p-1 text-sm shadow-[--shadow-md]',
+          'z-50 min-w-[10rem] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-md)]',
           className,
         )}
         {...props}
@@ -48,8 +48,8 @@ export const DropdownMenuItem = React.forwardRef<
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex cursor-pointer select-none items-center gap-2 rounded-[--radius-sm] px-2 py-1.5 outline-none',
-      'data-[highlighted]:bg-[--color-surface-2] data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+      'relative flex cursor-pointer select-none items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 outline-none',
+      'data-[highlighted]:bg-[var(--color-surface-2)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       inset && 'pl-8',
       className,
     )}
@@ -65,7 +65,7 @@ export const DropdownMenuLabel = React.forwardRef<
   <DropdownMenuPrimitive.Label
     ref={ref}
     className={cn(
-      'px-2 py-1.5 text-xs font-medium text-[--color-text-muted]',
+      'px-2 py-1.5 text-xs font-medium text-[var(--color-text-muted)]',
       className,
     )}
     {...props}
@@ -79,7 +79,7 @@ export const DropdownMenuSeparator = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DropdownMenuPrimitive.Separator
     ref={ref}
-    className={cn('-mx-1 my-1 h-px bg-[--color-border]', className)}
+    className={cn('-mx-1 my-1 h-px bg-[var(--color-border)]', className)}
     {...props}
   />
 ))
@@ -93,8 +93,8 @@ export const DropdownMenuCheckboxItem = React.forwardRef<
     ref={ref}
     checked={checked}
     className={cn(
-      'relative flex cursor-pointer select-none items-center gap-2 rounded-[--radius-sm] py-1.5 pl-8 pr-2 outline-none',
-      'data-[highlighted]:bg-[--color-surface-2]',
+      'relative flex cursor-pointer select-none items-center gap-2 rounded-[var(--radius-sm)] py-1.5 pl-8 pr-2 outline-none',
+      'data-[highlighted]:bg-[var(--color-surface-2)]',
       className,
     )}
     {...props}
@@ -117,8 +117,8 @@ export const DropdownMenuSubTrigger = React.forwardRef<
   <DropdownMenuPrimitive.SubTrigger
     ref={ref}
     className={cn(
-      'flex cursor-pointer select-none items-center gap-2 rounded-[--radius-sm] px-2 py-1.5 outline-none',
-      'data-[highlighted]:bg-[--color-surface-2]',
+      'flex cursor-pointer select-none items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 outline-none',
+      'data-[highlighted]:bg-[var(--color-surface-2)]',
       className,
     )}
     {...props}
@@ -137,7 +137,7 @@ export const DropdownMenuSubContent = React.forwardRef<
   <DropdownMenuPrimitive.SubContent
     ref={ref}
     className={cn(
-      'z-50 min-w-[10rem] overflow-hidden rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] p-1 text-sm shadow-[--shadow-md]',
+      'z-50 min-w-[10rem] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-md)]',
       className,
     )}
     {...props}

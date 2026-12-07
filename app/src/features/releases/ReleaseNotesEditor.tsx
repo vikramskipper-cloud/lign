@@ -27,18 +27,18 @@ export function ReleaseNotesEditor({
 
   if (release.status !== 'draft') {
     return (
-      <div className="rounded-[--radius-sm] border border-[--color-border] p-3 text-xs">
-        <div className="mb-1 text-[10px] uppercase tracking-wide text-[--color-text-subtle]">
+      <div className="rounded-[var(--radius-sm)] border border-[var(--color-border)] p-3 text-xs">
+        <div className="mb-1 text-[10px] uppercase tracking-wide text-[var(--color-text-subtle)]">
           Notes
         </div>
         {release.notes ? (
-          <p className="whitespace-pre-wrap text-[--color-text]">
+          <p className="whitespace-pre-wrap text-[var(--color-text)]">
             {release.notes}
           </p>
         ) : (
-          <p className="text-[--color-text-subtle]">No notes.</p>
+          <p className="text-[var(--color-text-subtle)]">No notes.</p>
         )}
-        <p className="mt-2 text-[10px] text-[--color-text-subtle]">
+        <p className="mt-2 text-[10px] text-[var(--color-text-subtle)]">
           Notes become read-only when the package leaves draft.
         </p>
       </div>
@@ -47,8 +47,8 @@ export function ReleaseNotesEditor({
 
   if (!canEdit) {
     return (
-      <div className="rounded-[--radius-sm] border border-[--color-border] p-3 text-xs">
-        <p className="text-[--color-text-muted]">
+      <div className="rounded-[var(--radius-sm)] border border-[var(--color-border)] p-3 text-xs">
+        <p className="text-[var(--color-text-muted)]">
           {release.notes ?? 'No notes.'}
         </p>
       </div>
@@ -58,7 +58,7 @@ export function ReleaseNotesEditor({
   return (
     <div className="space-y-2">
       <textarea
-        className="min-h-32 w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm outline-none focus-visible:ring-1 focus-visible:ring-[--color-border-strong]"
+        className="min-h-32 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-sm outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-border-strong)]"
         value={value}
         onChange={(e) => {
           setValue(e.target.value)

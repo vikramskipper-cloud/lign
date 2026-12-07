@@ -35,20 +35,20 @@ export function ReviewCard({ row, revision }: Props) {
   const responded = total - row.out_open_reviewer_count
   const url = `/workspace/${row.out_workspace_id}/project/${row.out_project_id}/review/${row.out_id}`
   return (
-    <Card className="p-4 transition-colors hover:border-[--color-border-strong]">
+    <Card className="p-4 transition-colors hover:border-[var(--color-border-strong)]">
       <Link to={url} className="flex flex-col gap-2 outline-none">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 space-y-0.5">
             <div className="flex items-center gap-2">
-              <span className="truncate text-sm font-semibold text-[--color-text]">
+              <span className="truncate text-sm font-semibold text-[var(--color-text)]">
                 {row.out_title}
               </span>
-              <span className="rounded bg-[--color-surface-2] px-1.5 py-0.5 font-mono text-[10px] text-[--color-text-muted]">
+              <span className="rounded bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--color-text-muted)]">
                 Round {row.out_round_number}
               </span>
             </div>
             {row.out_description && (
-              <p className="line-clamp-1 text-xs text-[--color-text-muted]">
+              <p className="line-clamp-1 text-xs text-[var(--color-text-muted)]">
                 {row.out_description}
               </p>
             )}
@@ -56,7 +56,7 @@ export function ReviewCard({ row, revision }: Props) {
           <StateBadge state={stateFromReview(row.out_status)} label={row.out_status === 'draft' ? 'Review draft' : undefined} />
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-xs text-[--color-text-subtle]">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--color-text-subtle)]">
           {revision !== undefined && <span className="font-mono">V{revision}</span>}
           <span className="inline-flex items-center gap-1">
             <Users className="h-3.5 w-3.5" />
@@ -72,7 +72,7 @@ export function ReviewCard({ row, revision }: Props) {
             <span
               className={cn(
                 'inline-flex items-center gap-1',
-                row.out_overdue_flag && 'text-[--color-danger]',
+                row.out_overdue_flag && 'text-[var(--color-danger)]',
               )}
               title={absolute(row.out_due_at)}
             >

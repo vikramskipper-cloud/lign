@@ -82,7 +82,7 @@ export function ApprovalRosterEditor({
   return (
     <div
       ref={focusRef}
-      className="space-y-2 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] p-3"
+      className="space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3"
     >
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold">
@@ -98,7 +98,7 @@ export function ApprovalRosterEditor({
 
       <ul className="space-y-1">
         {slots.length === 0 && (
-          <li className="rounded-[--radius-sm] border border-dashed border-[--color-border] px-3 py-2 text-xs text-[--color-text-subtle]">
+          <li className="rounded-[var(--radius-sm)] border border-dashed border-[var(--color-border)] px-3 py-2 text-xs text-[var(--color-text-subtle)]">
             No approvers assigned.
           </li>
         )}
@@ -170,8 +170,8 @@ function SlotRow({
   return (
     <li
       className={cn(
-        'flex items-center gap-2 rounded-[--radius-sm] border border-transparent px-2 py-1.5 text-sm',
-        focused && 'border-[--color-border-strong] bg-[--color-surface-2]',
+        'flex items-center gap-2 rounded-[var(--radius-sm)] border border-transparent px-2 py-1.5 text-sm',
+        focused && 'border-[var(--color-border-strong)] bg-[var(--color-surface-2)]',
         slot.removed_at && 'opacity-60',
       )}
     >
@@ -180,25 +180,25 @@ function SlotRow({
         <div className="flex items-center gap-1.5">
           <span className="truncate font-medium">{slot.display_name ?? '(unknown)'}</span>
           {slot.identity === 'stakeholder' && (
-            <span className="rounded bg-[--color-surface-2] px-1 py-0 text-[9px] uppercase text-[--color-text-subtle]">
+            <span className="rounded bg-[var(--color-surface-2)] px-1 py-0 text-[9px] uppercase text-[var(--color-text-subtle)]">
               Stakeholder
             </span>
           )}
           {!slot.required && (
-            <span className="rounded bg-[--color-surface-2] px-1 py-0 text-[9px] uppercase text-[--color-text-subtle]">
+            <span className="rounded bg-[var(--color-surface-2)] px-1 py-0 text-[9px] uppercase text-[var(--color-text-subtle)]">
               Optional
             </span>
           )}
           {slot.veto_power && (
             <span
               title="Veto power"
-              className="inline-flex items-center gap-0.5 rounded bg-[--color-warning]/15 px-1 py-0 text-[9px] font-medium text-[--color-warning]"
+              className="inline-flex items-center gap-0.5 rounded bg-[var(--color-warning)]/15 px-1 py-0 text-[9px] font-medium text-[var(--color-warning)]"
             >
               <ShieldCheck className="h-2.5 w-2.5" /> Veto
             </span>
           )}
         </div>
-        <div className="text-[10px] text-[--color-text-subtle]">
+        <div className="text-[10px] text-[var(--color-text-subtle)]">
           {slot.response
             ? `${slot.response.decision}${slot.response.is_veto_cast ? ' (veto)' : ''}`
             : 'Awaiting decision'}
@@ -238,7 +238,7 @@ function SlotRow({
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-[--color-danger]" onSelect={onRemove}>
+            <DropdownMenuItem className="text-[var(--color-danger)]" onSelect={onRemove}>
               <Trash2 className="h-4 w-4" /> Remove
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -263,13 +263,13 @@ function decisionIcon(d: 'approved' | 'rejected' | 'abstained' | null) {
 function decisionColor(d: 'approved' | 'rejected' | 'abstained' | null) {
   switch (d) {
     case 'approved':
-      return 'text-[--color-state-resolved]'
+      return 'text-[var(--color-state-resolved)]'
     case 'rejected':
-      return 'text-[--color-danger]'
+      return 'text-[var(--color-danger)]'
     case 'abstained':
-      return 'text-[--color-warning]'
+      return 'text-[var(--color-warning)]'
     default:
-      return 'text-[--color-text-subtle]'
+      return 'text-[var(--color-text-subtle)]'
   }
 }
 
@@ -356,7 +356,7 @@ function AddApproverDialog({
               value={selectedId ?? ''}
               onChange={(e) => setSelectedId(e.target.value || null)}
               disabled={add.isPending}
-              className="h-9 w-full rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-3 text-sm"
+              className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm"
             >
               <option value="">Select a participant…</option>
               {available.map((r) => (

@@ -79,8 +79,8 @@ export function EditCommentDialog({ comment, versionId, open, onOpenChange }: Pr
             autoFocus
             disabled={edit.isPending}
             className={cn(
-              'w-full resize-y rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-3 py-2 text-sm outline-none',
-              'focus:border-[--color-border-strong] disabled:opacity-50',
+              'w-full resize-y rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none',
+              'focus:border-[var(--color-border-strong)] disabled:opacity-50',
             )}
           />
         </DialogBody>

@@ -175,7 +175,7 @@ export function CommentComposer({
       <button
         type="button"
         onClick={() => setExpanded(true)}
-        className="w-full rounded-[--radius-md] border border-dashed border-[--color-border] bg-[--color-surface] px-3 py-2 text-left text-sm text-[--color-text-subtle] hover:bg-[--color-surface-2]"
+        className="w-full rounded-[var(--radius-md)] border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-left text-sm text-[var(--color-text-subtle)] hover:bg-[var(--color-surface-2)]"
       >
         {placeholder ?? 'Start a discussion…'}
       </button>
@@ -196,14 +196,14 @@ export function CommentComposer({
         rows={3}
         disabled={create.isPending}
         className={cn(
-          'w-full resize-y rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-3 py-2 text-sm outline-none',
-          'placeholder:text-[--color-text-subtle] focus:border-[--color-border-strong]',
+          'w-full resize-y rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none',
+          'placeholder:text-[var(--color-text-subtle)] focus:border-[var(--color-border-strong)]',
           'disabled:cursor-not-allowed disabled:opacity-50',
         )}
       />
       <div className="flex items-center justify-between">
-        <p className="text-[10px] text-[--color-text-subtle]">
-          Type <kbd className="rounded bg-[--color-surface-2] px-1">@</kbd> to mention · <kbd className="rounded bg-[--color-surface-2] px-1">⌘↵</kbd> to send
+        <p className="text-[10px] text-[var(--color-text-subtle)]">
+          Type <kbd className="rounded bg-[var(--color-surface-2)] px-1">@</kbd> to mention · <kbd className="rounded bg-[var(--color-surface-2)] px-1">⌘↵</kbd> to send
         </p>
         <div className="flex items-center gap-1">
           {onCancel && (

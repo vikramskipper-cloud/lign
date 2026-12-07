@@ -20,7 +20,7 @@ export function MimePlaceholder({ mime, filename, className, size = 'md' }: Prop
   return (
     <div
       className={cn(
-        'flex h-full w-full flex-col items-center justify-center gap-1.5 rounded-[--radius-md] border border-dashed border-[--color-border] bg-[--color-surface-2] text-[--color-text-subtle]',
+        'flex h-full w-full flex-col items-center justify-center gap-1.5 rounded-[var(--radius-md)] border border-dashed border-[var(--color-border)] bg-[var(--color-surface-2)] text-[var(--color-text-subtle)]',
         className,
       )}
       role="img"

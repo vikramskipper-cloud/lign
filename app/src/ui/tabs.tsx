@@ -11,7 +11,7 @@ export const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      'inline-flex items-center gap-1 border-b border-[--color-border] px-2',
+      'inline-flex items-center gap-1 border-b border-[var(--color-border)] px-2',
       className,
     )}
     {...props}
@@ -26,10 +26,10 @@ export const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      'relative -mb-px inline-flex h-9 items-center gap-1.5 rounded-t-[--radius-sm] px-3 text-sm font-medium text-[--color-text-muted]',
-      'hover:text-[--color-text] disabled:opacity-50 disabled:cursor-not-allowed',
-      'data-[state=active]:text-[--color-text]',
-      'data-[state=active]:after:absolute data-[state=active]:after:bottom-0 data-[state=active]:after:left-0 data-[state=active]:after:right-0 data-[state=active]:after:h-[2px] data-[state=active]:after:bg-[--color-brand]',
+      'relative -mb-px inline-flex h-9 items-center gap-1.5 rounded-t-[var(--radius-sm)] px-3 text-sm font-medium text-[var(--color-text-muted)]',
+      'hover:text-[var(--color-text)] disabled:opacity-50 disabled:cursor-not-allowed',
+      'data-[state=active]:text-[var(--color-text)] data-[state=active]:font-[650]',
+      'data-[state=active]:after:absolute data-[state=active]:after:bottom-0 data-[state=active]:after:left-0 data-[state=active]:after:right-0 data-[state=active]:after:h-[2px] data-[state=active]:after:bg-[var(--color-brand)]',
       className,
     )}
     {...props}

@@ -5,15 +5,15 @@ import { useProjectSummary } from '@/features/oversight/hub'
 import type { BriefDocument, BriefField } from './model'
 import type { ProjectBriefData } from './queries'
 
-const panel = 'rounded-xl border border-[#e5ddd3] bg-[#fffdf9] p-5'
-const help = 'text-xs leading-relaxed text-[--color-text-muted]'
+const panel = 'rounded-xl border border-[var(--line)] bg-[var(--white)] p-5'
+const help = 'text-xs leading-relaxed text-[var(--color-text-muted)]'
 
 function Question({ field, editable, change, remove }: {
   field: BriefField; editable: boolean
   change: (id: string, patch: Partial<BriefField>) => void; remove: (id: string) => void
 }) {
   const required = ['objective', 'deliverables'].includes(field.id)
-  return <div id={`brief-question-${field.id}`} tabIndex={-1} className="space-y-2 border-b border-[#efe8df] pb-5 last:border-b-0">
+  return <div id={`brief-question-${field.id}`} tabIndex={-1} className="space-y-2 border-b border-[var(--line)] pb-5 last:border-b-0">
     <label htmlFor={`brief-${field.id}`} className="block text-sm font-medium">{field.label}</label>
     {field.help && <p id={`brief-${field.id}-help`} className={help}>{field.help}</p>}
     <textarea id={`brief-${field.id}`} aria-describedby={field.help ? `brief-${field.id}-help` : undefined} className="auth-field min-h-24 w-full resize-y" rows={3} value={field.answer} disabled={!editable} onChange={e => change(field.id, { answer:e.target.value })}/>
@@ -59,10 +59,10 @@ export default function GatherNeedsStep({ projectId, workspaceId, document, data
         <details className={panel} open={history || !data.canEdit && Boolean(data.brief) || undefined}><summary className="auth-link cursor-pointer font-medium">More project details ({additional.length} questions)</summary><p className={'mt-3 '+help}>Add budget, timing, audience and discipline-specific details when you have them. Unknowns can be clarified as the brief develops.</p><section className="mt-5 space-y-5" aria-label="Additional brief questions">{additional.map(field=><Question key={field.id} field={field} editable={editable} change={change} remove={remove}/>)}
           {editable && <Button variant="secondary" onClick={()=>update(d=>({...d,fields:[...d.fields,{id:crypto.randomUUID(),label:'Additional question',help:'',answer:''}]}))}>Add a question</Button>}
         </section></details>
-        <div className={panel+' flex flex-wrap items-center justify-between gap-3'}><p className={help}>{history ? 'Viewing a saved revision.' : dirty ? 'Your changes need saving.' : data.brief ? 'Saved brief. Continue to the requirements when you are ready.' : 'Save your first draft to keep your progress.'}</p><Button className="h-auto whitespace-normal bg-[#d9622b] px-4 py-2.5 text-white hover:bg-[#c75221]" disabled={busy||stale} onClick={next}>{editable && (dirty||!data.brief) ? 'Save and continue to requirements' : 'Continue to requirements'}</Button></div>
+        <div className={panel+' flex flex-wrap items-center justify-between gap-3'}><p className={help}>{history ? 'Viewing a saved revision.' : dirty ? 'Your changes need saving.' : data.brief ? 'Saved brief. Continue to the requirements when you are ready.' : 'Save your first draft to keep your progress.'}</p><Button className="h-auto whitespace-normal bg-[var(--violet)] px-4 py-2.5 text-white hover:bg-[var(--violet)]" disabled={busy||stale} onClick={next}>{editable && (dirty||!data.brief) ? 'Save and continue to requirements' : 'Continue to requirements'}</Button></div>
       </div>
       {preparing && <aside className={panel+' space-y-4'} aria-label="Before brief agreement"><h2 className="font-semibold">Before client agreement</h2><p className={help}>You can work through these later. Project leadership reviews the brief before requesting agreement from a different approver.</p><ul className="space-y-3">{checks.map(check=><li key={check.tab+check.label} className="flex items-start gap-2 text-sm"><span aria-label={check.done?'Complete':'To do'}>{check.done?'✓':'○'}</span><button type="button" className="auth-link min-w-0 text-left [overflow-wrap:anywhere]" onClick={()=>go(check.tab)}>{check.label}</button></li>)}</ul><p className={help}>Spaces, zones and references are optional. Add them when they help explain the project.</p>
-        {suggested && editable && data.canManage && <div className="space-y-2 border-t border-[#efe8df] pt-3"><p className={help}>An approver is already on this project. Assigning them here requires saving the draft.</p><Button variant="secondary" className="h-auto max-w-full whitespace-normal text-left [overflow-wrap:anywhere]" onClick={()=>assign(suggested.id)}>Use {suggested.name} as brief approver</Button></div>}
+        {suggested && editable && data.canManage && <div className="space-y-2 border-t border-[var(--line)] pt-3"><p className={help}>An approver is already on this project. Assigning them here requires saving the draft.</p><Button variant="secondary" className="h-auto max-w-full whitespace-normal text-left [overflow-wrap:anywhere]" onClick={()=>assign(suggested.id)}>Use {suggested.name} as brief approver</Button></div>}
       </aside>}
     </div>
   </>

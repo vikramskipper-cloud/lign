@@ -11,41 +11,9 @@ import '@/styles/auth-theme.css'
 
 export function Wordmark() {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-      <div
-        aria-hidden="true"
-        style={{
-          width: 32,
-          height: 32,
-          borderRadius: 7,
-          background: 'var(--ink)',
-          display: 'grid',
-          placeItems: 'center',
-          flex: '0 0 32px',
-        }}
-      >
-        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-          <path
-            d="M4 2.5v9h6"
-            fill="none"
-            stroke="#F3EEE7"
-            strokeWidth="1.9"
-            strokeLinecap="square"
-          />
-        </svg>
-      </div>
-      <span
-        style={{
-          fontFamily: 'var(--font-ui)',
-          fontWeight: 600,
-          fontSize: 15,
-          letterSpacing: '0.18em',
-          color: 'var(--ink)',
-        }}
-      >
-        LIGN
-      </span>
-    </div>
+    <span className="lign-wordmark">
+      lign<span>.</span>
+    </span>
   )
 }
 
@@ -85,8 +53,7 @@ function BrandPanel() {
 
       <div style={{ maxWidth: 440 }}>
         <p
-          className="auth-mono"
-          style={{ margin: 0, fontSize: 11.5, letterSpacing: '0.14em', color: '#8A6420' }}
+          className="brand-eyebrow"
         >
           THE PROJECT RECORD
         </p>

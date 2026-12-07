@@ -154,8 +154,8 @@ export function InviteDialog({
             <DialogBody>
               {result.token && (
                 <div className="space-y-3">
-                  <div className="flex items-center gap-2 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface-2] p-2">
-                    <Link2 className="h-4 w-4 shrink-0 text-[--color-text-subtle]" />
+                  <div className="flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-2)] p-2">
+                    <Link2 className="h-4 w-4 shrink-0 text-[var(--color-text-subtle)]" />
                     <code className="min-w-0 flex-1 truncate text-xs">
                       {inviteUrl(result.token)}
                     </code>
@@ -167,7 +167,7 @@ export function InviteDialog({
                       )}
                     </Button>
                   </div>
-                  <p className="text-xs text-[--color-text-muted]">
+                  <p className="text-xs text-[var(--color-text-muted)]">
                     Copy it now — this link cannot be shown again here. If you lose
                     it, revoke the invitation and send a new one.
                   </p>
@@ -180,7 +180,7 @@ export function InviteDialog({
               </Button>
               <Button
                 data-modal-primary
-                className="rounded-lg bg-[#d9622b] text-white"
+                className="rounded-lg bg-deep text-white"
                 onClick={() => close(false)}
               >
                 Done
@@ -233,7 +233,7 @@ export function InviteDialog({
                   </Label>
                   <select
                     id="invite-role"
-                    className="h-9 w-full rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-2 text-sm"
+                    className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 text-sm"
                     value={mode === 'member' ? wsRole : effectiveProjectRole}
                     disabled={pending}
                     onChange={(e) =>
@@ -254,7 +254,7 @@ export function InviteDialog({
                     ))}
                   </select>
                   {mode === 'member' && wsRole === 'owner' && (
-                    <p className="text-xs text-[--color-text-muted]">
+                    <p className="text-xs text-[var(--color-text-muted)]">
                       Only an existing owner can invite an owner.
                     </p>
                   )}

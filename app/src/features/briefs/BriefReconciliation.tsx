@@ -10,8 +10,8 @@ import {
   type RequirementChange,
 } from './reconciliationQueries'
 import type { BriefRevision } from './queries'
-const panel = 'space-y-4 rounded-xl border border-[#e5ddd3] bg-[#fffdf9] p-5',
-  help = 'text-xs leading-relaxed text-[#786b60]'
+const panel = 'space-y-4 rounded-xl border border-[var(--line)] bg-[var(--white)] p-5',
+  help = 'text-xs leading-relaxed text-[var(--muted)]'
 function ChangeRow({
   row,
   owners,
@@ -80,9 +80,9 @@ function ChangeRow({
         'Requirement change: ' +
         (row.proposedItem?.title ?? row.previousItem?.title ?? row.itemId)
       }
-      className="space-y-3 rounded-lg border border-[#e5ddd3] bg-white p-4"
+      className="space-y-3 rounded-lg border border-[var(--line)] bg-white p-4"
     >
-      <p className="text-xs font-semibold uppercase text-[#786b60]">
+      <p className="text-xs font-semibold uppercase text-[var(--muted)]">
         {row.kind} ·{' '}
         {row.state === 'matched'
           ? 'Matched to replacement'
@@ -111,20 +111,20 @@ function ChangeRow({
         </p>
       )}
       {row.next && !row.responsibilityValid && (
-        <p role="alert" className="text-sm text-[#8a4a17]">
+        <p role="alert" className="text-sm text-[var(--attention)]">
           Assign an active project lead or contributor to the proposed
           requirement before activation. Open its requirement record to update
           responsibility, then review again.
         </p>
       )}
       {row.manualEdits && (
-        <p role="alert" className="text-sm text-[#8a4a17]">
+        <p role="alert" className="text-sm text-[var(--attention)]">
           Manual edits detected. Review the current requirement and proposed
           content, and explain your decision.
         </p>
       )}
       {restore && (
-        <p role="alert" className="text-sm text-[#8a4a17]">
+        <p role="alert" className="text-sm text-[var(--attention)]">
           The earlier requirement was retired or replaced independently.
           Activating this as a new requirement leaves that earlier lineage
           unchanged. Review it before proceeding.
@@ -139,14 +139,14 @@ function ChangeRow({
         </p>
       )}
       {row.kind === 'removed' && previousInactive && (
-        <p role="alert" className="text-sm text-[#8a4a17]">
+        <p role="alert" className="text-sm text-[var(--attention)]">
           The existing requirement was already retired or replaced
           independently. Confirm its recorded retirement or retain its
           independent replacement lineage with a review note.
         </p>
       )}
       {invalidDraft && (
-        <p role="alert" className="text-sm text-[#8a4a17]">
+        <p role="alert" className="text-sm text-[var(--attention)]">
           The proposed draft was retired independently. You can prepare a fresh
           draft from the agreed brief while preserving the retired record.
         </p>
@@ -168,7 +168,7 @@ function ChangeRow({
             </Button>
           )}
           {row.kind === 'added' && removed.length > 0 && (
-            <div className="space-y-2 rounded-lg bg-[#f6f1e9] p-3">
+            <div className="space-y-2 rounded-lg bg-[var(--paper-2)] p-3">
               <label className="block text-sm">
                 Was this recreated from a removed item?
                 <select
@@ -346,7 +346,7 @@ export default function BriefReconciliation({
     >
       <h2 className="text-lg font-semibold">Review requirement changes</h2>
       {error && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
@@ -369,7 +369,7 @@ export default function BriefReconciliation({
                   ? `Agreed · ${data.pending} requirement updates pending`
                   : 'Agreed · requirement handoff complete'}
             </p>
-            <p className="text-sm text-[#786b60]">
+            <p className="text-sm text-[var(--muted)]">
               Keep unchanged requirements, review replacements and additions,
               and explicitly resolve removals. Old requirements remain in force
               until replacements activate. Earlier agreements and design

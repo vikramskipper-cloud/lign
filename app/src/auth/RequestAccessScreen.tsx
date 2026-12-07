@@ -164,7 +164,7 @@ export function RequestAccessScreen() {
 
           <p
             className="auth-mono"
-            style={{ margin: 0, fontSize: 11.5, letterSpacing: '0.14em', color: '#2E6B4C' }}
+            style={{ margin: 0, fontSize: 11.5, letterSpacing: '0.14em', color: 'var(--success)' }}
           >
             REQUEST RECEIVED
           </p>
@@ -172,7 +172,7 @@ export function RequestAccessScreen() {
             ref={doneRef}
             tabIndex={-1}
             className="auth-display"
-            style={{ fontSize: 'clamp(30px, 5vw, 36px)', lineHeight: 1.1, margin: '14px 0 0', outline: 'none' }}
+            style={{ margin: '14px 0 0', outline: 'none' }}
           >
             Thanks — we have it
           </h1>
@@ -208,13 +208,13 @@ export function RequestAccessScreen() {
 
         <p
           className="auth-mono"
-          style={{ margin: 0, fontSize: 11.5, letterSpacing: '0.14em', color: '#8A6420' }}
+          style={{ margin: 0, fontSize: 11.5, letterSpacing: '0.14em', color: 'var(--attention)' }}
         >
           INVITE-ONLY BETA
         </p>
         <h1
           className="auth-display"
-          style={{ fontSize: 'clamp(30px, 5vw, 36px)', lineHeight: 1.1, margin: '14px 0 0' }}
+          style={{ margin: '14px 0 0' }}
         >
           Request access
         </h1>

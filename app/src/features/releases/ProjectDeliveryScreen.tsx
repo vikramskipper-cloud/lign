@@ -67,11 +67,11 @@ const blockers: Record<string, string> = {
   critical_requirements_unassessed: 'Check outstanding critical requirements.',
 }
 
-const surface = 'rounded-xl border border-[#e7e1d7] bg-white'
-const muted = 'text-sm text-[#5e5950]'
+const surface = 'rounded-xl border border-[var(--line)] bg-white'
+const muted = 'text-sm text-[var(--muted)]'
 const link = 'auth-link inline-flex min-h-10 items-center text-sm'
-const revisionPill = 'rounded-md bg-[#f3efe8] px-2 py-1 font-mono text-xs'
-const primary = 'bg-[#c2410c] text-white hover:bg-[#9a3412]'
+const revisionPill = 'rounded-md bg-[var(--paper-2)] px-2 py-1 font-mono text-xs'
+const primary = 'bg-deep text-white hover:bg-deep-hover'
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 
 function drawingPath(base: string, assetId: string, versionId: string) {
@@ -134,7 +134,7 @@ export function Component() {
   return (
     <div className="lign-warm mx-auto max-w-[1120px] space-y-6 p-5 md:p-7">
       <section className={surface} aria-labelledby="delivery-ready-title">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#efeae2] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--paper-2)] p-5">
           <div>
             <h2 id="delivery-ready-title" className="text-xl font-semibold">
               Ready to issue
@@ -157,14 +157,14 @@ export function Component() {
         {ready.length === 0 ? (
           <p className={'p-5 ' + muted}>No drawings are ready to issue.</p>
         ) : (
-          <ul className="divide-y divide-[#efeae2]">
+          <ul className="divide-y divide-[var(--paper-2)]">
             {ready.map((drawing) => (
               <li
                 key={drawing.versionId}
                 className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#e8f1ea] text-[#2f6b43]">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--success-fill)] text-[var(--success)]">
                     <Check size={18} aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
@@ -198,11 +198,11 @@ export function Component() {
           </ul>
         )}
         {waiting.length > 0 && (
-          <details className="border-t border-[#efeae2] px-5">
+          <details className="border-t border-[var(--paper-2)] px-5">
             <summary className="min-h-10 cursor-pointer py-3 text-sm font-medium">
               Drawings with steps remaining ({waiting.length})
             </summary>
-            <ul className="divide-y divide-[#efeae2] pb-2">
+            <ul className="divide-y divide-[var(--paper-2)] pb-2">
               {waiting.map((drawing) => (
                 <li
                   key={drawing.assetId}
@@ -272,7 +272,7 @@ function PackageList({
 }) {
   return (
     <section className={surface} aria-label={title}>
-      <div className="flex items-center justify-between gap-3 border-b border-[#efeae2] px-5 py-3">
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--paper-2)] px-5 py-3">
         <h2 className="text-lg font-semibold">{title}</h2>
         {title === 'Issued packages' && (
           <Link to={base + '/releases'} className={link}>
@@ -283,7 +283,7 @@ function PackageList({
       {packages.length === 0 ? (
         <p className={'p-5 ' + muted}>No packages have been issued yet.</p>
       ) : (
-        <ul className="divide-y divide-[#efeae2]">
+        <ul className="divide-y divide-[var(--paper-2)]">
           {packages.map((item) => (
             <li key={item.id} className="space-y-2 px-5 py-3">
               <div className="flex flex-wrap items-center justify-between gap-x-4">
@@ -388,7 +388,7 @@ export function SharedDelivery({
       }
     >
       <section className={surface} aria-label="Shared final drawings">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#efeae2] px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--paper-2)] px-5 py-3">
           <h2 className="text-lg font-semibold">Shared final drawings</h2>
           {canViewApprovals && base && (
             <Link to={base + '/approvals'} className={link}>
@@ -412,7 +412,7 @@ export function SharedDelivery({
             No final packages have been shared with you yet.
           </p>
         ) : (
-          <ul className="divide-y divide-[#efeae2]">
+          <ul className="divide-y divide-[var(--paper-2)]">
             {packages.data.map((item) => (
               <li key={item.id} className="space-y-3 p-5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -603,7 +603,7 @@ function ShareFinalPackage({ item }: { item: DeliveryPackage }) {
                 >
                   <input
                     type="checkbox"
-                    className="size-4 accent-[#c2410c]"
+                    className="size-4 accent-[var(--violet)]"
                     checked={selected.includes(person.id)}
                     onChange={(event) => {
                       const active = selected.filter((id) =>
@@ -620,7 +620,7 @@ function ShareFinalPackage({ item }: { item: DeliveryPackage }) {
                   />
                   <span>
                     {person.name}{' '}
-                    <span className="capitalize text-[#5e5950]">
+                    <span className="capitalize text-[var(--muted)]">
                       · {person.role}
                     </span>
                   </span>
@@ -634,7 +634,7 @@ function ShareFinalPackage({ item }: { item: DeliveryPackage }) {
             </fieldset>
           )}
           <section
-            className="space-y-2 border-t border-[#efeae2] pt-3"
+            className="space-y-2 border-t border-[var(--paper-2)] pt-3"
             aria-label="Delivery-only recipients"
           >
             <form
@@ -699,13 +699,13 @@ function ShareFinalPackage({ item }: { item: DeliveryPackage }) {
               </div>
             ))}
             {updateGuests.isError && (
-              <p role="alert" className="text-sm text-[#b4410f]">
+              <p role="alert" className="text-sm text-[var(--violet-text)]">
                 {humanizeError(updateGuests.error)}
               </p>
             )}
           </section>
           {save.isError && (
-            <p role="alert" className="text-sm text-[#b4410f]">
+            <p role="alert" className="text-sm text-[var(--violet-text)]">
               {humanizeError(save.error)}
             </p>
           )}
@@ -870,7 +870,7 @@ function DownloadFile({
         </Button>
       </div>
       {error && (
-        <p className="basis-full text-[#b4410f]" role="alert">
+        <p className="basis-full text-[var(--violet-text)]" role="alert">
           Could not open this file. Try again.
         </p>
       )}
@@ -983,7 +983,7 @@ function CreatePackage({
                   <input
                     type="checkbox"
                     checked={selected.has(drawing.versionId)}
-                    className="accent-[#c2410c]"
+                    className="accent-[var(--violet)]"
                     onChange={(event) => {
                       const checked = event.target.checked
                       setSelected((previous) => {
@@ -1000,7 +1000,7 @@ function CreatePackage({
               ))}
             </fieldset>
             {missing && (
-              <p role="alert" className="text-sm text-[#b4410f]">
+              <p role="alert" className="text-sm text-[var(--violet-text)]">
                 A selection changed.{' '}
                 <button
                   type="button"
@@ -1016,12 +1016,12 @@ function CreatePackage({
               </p>
             )}
             {selection.length > 100 && (
-              <p role="alert" className="text-sm text-[#b4410f]">
+              <p role="alert" className="text-sm text-[var(--violet-text)]">
                 Select up to 100 revisions per package.
               </p>
             )}
             {create.isError && (
-              <p className="text-sm text-[#b4410f]" role="alert">
+              <p className="text-sm text-[var(--violet-text)]" role="alert">
                 {humanizeError(create.error)}
               </p>
             )}

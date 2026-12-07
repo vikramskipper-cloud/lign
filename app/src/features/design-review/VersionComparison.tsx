@@ -243,7 +243,7 @@ export function SheetComparison({
               <span aria-hidden="true">{opacity}%</span>
             </label>
           ) : (
-            <span role="status" className="text-xs text-[#5e5950]">
+            <span role="status" className="text-xs text-[var(--muted)]">
               {overlay?.error ??
                 (matched
                   ? 'Loading overlay…'
@@ -269,7 +269,7 @@ export function SheetComparison({
                 Clear manual matches
               </button>
             )}
-            <span className="text-xs text-[#5e5950]" aria-live="polite">
+            <span className="text-xs text-[var(--muted)]" aria-live="polite">
               {matched
                 ? `Matched · ${sheetLabel(leftLabels?.[leftPage - 1]) ?? 'Page ' + leftPage} ↔ ${sheetLabel(rightLabels?.[rightPage - 1]) ?? 'Page ' + rightPage}`
                 : 'No match for the displayed sheets. Find the same sheet on both sides, then match them.'}

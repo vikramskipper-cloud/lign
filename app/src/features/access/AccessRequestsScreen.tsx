@@ -185,7 +185,7 @@ function RequestCard({ request }: { request: AccessRequest }) {
                 height: 34,
                 padding: '0 15px',
                 background: 'var(--accent)',
-                color: '#fff',
+                color: 'var(--white)',
                 border: 'none',
                 borderRadius: 8,
                 fontSize: 13.5,
@@ -273,7 +273,7 @@ export function AccessRequestsScreen() {
 
   return (
     <div className="lign-warm" style={{ maxWidth: 820, margin: '0 auto', padding: '28px 24px 48px' }}>
-      <h1 className="auth-display" style={{ fontSize: 28, lineHeight: 1.15, margin: 0 }}>
+      <h1 className="auth-display" style={{ margin: 0 }}>
         Access requests
       </h1>
       <p style={{ margin: '8px 0 0', fontSize: 14.5, lineHeight: 1.6, color: 'var(--muted)' }}>
@@ -286,12 +286,12 @@ export function AccessRequestsScreen() {
           style={{
             marginTop: 18,
             padding: '11px 13px',
-            background: '#FDF8EE',
-            border: '1px solid #EADDC2',
+            background: 'var(--attention-fill)',
+            border: '1px solid var(--attention-line)',
             borderRadius: 'var(--radius-field)',
             fontSize: 13.5,
             lineHeight: 1.5,
-            color: '#8A6420',
+            color: 'var(--attention)',
           }}
         >
           <strong style={{ fontWeight: 600 }}>

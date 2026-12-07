@@ -69,12 +69,12 @@ export function FilesPanel({
             <div
               data-selected={active}
               className={cn(
-                'group flex items-start gap-2 rounded-[--radius-sm] border border-transparent p-2 text-sm hover:bg-[--color-surface-2]',
-                active && 'border-[--color-border-strong] bg-[--color-surface-2]',
+                'group flex items-start gap-2 rounded-[var(--radius-sm)] border border-transparent p-2 text-sm hover:bg-[var(--color-surface-2)]',
+                active && 'border-[var(--color-border-strong)] bg-[var(--color-surface-2)]',
               )}
             >
               <div className="h-8 w-8 shrink-0">
-                <Icon className="h-8 w-8 rounded-[--radius-sm] bg-[--color-surface-2] p-1.5 text-[--color-text-muted]" />
+                <Icon className="h-8 w-8 rounded-[var(--radius-sm)] bg-[var(--color-surface-2)] p-1.5 text-[var(--color-text-muted)]" />
               </div>
               <div className="min-w-0 flex-1">
                 <Link
@@ -84,8 +84,8 @@ export function FilesPanel({
                 >
                   {filename}
                 </Link>
-                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[--color-text-subtle]">
-                  <span className="rounded bg-[--color-surface] px-1 py-0.5 font-mono text-[10px]">
+                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--color-text-subtle)]">
+                  <span className="rounded bg-[var(--color-surface)] px-1 py-0.5 font-mono text-[10px]">
                     {labelFor(vf.file.mime_type, filename)}
                   </span>
                   <span>{ROLE_LABELS[vf.role]}</span>

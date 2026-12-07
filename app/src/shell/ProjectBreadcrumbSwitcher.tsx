@@ -58,7 +58,7 @@ export function ProjectBreadcrumbSwitcher({ workspaceId, currentProjectId, curre
           </DropdownMenuItem>
         ))}
         {others.length === 0 && (
-          <div className="px-2 py-1.5 text-xs text-[--color-text-muted]">
+          <div className="px-2 py-1.5 text-xs text-[var(--color-text-muted)]">
             No other projects in this workspace.
           </div>
         )}

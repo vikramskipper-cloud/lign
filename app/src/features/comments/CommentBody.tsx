@@ -14,13 +14,13 @@ export function CommentBody({
 }) {
   const tokens = parseMentions(body, participants)
   return (
-    <div className="whitespace-pre-wrap break-words text-sm text-[--color-text]">
+    <div className="whitespace-pre-wrap break-words text-sm text-[var(--color-text)]">
       {tokens.map((t, i) => {
         if (t.kind === 'mention') {
           return (
             <span
               key={i}
-              className="mx-0.5 inline-flex items-baseline rounded bg-[--color-state-open-bg] px-1 text-[--color-state-open]"
+              className="mx-0.5 inline-flex items-baseline rounded bg-[var(--color-state-open-bg)] px-1 text-[var(--color-state-open)]"
               title={t.participant.email}
             >
               {t.text}

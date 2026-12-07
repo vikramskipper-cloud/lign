@@ -145,7 +145,7 @@ export function ApprovalActions({ detail, caps, isBookmarked, mySlot, versionEli
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  className="text-[--color-danger]"
+                  className="text-[var(--color-danger)]"
                   onSelect={() => setCancelOpen(true)}
                 >
                   <XCircle className="h-4 w-4" />
@@ -253,7 +253,7 @@ function RespondDialog({
                 onChange={(e) => setCastVeto(e.target.checked)}
                 disabled={pending}
               />
-              <ShieldCheck className="h-3.5 w-3.5 text-[--color-warning]" />
+              <ShieldCheck className="h-3.5 w-3.5 text-[var(--color-warning)]" />
               Cast as veto (terminates the request immediately)
             </label>
           )}

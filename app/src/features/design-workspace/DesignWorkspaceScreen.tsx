@@ -347,7 +347,7 @@ export function DesignWorkspaceScreen() {
             reloadDocument={reloadDocument}
           />
           {versionSubmission.data && (
-            <p className="border-b border-[--color-border] bg-[--color-surface-2] px-4 py-2 text-xs">
+            <p className="border-b border-[var(--color-border)] bg-[var(--color-surface-2)] px-4 py-2 text-xs">
               This version belongs to a deliverable submission.{' '}
               <Link
                 className="auth-link"
@@ -576,7 +576,7 @@ function ViewerRegion({
   if (!versionId) return <NoVersions />
   if (files.isLoading) {
     return (
-      <div className="flex flex-1 items-center justify-center text-sm text-[--color-text-muted]">
+      <div className="flex flex-1 items-center justify-center text-sm text-[var(--color-text-muted)]">
         Loading files…
       </div>
     )

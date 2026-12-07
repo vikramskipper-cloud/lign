@@ -35,7 +35,7 @@ export function ApprovalsTabPanel({
   const q = useApprovalsForVersion(version?.id)
 
   if (!version) {
-    return <div className="p-3 text-sm text-[--color-text-muted]">No version selected.</div>
+    return <div className="p-3 text-sm text-[var(--color-text-muted)]">No version selected.</div>
   }
 
   const rows = q.data ?? []
@@ -46,7 +46,7 @@ export function ApprovalsTabPanel({
     <div className="flex flex-col gap-2 p-3">
       <p className="text-sm font-medium">V{version.sequence}{version.label ? ` · ${version.label}` : ''}</p>
       {canCreate && newer ? (
-        <div className="space-y-2 text-sm text-[--color-text-muted]">
+        <div className="space-y-2 text-sm text-[var(--color-text-muted)]">
           <p>V{newer.sequence} is the latest revision. {newer.status === 'draft' ? 'Complete internal sign-off and publish it before requesting client approval.' : 'Request client approval from the latest published revision.'}</p>
           <Button asChild size="sm" variant="secondary">
             <Link to={`/workspace/${workspaceId}/project/${projectId}/asset/${assetId}/v/${newer.id}?tab=approvals`}>Open V{newer.sequence}</Link>
@@ -58,13 +58,13 @@ export function ApprovalsTabPanel({
           Request approval for V{version.sequence}
         </Button>
       ) : canCreate && version.status !== 'published' ? (
-        <p className="rounded-[--radius-sm] border border-dashed border-[--color-border] p-2 text-xs text-[--color-text-subtle]">
+        <p className="rounded-[var(--radius-sm)] border border-dashed border-[var(--color-border)] p-2 text-xs text-[var(--color-text-subtle)]">
           Complete internal sign-off and publish V{version.sequence} to request client approval.
         </p>
       ) : null}
 
       {q.isLoading ? (
-        <p className="text-xs text-[--color-text-muted]">Loading…</p>
+        <p className="text-xs text-[var(--color-text-muted)]">Loading…</p>
       ) : rows.length === 0 ? (
         <EmptyState
           icon={<ShieldCheck className="h-6 w-6" />}
@@ -78,7 +78,7 @@ export function ApprovalsTabPanel({
             <li key={r.out_id}>
               <Link
                 to={`/workspace/${workspaceId}/project/${projectId}/approval/${r.out_id}`}
-                className="block rounded-[--radius-sm] border border-transparent p-2 hover:border-[--color-border] hover:bg-[--color-surface-2]"
+                className="block rounded-[var(--radius-sm)] border border-transparent p-2 hover:border-[var(--color-border)] hover:bg-[var(--color-surface-2)]"
               >
                 <div className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">
@@ -87,7 +87,7 @@ export function ApprovalsTabPanel({
                   <ApprovalStatusBadge status={r.out_status} />
                 </div>
                 {r.out_expires_at && (
-                  <p className="mt-0.5 text-[10px] text-[--color-text-subtle]">
+                  <p className="mt-0.5 text-[10px] text-[var(--color-text-subtle)]">
                     expires {relative(r.out_expires_at)}
                   </p>
                 )}

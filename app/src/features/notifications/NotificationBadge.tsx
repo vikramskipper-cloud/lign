@@ -19,8 +19,8 @@ export function NotificationBadge({ count, variant = 'default', className }: Pro
       className={cn(
         'inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1 text-[0.6875rem] font-semibold leading-4',
         variant === 'critical'
-          ? 'bg-[--color-state-blocked] text-white'
-          : 'bg-[--color-state-attention] text-white',
+          ? 'bg-[var(--color-state-blocked)] text-white'
+          : 'bg-[var(--color-state-attention)] text-white',
         className,
       )}
     >

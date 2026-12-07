@@ -6,8 +6,8 @@ import { Button } from '@/features/planning/PlanningButton'
 import { useBriefFeedback, type BriefFeedbackItem } from './feedbackQueries'
 import type { ProjectBriefData } from './queries'
 import type { ReadinessTarget } from './readiness'
-const panel = 'space-y-4 rounded-xl border border-[#e5ddd3] bg-[#fffdf9] p-5',
-  help = 'text-xs leading-relaxed text-[#786b60]'
+const panel = 'space-y-4 rounded-xl border border-[var(--line)] bg-[var(--white)] p-5',
+  help = 'text-xs leading-relaxed text-[var(--muted)]'
 const at = (date: string) => new Date(date).toLocaleString()
 function FeedbackRow({
   item,
@@ -32,9 +32,9 @@ function FeedbackRow({
   return (
     <article
       aria-label={'Feedback: ' + item.body}
-      className="space-y-3 rounded-lg border border-[#e5ddd3] bg-white p-4"
+      className="space-y-3 rounded-lg border border-[var(--line)] bg-white p-4"
     >
-      <p className="text-xs font-semibold uppercase text-[#786b60]">
+      <p className="text-xs font-semibold uppercase text-[var(--muted)]">
         {item.status === 'verified'
           ? 'Client verified'
           : item.status === 'addressed'
@@ -63,7 +63,7 @@ function FeedbackRow({
         )}
       </div>
       {item.response && (
-        <blockquote className="space-y-2 border-l-2 border-[#d9622b] pl-3">
+        <blockquote className="space-y-2 border-l-2 border-[var(--violet)] pl-3">
           <p className="whitespace-pre-wrap break-words text-sm">
             {item.response}
           </p>
@@ -86,7 +86,7 @@ function FeedbackRow({
         </blockquote>
       )}
       {item.stale && (
-        <p role="alert" className="text-sm text-[#8a4a17]">
+        <p role="alert" className="text-sm text-[var(--attention)]">
           The brief changed since this response. The team must update its
           response against the current saved brief before client verification.
         </p>
@@ -166,7 +166,7 @@ function FeedbackRow({
         </summary>
         <ol className="mt-2 space-y-2">
           {item.events.map((event, i) => (
-            <li key={i} className="text-xs text-[#786b60]">
+            <li key={i} className="text-xs text-[var(--muted)]">
               <strong>{event.action.replaceAll('_', ' ')}</strong> ·{' '}
               {event.actorName}
               {event.revisionNumber
@@ -287,7 +287,7 @@ export default function BriefFeedbackTracker({
   return (
     <section aria-label="Brief feedback tracking" className={panel}>
       <h2 className="text-lg font-semibold">Feedback and responses</h2>
-      <p className="text-sm text-[#786b60]">
+      <p className="text-sm text-[var(--muted)]">
         The team records how it addressed each request. The client who requested
         the changes verifies the response on a specific saved revision. Agreeing
         the brief does not automatically verify individual feedback.
@@ -310,7 +310,7 @@ export default function BriefFeedbackTracker({
             verified
           </p>
           {error && (
-            <p role="alert" className="text-sm text-red-700">
+            <p role="alert" className="text-sm text-danger">
               {error}
             </p>
           )}

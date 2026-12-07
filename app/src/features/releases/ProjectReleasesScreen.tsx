@@ -17,7 +17,7 @@ export function ProjectReleasesScreen() {
       heading="Package history"
       metricsSlot={
         metrics.data ? (
-          <div className="flex flex-wrap gap-4 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-4 py-3 text-sm">
+          <div className="flex flex-wrap gap-4 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm">
             <MetricBlock label="Drafts" value={metrics.data.total_draft} />
             <MetricBlock label="Issued" value={metrics.data.total_released} />
             <MetricBlock label="Withdrawn" value={metrics.data.total_withdrawn} />
@@ -43,10 +43,10 @@ export function ProjectReleasesScreen() {
 function MetricBlock({ label, value }: { label: string; value: number }) {
   return (
     <div>
-      <div className="text-[10px] uppercase tracking-wide text-[--color-text-subtle]">
+      <div className="text-[10px] uppercase tracking-wide text-[var(--color-text-subtle)]">
         {label}
       </div>
-      <div className="text-lg font-semibold text-[--color-text]">{value}</div>
+      <div className="text-lg font-semibold text-[var(--color-text)]">{value}</div>
     </div>
   )
 }

@@ -181,8 +181,8 @@ function UploadDockBody({ versionId, projectId, assetId, files, canAttach, canDe
   return (
     <div
       className={cn(
-        'flex max-h-[40vh] flex-col border-t border-[--color-border] bg-[--color-surface]',
-        isDragOver && canAttach && 'ring-2 ring-inset ring-[--color-brand]',
+        'flex max-h-[40vh] flex-col border-t border-[var(--color-border)] bg-[var(--color-surface)]',
+        isDragOver && canAttach && 'ring-2 ring-inset ring-[var(--color-brand)]',
       )}
       onDragOver={(e) => {
         if (!canAttach) return
@@ -192,10 +192,10 @@ function UploadDockBody({ versionId, projectId, assetId, files, canAttach, canDe
       onDragLeave={() => setIsDragOver(false)}
       onDrop={onDrop}
     >
-      <div className="flex items-center justify-between border-b border-[--color-border] px-3 py-1.5 text-xs">
+      <div className="flex items-center justify-between border-b border-[var(--color-border)] px-3 py-1.5 text-xs">
         <div className="flex items-center gap-2">
-          <span className="font-medium text-[--color-text]">Draft files</span>
-          <span className="text-[--color-text-subtle]">
+          <span className="font-medium text-[var(--color-text)]">Draft files</span>
+          <span className="text-[var(--color-text-subtle)]">
             {files.length} attached
             {uploading.length > 0 ? ` · ${uploading.length} uploading` : ''}
           </span>
@@ -224,7 +224,7 @@ function UploadDockBody({ versionId, projectId, assetId, files, canAttach, canDe
 
       <div className="flex-1 overflow-y-auto">
         {files.length === 0 && queue.items.length === 0 && (
-          <p className="px-3 py-4 text-xs text-[--color-text-subtle]">
+          <p className="px-3 py-4 text-xs text-[var(--color-text-subtle)]">
             Drop files here or click "Add files" to attach.
           </p>
         )}
@@ -250,7 +250,7 @@ function UploadDockBody({ versionId, projectId, assetId, files, canAttach, canDe
         )}
 
         {queue.items.length > 0 && (
-          <ul className="space-y-0.5 border-t border-[--color-border] p-2">
+          <ul className="space-y-0.5 border-t border-[var(--color-border)] p-2">
             {queue.items.map((it) => (
               <UploadRow
                 key={it.id}
@@ -301,12 +301,12 @@ function AttachedRow({
       onDragOver={onDragOver}
       onDrop={onDrop}
       className={cn(
-        'flex items-center gap-2 rounded-[--radius-sm] px-2 py-1.5 text-xs hover:bg-[--color-surface-2]',
+        'flex items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-xs hover:bg-[var(--color-surface-2)]',
         isDragging && 'opacity-50',
       )}
     >
-      <GripVertical className="h-3.5 w-3.5 shrink-0 cursor-grab text-[--color-text-subtle]" />
-      <Icon className="h-4 w-4 shrink-0 text-[--color-text-muted]" />
+      <GripVertical className="h-3.5 w-3.5 shrink-0 cursor-grab text-[var(--color-text-subtle)]" />
+      <Icon className="h-4 w-4 shrink-0 text-[var(--color-text-muted)]" />
       <div className="min-w-0 flex-1">
         {editing ? (
           <Input
@@ -339,7 +339,7 @@ function AttachedRow({
             {filename}
           </button>
         )}
-        <p className="text-[10px] text-[--color-text-subtle]">
+        <p className="text-[10px] text-[var(--color-text-subtle)]">
           {labelFor(vf.file.mime_type, filename)} · {formatBytes(vf.file.size_bytes)}
         </p>
       </div>
@@ -348,7 +348,7 @@ function AttachedRow({
         <Button
           variant="ghost"
           size="icon"
-          className="h-7 w-7 text-[--color-text-muted]"
+          className="h-7 w-7 text-[var(--color-text-muted)]"
           aria-label={`Remove ${filename}`}
           onClick={async () => {
             if ((await confirmAction({ title: `Remove "${filename}" from this draft?`, description: "The file will be detached from this draft.", confirmLabel: "Remove file", tone: 'danger' }))) onDetach()
@@ -374,26 +374,26 @@ function UploadRow({
 }) {
   const Icon = iconFor(item.mime)
   return (
-    <li className="flex items-center gap-2 rounded-[--radius-sm] px-2 py-1.5 text-xs">
-      <Icon className="h-4 w-4 shrink-0 text-[--color-text-muted]" />
+    <li className="flex items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-xs">
+      <Icon className="h-4 w-4 shrink-0 text-[var(--color-text-muted)]" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className="truncate font-medium">{item.name}</span>
           <PhaseChip phase={item.phase} />
         </div>
         {item.phase !== 'error' && item.phase !== 'done' && (
-          <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-[--color-surface-2]">
+          <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-[var(--color-surface-2)]">
             <div
-              className="h-full bg-[--color-brand] transition-[width]"
+              className="h-full bg-[var(--color-brand)] transition-[width]"
               style={{ width: `${Math.round((item.progress ?? 0) * 100)}%` }}
             />
           </div>
         )}
         {item.error && (
-          <p className="mt-0.5 text-[10px] text-[--color-danger]">{item.error}</p>
+          <p className="mt-0.5 text-[10px] text-[var(--color-danger)]">{item.error}</p>
         )}
         {item.phase !== 'error' && (
-          <p className="mt-0.5 text-[10px] text-[--color-text-subtle]">
+          <p className="mt-0.5 text-[10px] text-[var(--color-text-subtle)]">
             {formatBytes(item.size)}
           </p>
         )}
@@ -424,7 +424,7 @@ function UploadRow({
 function PhaseChip({ phase }: { phase: UploadItem['phase'] }) {
   if (phase === 'done') {
     return (
-      <span className="inline-flex items-center gap-0.5 text-[10px] text-[--color-success]">
+      <span className="inline-flex items-center gap-0.5 text-[10px] text-[var(--color-success)]">
         <CheckCircle2 className="h-3 w-3" />
         Attached
       </span>
@@ -432,14 +432,14 @@ function PhaseChip({ phase }: { phase: UploadItem['phase'] }) {
   }
   if (phase === 'error') {
     return (
-      <span className="inline-flex items-center gap-0.5 text-[10px] text-[--color-danger]">
+      <span className="inline-flex items-center gap-0.5 text-[10px] text-[var(--color-danger)]">
         <CircleAlert className="h-3 w-3" />
         Failed
       </span>
     )
   }
   return (
-    <span className="inline-flex items-center gap-1 text-[10px] text-[--color-text-muted]">
+    <span className="inline-flex items-center gap-1 text-[10px] text-[var(--color-text-muted)]">
       <Loader2 className="h-3 w-3 animate-spin" />
       {phase[0]!.toUpperCase() + phase.slice(1)}
     </span>

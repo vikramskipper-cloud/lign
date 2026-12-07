@@ -28,7 +28,7 @@ import {
 } from './model'
 import { useDesignPlan } from './queries'
 
-const surface = 'space-y-3 rounded-xl border border-[#e7e1d7] bg-white p-4'
+const surface = 'space-y-3 rounded-xl border border-[var(--line)] bg-white p-4'
 const field = 'auth-field mt-1 w-full'
 
 export function Component() {
@@ -159,7 +159,7 @@ export function Component() {
             <Link
               key={item.id}
               to={`?package=${item.id}`}
-              className="flex min-h-10 flex-wrap items-center justify-between gap-2 border-t border-[#efeae2] py-2 text-sm"
+              className="flex min-h-10 flex-wrap items-center justify-between gap-2 border-t border-[var(--paper-2)] py-2 text-sm"
             >
               <span className="font-medium underline">{item.title}</span>
               <span>
@@ -251,7 +251,7 @@ function DeliverableCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-semibold">{row.scope.title}</h2>
-          <p className="text-xs text-[#5e5950]">
+          <p className="text-xs text-[var(--muted)]">
             {designSignoffLabels[row.scope.signoff]} ·{' '}
             {deliverableStatusLabels[row.status]}
           </p>
@@ -291,7 +291,7 @@ function DeliverableCard({
         </p>
       )}
       {team && row.blockedReason && (
-        <p className="text-sm text-[#b4410f]">{row.blockedReason}</p>
+        <p className="text-sm text-[var(--violet-text)]">{row.blockedReason}</p>
       )}
       {row.designs.length > 0 ? (
         <ul className="flex flex-wrap gap-x-4">
@@ -303,7 +303,7 @@ function DeliverableCard({
         </ul>
       ) : (
         team && (
-          <p className="text-xs text-[#5e5950]">
+          <p className="text-xs text-[var(--muted)]">
             No drawings linked.{' '}
             <Link className="auth-link" to={base + '/designs'}>
               Open designs
@@ -464,7 +464,7 @@ function EditWork({
                 />
               </label>
             )}
-            <fieldset className="max-h-48 overflow-y-auto rounded-md border border-[#e7e1d7] p-2">
+            <fieldset className="max-h-48 overflow-y-auto rounded-md border border-[var(--line)] p-2">
               <legend className="text-sm">Link designs</legend>
               {assets.isLoading && <p role="status">Loading designs…</p>}
               {assets.isError && (
@@ -625,7 +625,7 @@ function NewPackage({
               {ready.map((row) => (
                 <label
                   key={row.id}
-                  className="flex min-h-10 items-start gap-2 rounded-md border border-[#e7e1d7] p-2 text-sm"
+                  className="flex min-h-10 items-start gap-2 rounded-md border border-[var(--line)] p-2 text-sm"
                 >
                   <input
                     type="checkbox"
@@ -640,7 +640,7 @@ function NewPackage({
                   />
                   <span>
                     {row.scope.title}
-                    <small className="block text-[#5e5950]">
+                    <small className="block text-[var(--muted)]">
                       {row.designs
                         .map((drawing) => `${drawing.name} · V${drawing.sequence}`)
                         .join(', ')}

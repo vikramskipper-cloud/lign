@@ -95,10 +95,10 @@ export const categoryHints: Record<LibraryCategory, string> = {
   templates_guides: 'Documents, starting points',
 }
 export const categoryTints: Record<LibraryCategory, string> = {
-  inspiration: '#F3E1DA',
-  materials_products: '#EFE3D6',
-  details_solutions: '#E4E6E1',
-  templates_guides: '#ECE7F0',
+  inspiration: 'var(--lilac)',
+  materials_products: 'var(--paper-2)',
+  details_solutions: 'var(--success-fill)',
+  templates_guides: 'var(--paper)',
 }
 // Reuse the existing category guidance rather than storing a second set of examples.
 export const whatToAdd = (kind: LibraryCategory) =>

@@ -1,12 +1,12 @@
 .platform-admin {
   min-height: 100dvh;
-  color: #1a1916;
-  background: #f7f5f0;
+  color: var(--ink);
+  background: var(--paper);
   font-family: var(--font-ui);
 }
 .platform-admin-topbar {
-  background: white;
-  border-bottom: 1px solid #e7e1d7;
+  background: var(--white);
+  border-bottom: 1px solid var(--line);
   min-height: 64px;
   padding: 8px 24px;
   display: flex;
@@ -22,8 +22,8 @@
 }
 .platform-admin-brand > span:last-child {
   padding-left: 12px;
-  border-left: 1px solid #e7e1d7;
-  color: #5e5950;
+  border-left: 1px solid var(--line);
+  color: var(--muted);
 }
 .platform-admin-account {
   font-size: 14px;
@@ -51,13 +51,13 @@
   min-height: 40px;
   padding: 6px 10px;
   border-radius: 8px;
-  color: #5e5950;
+  color: var(--muted);
   text-decoration: none;
 }
 .platform-admin-toolbar nav a[aria-current="page"] {
-  color: #1a1916;
+  color: var(--ink);
   font-weight: 600;
-  background: white;
+  background: var(--white);
 }
 .platform-admin-owners {
   margin-top: 24px;
@@ -65,7 +65,8 @@
 .platform-admin-owners h1,
 .platform-admin-access h1 {
   margin: 0;
-  font-size: 30px;
+  font: var(--heading-weight) var(--title-size)/var(--title-leading) var(--font-sans);
+  letter-spacing: var(--title-tracking);
 }
 .platform-admin-owners .platform-admin-toolbar input {
   width: min(100%, 280px);
@@ -73,9 +74,9 @@
 .platform-admin-table {
   margin-top: 16px;
   overflow-x: auto;
-  border: 1px solid #e7e1d7;
-  border-radius: 12px;
-  background: white;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--white);
 }
 .platform-admin-table table {
   width: 100%;
@@ -85,10 +86,10 @@
 .platform-admin-table th {
   padding: 12px 16px;
   text-align: left;
-  border-bottom: 1px solid #efeae2;
+  border-bottom: 1px solid var(--paper-2);
 }
 .platform-admin-table td div {
-  color: #5e5950;
+  color: var(--muted);
   font-size: 13px;
 }
 .platform-admin-table tr:last-child td {
@@ -104,5 +105,5 @@
   font-weight: 500;
 }
 .platform-admin-error {
-  color: #b42318;
+  color: var(--danger);
 }

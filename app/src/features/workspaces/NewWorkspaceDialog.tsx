@@ -65,7 +65,7 @@ export function NewWorkspaceDialog({ open, onOpenChange, organizationId,onCreate
         <form className="modal-form" onSubmit={submit}>
           <DialogBody className="space-y-4">
             {error && (
-              <p role="alert" className="text-sm text-red-700">
+              <p role="alert" className="text-sm text-danger">
                 {error}
               </p>
             )}
@@ -123,7 +123,7 @@ export function NewWorkspaceDialog({ open, onOpenChange, organizationId,onCreate
                   </option>
                 ))}
               </select>
-              <p className="text-xs text-[--color-text-muted]">
+              <p className="text-xs text-[var(--color-text-muted)]">
                 The workspace lead can oversee every project and assign project
                 leads.
               </p>
@@ -133,11 +133,11 @@ export function NewWorkspaceDialog({ open, onOpenChange, organizationId,onCreate
               {members.isLoading ? (
                 <p className="text-sm">Loading studio architects…</p>
               ) : members.isError ? (
-                <p role="alert" className="text-sm text-red-700">
+                <p role="alert" className="text-sm text-danger">
                   Could not load the studio team. Try opening this dialog again.
                 </p>
               ) : architects.length === 0 ? (
-                <p className="text-sm text-[--color-text-muted]">
+                <p className="text-sm text-[var(--color-text-muted)]">
                   Invite architects through Studio people. You can assign them here
                   once they have joined.
                 </p>

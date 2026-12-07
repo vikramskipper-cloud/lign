@@ -25,7 +25,9 @@ export interface ReviewContext {
   interactive?: boolean
   focusedAnnotationId?: string
 }
-export const COLORS = ['#C2410C', '#DC2626', '#2563EB', '#16803C', '#7C3AED']
+// Review marks use real hex values for the PDF exporter and stored geometry.
+export const DEFAULT_MARK_COLOR = '#6659ED'
+export const COLORS = [DEFAULT_MARK_COLOR, '#B42318', '#94570A', '#2C6B43', '#1C1C1E']
 export function rotatePoint(p: PointPosition, rotation: number): PointPosition {
   switch (rotation) {
     case 90:
@@ -98,7 +100,7 @@ export function isRenderablePosition(
   return true
 }
 export function markColour(p: MarkPosition) {
-  return /^#[a-f0-9]{6}$/i.test(p.color ?? '') ? p.color! : '#C2410C'
+  return /^#[a-f0-9]{6}$/i.test(p.color ?? '') ? p.color! : DEFAULT_MARK_COLOR
 }
 
 

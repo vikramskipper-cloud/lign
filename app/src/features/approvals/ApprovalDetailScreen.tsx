@@ -136,7 +136,7 @@ export function ApprovalDetailScreen() {
         <div className="min-w-0 space-y-1">
           <Link
             to={`/workspace/${ws_id}/project/${proj_id}/approvals`}
-            className="inline-flex items-center gap-1 text-xs text-[--color-text-muted] hover:text-[--color-text]"
+            className="inline-flex items-center gap-1 text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
             Back to approvals
@@ -144,18 +144,18 @@ export function ApprovalDetailScreen() {
           <div className="flex items-center gap-2">
             <h1 className="truncate text-xl font-semibold">{r.title ?? 'Untitled approval'}</h1>
             <ApprovalStatusBadge status={r.status} />
-            <span className="rounded bg-[--color-surface-2] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[--color-text-muted]">
+            <span className="rounded bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[var(--color-text-muted)]">
               {r.policy}
             </span>
           </div>
           {r.description && (
-            <p className="text-sm text-[--color-text-muted]">{r.description}</p>
+            <p className="text-sm text-[var(--color-text-muted)]">{r.description}</p>
           )}
           {r.cancellation_reason && (
-            <p className="text-xs text-[--color-danger]">Cancelled: {r.cancellation_reason}</p>
+            <p className="text-xs text-[var(--color-danger)]">Cancelled: {r.cancellation_reason}</p>
           )}
           {r.related_review_id && (
-            <p className="text-xs text-[--color-text-muted]">
+            <p className="text-xs text-[var(--color-text-muted)]">
               Related review:{' '}
               <Link
                 className="underline"
@@ -178,7 +178,7 @@ export function ApprovalDetailScreen() {
       </div>
 
       {packageLink.data && (
-        <div className="rounded-md border border-[#e7e1d7] bg-[#fbf6f1] p-3 text-sm">
+        <div className="rounded-md border border-[var(--line)] bg-[var(--lilac)] p-3 text-sm">
           This drawing belongs to a sign-off package.{' '}
           <Link className="underline" to={`/workspace/${ws_id}/project/${proj_id}/design-plan?package=${packageLink.data}`}>
             Open the sign-off package
@@ -186,7 +186,7 @@ export function ApprovalDetailScreen() {
         </div>
       )}
       {isOpen && eligibility.data === false && (
-        <p role="status" className="rounded-md border border-[#e7e1d7] bg-[#fbf6f1] p-3 text-sm">
+        <p role="status" className="rounded-md border border-[var(--line)] bg-[var(--lilac)] p-3 text-sm">
           {caps.data?.['approval.request']
             ? 'This request targets an outdated drawing. Open the latest revision and publish it if needed before requesting approval.'
             : 'This request is no longer available for a decision. Contact the project team for an updated request.'}
@@ -223,13 +223,13 @@ export function ApprovalDetailScreen() {
           <Tabs
             value={tab}
             onValueChange={setTab}
-            className="rounded-[--radius-md] border border-[--color-border] bg-[--color-surface]"
+            className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]"
           >
             <TabsList>
               <TabsTrigger value="comments">Comments</TabsTrigger>
               <TabsTrigger value="decisions">
                 Decisions
-                <span className="ml-1 rounded-full bg-[--color-surface-2] px-1.5 text-[10px] text-[--color-text-muted]">
+                <span className="ml-1 rounded-full bg-[var(--color-surface-2)] px-1.5 text-[10px] text-[var(--color-text-muted)]">
                   {responses.length}
                 </span>
               </TabsTrigger>
@@ -255,26 +255,26 @@ export function ApprovalDetailScreen() {
               </div>
               <ul className="space-y-1">
                 {responses.length === 0 && (
-                  <li className="rounded-[--radius-sm] border border-dashed border-[--color-border] px-3 py-2 text-xs text-[--color-text-subtle]">
+                  <li className="rounded-[var(--radius-sm)] border border-dashed border-[var(--color-border)] px-3 py-2 text-xs text-[var(--color-text-subtle)]">
                     No decisions cast yet.
                   </li>
                 )}
                 {responses.map((rr) => (
                   <li
                     key={rr.id}
-                    className="rounded-[--radius-sm] border border-[--color-border] px-3 py-2 text-xs"
+                    className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-3 py-2 text-xs"
                   >
                     <div className="font-medium">
                       {rr.decision}
                       {rr.is_veto_cast && (
-                        <span className="ml-1 rounded bg-[--color-warning]/15 px-1 py-0 text-[9px] font-medium text-[--color-warning]">
+                        <span className="ml-1 rounded bg-[var(--color-warning)]/15 px-1 py-0 text-[9px] font-medium text-[var(--color-warning)]">
                           VETO
                         </span>
                       )}
                     </div>
-                    {rr.comment && <p className="mt-1 text-[--color-text-muted]">{rr.comment}</p>}
+                    {rr.comment && <p className="mt-1 text-[var(--color-text-muted)]">{rr.comment}</p>}
                     <p
-                      className="mt-1 text-[10px] text-[--color-text-subtle]"
+                      className="mt-1 text-[10px] text-[var(--color-text-subtle)]"
                       title={absolute(rr.responded_at)}
                     >
                       {relative(rr.responded_at)}
@@ -303,8 +303,8 @@ export function ApprovalDetailScreen() {
 
 function MetricPill({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-[--radius-sm] border border-[--color-border] p-2 text-center">
-      <div className="text-[10px] uppercase tracking-wide text-[--color-text-subtle]">{label}</div>
+    <div className="rounded-[var(--radius-sm)] border border-[var(--color-border)] p-2 text-center">
+      <div className="text-[10px] uppercase tracking-wide text-[var(--color-text-subtle)]">{label}</div>
       <div className="text-lg font-semibold">{value}</div>
     </div>
   )
@@ -326,9 +326,9 @@ function VersionCard({
   sequence: number | undefined
 }) {
   return (
-    <div className="space-y-2 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] p-3 text-sm">
-      <div className="text-[10px] uppercase tracking-wide text-[--color-text-subtle]">Version</div>
-      <p className="text-xs text-[--color-text-muted]">{sequence === undefined ? 'Approval applies to the linked revision.' : `Approval applies to V${sequence}.`}</p>
+    <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-sm">
+      <div className="text-[10px] uppercase tracking-wide text-[var(--color-text-subtle)]">Version</div>
+      <p className="text-xs text-[var(--color-text-muted)]">{sequence === undefined ? 'Approval applies to the linked revision.' : `Approval applies to V${sequence}.`}</p>
       <Button asChild size="sm" variant="secondary" className="w-full">
         <Link
           to={`/workspace/${workspaceId}/project/${projectId}/asset/${assetId}/v/${versionId}?approval=${approvalId}`}
@@ -354,8 +354,8 @@ function ChainCard({
 }) {
   if (chain.length <= 1) return null
   return (
-    <div className="space-y-2 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] p-3 text-sm">
-      <div className="text-[10px] uppercase tracking-wide text-[--color-text-subtle]">
+    <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-sm">
+      <div className="text-[10px] uppercase tracking-wide text-[var(--color-text-subtle)]">
         Supersession chain
       </div>
       <ul className="space-y-1">
@@ -364,10 +364,10 @@ function ChainCard({
             <Link
               to={`/workspace/${workspaceId}/project/${projectId}/approval/${c.out_id}`}
               className={
-                'flex items-center gap-2 rounded-[--radius-sm] px-2 py-1 text-xs ' +
+                'flex items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1 text-xs ' +
                 (c.out_id === currentId
-                  ? 'bg-[--color-surface-2] font-medium'
-                  : 'hover:bg-[--color-surface-2]')
+                  ? 'bg-[var(--color-surface-2)] font-medium'
+                  : 'hover:bg-[var(--color-surface-2)]')
               }
             >
               <span className="flex-1 truncate">{c.out_title ?? 'Untitled'}</span>
@@ -394,20 +394,20 @@ function ActivityTab({ requestId }: { requestId: string }) {
       return data ?? []
     },
   })
-  if (q.isLoading) return <p className="text-xs text-[--color-text-muted]">Loading…</p>
-  if (q.isError) return <p className="text-xs text-[--color-danger]">Couldn't load activity.</p>
+  if (q.isLoading) return <p className="text-xs text-[var(--color-text-muted)]">Loading…</p>
+  if (q.isError) return <p className="text-xs text-[var(--color-danger)]">Couldn't load activity.</p>
   const rows = q.data ?? []
-  if (rows.length === 0) return <p className="text-xs text-[--color-text-muted]">No activity yet.</p>
+  if (rows.length === 0) return <p className="text-xs text-[var(--color-text-muted)]">No activity yet.</p>
   return (
     <ul className="space-y-1">
       {rows.map((e) => (
         <li
           key={e.id}
-          className="rounded-[--radius-sm] px-2 py-1.5 text-xs hover:bg-[--color-surface-2]"
+          className="rounded-[var(--radius-sm)] px-2 py-1.5 text-xs hover:bg-[var(--color-surface-2)]"
         >
           <div className="font-medium">{e.event_type}</div>
           <div
-            className="text-[10px] text-[--color-text-subtle]"
+            className="text-[10px] text-[var(--color-text-subtle)]"
             title={absolute(e.occurred_at as string)}
           >
             {relative(e.occurred_at as string)}

@@ -56,35 +56,35 @@ const LABELS: Record<WorkflowState, string> = {
  */
 const STYLES: Record<WorkflowState, string> = {
   open:
-    'text-[--color-state-open] bg-[--color-state-open-bg] border border-[--color-state-open]/30',
+    'text-[var(--color-state-open)] bg-[var(--color-state-open-bg)] border border-[var(--color-state-open)]/30',
   resolved:
-    'text-[--color-state-resolved] bg-[--color-state-resolved-bg] border border-[--color-state-resolved]/30',
+    'text-[var(--color-state-resolved)] bg-[var(--color-state-resolved-bg)] border border-[var(--color-state-resolved)]/30',
   in_progress:
-    'text-[--color-state-open] bg-[--color-state-open-bg] border border-[--color-state-open]/30',
+    'text-[var(--color-state-open)] bg-[var(--color-state-open-bg)] border border-[var(--color-state-open)]/30',
   waiting:
-    'text-[--color-warning] bg-[--color-warning]/15 border border-[--color-warning]/30',
+    'text-[var(--color-warning)] bg-[var(--color-warning)]/15 border border-[var(--color-warning)]/30',
   ready_for_review:
-    'text-[--color-text-muted] bg-[--color-surface-2] border border-[--color-border]',
+    'text-[var(--color-text-muted)] bg-[var(--color-surface-2)] border border-[var(--color-border)]',
   draft:
-    'text-[--color-text-muted] bg-[--color-surface-2] border border-[--color-border]',
+    'text-[var(--color-text-muted)] bg-[var(--color-surface-2)] border border-[var(--color-border)]',
   completed:
-    'text-[--color-state-resolved] bg-[--color-state-resolved-bg] border border-[--color-state-resolved]/30',
+    'text-[var(--color-state-resolved)] bg-[var(--color-state-resolved-bg)] border border-[var(--color-state-resolved)]/30',
   cancelled:
-    'text-[--color-text-muted] bg-[--color-surface-2] border border-[--color-border]',
+    'text-[var(--color-text-muted)] bg-[var(--color-surface-2)] border border-[var(--color-border)]',
   pending:
-    'text-[--color-state-open] bg-[--color-state-open-bg] border border-[--color-state-open]/30',
+    'text-[var(--color-state-open)] bg-[var(--color-state-open-bg)] border border-[var(--color-state-open)]/30',
   approved:
-    'text-[--color-state-resolved] bg-[--color-state-resolved-bg] border border-[--color-state-resolved]/30',
+    'text-[var(--color-state-resolved)] bg-[var(--color-state-resolved-bg)] border border-[var(--color-state-resolved)]/30',
   rejected:
-    'text-[--color-danger] bg-[--color-danger]/10 border border-[--color-danger]/30',
+    'text-[var(--color-danger)] bg-[var(--color-danger)]/10 border border-[var(--color-danger)]/30',
   expired:
-    'text-[--color-warning] bg-[--color-warning]/15 border border-[--color-warning]/30',
+    'text-[var(--color-warning)] bg-[var(--color-warning)]/15 border border-[var(--color-warning)]/30',
   superseded:
-    'text-[--color-text-muted] bg-[--color-surface-2] border border-[--color-border]',
+    'text-[var(--color-text-muted)] bg-[var(--color-surface-2)] border border-[var(--color-border)]',
   active:
-    'text-[--color-state-open] bg-[--color-state-open-bg] border border-[--color-state-open]/30',
+    'text-[var(--color-state-open)] bg-[var(--color-state-open-bg)] border border-[var(--color-state-open)]/30',
   archived:
-    'text-[--color-text-muted] bg-[--color-surface-2] border border-[--color-border]',
+    'text-[var(--color-text-muted)] bg-[var(--color-surface-2)] border border-[var(--color-border)]',
 }
 
 export function StateBadge({ state, className, label }: Props) {

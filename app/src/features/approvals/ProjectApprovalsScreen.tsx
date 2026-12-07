@@ -18,7 +18,7 @@ export function ProjectApprovalsScreen() {
       heading="Approvals"
       metricsSlot={
         metrics.data ? (
-          <div className="flex gap-4 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-4 py-3 text-sm">
+          <div className="flex gap-4 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm">
             <MetricBlock label="Outstanding" value={metrics.data.outstanding_count} />
             <MetricBlock label="Overdue" value={metrics.data.overdue_count} accent />
           </div>
@@ -31,11 +31,11 @@ export function ProjectApprovalsScreen() {
 function MetricBlock({ label, value, accent }: { label: string; value: number; accent?: boolean }) {
   return (
     <div>
-      <div className="text-[10px] uppercase tracking-wide text-[--color-text-subtle]">{label}</div>
+      <div className="text-[10px] uppercase tracking-wide text-[var(--color-text-subtle)]">{label}</div>
       <div
         className={
           'text-lg font-semibold ' +
-          (accent && value > 0 ? 'text-[--color-danger]' : 'text-[--color-text]')
+          (accent && value > 0 ? 'text-[var(--color-danger)]' : 'text-[var(--color-text)]')
         }
       >
         {value}

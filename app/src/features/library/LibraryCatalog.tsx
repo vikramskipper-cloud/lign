@@ -74,7 +74,7 @@ export function LibraryCover({
           className="h-full w-full object-cover"
         />
       ) : (
-        <Icon aria-hidden="true" size={36} className="text-[#9a8a79]" />
+        <Icon aria-hidden="true" size={36} className="text-[var(--muted)]" />
       )}
     </div>
   )

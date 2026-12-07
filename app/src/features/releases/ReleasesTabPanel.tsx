@@ -33,14 +33,14 @@ export function ReleasesTabPanel({
   const rows = q.data ?? []
 
   if (q.isLoading) {
-    return <p className="p-3 text-xs text-[--color-text-muted]">Loading…</p>
+    return <p className="p-3 text-xs text-[var(--color-text-muted)]">Loading…</p>
   }
   if (q.isError) {
-    return <p className="p-3 text-xs text-[--color-danger]">Couldn't load.</p>
+    return <p className="p-3 text-xs text-[var(--color-danger)]">Couldn't load.</p>
   }
   if (rows.length === 0) {
     return (
-      <div className="p-3 text-xs text-[--color-text-muted]">
+      <div className="p-3 text-xs text-[var(--color-text-muted)]">
         <Package className="mb-1 h-4 w-4" />
         No releases include this {scope}.
       </div>
@@ -52,10 +52,10 @@ export function ReleasesTabPanel({
         <li key={r.out_release_id}>
           <Link
             to={`/workspace/${workspaceId}/project/${projectId}/release/${r.out_release_id}`}
-            className="flex items-center gap-2 rounded-[--radius-sm] px-2 py-1.5 text-xs hover:bg-[--color-surface-2]"
+            className="flex items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-xs hover:bg-[var(--color-surface-2)]"
           >
             {r.out_code && (
-              <span className="rounded bg-[--color-surface-2] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[--color-text-muted]">
+              <span className="rounded bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[var(--color-text-muted)]">
                 {r.out_code}
               </span>
             )}
@@ -63,7 +63,7 @@ export function ReleasesTabPanel({
             <StateBadge state={r.out_status as WorkflowState} />
             {r.out_released_at && (
               <span
-                className="text-[10px] text-[--color-text-subtle]"
+                className="text-[10px] text-[var(--color-text-subtle)]"
                 title={absolute(r.out_released_at)}
               >
                 {relative(r.out_released_at)}

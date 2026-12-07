@@ -125,7 +125,7 @@ export async function exportReviewPdf(
     canvas.height = 18 * 3
     context.scale(3, 3)
     context.font = `${size}px sans-serif`
-    context.fillStyle = '#1A1916'
+    context.fillStyle = '#1C1C1E'
     context.fillText(text, 1, 13)
     const image = await document.embedPng(canvas.toDataURL('image/png'))
     page.drawImage(image, { x, y: y - 5, width, height: 18 })

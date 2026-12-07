@@ -13,15 +13,15 @@ export function EmptyState({ icon, title, description, action, className }: Empt
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center gap-3 rounded-[--radius-lg] border border-dashed border-[--color-border] bg-[--color-surface] px-6 py-16 text-center',
+        'flex flex-col items-center justify-center gap-3 rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] px-6 py-16 text-center',
         className,
       )}
     >
-      {icon && <div className="text-[--color-text-subtle]">{icon}</div>}
+      {icon && <div className="text-[var(--color-text-subtle)]">{icon}</div>}
       <div className="space-y-1">
-        <h3 className="text-sm font-semibold text-[--color-text]">{title}</h3>
+        <h3 className="text-sm font-semibold text-[var(--color-text)]">{title}</h3>
         {description && (
-          <p className="mx-auto max-w-md text-sm text-[--color-text-muted]">{description}</p>
+          <p className="mx-auto max-w-md text-sm text-[var(--color-text-muted)]">{description}</p>
         )}
       </div>
       {action && <div className="mt-2">{action}</div>}

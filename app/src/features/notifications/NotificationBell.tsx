@@ -19,5 +19,5 @@ export function NotificationBell() {
     window.addEventListener('keydown',handler)
     return () => window.removeEventListener('keydown',handler)
   }, [to,navigate])
-  return <Link to={to} className="relative inline-flex h-9 w-9 items-center justify-center rounded-md" aria-label={`Notifications (${query.data ?? 0} unread)`}><Bell size={17}/>{Boolean(query.data)&&<span className="absolute -right-1 -top-1 rounded-full bg-[#c54b20] px-1 text-[10px] text-white">{Math.min(query.data!,99)}</span>}</Link>
+  return <Link to={to} className="relative inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink)]" aria-label={`Notifications (${query.data ?? 0} unread)`}><Bell size={17}/>{Boolean(query.data)&&<span className="absolute -right-1 -top-1 rounded-full bg-brand px-1.5 text-[11px] font-semibold text-white">{Math.min(query.data!,99)}</span>}</Link>
 }

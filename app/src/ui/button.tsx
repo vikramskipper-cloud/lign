@@ -4,24 +4,24 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/cn'
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap rounded-[--radius-md] transition-colors disabled:opacity-50 disabled:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+  'inline-flex items-center justify-center gap-2 font-semibold whitespace-nowrap rounded-full transition-colors disabled:opacity-50 disabled:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
         primary:
-          'bg-[--color-brand] text-[--color-brand-fg] hover:bg-[--color-brand-hover]',
+          'bg-deep text-white hover:bg-deep-hover',
         secondary:
-          'bg-[--color-surface] text-[--color-text] border border-[--color-border] hover:bg-[--color-surface-2]',
+          'bg-[var(--color-surface)] text-[var(--color-text)] border border-[var(--color-border)] hover:bg-[var(--color-surface-2)]',
         ghost:
-          'bg-transparent text-[--color-text] hover:bg-[--color-surface-2]',
+          'bg-transparent text-[var(--color-text)] hover:bg-[var(--color-surface-2)]',
         destructive:
-          'bg-[--color-danger] text-white hover:opacity-90',
+          'bg-[var(--color-danger)] text-white hover:opacity-90',
         link:
-          'bg-transparent text-[--color-brand] underline-offset-4 hover:underline p-0 h-auto',
+          'bg-transparent text-link underline-offset-4 hover:underline p-0 h-auto',
       },
       size: {
-        sm: 'h-8 px-3 text-xs',
-        md: 'h-9 px-4 text-sm',
+        sm: 'h-9 px-3 text-xs',
+        md: 'h-10 px-4 text-sm',
         lg: 'h-10 px-5 text-sm',
         icon: 'h-9 w-9 p-0',
       },
@@ -42,6 +42,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <Comp
         ref={ref}
+        data-variant={variant ?? 'primary'}
         className={cn(buttonVariants({ variant, size }), className)}
         {...props}
       />

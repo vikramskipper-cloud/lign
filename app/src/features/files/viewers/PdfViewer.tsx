@@ -1,3 +1,4 @@
+import { DEFAULT_MARK_COLOR } from '@/features/design-review/model'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -91,7 +92,7 @@ export function PdfViewer({
     [current, setCurrent] = useState(initialPage),
     [pageInput, setPageInput] = useState(String(initialPage)),
     [thumbnails, setThumbnails] = useState(true),
-    [color, setColor] = useState('#C2410C'),
+    [color, setColor] = useState(DEFAULT_MARK_COLOR),
     [strokeWidth, setStrokeWidth] = useState(2),
     [first, setFirst] = useState({ width: 595, height: 842 }),
     [password, setPassword] = useState<{
@@ -595,13 +596,13 @@ export function PdfViewer({
                 Original sheet size
               </label>
               {keepSize && (
-                <p className="text-xs text-[#5e5950]">
+                <p className="text-xs text-[var(--muted)]">
                   Open the PDF comments in your reader to see the full notes.
                 </p>
               )}
             </fieldset>
             {!hasSharedMarkup && !includeInternal && (
-              <p className="text-sm text-[#5e5950]">This PDF has no shared notes.</p>
+              <p className="text-sm text-[var(--muted)]">This PDF has no shared notes.</p>
             )}
           </DialogBody>
           <DialogFooter>

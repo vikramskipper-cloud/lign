@@ -31,7 +31,7 @@ export function FileSwitcher({
   const suffix = scopeQuery ? `?${scopeQuery}` : ''
   return (
     <div
-      className="flex items-center gap-1 overflow-x-auto border-b border-[--color-border] bg-[--color-surface] px-3 py-1.5"
+      className="flex items-center gap-1 overflow-x-auto border-b border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5"
       role="tablist"
       aria-label="Version files"
     >
@@ -51,17 +51,17 @@ export function FileSwitcher({
               )
             }
             className={cn(
-              'inline-flex shrink-0 items-center gap-1.5 rounded-[--radius-sm] border px-2 py-1 text-xs',
+              'inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] border px-2 py-1 text-xs',
               active
-                ? 'border-[--color-border-strong] bg-[--color-surface-2] text-[--color-text]'
-                : 'border-transparent text-[--color-text-muted] hover:bg-[--color-surface-2]',
+                ? 'border-[var(--color-border-strong)] bg-[var(--color-surface-2)] text-[var(--color-text)]'
+                : 'border-transparent text-[var(--color-text-muted)] hover:bg-[var(--color-surface-2)]',
             )}
             title={label}
           >
             <Icon className="h-3.5 w-3.5" />
             <span className="max-w-[10rem] truncate">{label}</span>
             {vf.role === 'primary' && (
-              <span className="rounded-full bg-[--color-brand] px-1.5 py-0.5 text-[9px] font-medium uppercase text-[--color-brand-fg]">
+              <span className="rounded-full bg-[var(--color-brand)] px-1.5 py-0.5 text-[9px] font-medium uppercase text-[var(--color-brand-fg)]">
                 Main
               </span>
             )}

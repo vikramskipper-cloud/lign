@@ -144,7 +144,7 @@ export function CreateRequirementDialog({
             </FormRow>
             <FormRow label="Description">
               <textarea
-                className="min-h-24 w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm outline-none focus-visible:ring-1 focus-visible:ring-[--color-border-strong]"
+                className="min-h-24 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-sm outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-border-strong)]"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Full requirement text, references, acceptance criteria"
@@ -153,7 +153,7 @@ export function CreateRequirementDialog({
             <div className="grid grid-cols-2 gap-3">
               <FormRow label="Priority">
                 <select
-                  className="w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm"
+                  className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-sm"
                   value={priority}
                   onChange={(e) =>
                     setPriority(e.target.value as RequirementPriority)
@@ -175,7 +175,7 @@ export function CreateRequirementDialog({
               </FormRow>
               <FormRow label="Source">
                 <select
-                  className="w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm"
+                  className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-sm"
                   value={sourceKind}
                   onChange={(e) =>
                     setSourceKind(e.target.value as RequirementSourceKind | '')
@@ -191,7 +191,7 @@ export function CreateRequirementDialog({
               </FormRow>
               <FormRow label="Category">
                 <select
-                  className="w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm"
+                  className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-sm"
                   value={categoryKind}
                   onChange={(e) =>
                     setCategoryKind(e.target.value as RequirementCategoryKind | '')

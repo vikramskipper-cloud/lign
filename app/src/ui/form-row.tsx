@@ -29,13 +29,13 @@ export function FormRow({
     <div className={cn('space-y-1.5', className)}>
       <Label htmlFor={htmlFor}>
         {label}
-        {required && <span className="ml-0.5 text-[--color-danger]">*</span>}
+        {required && <span className="ml-0.5 text-[var(--color-danger)]">*</span>}
       </Label>
       {children}
       {error ? (
-        <p className="text-xs text-[--color-danger]">{error}</p>
+        <p className="text-xs text-[var(--color-danger)]">{error}</p>
       ) : hint ? (
-        <p className="text-xs text-[--color-text-subtle]">{hint}</p>
+        <p className="text-xs text-[var(--color-text-subtle)]">{hint}</p>
       ) : null}
     </div>
   )

@@ -173,7 +173,7 @@ export default function BriefItemAgreements({
         </p>
       )}
       {error && (
-        <p role="alert" className="text-sm text-red-800">
+        <p role="alert" className="text-sm text-danger">
           {error}{' '}
           <button className="auth-link" onClick={() => void query.refetch()}>
             Reload decisions
@@ -261,7 +261,7 @@ function AgreementRow({
       p_confirm_context: context,
     })
   return (
-    <details className="rounded-lg border border-[#e5ddd3] p-4">
+    <details className="rounded-lg border border-[var(--line)] p-4">
       <summary className="cursor-pointer break-words text-sm font-medium">
         {r.item.title}
         <span className="ml-2 text-xs">

@@ -79,14 +79,14 @@ export function ReleaseDetailScreen() {
         <div className="min-w-0 space-y-1">
           <Link
             to={`/workspace/${ws_id}/project/${proj_id}/delivery`}
-            className="inline-flex items-center gap-1 text-xs text-[--color-text-muted] hover:text-[--color-text]"
+            className="inline-flex items-center gap-1 text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
             Back to Delivery
           </Link>
           <div className="flex items-center gap-2">
             {r.code && (
-              <span className="rounded bg-[--color-surface-2] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[--color-text-muted]">
+              <span className="rounded bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[var(--color-text-muted)]">
                 {r.code}
               </span>
             )}
@@ -94,7 +94,7 @@ export function ReleaseDetailScreen() {
             <Badge variant={r.status === 'released' ? 'success' : 'neutral'}>{packageLabel(r.release_type, r.status)}</Badge>
           </div>
           {r.channel && (
-            <p className="text-xs text-[--color-text-muted]">
+            <p className="text-xs text-[var(--color-text-muted)]">
               Channel: {r.channel}
             </p>
           )}
@@ -124,12 +124,12 @@ export function ReleaseDetailScreen() {
           <Tabs
             value={tab}
             onValueChange={setTab}
-            className="rounded-[--radius-md] border border-[--color-border] bg-[--color-surface]"
+            className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]"
           >
             <TabsList>
               <TabsTrigger value="overview">
                 Overview
-                <span className="ml-1 rounded-full bg-[--color-surface-2] px-1.5 text-[10px] text-[--color-text-muted]">
+                <span className="ml-1 rounded-full bg-[var(--color-surface-2)] px-1.5 text-[10px] text-[var(--color-text-muted)]">
                   {r.item_count}
                 </span>
               </TabsTrigger>
@@ -167,8 +167,8 @@ export function ReleaseDetailScreen() {
 
 function MetadataCard({ r }: { r: ReleaseDetail }) {
   return (
-    <div className="space-y-2 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] p-3 text-sm">
-      <div className="text-[10px] uppercase tracking-wide text-[--color-text-subtle]">
+    <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-sm">
+      <div className="text-[10px] uppercase tracking-wide text-[var(--color-text-subtle)]">
         Metadata
       </div>
       <div className="space-y-1 text-xs">
@@ -222,7 +222,7 @@ function Row({
 }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <span className="text-[--color-text-subtle]">{label}</span>
+      <span className="text-[var(--color-text-subtle)]">{label}</span>
       <span className="truncate" title={title}>
         {value}
       </span>
@@ -242,8 +242,8 @@ function ChainCard({
   chain: ReleaseChainNode[]
 }) {
   return (
-    <div className="space-y-2 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] p-3 text-sm">
-      <div className="text-[10px] uppercase tracking-wide text-[--color-text-subtle]">
+    <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-sm">
+      <div className="text-[10px] uppercase tracking-wide text-[var(--color-text-subtle)]">
         Chain
       </div>
       <ul className="space-y-1">
@@ -252,14 +252,14 @@ function ChainCard({
             <Link
               to={`/workspace/${workspaceId}/project/${projectId}/release/${c.release_id}`}
               className={
-                'flex items-center gap-2 rounded-[--radius-sm] px-2 py-1 text-xs ' +
+                'flex items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1 text-xs ' +
                 (c.release_id === currentId
-                  ? 'bg-[--color-surface-2] font-medium'
-                  : 'hover:bg-[--color-surface-2]')
+                  ? 'bg-[var(--color-surface-2)] font-medium'
+                  : 'hover:bg-[var(--color-surface-2)]')
               }
             >
               {c.code && (
-                <span className="font-mono text-[10px] text-[--color-text-muted]">
+                <span className="font-mono text-[10px] text-[var(--color-text-muted)]">
                   {c.code}
                 </span>
               )}
@@ -281,11 +281,11 @@ function ItemsList({
   loading: boolean
 }) {
   if (loading) {
-    return <p className="text-xs text-[--color-text-muted]">Loading items…</p>
+    return <p className="text-xs text-[var(--color-text-muted)]">Loading items…</p>
   }
   if (items.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-2 py-6 text-xs text-[--color-text-muted]">
+      <div className="flex flex-col items-center gap-2 py-6 text-xs text-[var(--color-text-muted)]">
         <Package className="h-6 w-6" />
         <span>No revisions in this package yet.</span>
       </div>
@@ -296,21 +296,21 @@ function ItemsList({
       {items.map((it) => (
         <li
           key={it.out_release_item_id}
-          className="rounded-[--radius-sm] border border-[--color-border] p-2 text-xs"
+          className="rounded-[var(--radius-sm)] border border-[var(--color-border)] p-2 text-xs"
         >
           <div className="flex items-center gap-2">
-            <span className="font-mono text-[10px] text-[--color-text-muted]">
+            <span className="font-mono text-[10px] text-[var(--color-text-muted)]">
               #{it.out_sort_order ?? '?'}
             </span>
             <span className="truncate font-medium">
               {it.out_design_asset_name ?? it.out_design_asset_id.slice(0, 8)}
             </span>
-            <span className="ml-auto rounded bg-[--color-surface-2] px-1 py-0.5 font-mono text-[10px]">
+            <span className="ml-auto rounded bg-[var(--color-surface-2)] px-1 py-0.5 font-mono text-[10px]">
               v{it.out_version_sequence ?? '?'}
             </span>
           </div>
           {it.out_notes && (
-            <p className="mt-1 whitespace-pre-wrap text-[--color-text-muted]">
+            <p className="mt-1 whitespace-pre-wrap text-[var(--color-text-muted)]">
               {it.out_notes}
             </p>
           )}

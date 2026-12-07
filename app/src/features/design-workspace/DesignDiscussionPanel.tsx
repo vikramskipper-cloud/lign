@@ -96,7 +96,7 @@ export function DesignDiscussionPanel({
         <h2 id="design-discussion-title" className="text-sm font-semibold">
           Design discussion
         </h2>
-        <p className="flex items-center gap-1.5 text-xs text-[--color-text-muted]">
+        <p className="flex items-center gap-1.5 text-xs text-[var(--color-text-muted)]">
           <LockKeyhole size={12} aria-hidden="true" />
           Internal · Across revisions
         </p>

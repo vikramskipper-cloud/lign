@@ -172,18 +172,18 @@ export function CommentThreadCard({
       data-state-label={resolved ? 'resolved' : 'open'}
       data-focused={focused || undefined}
       className={cn(
-        'space-y-2 rounded-[--radius-md] border p-3',
+        'space-y-2 rounded-[var(--radius-md)] border p-3',
         compact && 'review-feedback-thread',
         focused
-          ? 'border-[--color-border-strong] bg-[--color-surface-2]'
-          : 'border-[--color-border] bg-[--color-surface]',
+          ? 'border-[var(--color-border-strong)] bg-[var(--color-surface-2)]'
+          : 'border-[var(--color-border)] bg-[var(--color-surface)]',
       )}
     >
       <div className="flex items-center gap-2">
         <div className="comment-thread-header flex min-w-0 flex-1 items-center gap-2">
           {!compact && headerAction}
           {headerLabel && (
-            <span className="comment-thread-label truncate text-xs font-semibold text-[--color-text]">
+            <span className="comment-thread-label truncate text-xs font-semibold text-[var(--color-text)]">
               {headerLabel}
             </span>
           )}
@@ -193,7 +193,7 @@ export function CommentThreadCard({
             className={
               compact
                 ? 'review-feedback-visibility'
-                : 'text-xs text-[--color-text-muted]'
+                : 'text-xs text-[var(--color-text-muted)]'
             }
           >
             {root.audience === 'shared' ? 'Client-visible' : 'Internal'}
@@ -256,9 +256,9 @@ export function CommentThreadCard({
       {replies.map((r) => (
         <div
           key={r.id}
-          className="ml-3 border-l-2 border-[--color-border] pl-3"
+          className="ml-3 border-l-2 border-[var(--color-border)] pl-3"
         >
-          <p className="mb-1 text-[10px] text-[--color-text-subtle]">
+          <p className="mb-1 text-[10px] text-[var(--color-text-subtle)]">
             ↳ replying to @{root.author?.display_name ?? 'author'}
           </p>
           <CommentRowView
@@ -292,7 +292,7 @@ export function CommentThreadCard({
               <button
                 type="button"
                 onClick={() => setShowReply(true)}
-                className="inline-flex items-center gap-1 text-xs text-[--color-text-muted] hover:text-[--color-text]"
+                className="inline-flex items-center gap-1 text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
               >
                 <MessageSquare className="h-3.5 w-3.5" />
                 Reply
@@ -358,11 +358,11 @@ function CommentRowView({
       )}
       <div className="space-y-1">
         <div className="flex items-baseline gap-2">
-          <span className="text-xs font-semibold text-[--color-text]">
+          <span className="text-xs font-semibold text-[var(--color-text)]">
             {comment.author?.display_name ?? 'Unknown'}
           </span>
           <span
-            className="text-[10px] text-[--color-text-subtle]"
+            className="text-[10px] text-[var(--color-text-subtle)]"
             title={absolute(comment.created_at)}
           >
             {relative(comment.created_at)}
@@ -371,11 +371,11 @@ function CommentRowView({
         </div>
         <CommentBody body={comment.body} participants={participants} />
         {onCopyLink && (
-          <div className="flex items-center gap-1 text-[10px] text-[--color-text-subtle]">
+          <div className="flex items-center gap-1 text-[10px] text-[var(--color-text-subtle)]">
             <button
               type="button"
               onClick={onCopyLink}
-              className="hover:text-[--color-text-muted]"
+              className="hover:text-[var(--color-text-muted)]"
             >
               Copy link
             </button>
@@ -385,7 +385,7 @@ function CommentRowView({
                 <button
                   type="button"
                   onClick={onEdit}
-                  className="hover:text-[--color-text-muted]"
+                  className="hover:text-[var(--color-text-muted)]"
                 >
                   Edit
                 </button>

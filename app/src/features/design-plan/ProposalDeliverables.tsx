@@ -91,7 +91,7 @@ export function ProposalDeliverables({
       {items.map((item, index) => (
         <article
           key={item.id}
-          className="space-y-3 rounded-lg border border-[#e7e1d7] p-3 text-sm"
+          className="space-y-3 rounded-lg border border-[var(--line)] p-3 text-sm"
         >
           {editable ? (
             <fieldset disabled={disabled} className="space-y-3">

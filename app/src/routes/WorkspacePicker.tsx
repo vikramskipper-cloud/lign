@@ -36,16 +36,16 @@ export function WorkspacePicker() {
     <div className="mx-auto max-w-2xl space-y-4 p-8">
       <div className="space-y-1">
         <h1 className="text-xl font-semibold">Choose a workspace</h1>
-        <p className="text-sm text-[--color-text-muted]">
+        <p className="text-sm text-[var(--color-text-muted)]">
           You belong to {workspaces.length} workspaces.
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {workspaces.map((ws) => (
-          <Card key={ws.id} className="cursor-default transition-colors hover:border-[--color-border-strong]">
+          <Card key={ws.id} className="cursor-default transition-colors hover:border-[var(--color-border-strong)]">
             <CardHeader>
               <div className="flex items-center gap-2">
-                <FolderOpen className="h-4 w-4 text-[--color-text-muted]" />
+                <FolderOpen className="h-4 w-4 text-[var(--color-text-muted)]" />
                 <CardTitle className="truncate">{ws.name}</CardTitle>
               </div>
               <CardDescription className="truncate">{ws.slug}</CardDescription>

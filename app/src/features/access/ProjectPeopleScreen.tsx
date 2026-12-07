@@ -69,7 +69,7 @@ export function ProjectPeopleScreen() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold">Project people</h1>
-          <p className="mt-1 text-sm text-[--color-text-muted]">
+          <p className="mt-1 text-sm text-[var(--color-text-muted)]">
             Participation is what grants access to this project. Workspace admins can view it
             without appearing here.
           </p>
@@ -97,7 +97,7 @@ export function ProjectPeopleScreen() {
               <form onSubmit={add} className="flex flex-wrap items-end gap-2">
                 <select
                   aria-label="Workspace member"
-                  className="h-9 min-w-[16rem] flex-1 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-2 text-sm"
+                  className="h-9 min-w-[16rem] flex-1 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 text-sm"
                   value={addMemberId}
                   disabled={candidates.length === 0 || addParticipant.isPending}
                   onChange={(e) => setAddMemberId(e.target.value)}
@@ -111,7 +111,7 @@ export function ProjectPeopleScreen() {
                 </select>
                 <select
                   aria-label="Project role"
-                  className="h-9 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-2 text-sm"
+                  className="h-9 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 text-sm"
                   value={addRole}
                   disabled={addParticipant.isPending}
                   onChange={(e) => setAddRole(e.target.value as ProjectRole)}
@@ -130,7 +130,7 @@ export function ProjectPeopleScreen() {
           </Card>
         )}
 
-        <p className="mt-4 text-sm text-[--color-text-muted]">Every project keeps at least one project lead. Assign the next lead before handing over or removing the current lead.</p>
+        <p className="mt-4 text-sm text-[var(--color-text-muted)]">Every project keeps at least one project lead. Assign the next lead before handing over or removing the current lead.</p>
         <Card className="mt-6">
           <CardHeader>
             <CardTitle className="text-base">Participants</CardTitle>
@@ -147,7 +147,7 @@ export function ProjectPeopleScreen() {
             {rows.map((p) => (
               <div
                 key={p.id}
-                className="flex flex-wrap items-center gap-3 rounded-[--radius-md] px-2 py-2 hover:bg-[--color-surface-2]"
+                className="flex flex-wrap items-center gap-3 rounded-[var(--radius-md)] px-2 py-2 hover:bg-[var(--color-surface-2)]"
               >
                 <Avatar className="h-8 w-8">
                   <AvatarFallback>{initials(p.displayName)}</AvatarFallback>
@@ -161,16 +161,16 @@ export function ProjectPeopleScreen() {
                     <Badge variant="neutral">{p.kind === 'stakeholder' ? 'External' : 'Internal'}</Badge>
                     {p.pending && <Badge variant="outline">Invitation not yet accepted</Badge>}
                   </div>
-                  <div className="truncate text-xs text-[--color-text-muted]">{p.email}</div>
-                  <p className="mt-1 text-xs text-[--color-text-muted]">{PROJECT_ROLE_DESCRIPTIONS[p.role]}</p>
-                  {p.canSubmitDeliverables && <p className="mt-1 text-xs text-[--color-text-muted]">Can submit their own draft deliverables for team review.</p>}
+                  <div className="truncate text-xs text-[var(--color-text-muted)]">{p.email}</div>
+                  <p className="mt-1 text-xs text-[var(--color-text-muted)]">{PROJECT_ROLE_DESCRIPTIONS[p.role]}</p>
+                  {p.canSubmitDeliverables && <p className="mt-1 text-xs text-[var(--color-text-muted)]">Can submit their own draft deliverables for team review.</p>}
                   {canManage && <React.Suspense fallback={<p className="text-xs">Loading access settings…</p>}><ParticipantAccessEditor person={p} workspaceId={wsId ?? ''} projectId={projId ?? ''} /></React.Suspense>}
                 </div>
 
                 {canManage ? (
                   <select
                     aria-label={`Role for ${p.displayName}`}
-                    className="h-8 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-2 text-xs"
+                    className="h-8 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 text-xs"
                     value={p.role}
                     disabled={changeRole.isPending}
                     onChange={(e) =>

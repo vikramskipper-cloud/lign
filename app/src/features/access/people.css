@@ -8,12 +8,12 @@
   flex-direction: column;
   gap: 24px;
   min-width: 0;
-  background: #f7f5f0;
-  color: #1a1916;
+  background: var(--paper);
+  color: var(--ink);
   font-family: var(--font-ui);
 }
 .app-main:has(.people-page) {
-  background: #f7f5f0;
+  background: var(--paper);
 }
 .people-heading {
   display: flex;
@@ -23,31 +23,32 @@
 }
 .people-heading h1,
 .people-page > h1 {
-  font: 400 36px/1.2 var(--font-display);
+  font: var(--heading-weight) var(--title-size)/var(--title-leading) var(--font-sans);
   margin: 0;
+  letter-spacing: var(--title-tracking);
 }
 .people-heading p {
   font-size: 15px;
   line-height: 1.6;
-  color: #5e5950;
+  color: var(--muted);
   margin: 10px 0 0;
 }
 .people-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
+  min-height: 40px;
   padding: 9px 16px;
-  background: #c2410c;
-  color: #fff;
-  border: 1px solid #c2410c;
-  border-radius: 8px;
-  font: 500 13px var(--font-ui);
+  background: var(--deep);
+  color: var(--white);
+  border: 1px solid var(--deep);
+  border-radius: var(--radius-pill);
+  font: 600 13px var(--font-ui);
   cursor: pointer;
   white-space: nowrap;
 }
 .people-primary:hover {
-  background: #a93609;
+  background: var(--primary-hover);
 }
 .people-text {
   display: inline-flex;
@@ -56,7 +57,7 @@
   padding: 5px 0;
   background: transparent;
   border: 0;
-  color: #b4410f;
+  color: var(--violet-text);
   font: 400 13px var(--font-ui);
   cursor: pointer;
   text-decoration: none;
@@ -75,7 +76,7 @@
   display: flex;
   gap: 2px;
   border-radius: 10px;
-  background: #efeae2;
+  background: var(--paper-2);
   padding: 4px;
   flex-shrink: 0;
 }
@@ -88,15 +89,15 @@
   background: transparent;
   border: 0;
   border-radius: 7px;
-  color: #5e5950;
+  color: var(--muted);
   font: 400 13px var(--font-ui);
   cursor: pointer;
 }
 .people-tabs button[aria-selected='true'] {
-  background: #fff;
-  box-shadow: 0 1px 3px #1a191619;
-  font-weight: 600;
-  color: #1a1916;
+  background: var(--white);
+  box-shadow: inset 0 -2px var(--violet);
+  font-weight: var(--heading-weight);
+  color: var(--ink);
 }
 .people-tabs button > span {
   font-size: 11px;
@@ -115,10 +116,10 @@
   box-sizing: border-box;
   min-height: 40px;
   padding: 0 10px;
-  border: 1px solid #e7e1d7;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fff;
-  color: #5e5950;
+  background: var(--white);
+  color: var(--muted);
 }
 .people-search input {
   font: 400 13px var(--font-ui);
@@ -129,21 +130,21 @@
   min-width: 0;
   width: 100%;
   min-height: 38px;
-  color: #1a1916;
+  color: var(--ink);
 }
 .people-search:focus-within {
-  outline: 2px solid #c2410c;
+  outline: 2px solid var(--violet);
   outline-offset: 2px;
 }
 .people-search-controls select {
   max-width: 200px;
   min-height: 40px;
-  border: 1px solid #e7e1d7;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--white);
   padding: 8px 10px;
   font: 400 13px var(--font-ui);
-  color: #1a1916;
+  color: var(--ink);
 }
 .people-content {
   display: grid;
@@ -154,9 +155,9 @@
 }
 .people-table-card {
   min-width: 0;
-  background: #fff;
-  border: 1px solid #e7e1d7;
-  border-radius: 12px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
   overflow: hidden;
 }
 .people-table-scroll {
@@ -171,25 +172,25 @@
 }
 .people-table th {
   padding: 14px 18px;
-  color: #5e5950;
+  color: var(--muted);
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
-  border-bottom: 1px solid #efeae2;
+  border-bottom: 1px solid var(--paper-2);
 }
 .people-table td {
   padding: 12px 18px;
-  border-bottom: 1px solid #efeae2;
+  border-bottom: 1px solid var(--paper-2);
   vertical-align: middle;
 }
 .people-table tr:last-child td {
   border-bottom: 0;
 }
 .people-table tbody tr:hover {
-  background: #fffdfb;
+  background: var(--paper);
 }
 .people-table tbody tr.selected {
-  background: #fdf4ef;
+  background: var(--lilac);
 }
 .people-name {
   display: flex;
@@ -200,7 +201,7 @@
   background: transparent;
   border: 0;
   padding: 0;
-  color: #1a1916;
+  color: var(--ink);
   cursor: pointer;
   font-family: var(--font-ui);
 }
@@ -217,7 +218,7 @@
 }
 .people-name small {
   font-size: 13px;
-  color: #5e5950;
+  color: var(--muted);
   font-weight: 400;
   overflow-wrap: anywhere;
 }
@@ -228,8 +229,8 @@
   height: 36px;
   flex-shrink: 0;
   border-radius: 50%;
-  background: #efeae2;
-  color: #5e5950;
+  background: var(--paper-2);
+  color: var(--muted);
   font: 500 12px var(--font-ui);
 }
 .people-avatar.large {
@@ -240,11 +241,12 @@
 .people-pill {
   display: inline-flex;
   align-items: center;
-  padding: 4px 9px;
-  border-radius: 20px;
-  background: #f3efe8;
-  color: #5e5950;
-  font: 400 12px/1.4 var(--font-ui);
+  min-height: 22px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--paper-2);
+  color: var(--text-2);
+  font: 600 12px/1.4 var(--font-sans);
   white-space: nowrap;
 }
 .people-role-pills {
@@ -255,14 +257,14 @@
 .people-time {
   text-align: right;
   white-space: nowrap;
-  color: #5e5950;
+  color: var(--muted);
 }
 .people-empty {
   margin: 0;
   padding: 50px 24px;
   text-align: center;
   font-size: 14px;
-  color: #5e5950;
+  color: var(--muted);
   line-height: 1.6;
 }
 .people-invite-actions {
@@ -272,18 +274,18 @@
 }
 .people-scope-label {
   display: block;
-  color: #5e5950;
+  color: var(--muted);
   font-size: 11px;
   margin-top: 5px;
 }
 .people-muted {
-  color: #5e5950;
+  color: var(--muted);
   font: 400 13px/1.6 var(--font-ui);
   margin: 0;
 }
 .people-error {
   font: 400 13px/1.6 var(--font-ui);
-  color: #a53113;
+  color: var(--danger);
   white-space: pre-wrap;
   margin: 0;
 }
@@ -296,7 +298,7 @@
   background: transparent;
   border: 0;
   border-radius: 8px;
-  color: #5e5950;
+  color: var(--muted);
   cursor: pointer;
 }
 .people-panel h3 {
@@ -309,7 +311,7 @@
   align-items: stretch;
   gap: 6px;
   padding-top: 16px;
-  border-top: 1px solid #efeae2;
+  border-top: 1px solid var(--paper-2);
 }
 .people-panel section > h3 {
   margin-bottom: 5px;
@@ -326,7 +328,7 @@
   padding: 4px 0;
   border: 0;
   background: transparent;
-  color: #5e5950;
+  color: var(--muted);
   font: 400 13px var(--font-ui);
   cursor: pointer;
 }
@@ -355,7 +357,7 @@
   align-items: center;
   min-height: 40px;
   min-width: 0;
-  color: #b4410f;
+  color: var(--violet-text);
   font-size: 13px;
   text-decoration: none;
   overflow-wrap: anywhere;
@@ -370,10 +372,10 @@
   gap: 4px;
   min-height: 40px;
   padding: 6px 10px;
-  border: 1px solid #e7e1d7;
+  border: 1px solid var(--line);
   border-radius: 20px;
-  background: #f3efe8;
-  color: #5e5950;
+  background: var(--paper-2);
+  color: var(--muted);
   font: 400 12px var(--font-ui);
   cursor: pointer;
   white-space: nowrap;
@@ -398,11 +400,11 @@
   width: 100%;
   box-sizing: border-box;
   min-height: 40px;
-  background: #fff;
-  border: 1px solid #e0d9ce;
-  border-radius: 8px;
+  background: var(--white);
+  border: 1px solid var(--input-line);
+  border-radius: var(--radius-field);
   padding: 8px 10px;
-  color: #1a1916;
+  color: var(--ink);
   font: 400 13px var(--font-ui);
 }
 .people-email-input {
@@ -411,8 +413,8 @@
   flex-wrap: wrap;
   gap: 5px;
   padding: 4px 8px;
-  border: 1px solid #e0d9ce;
-  border-radius: 8px;
+  border: 1px solid var(--input-line);
+  border-radius: var(--radius-field);
   min-height: 44px;
 }
 .people-form .people-email-input input {
@@ -426,14 +428,14 @@
   box-shadow: none;
 }
 .people-email-input:focus-within {
-  outline: 2px solid #c2410c;
+  outline: 2px solid var(--violet);
   outline-offset: 2px;
 }
 .people-email-chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: #f3efe8;
+  background: var(--paper-2);
   border-radius: 5px;
   padding-left: 8px;
   font-size: 12px;
@@ -448,7 +450,7 @@
   flex-shrink: 0;
   background: transparent;
   border: 0;
-  color: #5e5950;
+  color: var(--muted);
   cursor: pointer;
 }
 .people-invite-as {
@@ -473,18 +475,18 @@
   gap: 8px;
   padding: 14px 12px;
   min-height: 48px;
-  border: 1px solid #e7e1d7;
+  border: 1px solid var(--line);
   border-radius: 8px;
   cursor: pointer;
   font-size: 13px;
 }
 .people-invite-as label.selected {
-  background: #fdf4ef;
-  border-color: #c2410c;
+  background: var(--lilac);
+  border-color: var(--violet);
 }
 .people-invite-as input,
 .people-project-choices input {
-  accent-color: #c2410c;
+  accent-color: var(--violet);
 }
 .people-project-choices {
   border: 0;
@@ -506,9 +508,9 @@
 }
 .people-invite-results {
   padding: 12px;
-  border: 1px solid #e7e1d7;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #f7f5f0;
+  background: var(--paper);
   font-size: 13px;
 }
 .people-invite-results > p {
@@ -530,21 +532,21 @@
 .people-roles-dialog :is(th, td) {
   padding: 10px 8px;
   text-align: left;
-  border-bottom: 1px solid #efeae2;
+  border-bottom: 1px solid var(--paper-2);
   vertical-align: top;
 }
 .people-roles-dialog th {
   font-weight: 500;
-  color: #5e5950;
+  color: var(--muted);
 }
 .people-roles-dialog th[scope='row'] {
   font-weight: 500;
   min-width: 120px;
-  color: #1a1916;
+  color: var(--ink);
 }
 .people-roles-dialog th[scope='rowgroup'] {
-  background: #f7f5f0;
-  color: #1a1916;
+  background: var(--paper);
+  color: var(--ink);
   font-weight: 600;
 }
 .people-sr-only-label {
@@ -558,7 +560,7 @@
 }
 :is(.people-page, .people-panel, .people-dialog)
   :is(button, input, select, a):focus-visible {
-  outline: 2px solid #c2410c;
+  outline: 2px solid var(--violet);
   outline-offset: 3px;
 }
 @media (max-width: 1199px) {
@@ -587,4 +589,22 @@
   align-items: flex-start;
   gap: 10px;
   overflow-wrap: anywhere;
+}
+
+.people-tabs button > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  min-height: 22px;
+  padding-inline: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--paper-2);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+.people-tabs button[aria-selected='true'] > span {
+  background: var(--violet);
+  color: var(--white);
 }

@@ -148,7 +148,7 @@ export function ReviewActions({ detail, caps, isBookmarked, isMyPending }: Props
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  className="text-[--color-danger]"
+                  className="text-[var(--color-danger)]"
                   onSelect={() => setCancelOpen(true)}
                 >
                   <XCircle className="h-4 w-4" />

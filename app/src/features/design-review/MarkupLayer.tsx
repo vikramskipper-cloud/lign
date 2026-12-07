@@ -264,9 +264,9 @@ export function MarkupLayer({
                 left: `${b.x * 100}%`,
                 top: `${b.y * 100}%`,
                 backgroundColor: resolved
-                  ? '#2f6b43'
+                  ? 'var(--success)'
                   : a.anchor_kind.endsWith('point')
-                    ? '#C2410C'
+                    ? 'var(--violet)'
                     : markColour(p),
                 pointerEvents:
                   review.interactive === false || mode ? 'none' : 'auto',

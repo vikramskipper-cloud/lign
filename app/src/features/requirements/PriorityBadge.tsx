@@ -12,17 +12,17 @@ const LABELS: Record<RequirementPriority | 'unset', string> = {
 
 const STYLES: Record<RequirementPriority | 'unset', string> = {
   critical:
-    'text-[--color-danger] bg-[--color-danger]/10 border border-[--color-danger]/30',
+    'text-[var(--color-danger)] bg-[var(--color-danger)]/10 border border-[var(--color-danger)]/30',
   high:
-    'text-[--color-warning] bg-[--color-warning]/15 border border-[--color-warning]/30',
+    'text-[var(--color-warning)] bg-[var(--color-warning)]/15 border border-[var(--color-warning)]/30',
   medium:
-    'text-[--color-state-open] bg-[--color-state-open-bg] border border-[--color-state-open]/30',
+    'text-[var(--color-state-open)] bg-[var(--color-state-open-bg)] border border-[var(--color-state-open)]/30',
   low:
-    'text-[--color-text-muted] bg-[--color-surface-2] border border-[--color-border]',
+    'text-[var(--color-text-muted)] bg-[var(--color-surface-2)] border border-[var(--color-border)]',
   informational:
-    'text-[--color-text-subtle] bg-[--color-surface-2] border border-[--color-border]',
+    'text-[var(--color-text-subtle)] bg-[var(--color-surface-2)] border border-[var(--color-border)]',
   unset:
-    'text-[--color-text-subtle] bg-[--color-surface-2] border border-dashed border-[--color-border]',
+    'text-[var(--color-text-subtle)] bg-[var(--color-surface-2)] border border-dashed border-[var(--color-border)]',
 }
 
 interface Props {

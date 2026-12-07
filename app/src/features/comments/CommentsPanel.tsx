@@ -377,7 +377,7 @@ export function CommentsPanel({
                           className={
                             designFeedback
                               ? 'review-feedback-page'
-                              : 'text-[--color-state-open] hover:underline'
+                              : 'text-[var(--color-state-open)] hover:underline'
                           }
                           aria-label={`Focus pin #${num ?? '?'} in viewer${designFeedback && ann.page_number ? ` · Page ${ann.page_number}` : ''}`}
                         >
@@ -483,7 +483,7 @@ function SectionHeader({
   children: React.ReactNode
 }) {
   return (
-    <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-[--color-text-subtle]">
+    <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-[var(--color-text-subtle)]">
       {icon}
       {children}
     </div>
@@ -523,10 +523,10 @@ function BarePinsSection({
           <div
             key={a.id}
             className={
-              'space-y-2 rounded-[--radius-md] border p-3 ' +
+              'space-y-2 rounded-[var(--radius-md)] border p-3 ' +
               (focused
-                ? 'border-[--color-border-strong] bg-[--color-surface-2]'
-                : 'border-[--color-border] bg-[--color-surface]')
+                ? 'border-[var(--color-border-strong)] bg-[var(--color-surface-2)]'
+                : 'border-[var(--color-border)] bg-[var(--color-surface)]')
             }
           >
             <div className="flex items-center gap-2">
@@ -534,7 +534,7 @@ function BarePinsSection({
                 <button
                   type="button"
                   onClick={() => onFocusAnnotation(a.id)}
-                  className="text-[--color-state-open] hover:underline"
+                  className="text-[var(--color-state-open)] hover:underline"
                   aria-label={`Focus pin #${numbering.numberFor(a.id) ?? '?'} in viewer`}
                 >
                   <MapPin className="h-3.5 w-3.5" />

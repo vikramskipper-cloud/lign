@@ -51,7 +51,7 @@ function Discussion({
   useReferenceDirty(Boolean(note))
   return (
     <section
-      className="space-y-3 border-t border-[#e5ddd3] pt-3"
+      className="space-y-3 border-t border-[var(--line)] pt-3"
       aria-label="Reference discussion"
     >
       {query.isLoading ? (
@@ -126,7 +126,7 @@ function Discussion({
         </>
       )}
       {action.error && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-danger">
           {action.error}
         </p>
       )}
@@ -187,12 +187,12 @@ export default function ReferenceCardView({
   return (
     <article
       aria-label={card.title}
-      className="min-w-0 space-y-3 rounded-xl border border-[#e5ddd3] bg-[#fffdf9] p-4"
+      className="min-w-0 space-y-3 rounded-xl border border-[var(--line)] bg-[var(--white)] p-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h2 className="break-words font-semibold">{card.title}</h2>
         {card.selected && (
-          <span className="rounded bg-[#f2ece4] px-2 py-1 text-xs font-medium">
+          <span className="rounded bg-[var(--paper-2)] px-2 py-1 text-xs font-medium">
             Included in brief direction
           </span>
         )}
@@ -452,7 +452,7 @@ export default function ReferenceCardView({
         />
       )}{' '}
       {(action.error || fileError) && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-danger">
           {action.error || fileError}
         </p>
       )}

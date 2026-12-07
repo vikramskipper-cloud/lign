@@ -40,11 +40,11 @@ const PRIORITY_LABEL: Record<NotificationPriority, string> = {
 }
 
 const PRIORITY_TONE: Record<NotificationPriority, string> = {
-  critical: 'bg-[--color-state-blocked]/15 text-[--color-state-blocked]',
-  high: 'bg-[--color-state-attention]/15 text-[--color-state-attention]',
-  medium: 'bg-[--color-state-neutral]/15 text-[--color-state-neutral]',
-  low: 'bg-[--color-surface-2] text-[--color-text-muted]',
-  informational: 'bg-[--color-surface-2] text-[--color-text-muted]',
+  critical: 'bg-[var(--color-state-blocked)]/15 text-[var(--color-state-blocked)]',
+  high: 'bg-[var(--color-state-attention)]/15 text-[var(--color-state-attention)]',
+  medium: 'bg-[var(--color-state-neutral)]/15 text-[var(--color-state-neutral)]',
+  low: 'bg-[var(--color-surface-2)] text-[var(--color-text-muted)]',
+  informational: 'bg-[var(--color-surface-2)] text-[var(--color-text-muted)]',
 }
 
 export function NotificationCard({
@@ -62,15 +62,15 @@ export function NotificationCard({
   return (
     <div
       className={cn(
-        'group relative flex gap-3 rounded-[--radius-md] border border-[--color-border] p-3 transition-colors',
-        unread ? 'bg-[--color-surface]' : 'bg-[--color-surface-2]',
-        'hover:border-[--color-border-strong]',
+        'group relative flex gap-3 rounded-[var(--radius-md)] border border-[var(--color-border)] p-3 transition-colors',
+        unread ? 'bg-[var(--color-surface)]' : 'bg-[var(--color-surface-2)]',
+        'hover:border-[var(--color-border-strong)]',
       )}
     >
       {unread && (
         <span
           aria-hidden
-          className="absolute left-1 top-4 h-2 w-2 rounded-full bg-[--color-brand]"
+          className="absolute left-1 top-4 h-2 w-2 rounded-full bg-[var(--color-brand)]"
         />
       )}
       <div className="flex-1 min-w-0 pl-3">
@@ -79,7 +79,7 @@ export function NotificationCard({
           onClick={onOpen}
           className="block w-full text-left"
         >
-          <div className="flex items-center gap-2 text-xs text-[--color-text-muted]">
+          <div className="flex items-center gap-2 text-xs text-[var(--color-text-muted)]">
             <span
               className={cn(
                 'inline-flex items-center rounded-full px-2 py-0.5 text-[0.6875rem] font-medium',
@@ -95,13 +95,13 @@ export function NotificationCard({
           <div
             className={cn(
               'mt-1 truncate font-medium',
-              unread ? 'text-[--color-text]' : 'text-[--color-text-muted]',
+              unread ? 'text-[var(--color-text)]' : 'text-[var(--color-text-muted)]',
             )}
           >
             {notification.subject_label ?? notification.notification_type}
           </div>
           {!compact && (
-            <div className="mt-0.5 line-clamp-2 text-sm text-[--color-text-muted]">
+            <div className="mt-0.5 line-clamp-2 text-sm text-[var(--color-text-muted)]">
               {notification.payload?.preview_snippet ?? notification.notification_type}
             </div>
           )}

@@ -120,7 +120,7 @@ export function AssignFix({
               />
             </label>
             {save.isError && (
-              <p role="alert" className="text-sm text-[#b4410f]">
+              <p role="alert" className="text-sm text-[var(--violet-text)]">
                 {humanizeError(save.error)}
               </p>
             )}

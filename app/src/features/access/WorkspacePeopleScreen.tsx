@@ -37,7 +37,7 @@ function ExternalProjectAccess({ directory, stakeholderId, workspaceId }: {
   if (directory.isLoading) return <p className="text-xs">Loading project access…</p>
   if (directory.isError) return <p role="alert" className="text-xs">Project access unavailable. <button type="button" className="auth-link" onClick={() => void directory.refetch()}>Try again</button></p>
   const projects = directory.data?.people.flatMap((p) => p.projectRoles).filter((p) => p.source === 'external' && p.sourceId === stakeholderId) ?? []
-  return projects.length ? <>{projects.map((p) => <div key={p.id} className="flex flex-wrap items-center gap-2"><Link className="auth-link text-xs" to={`/workspace/${workspaceId}/project/${p.projectId}/people`}>{p.projectName}</Link><RoleBadge scope="project" role={p.role} />{p.professionalLabel && <Badge className="max-w-full break-all">Professional: {p.professionalLabel}</Badge>}{p.canSubmitDeliverables && <Badge>Can submit deliverables</Badge>}{p.archived && <Badge variant="outline">Archived</Badge>}</div>)}</> : <p className="text-xs text-[--color-text-muted]">No current project assignments.</p>
+  return projects.length ? <>{projects.map((p) => <div key={p.id} className="flex flex-wrap items-center gap-2"><Link className="auth-link text-xs" to={`/workspace/${workspaceId}/project/${p.projectId}/people`}>{p.projectName}</Link><RoleBadge scope="project" role={p.role} />{p.professionalLabel && <Badge className="max-w-full break-all">Professional: {p.professionalLabel}</Badge>}{p.canSubmitDeliverables && <Badge>Can submit deliverables</Badge>}{p.archived && <Badge variant="outline">Archived</Badge>}</div>)}</> : <p className="text-xs text-[var(--color-text-muted)]">No current project assignments.</p>
 }
 
 export function WorkspacePeopleScreen() {
@@ -81,7 +81,7 @@ export function WorkspacePeopleScreen() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold">People</h1>
-          <p className="mt-1 text-sm text-[--color-text-muted]">
+          <p className="mt-1 text-sm text-[var(--color-text-muted)]">
             Workspace members belong to the organisation. Stakeholders are external and only ever
             see the projects they are added to.
           </p>
@@ -95,9 +95,9 @@ export function WorkspacePeopleScreen() {
       </div>
 
       {!hasOwner && members.length > 0 && (
-        <div className="rounded-[--radius-md] border border-[--color-warning] bg-[--color-surface-2] p-3 text-sm">
+        <div className="rounded-[var(--radius-md)] border border-[var(--color-warning)] bg-[var(--color-surface-2)] p-3 text-sm">
           <strong className="font-medium">This workspace has no owner.</strong>{' '}
-          <span className="text-[--color-text-muted]">
+          <span className="text-[var(--color-text-muted)]">
             Only an owner can grant the owner role, so it cannot be assigned from here. A
             bootstrap path is tracked as APP 013 G-7.
           </span>
@@ -121,7 +121,7 @@ export function WorkspacePeopleScreen() {
               return (
                 <div
                   key={m.id}
-                  className="flex flex-wrap items-center gap-3 rounded-[--radius-md] px-2 py-2 hover:bg-[--color-surface-2]"
+                  className="flex flex-wrap items-center gap-3 rounded-[var(--radius-md)] px-2 py-2 hover:bg-[var(--color-surface-2)]"
                 >
                   <Avatar className="h-8 w-8">
                     <AvatarFallback>{initials(m.displayName)}</AvatarFallback>
@@ -134,14 +134,14 @@ export function WorkspacePeopleScreen() {
                       {isSelf && <Badge variant="brand">you</Badge>}
                       {m.status !== 'active' && <Badge variant="outline">{m.status}</Badge>}
                     </div>
-                    <div className="truncate text-xs text-[--color-text-muted]">{m.email}</div>
-                    <p className="mt-1 text-xs text-[--color-text-muted]">{WORKSPACE_ROLE_DESCRIPTIONS[m.role]}</p>
+                    <div className="truncate text-xs text-[var(--color-text-muted)]">{m.email}</div>
+                    <p className="mt-1 text-xs text-[var(--color-text-muted)]">{WORKSPACE_ROLE_DESCRIPTIONS[m.role]}</p>
                   </div>
 
                   {canChangeRole && !isSelf ? (
                     <select
                       aria-label={`Role for ${m.displayName}`}
-                      className="h-8 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-2 text-xs"
+                      className="h-8 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 text-xs"
                       value={m.role}
                       disabled={changeRole.isPending || (m.role === 'owner' && !canGrantOwner) || (m.role === 'admin' && !canAppointLead)}
                       onChange={(e) =>
@@ -200,14 +200,14 @@ export function WorkspacePeopleScreen() {
             {stakeholders.map((s) => (
               <div
                 key={s.id}
-                className="flex flex-wrap items-center gap-3 rounded-[--radius-md] px-2 py-2 hover:bg-[--color-surface-2]"
+                className="flex flex-wrap items-center gap-3 rounded-[var(--radius-md)] px-2 py-2 hover:bg-[var(--color-surface-2)]"
               >
                 <Avatar className="h-8 w-8">
                   <AvatarFallback>{initials(s.displayName ?? s.email)}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1 basis-52">
                   <div className="truncate text-sm font-medium">{s.displayName ?? s.email}</div>
-                  <div className="truncate text-xs text-[--color-text-muted]">{s.email}</div>
+                  <div className="truncate text-xs text-[var(--color-text-muted)]">{s.email}</div>
                   <Badge>External</Badge>
                   {canRevokeStakeholder && <div className="mt-2 space-y-2">
                     <ExternalProjectAccess directory={directory} stakeholderId={s.id} workspaceId={wsId ?? ''} />
@@ -253,12 +253,12 @@ export function WorkspacePeopleScreen() {
               {pending.map((i) => (
                 <div
                   key={i.id}
-                  className="flex flex-wrap items-center gap-3 rounded-[--radius-md] px-2 py-2 hover:bg-[--color-surface-2]"
+                  className="flex flex-wrap items-center gap-3 rounded-[var(--radius-md)] px-2 py-2 hover:bg-[var(--color-surface-2)]"
                 >
-                  <Mail className="h-4 w-4 shrink-0 text-[--color-text-subtle]" />
+                  <Mail className="h-4 w-4 shrink-0 text-[var(--color-text-subtle)]" />
                   <div className="min-w-0 flex-1 basis-52">
                     <div className="truncate text-sm">{i.email}</div>
-                    <div className="truncate text-xs text-[--color-text-muted]">
+                    <div className="truncate text-xs text-[var(--color-text-muted)]">
                       {i.kind === 'stakeholder' ? 'External' : 'Internal'}
                       {i.role ? ` · ${i.kind === 'stakeholder' ? PROJECT_ROLE_LABELS[i.role as keyof typeof PROJECT_ROLE_LABELS] : WORKSPACE_ROLE_LABELS[i.role as WorkspaceRole]}` : ''} · expires {relative(i.expiresAt)}
                       {i.invitedByName ? ` · invited by ${i.invitedByName}` : ''}

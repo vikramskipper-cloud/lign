@@ -39,7 +39,7 @@ export default function BriefRevisionComparison({
   )
   return (
     <details
-      className="space-y-3 rounded-xl border border-[#e5ddd3] bg-[#fffdf9] p-5"
+      className="space-y-3 rounded-xl border border-[var(--line)] bg-[var(--white)] p-5"
       aria-label="Revision comparison"
     >
       <summary className="auth-link cursor-pointer font-semibold">
@@ -74,7 +74,7 @@ export default function BriefRevisionComparison({
           </select>
         </label>
         {baseline.decision?.comment && (
-          <blockquote className="space-y-1 rounded-lg border border-[#e8c898] bg-[#fff7eb] p-3">
+          <blockquote className="space-y-1 rounded-lg border border-[var(--attention-line)] bg-[var(--attention-fill)] p-3">
             <p className="text-sm font-semibold">
               Feedback on revision {baseline.number} ·{' '}
               {baseline.decision.actorName}
@@ -105,9 +105,9 @@ export default function BriefRevisionComparison({
               {changes.map((c, index) => (
                 <li
                   key={index}
-                  className="space-y-3 rounded-lg border border-[#e5ddd3] bg-white p-4"
+                  className="space-y-3 rounded-lg border border-[var(--line)] bg-white p-4"
                 >
-                  <p className="text-xs text-[#786b60]">
+                  <p className="text-xs text-[var(--muted)]">
                     {c.section} · {c.kind}
                   </p>
                   <h3 className="break-words font-semibold">{c.title}</h3>

@@ -24,9 +24,9 @@ import {
 /* --- small presentational pieces ----------------------------------------- */
 
 const CHIP: Record<string, { fg: string; bg: string }> = {
-  approver: { fg: '#8A3A13', bg: '#FAEDE5' },
-  external: { fg: '#7A5A18', bg: '#F7EFDC' },
-  default: { fg: '#5E554D', bg: '#F1ECE5' },
+  approver: { fg: 'var(--violet-text)', bg: 'var(--lilac)' },
+  external: { fg: 'var(--attention)', bg: 'var(--attention-fill)' },
+  default: { fg: 'var(--muted)', bg: 'var(--paper-2)' },
 }
 
 function Chip({ label, tone = 'default' }: { label: string; tone?: keyof typeof CHIP | string }) {
@@ -82,7 +82,7 @@ const btn = (kind: 'primary' | 'secondary'): React.CSSProperties => ({
   height: 32, padding: '0 12px', borderRadius: 7, fontSize: 12.5, cursor: 'pointer',
   fontFamily: 'var(--font-ui)', whiteSpace: 'nowrap',
   background: kind === 'primary' ? 'var(--accent)' : 'var(--surface)',
-  color: kind === 'primary' ? '#fff' : 'var(--text)',
+  color: kind === 'primary' ? 'var(--white)' : 'var(--text)',
   border: kind === 'primary' ? 'none' : '1px solid var(--border)',
 })
 

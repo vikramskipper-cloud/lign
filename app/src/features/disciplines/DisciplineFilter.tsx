@@ -36,7 +36,7 @@ export function DisciplineFilter({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="secondary" size="sm">
-            <span className="mr-1 text-[--color-text-muted]">Discipline:</span>
+            <span className="mr-1 text-[var(--color-text-muted)]">Discipline:</span>
             {selected ? selected.name : 'All'}
             <ChevronDown className="ml-1 h-4 w-4" />
           </Button>

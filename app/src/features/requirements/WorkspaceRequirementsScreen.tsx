@@ -13,7 +13,7 @@ export function WorkspaceRequirementsScreen() {
       projectId={null}
       heading="Requirements"
       subheading={
-        <p className="text-sm text-[--color-text-muted]">
+        <p className="text-sm text-[var(--color-text-muted)]">
           All requirements across every project in this workspace.
         </p>
       }

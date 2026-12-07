@@ -92,7 +92,7 @@ export function DisciplineCombobox({
           disabled={disabled}
           className="w-full justify-between font-normal"
         >
-          <span className={cn(!selected && 'text-[--color-text-muted]')}>
+          <span className={cn(!selected && 'text-[var(--color-text-muted)]')}>
             {selected ? selected.name : 'Select discipline…'}
           </span>
           <ChevronDown className="ml-1 h-4 w-4 shrink-0" />
@@ -102,9 +102,9 @@ export function DisciplineCombobox({
         <Popover.Content
           sideOffset={4}
           align="start"
-          className="z-50 w-[--radix-popover-trigger-width] min-w-[14rem] rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] p-1 shadow-[--shadow-md]"
+          className="z-50 w-[var(--radix-popover-trigger-width)] min-w-[14rem] rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-[var(--shadow-md)]"
         >
-          <div className="flex items-center gap-1 border-b border-[--color-border] p-1">
+          <div className="flex items-center gap-1 border-b border-[var(--color-border)] p-1">
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -137,24 +137,24 @@ export function DisciplineCombobox({
                   setOpen(false)
                 }}
                 className={cn(
-                  'flex w-full items-center justify-between rounded-[--radius-sm] px-2 py-1.5 text-left text-sm hover:bg-[--color-surface-2]',
+                  'flex w-full items-center justify-between rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-sm hover:bg-[var(--color-surface-2)]',
                 )}
               >
                 <span className="truncate">{d.name}</span>
-                {value === d.id && <Check className="h-4 w-4 text-[--color-brand]" />}
+                {value === d.id && <Check className="h-4 w-4 text-[var(--color-brand)]" />}
               </button>
             ))}
             {filtered.length === 0 && !q && (
-              <p className="px-2 py-2 text-xs text-[--color-text-subtle]">No disciplines yet.</p>
+              <p className="px-2 py-2 text-xs text-[var(--color-text-subtle)]">No disciplines yet.</p>
             )}
             {q && !exactMatch && canCreate && (
               <button
                 type="button"
                 onClick={() => create.mutate(query)}
                 disabled={create.isPending}
-                className="flex w-full items-center gap-2 rounded-[--radius-sm] px-2 py-1.5 text-left text-sm hover:bg-[--color-surface-2]"
+                className="flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-sm hover:bg-[var(--color-surface-2)]"
               >
-                <Plus className="h-4 w-4 text-[--color-text-muted]" />
+                <Plus className="h-4 w-4 text-[var(--color-text-muted)]" />
                 <span>
                   Create <span className="font-medium">"{query.trim()}"</span>
                 </span>

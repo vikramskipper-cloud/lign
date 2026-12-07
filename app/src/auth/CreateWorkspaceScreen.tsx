@@ -152,10 +152,10 @@ export function CreateWorkspaceScreen() {
           <Wordmark />
         </div>
 
-        <p className="auth-mono" style={{ margin: 0, fontSize: 11.5, letterSpacing: '0.14em', color: '#8A6420' }}>
+        <p className="auth-mono" style={{ margin: 0, fontSize: 11.5, letterSpacing: '0.14em', color: 'var(--attention)' }}>
           {targetOrg ? targetOrg.name.toUpperCase() : 'ACCESS APPROVED'}
         </p>
-        <h1 className="auth-display" style={{ fontSize: 'clamp(30px, 5vw, 36px)', lineHeight: 1.1, margin: '14px 0 0' }}>
+        <h1 className="auth-display" style={{ margin: '14px 0 0' }}>
           {targetOrg ? 'Add a workspace' : 'Name your organisation'}
         </h1>
         <p style={{ margin: '12px 0 0', fontSize: 15, lineHeight: 1.6, color: 'var(--muted)' }}>

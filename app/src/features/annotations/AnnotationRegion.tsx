@@ -23,7 +23,7 @@ export function AnnotationRegion({ annotation, number, focused, onClick }: Props
       }}
       className={cn(
         'absolute cursor-pointer outline-none',
-        focused && 'ring-2 ring-[--color-brand] ring-offset-2 ring-offset-white',
+        focused && 'ring-2 ring-[var(--color-brand)] ring-offset-2 ring-offset-white',
       )}
       style={{
         left: `${pos.x * 100}%`,

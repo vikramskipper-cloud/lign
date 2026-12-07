@@ -31,15 +31,15 @@ export function PresenceStack({ versionId }: { versionId: string | null }) {
       <TooltipTrigger asChild>
         <div className="flex items-center -space-x-2" role="group" aria-label={label}>
           {shown.map((p) => (
-            <Avatar key={p.profileId} className="h-6 w-6 ring-2 ring-[--color-surface]">
+            <Avatar key={p.profileId} className="h-6 w-6 ring-2 ring-[var(--color-surface)]">
               <AvatarFallback className="text-[10px]">{initials(p.email)}</AvatarFallback>
             </Avatar>
           ))}
           {overflow > 0 && (
             <span
               className={cn(
-                'grid h-6 w-6 place-items-center rounded-full ring-2 ring-[--color-surface]',
-                'bg-[--color-surface-2] text-[10px] font-medium text-[--color-text-muted]',
+                'grid h-6 w-6 place-items-center rounded-full ring-2 ring-[var(--color-surface)]',
+                'bg-[var(--color-surface-2)] text-[10px] font-medium text-[var(--color-text-muted)]',
               )}
             >
               +{overflow}

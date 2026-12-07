@@ -10,7 +10,7 @@ export function LoadingPage({ label = 'Loading…', className }: LoadingPageProp
   return (
     <div
       className={cn(
-        'flex h-full min-h-[240px] flex-col items-center justify-center gap-2 text-[--color-text-muted]',
+        'flex h-full min-h-[240px] flex-col items-center justify-center gap-2 text-[var(--color-text-muted)]',
         className,
       )}
     >

@@ -83,8 +83,8 @@ const BriefInlineReferences = React.lazy(
 )
 
 const panel =
-  'space-y-4 rounded-xl border border-[--color-border] bg-[--color-surface] p-5'
-const help = 'text-xs leading-relaxed text-[--color-text-muted]'
+  'space-y-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5'
+const help = 'text-xs leading-relaxed text-[var(--color-text-muted)]'
 
 function TextField({
   id,
@@ -1565,7 +1565,7 @@ function BriefEditor({
                   handoffState.data.pending > 0) && (
                   <aside
                     role="status"
-                    className="rounded-lg border border-[#e8c898] bg-[#fff7eb] p-4 text-sm"
+                    className="rounded-lg border border-[var(--attention-line)] bg-[var(--attention-fill)] p-4 text-sm"
                   >
                     <strong>
                       {handoffState.data.prepared
@@ -1654,7 +1654,7 @@ function BriefEditor({
               >
                 <h2 className="font-semibold">Review and agreement</h2>
                 {!history && data.canRespond && (
-                  <div className="space-y-3 rounded-lg border border-[--color-border] p-4">
+                  <div className="space-y-3 rounded-lg border border-[var(--color-border)] p-4">
                     <h3 className="font-medium">
                       Your agreement on revision {currentRevision?.number}
                     </h3>

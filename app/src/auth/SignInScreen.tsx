@@ -140,7 +140,7 @@ export function SignInScreen({ platform = false }: { platform?: boolean }) {
 
         <h1
           className="auth-display"
-          style={{ fontSize: 'clamp(34px, 5vw, 36px)', lineHeight: 1.1, margin: 0 }}
+          style={{ margin: 0 }}
         >
           {platform ? 'LIGN Admin sign in' : 'Sign in'}
         </h1>

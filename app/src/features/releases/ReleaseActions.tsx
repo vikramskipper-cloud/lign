@@ -73,7 +73,7 @@ export function ReleaseActions({ workspaceId, projectId, release, caps }: Props)
           {release.status === 'draft' && canCreate && (
             <DropdownMenuItem
               onSelect={() => discard.mutate(release.id)}
-              className="text-[--color-danger]"
+              className="text-[var(--color-danger)]"
             >
               Discard draft
             </DropdownMenuItem>
@@ -150,7 +150,7 @@ function PublishDialog({
           <div className="space-y-3">
             <FormRow label="Package type">
               <select
-                className="w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm"
+                className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-sm"
                 value={type}
                 onChange={(e) => setType(e.target.value as ReleaseType | '')}
               >

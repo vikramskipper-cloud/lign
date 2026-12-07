@@ -66,7 +66,7 @@ export function MentionPicker({
   return (
     <div
       role="listbox"
-      className="fixed z-50 max-h-56 w-64 -translate-y-full overflow-y-auto rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] p-1 shadow-[--shadow-md]"
+      className="fixed z-50 max-h-56 w-64 -translate-y-full overflow-y-auto rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-[var(--shadow-md)]"
       style={{ top, left }}
     >
       {filtered.map((p, i) => (
@@ -78,16 +78,16 @@ export function MentionPicker({
           onMouseEnter={() => setIndex(i)}
           onClick={() => onSelect(p)}
           className={cn(
-            'flex w-full items-center gap-2 rounded-[--radius-sm] px-2 py-1.5 text-left text-sm',
-            i === index ? 'bg-[--color-surface-2]' : 'hover:bg-[--color-surface-2]',
+            'flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-sm',
+            i === index ? 'bg-[var(--color-surface-2)]' : 'hover:bg-[var(--color-surface-2)]',
           )}
         >
-          <div className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[--color-surface-2] text-[10px] font-medium text-[--color-text-muted]">
+          <div className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--color-surface-2)] text-[10px] font-medium text-[var(--color-text-muted)]">
             {p.displayName.slice(0, 1).toUpperCase()}
           </div>
           <div className="min-w-0 flex-1">
             <div className="truncate">{p.displayName}</div>
-            <div className="truncate text-[10px] text-[--color-text-subtle]">
+            <div className="truncate text-[10px] text-[var(--color-text-subtle)]">
               {p.kind === 'stakeholder' ? 'Stakeholder · ' : ''}
               {p.role}
             </div>

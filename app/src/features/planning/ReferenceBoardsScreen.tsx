@@ -174,7 +174,7 @@ export function BoardForm({
         </button>
       )}
       {action.error && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-danger">
           {action.error}
         </p>
       )}
@@ -277,7 +277,7 @@ export function AddReference({
           </button>
         )}
         {action.error && (
-          <p role="alert" className="text-sm text-red-700">
+          <p role="alert" className="text-sm text-danger">
             {action.error}
           </p>
         )}
@@ -351,7 +351,7 @@ function TemplateCopy({
           Create mood board from template
         </Button>
         {action.error && (
-          <p role="alert" className="text-sm text-red-700">
+          <p role="alert" className="text-sm text-danger">
             {action.error}
           </p>
         )}
@@ -505,7 +505,7 @@ function ReferencePage() {
           <button
             key={s.id}
             aria-pressed={stage === s.id}
-            className={`rounded-lg border px-4 py-2 text-sm ${stage === s.id ? 'border-[#3a332d] bg-[#3a332d] text-white' : 'border-[#e5ddd3] bg-[#fffdf9]'}`}
+            className={`rounded-lg border px-4 py-2 text-sm ${stage === s.id ? 'border-[var(--text-2)] bg-[var(--text-2)] text-white' : 'border-[var(--line)] bg-[var(--white)]'}`}
             onClick={() => changeStage(s.id)}
           >
             {s.label}
@@ -808,7 +808,7 @@ function ReferencePage() {
           </p>
         ))}
       {action.error && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-danger">
           {action.error}
         </p>
       )}

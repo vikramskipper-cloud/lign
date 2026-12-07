@@ -122,7 +122,7 @@ export function DisciplineManagerPopover({
                 <Skeleton className="h-7 w-full" />
               </>
             ) : items.length === 0 && !adding ? (
-              <p className="px-1 py-2 text-xs text-[--color-text-subtle]">
+              <p className="px-1 py-2 text-xs text-[var(--color-text-subtle)]">
                 No disciplines yet. Add one to start classifying assets.
               </p>
             ) : (
@@ -132,7 +132,7 @@ export function DisciplineManagerPopover({
                 return (
                   <div
                     key={d.id}
-                    className="group flex items-center gap-1 rounded-[--radius-sm] px-1 py-1 hover:bg-[--color-surface-2]"
+                    className="group flex items-center gap-1 rounded-[var(--radius-sm)] px-1 py-1 hover:bg-[var(--color-surface-2)]"
                   >
                     {isRenaming ? (
                       <>
@@ -220,7 +220,7 @@ export function DisciplineManagerPopover({
             )}
 
             {adding && (
-              <div className="flex items-center gap-1 rounded-[--radius-sm] px-1 py-1">
+              <div className="flex items-center gap-1 rounded-[var(--radius-sm)] px-1 py-1">
                 <Input
                   value={addValue}
                   onChange={(e) => setAddValue(e.target.value)}
@@ -261,7 +261,7 @@ export function DisciplineManagerPopover({
 
           {canEdit && !adding && (
             <>
-              <div className="my-2 h-px bg-[--color-border]" />
+              <div className="my-2 h-px bg-[var(--color-border)]" />
               <Button
                 variant="ghost"
                 size="sm"

@@ -55,7 +55,7 @@ export function RequirementDiscussionsPanel({
           </label>
           <textarea
             id={`requirement-comment-${requirementId}`}
-            className="min-h-16 w-full rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1.5 text-sm outline-none focus-visible:ring-1 focus-visible:ring-[--color-border-strong]"
+            className="min-h-16 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-sm outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-border-strong)]"
             placeholder="Discuss this requirement…"
             disabled={create.isPending}
             value={body}
@@ -73,7 +73,7 @@ export function RequirementDiscussionsPanel({
         </div>
       )}
       {q.isLoading ? (
-        <p className="text-xs text-[--color-text-muted]">Loading…</p>
+        <p className="text-xs text-[var(--color-text-muted)]">Loading…</p>
       ) : rows.length === 0 ? (
         <EmptyState title="No discussions yet" />
       ) : (
@@ -81,20 +81,20 @@ export function RequirementDiscussionsPanel({
           {rows.map((c) => (
             <li
               key={c.id}
-              className="rounded-[--radius-sm] border border-[--color-border] p-2 text-sm"
+              className="rounded-[var(--radius-sm)] border border-[var(--color-border)] p-2 text-sm"
             >
               <div className="flex items-center gap-2 text-xs">
                 <span className="font-medium">
                   {c.author?.display_name ?? 'Unknown'}
                 </span>
                 <span
-                  className="text-[10px] text-[--color-text-subtle]"
+                  className="text-[10px] text-[var(--color-text-subtle)]"
                   title={absolute(c.created_at)}
                 >
                   {relative(c.created_at)}
                 </span>
               </div>
-              <p className="mt-1 whitespace-pre-wrap text-[--color-text]">
+              <p className="mt-1 whitespace-pre-wrap text-[var(--color-text)]">
                 {c.body}
               </p>
             </li>

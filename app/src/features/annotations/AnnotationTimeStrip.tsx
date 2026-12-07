@@ -92,7 +92,7 @@ export function AnnotationTimeStrip({
   )
 
   return (
-    <div className="flex items-center gap-2 border-t border-[--color-border] bg-[--color-surface] p-2">
+    <div className="flex items-center gap-2 border-t border-[var(--color-border)] bg-[var(--color-surface)] p-2">
       {canAnnotate && (
         <Button
           size="sm"
@@ -104,7 +104,7 @@ export function AnnotationTimeStrip({
           Add time comment
         </Button>
       )}
-      <div className="relative h-4 flex-1 rounded-full bg-[--color-surface-2]">
+      <div className="relative h-4 flex-1 rounded-full bg-[var(--color-surface-2)]">
         {duration > 0 &&
           visible.map((a) => {
             const t = (a.position as TimePosition).t
@@ -119,7 +119,7 @@ export function AnnotationTimeStrip({
                 title={`Pin #${num ?? '?'} at ${formatTime(t)}`}
                 className={cn(
                   'absolute top-0 h-full w-[3px] -translate-x-1/2 outline-none',
-                  focusedId === a.id && 'ring-2 ring-[--color-brand] ring-offset-1',
+                  focusedId === a.id && 'ring-2 ring-[var(--color-brand)] ring-offset-1',
                 )}
                 style={{
                   left: `${pct * 100}%`,

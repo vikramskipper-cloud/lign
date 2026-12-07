@@ -23,15 +23,15 @@ export function RequirementCard({ row }: Props) {
   const totalApplicable = coverage?.applicable_versions_count ?? 0
   const satisfied = coverage?.satisfied_count ?? 0
   return (
-    <Card className="p-4 transition-colors hover:border-[--color-border-strong]">
+    <Card className="p-4 transition-colors hover:border-[var(--color-border-strong)]">
       <Link to={url} className="flex flex-col gap-2 outline-none">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 space-y-0.5">
             <div className="flex items-center gap-2">
-              <span className="rounded bg-[--color-surface-2] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[--color-text-muted]">
+              <span className="rounded bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[var(--color-text-muted)]">
                 {row.code}
               </span>
-              <span className="truncate text-sm font-semibold text-[--color-text]">
+              <span className="truncate text-sm font-semibold text-[var(--color-text)]">
                 {row.title}
               </span>
             </div>
@@ -60,7 +60,7 @@ export function RequirementCard({ row }: Props) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-xs text-[--color-text-subtle]">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--color-text-subtle)]">
           <span className="inline-flex items-center gap-1">
             <ListChecks className="h-3.5 w-3.5" />
             {satisfied} / {totalApplicable} satisfied
@@ -69,7 +69,7 @@ export function RequirementCard({ row }: Props) {
             <span
               className={cn(
                 'inline-flex items-center gap-1',
-                isOverdue && 'text-[--color-danger]',
+                isOverdue && 'text-[var(--color-danger)]',
               )}
               title={absolute(row.due_at)}
             >

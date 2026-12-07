@@ -50,12 +50,12 @@ export function Component() {
           {[...studios].map(([key, group]) => (
             <section
               key={key}
-              className="overflow-hidden rounded-xl border border-[#e7e1d7] bg-white"
+              className="overflow-hidden rounded-xl border border-[var(--line)] bg-white"
             >
-              <h2 className="border-b border-[#efeae2] bg-[#fbf9f6] px-5 py-4 font-semibold">
+              <h2 className="border-b border-[var(--paper-2)] bg-[var(--paper)] px-5 py-4 font-semibold">
                 {group[0].organization_name}
               </h2>
-              <ul className="divide-y divide-[#efeae2]">
+              <ul className="divide-y divide-[var(--paper-2)]">
                 {group.map((project) => {
                   const deliveryOnly = project.project_role === 'delivery'
                   const review = project.pending_review ?? 0
@@ -77,9 +77,9 @@ export function Component() {
                         >
                           {project.project_name}
                         </Link>
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[#5e5950]">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--muted)]">
                           <span>{project.workspace_name}</span>
-                          <span className="rounded-full bg-[#f3efe8] px-2 py-0.5 text-xs font-medium text-[#4a463f]">
+                          <span className="rounded-full bg-[var(--paper-2)] px-2 py-0.5 text-xs font-medium text-[var(--text-2)]">
                             {roles[project.project_role] ??
                               'Project participant'}
                           </span>
@@ -87,18 +87,18 @@ export function Component() {
                       </div>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                         {review > 0 && (
-                          <span className="rounded-full bg-[#fbede5] px-2 py-1 text-[#9a3412]">
+                          <span className="rounded-full bg-[var(--lilac)] px-2 py-1 text-[var(--violet-text)]">
                             {review} to review
                           </span>
                         )}
                         {approval > 0 && (
-                          <span className="rounded-full bg-[#fbede5] px-2 py-1 text-[#9a3412]">
+                          <span className="rounded-full bg-[var(--lilac)] px-2 py-1 text-[var(--violet-text)]">
                             {approval} to approve
                           </span>
                         )}
                         {issued > 0 &&
                           (deliveryOnly ? (
-                            <span className="text-[#5e5950]">{packages}</span>
+                            <span className="text-[var(--muted)]">{packages}</span>
                           ) : (
                             <Link
                               to={sharedProjectPath(project, 'delivery')}

@@ -283,5 +283,5 @@ export async function uploadPlanning(
 }
 export const planningFileAccept = '.png,.jpg,.jpeg,.webp,.pdf,.txt,.docx,.xlsx'
 export const panel =
-  'space-y-3 rounded-xl border border-[#e5ddd3] bg-[#fffdf9] p-5'
-export const help = 'text-xs leading-relaxed text-[#6b625a]'
+  'space-y-3 rounded-xl border border-[var(--line)] bg-[var(--white)] p-5'
+export const help = 'text-xs leading-relaxed text-[var(--muted)]'

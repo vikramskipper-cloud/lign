@@ -58,16 +58,16 @@ function toggle<T>(arr: T[] | undefined, v: T): T[] | undefined {
 export function NotificationFilterBar({ filters, onChange }: Props) {
   const chipCls = (active: boolean) =>
     cn(
-      'inline-flex items-center rounded-full border border-[--color-border] px-2.5 py-0.5 text-xs transition-colors',
+      'inline-flex items-center rounded-full border border-[var(--color-border)] px-2.5 py-0.5 text-xs transition-colors',
       active
-        ? 'bg-[--color-brand] text-[--color-brand-fg]'
-        : 'bg-[--color-surface] text-[--color-text-muted] hover:text-[--color-text]',
+        ? 'bg-[var(--color-brand)] text-[var(--color-brand-fg)]'
+        : 'bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]',
     )
 
   return (
-    <div className="flex flex-col gap-2 border-b border-[--color-border] bg-[--color-surface] p-2">
+    <div className="flex flex-col gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface)] p-2">
       <div className="flex flex-wrap gap-1">
-        <span className="mr-1 self-center text-[0.6875rem] uppercase text-[--color-text-muted]">
+        <span className="mr-1 self-center text-[0.6875rem] uppercase text-[var(--color-text-muted)]">
           Category
         </span>
         {CATEGORIES.map((c) => {
@@ -87,7 +87,7 @@ export function NotificationFilterBar({ filters, onChange }: Props) {
         })}
       </div>
       <div className="flex flex-wrap gap-1">
-        <span className="mr-1 self-center text-[0.6875rem] uppercase text-[--color-text-muted]">
+        <span className="mr-1 self-center text-[0.6875rem] uppercase text-[var(--color-text-muted)]">
           Priority
         </span>
         {PRIORITIES.map((p) => {
@@ -107,7 +107,7 @@ export function NotificationFilterBar({ filters, onChange }: Props) {
         })}
       </div>
       <div className="flex flex-wrap gap-1">
-        <span className="mr-1 self-center text-[0.6875rem] uppercase text-[--color-text-muted]">
+        <span className="mr-1 self-center text-[0.6875rem] uppercase text-[var(--color-text-muted)]">
           Source
         </span>
         {SOURCES.map((s) => {
@@ -127,7 +127,7 @@ export function NotificationFilterBar({ filters, onChange }: Props) {
         })}
       </div>
       <div className="flex flex-wrap items-end gap-2">
-        <label className="flex flex-col gap-0.5 text-[0.6875rem] uppercase text-[--color-text-muted]">
+        <label className="flex flex-col gap-0.5 text-[0.6875rem] uppercase text-[var(--color-text-muted)]">
           From
           <input
             type="date"
@@ -135,10 +135,10 @@ export function NotificationFilterBar({ filters, onChange }: Props) {
             onChange={(e) =>
               onChange({ ...filters, dateFrom: e.target.value || null, cursor: null })
             }
-            className="rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1 text-xs text-[--color-text]"
+            className="rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-xs text-[var(--color-text)]"
           />
         </label>
-        <label className="flex flex-col gap-0.5 text-[0.6875rem] uppercase text-[--color-text-muted]">
+        <label className="flex flex-col gap-0.5 text-[0.6875rem] uppercase text-[var(--color-text-muted)]">
           To
           <input
             type="date"
@@ -146,7 +146,7 @@ export function NotificationFilterBar({ filters, onChange }: Props) {
             onChange={(e) =>
               onChange({ ...filters, dateTo: e.target.value || null, cursor: null })
             }
-            className="rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1 text-xs text-[--color-text]"
+            className="rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-xs text-[var(--color-text)]"
           />
         </label>
         <div className="ml-auto">

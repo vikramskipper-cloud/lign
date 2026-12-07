@@ -90,7 +90,7 @@ export function InviteClaimScreen() {
   if (isLoading) return <LoadingPage label="Loading…" />
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-[--color-bg] p-6">
+    <div className="flex min-h-full items-center justify-center bg-[var(--color-bg)] p-6">
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle>You&apos;ve been invited to Lign</CardTitle>
@@ -103,7 +103,7 @@ export function InviteClaimScreen() {
 
         <CardContent className="space-y-4">
           {!token && (
-            <p className="text-sm text-[--color-danger]">This link is missing its token.</p>
+            <p className="text-sm text-[var(--color-danger)]">This link is missing its token.</p>
           )}
 
           {!session && token && (
@@ -124,11 +124,11 @@ export function InviteClaimScreen() {
                 {state.kind === 'claiming' ? 'Accepting…' : 'Accept invitation'}
               </Button>
               {state.kind === 'error' && (
-                <div className="flex gap-2 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface-2] p-3 text-sm">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[--color-danger]" />
+                <div className="flex gap-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-2)] p-3 text-sm">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-danger)]" />
                   <div>
                     <p>{state.message}</p>
-                    <p className="mt-1 text-xs text-[--color-text-muted]">
+                    <p className="mt-1 text-xs text-[var(--color-text-muted)]">
                       Invitations are single-use, expire, and only work for the exact email they
                       were sent to. Ask whoever invited you to issue a new link.
                     </p>
@@ -141,7 +141,7 @@ export function InviteClaimScreen() {
           {state.kind === 'done' && (
             <div className="space-y-3">
               <div className="flex items-center gap-2 text-sm">
-                <CheckCircle2 className="h-4 w-4 text-[--color-success]" />
+                <CheckCircle2 className="h-4 w-4 text-[var(--color-success)]" />
                 <span>You&apos;re in.</span>
               </div>
               <Button

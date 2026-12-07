@@ -25,7 +25,7 @@ export function RealtimeIndicator() {
         <span
           role="status"
           aria-label={label}
-          className="grid h-8 w-8 place-items-center text-[--color-text-subtle]"
+          className="grid h-8 w-8 place-items-center text-[var(--color-text-subtle)]"
         >
           {reconnecting ? (
             <RefreshCw className="h-3.5 w-3.5 animate-spin" />
@@ -38,7 +38,7 @@ export function RealtimeIndicator() {
         <Tooltip.Content
           side="bottom"
           sideOffset={6}
-          className="z-50 rounded-[--radius-sm] border border-[--color-border] bg-[--color-surface] px-2 py-1 text-xs text-[--color-text-muted] shadow-[--shadow-sm]"
+          className="z-50 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-xs text-[var(--color-text-muted)] shadow-[var(--shadow-sm)]"
         >
           {label}
         </Tooltip.Content>

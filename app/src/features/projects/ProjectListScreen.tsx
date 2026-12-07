@@ -37,7 +37,7 @@ export function ProjectListScreen() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-semibold">Projects</h1>
-          <p className="text-sm text-[--color-text-muted]">
+          <p className="text-sm text-[var(--color-text-muted)]">
             {projects.length} {projects.length === 1 ? 'project' : 'projects'}
           </p>
         </div>

@@ -120,7 +120,7 @@ export function RequestChangesDialog({
                 padding: '0 14px',
                 borderRadius: 7,
                 background: 'var(--accent)',
-                color: '#fff',
+                color: 'var(--white)',
                 border: 'none',
                 cursor: empty ? 'not-allowed' : 'pointer',
                 opacity: empty ? 0.6 : 1,

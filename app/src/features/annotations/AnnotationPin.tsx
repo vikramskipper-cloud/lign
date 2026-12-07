@@ -26,7 +26,7 @@ export function AnnotationPin({ annotation, number, focused, onClick }: Props) {
       }}
       className={cn(
         'absolute grid h-6 w-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full text-[10px] font-semibold text-white shadow-md outline-none transition-transform hover:scale-110',
-        focused && 'ring-2 ring-[--color-brand] ring-offset-2 ring-offset-white',
+        focused && 'ring-2 ring-[var(--color-brand)] ring-offset-2 ring-offset-white',
       )}
       style={{
         left: `${pos.x * 100}%`,

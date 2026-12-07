@@ -5,10 +5,10 @@
   min-width: 0;
 }
 .project-modal input::placeholder {
-  color: #777064;
+  color: var(--muted);
 }
 .project-modal input[aria-invalid='true'] {
-  border-color: #b4410f;
+  border-color: var(--violet-text);
 }
 .project-code-line {
   display: flex;
@@ -20,11 +20,11 @@
 .project-code-line label {
   font-size: 13px;
   font-weight: 400;
-  color: #5e5950;
+  color: var(--muted);
 }
 .project-code-pill,
 .project-modal .project-code-line input {
-  font-family: 'IBM Plex Mono', var(--font-mono), monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   letter-spacing: 0.03em;
 }
@@ -33,7 +33,7 @@
   align-items: center;
   min-height: 26px;
   padding: 3px 8px;
-  background: #f3efe8;
+  background: var(--paper-2);
   border-radius: 5px;
 }
 .project-modal .project-code-line input {
@@ -43,7 +43,7 @@
 }
 .project-code-line small {
   font-size: 12px;
-  color: #5e5950;
+  color: var(--muted);
 }
 .project-modal-text {
   min-height: 40px;
@@ -53,7 +53,7 @@
   padding: 4px 0;
   background: transparent;
   font: 400 13px var(--font-ui);
-  color: #b4410f;
+  color: var(--violet-text);
   cursor: pointer;
 }
 .project-code-line .project-modal-text {
@@ -61,7 +61,7 @@
 }
 .project-modal .modal-body hr {
   border: 0;
-  border-top: 1px solid #efeae2;
+  border-top: 1px solid var(--paper-2);
   margin: 0;
 }
 .project-label-row {
@@ -72,7 +72,7 @@
 }
 .project-label-row > span {
   font-size: 12px;
-  color: #5e5950;
+  color: var(--muted);
 }
 .project-email-control {
   min-height: 44px;
@@ -81,7 +81,7 @@
   align-items: center;
   gap: 5px;
   padding: 3px 8px;
-  border: 1px solid #e0d9ce;
+  border: 1px solid var(--input-line);
   border-radius: 8px;
 }
 .project-modal .project-email-control input {
@@ -96,7 +96,7 @@
   box-shadow: none;
 }
 .project-email-control:focus-within {
-  outline: 2px solid #c2410c;
+  outline: 2px solid var(--violet);
   outline-offset: 2px;
 }
 .project-email-chip {
@@ -105,10 +105,10 @@
   gap: 4px;
   max-width: 100%;
   border-radius: 6px;
-  background: #f3efe8;
+  background: var(--paper-2);
   padding: 0 0 0 8px;
   font-size: 12px;
-  color: #1a1916;
+  color: var(--ink);
 }
 .project-email-chip > span {
   min-width: 0;
@@ -123,17 +123,17 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #5e5950;
+  color: var(--muted);
   cursor: pointer;
 }
 .project-modal-help {
   margin: 0;
-  color: #5e5950;
+  color: var(--muted);
   font: 400 13px/1.5 var(--font-ui);
 }
 .project-modal-error {
   margin: 0;
-  color: #a53113;
+  color: var(--danger);
   font: 400 13px/1.5 var(--font-ui);
 }
 .project-details-toggle {
@@ -145,7 +145,7 @@
   border: 0;
   background: transparent;
   font: 500 13px var(--font-ui);
-  color: #b4410f;
+  color: var(--violet-text);
   cursor: pointer;
 }
 .project-client-grid {
@@ -162,7 +162,7 @@
   cursor: default;
 }
 .project-modal :is(input, select, button):focus-visible {
-  outline: 2px solid #c2410c;
+  outline: 2px solid var(--violet);
   outline-offset: 2px;
 }
 

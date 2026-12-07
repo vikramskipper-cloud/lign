@@ -13,7 +13,7 @@ export default function BriefReferenceSelection({
   const boards = useReferenceBoards(projectId, !snapshot),
     data = boards.data
   return (
-    <section className="space-y-3 rounded-xl border border-[#e5ddd3] p-5">
+    <section className="space-y-3 rounded-xl border border-[var(--line)] p-5">
       <h2 className="font-semibold">References for the brief</h2>
       {snapshot ? (
         <>

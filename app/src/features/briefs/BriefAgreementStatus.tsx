@@ -36,11 +36,11 @@ export default function BriefAgreementStatus({
       aria-label={
         history ? 'Saved revision status' : 'Brief status and next action'
       }
-      className={`space-y-3 rounded-xl border p-5 ${history || state.phase === 'changes_requested' ? 'border-[#e8c898] bg-[#fff7eb]' : 'border-[#e5ddd3] bg-[#fffdf9]'}`}
+      className={`space-y-3 rounded-xl border p-5 ${history || state.phase === 'changes_requested' ? 'border-[var(--attention-line)] bg-[var(--attention-fill)]' : 'border-[var(--line)] bg-[var(--white)]'}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[#786b60]">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
             {state.revision}
           </p>
           <h2 className="mt-2 break-words text-xl font-semibold">
@@ -48,7 +48,7 @@ export default function BriefAgreementStatus({
           </h2>
         </div>
         {state.at && (
-          <p className="text-xs text-[#786b60]">
+          <p className="text-xs text-[var(--muted)]">
             {state.atLabel}{' '}
             <time dateTime={state.at}>
               {new Date(state.at).toLocaleString(undefined, {
@@ -59,7 +59,7 @@ export default function BriefAgreementStatus({
           </p>
         )}
       </div>
-      <p className="text-sm text-[#786b60]">{state.description}</p>
+      <p className="text-sm text-[var(--muted)]">{state.description}</p>
       <p className="text-sm">
         <strong>Who acts next:</strong> {state.next}
       </p>
@@ -67,26 +67,26 @@ export default function BriefAgreementStatus({
         <blockquote
           id="brief-change-feedback"
           tabIndex={-1}
-          className="whitespace-pre-wrap break-words rounded-lg border border-[#e8c898] bg-white p-3 text-sm"
+          className="whitespace-pre-wrap break-words rounded-lg border border-[var(--attention-line)] bg-white p-3 text-sm"
         >
           <p className="mb-1 font-semibold">Changes requested</p>
           <p>{state.feedback}</p>
         </blockquote>
       )}
       {!history && dirty && (
-        <p className="text-sm text-[#8a4a17]">
+        <p className="text-sm text-[var(--attention)]">
           You have unsaved edits. They are not part of a client agreement
           request.
         </p>
       )}
       {!history && areaDirty && (
-        <p className="text-sm text-[#8a4a17]">
+        <p className="text-sm text-[var(--attention)]">
           Save or cancel your area changes before moving to another step.
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
         {checking ? (
-          <p role="status" className="text-sm text-[#786b60]">
+          <p role="status" className="text-sm text-[var(--muted)]">
             Checking your next action…
           </p>
         ) : state.action === 'proposal' ? (
@@ -126,7 +126,7 @@ export default function BriefAgreementStatus({
         )}
       </div>
       {proposalError && !history && state.phase === 'agreed' && (
-        <p role="status" className="text-xs text-[#786b60]">
+        <p role="status" className="text-xs text-[var(--muted)]">
           Could not check proposal access.{' '}
           <button className="auth-link" onClick={retryProposal}>
             Retry

@@ -107,7 +107,7 @@ export function RosterEditor({
   const setRequired = useSetReviewerRequired(reviewId)
 
   return (
-    <div ref={focusRef} className="space-y-2 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] p-3">
+    <div ref={focusRef} className="space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold">Reviewers ({participants.filter((p) => !p.removed_at).length})</h3>
         {canEdit && (
@@ -120,7 +120,7 @@ export function RosterEditor({
 
       <ul className="space-y-1">
         {participants.length === 0 && (
-          <li className="rounded-[--radius-sm] border border-dashed border-[--color-border] px-3 py-2 text-xs text-[--color-text-subtle]">
+          <li className="rounded-[var(--radius-sm)] border border-dashed border-[var(--color-border)] px-3 py-2 text-xs text-[var(--color-text-subtle)]">
             No reviewers assigned.
           </li>
         )}
@@ -197,8 +197,8 @@ function ParticipantRow({
   return (
     <li
       className={cn(
-        'flex items-center gap-2 rounded-[--radius-sm] border border-transparent px-2 py-1.5 text-sm',
-        focused && 'border-[--color-border-strong] bg-[--color-surface-2]',
+        'flex items-center gap-2 rounded-[var(--radius-sm)] border border-transparent px-2 py-1.5 text-sm',
+        focused && 'border-[var(--color-border-strong)] bg-[var(--color-surface-2)]',
         p.removed_at && 'opacity-60',
       )}
     >
@@ -207,13 +207,13 @@ function ParticipantRow({
         <div className="flex items-center gap-1.5">
           <span className="truncate font-medium">{p.display_name ?? '(unknown)'}</span>
           {p.identity === 'stakeholder' && (
-            <span className="rounded bg-[--color-surface-2] px-1 py-0 text-[9px] uppercase text-[--color-text-subtle]">Stakeholder</span>
+            <span className="rounded bg-[var(--color-surface-2)] px-1 py-0 text-[9px] uppercase text-[var(--color-text-subtle)]">Stakeholder</span>
           )}
           {!p.required && (
-            <span className="rounded bg-[--color-surface-2] px-1 py-0 text-[9px] uppercase text-[--color-text-subtle]">Optional</span>
+            <span className="rounded bg-[var(--color-surface-2)] px-1 py-0 text-[9px] uppercase text-[var(--color-text-subtle)]">Optional</span>
           )}
         </div>
-        <div className="text-[10px] text-[--color-text-subtle]">
+        <div className="text-[10px] text-[var(--color-text-subtle)]">
           {p.status === 'pending' ? 'Awaiting response' : p.status.replace('_', ' ')}
           {p.removed_at && ' · removed'}
         </div>
@@ -242,7 +242,7 @@ function ParticipantRow({
                 <RefreshCw className="h-4 w-4" /> Reassign
               </DropdownMenuItem>
             )}
-            <DropdownMenuItem className="text-[--color-danger]" onSelect={onRemove}>
+            <DropdownMenuItem className="text-[var(--color-danger)]" onSelect={onRemove}>
               <Trash2 className="h-4 w-4" /> Remove
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -267,13 +267,13 @@ function statusIcon(s: ReviewParticipant['status']) {
 function statusColor(s: ReviewParticipant['status']) {
   switch (s) {
     case 'signed_off':
-      return 'text-[--color-state-resolved]'
+      return 'text-[var(--color-state-resolved)]'
     case 'declined':
-      return 'text-[--color-danger]'
+      return 'text-[var(--color-danger)]'
     case 'commented':
-      return 'text-[--color-state-open]'
+      return 'text-[var(--color-state-open)]'
     default:
-      return 'text-[--color-text-subtle]'
+      return 'text-[var(--color-text-subtle)]'
   }
 }
 
@@ -352,7 +352,7 @@ function AddReviewerDialog({
               value={selectedId ?? ''}
               onChange={(e) => setSelectedId(e.target.value || null)}
               disabled={add.isPending}
-              className="h-9 w-full rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-3 text-sm"
+              className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm"
             >
               <option value="">Select a participant…</option>
               {available.map((r) => (
@@ -477,7 +477,7 @@ function ReassignReviewerDialog({
               value={selectedId ?? ''}
               onChange={(e) => setSelectedId(e.target.value || null)}
               disabled={reassign.isPending}
-              className="h-9 w-full rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] px-3 text-sm"
+              className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm"
             >
               <option value="">Select a participant…</option>
               {available.map((r) => (

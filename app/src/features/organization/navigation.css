@@ -6,17 +6,19 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 24px;
-  color: #1a1916;
+  color: var(--ink);
   font-family: var(--font-ui);
   box-sizing: border-box;
   min-width: 0;
 }
 .management-page h1 {
-  font: 400 36px/1.2 var(--font-display);
+  font: var(--heading-weight) var(--title-size)/var(--title-leading) var(--font-sans);
   margin: 0;
+  letter-spacing: var(--title-tracking);
 }
 .management-page h2 {
-  font: 600 18px/1.4 var(--font-ui);
+  font: var(--heading-weight) var(--heading-size)/1.3 var(--font-sans);
+  letter-spacing: var(--heading-tracking);
   margin: 0;
 }
 .management-page p {
@@ -33,7 +35,7 @@
 .management-heading > div > p,
 .management-section-heading > div > p {
   font-size: 15px;
-  color: #5e5950;
+  color: var(--muted);
   line-height: 1.6;
   margin-top: 8px;
 }
@@ -47,11 +49,11 @@
   justify-content: center;
   gap: 8px;
   padding: 8px 14px;
-  border: 1px solid #e0d9ce;
-  border-radius: 8px;
-  background: #fff;
-  color: #1a1916;
-  font: 500 13px var(--font-ui);
+  border: 1px solid var(--input-line);
+  border-radius: var(--radius-pill);
+  background: var(--white);
+  color: var(--ink);
+  font: 600 13px var(--font-ui);
   cursor: pointer;
   text-decoration: none;
 }
@@ -60,25 +62,25 @@
   cursor: default;
 }
 .management-primary {
-  background: #c2410c;
-  border-color: #c2410c;
-  color: white;
+  background: var(--deep);
+  border-color: var(--deep);
+  color: var(--white);
   min-height: 44px;
 }
 .management-button:hover:not(:disabled) {
   filter: brightness(0.97);
 }
 .management-text-button {
-  color: #b4410f;
+  color: var(--violet-text);
   border: 0;
   background: none;
   min-height: 40px;
   cursor: pointer;
 }
 .management-card {
-  background: #fff;
-  border: 1px solid #e7e1d7;
-  border-radius: 12px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
   min-width: 0;
   overflow: hidden;
 }
@@ -95,7 +97,7 @@
 .management-table th,
 .management-table td {
   padding: 15px 18px;
-  border-bottom: 1px solid #efeae2;
+  border-bottom: 1px solid var(--paper-2);
   vertical-align: middle;
 }
 .management-table tr:last-child td {
@@ -104,7 +106,7 @@
 .management-table th {
   font-size: 12px;
   font-weight: 500;
-  color: #5e5950;
+  color: var(--muted);
   white-space: nowrap;
 }
 .management-table td {
@@ -116,7 +118,7 @@
   text-align: right;
 }
 .management-table a {
-  color: #b4410f;
+  color: var(--violet-text);
   text-decoration: none;
   min-height: 40px;
   display: inline-flex;
@@ -127,22 +129,22 @@
 }
 .management-phase {
   display: inline-block;
-  background: #f3efe8;
+  background: var(--paper-2);
   border-radius: 18px;
-  color: #5e5950;
+  color: var(--muted);
   padding: 4px 9px;
   font-size: 11px;
   white-space: nowrap;
 }
 .management-muted {
-  color: #5e5950;
+  color: var(--muted);
 }
 .management-aged {
-  color: #b4410f;
+  color: var(--violet-text);
 }
 .management-updated {
   white-space: nowrap;
-  color: #5e5950;
+  color: var(--muted);
 }
 .project-toolbar {
   display: flex;
@@ -156,7 +158,7 @@
   gap: 2px;
   padding: 4px;
   border-radius: 10px;
-  background: #efeae2;
+  background: var(--paper-2);
   flex-wrap: wrap;
 }
 .project-status-track button {
@@ -168,18 +170,18 @@
   border: 0;
   border-radius: 7px;
   background: none;
-  color: #5e5950;
+  color: var(--muted);
   cursor: pointer;
   font: 400 13px var(--font-ui);
 }
 .project-status-track button[aria-selected='true'] {
-  background: #fff;
-  box-shadow: 0 1px 3px #1a191619;
-  color: #1a1916;
-  font-weight: 600;
+  background: var(--white);
+  box-shadow: inset 0 -2px var(--violet);
+  color: var(--ink);
+  font-weight: var(--heading-weight);
 }
 .project-status-track span {
-  font-size: 11px;
+  font-size: 12px;
 }
 .project-search-controls {
   display: flex;
@@ -195,7 +197,7 @@
 .project-search svg {
   position: absolute;
   left: 12px;
-  color: #5e5950;
+  color: var(--muted);
 }
 .project-search input {
   width: 100%;
@@ -206,24 +208,24 @@
 .workspace-editor input:not([type='checkbox']),
 .workspace-editor select {
   min-height: 40px;
-  border: 1px solid #e0d9ce;
-  border-radius: 8px;
+  border: 1px solid var(--input-line);
+  border-radius: var(--radius-field);
   padding: 8px 12px;
-  background: #fff;
+  background: var(--white);
   font: 400 13px var(--font-ui);
-  color: #1a1916;
+  color: var(--ink);
 }
 .project-index-row {
   cursor: pointer;
 }
 .project-index-row:hover {
-  background: #fcfaf7;
+  background: var(--paper);
 }
 .management-table .project-cell-link {
   display: flex;
   align-items: flex-start;
   flex-direction: column;
-  color: #1a1916;
+  color: var(--ink);
 }
 .project-cell-name {
   font-size: 15px;
@@ -231,7 +233,7 @@
 }
 .project-cell-meta {
   font-size: 12px;
-  color: #5e5950;
+  color: var(--muted);
   margin-top: 4px;
 }
 .project-cell-meta code {
@@ -248,10 +250,10 @@
   place-items: center;
   flex: 0 0 30px;
   height: 30px;
-  border: 2px solid #fff;
+  border: 2px solid var(--white);
   border-radius: 50%;
-  background: #eae4da;
-  color: #514b43;
+  background: var(--paper-2);
+  color: var(--text-2);
   font-size: 10px;
   font-weight: 500;
 }
@@ -260,37 +262,37 @@
 }
 .project-avatar-more {
   font-size: 12px;
-  color: #5e5950;
+  color: var(--muted);
   margin-left: 5px;
 }
 .management-empty {
   padding: 48px 20px;
   text-align: center;
-  color: #5e5950;
+  color: var(--muted);
   font-size: 14px;
 }
 .settings-tabs {
   display: flex;
   gap: 24px;
-  border-bottom: 1px solid #e7e1d7;
+  border-bottom: 1px solid var(--line);
   flex-wrap: wrap;
 }
 .settings-tabs a {
   min-height: 44px;
   padding: 12px 0;
   border-bottom: 2px solid transparent;
-  color: #5e5950;
+  color: var(--muted);
   text-decoration: none;
   font-size: 14px;
   box-sizing: border-box;
 }
 .settings-tabs [aria-selected='true'] {
-  border-color: #c2410c;
+  border-color: var(--violet);
   font-weight: 600;
-  color: #1a1916;
+  color: var(--ink);
 }
 .management-page :is(button, a, input, select):focus-visible {
-  outline: 2px solid #c2410c;
+  outline: 2px solid var(--violet);
   outline-offset: 3px;
 }
 .workspace-name-button {
@@ -300,17 +302,17 @@
   border: 0;
   text-align: left;
   font: 500 15px var(--font-ui);
-  color: #1a1916;
+  color: var(--ink);
   cursor: pointer;
 }
 .default-workspace-pill {
   display: inline-block;
-  background: #f3efe8;
+  background: var(--paper-2);
   border-radius: 6px;
   padding: 2px 6px;
   margin-left: 8px;
   font-size: 11px;
-  color: #5e5950;
+  color: var(--muted);
 }
 .workspace-actions-button {
   min-width: 40px;
@@ -325,7 +327,7 @@
 .workspace-editor {
   display: grid;
   gap: 18px;
-  color: #1a1916;
+  color: var(--ink);
 }
 .workspace-editor label:not(.workspace-default-control) {
   display: grid;
@@ -344,17 +346,17 @@
 }
 .workspace-editor p {
   font-size: 13px;
-  color: #5e5950;
+  color: var(--muted);
   line-height: 1.6;
 }
 .workspace-editor-link {
-  color: #b4410f;
+  color: var(--violet-text);
   min-height: 40px;
   display: inline-flex;
   align-items: center;
 }
 .app-main:has(.management-page) {
-  background: #f7f5f0;
+  background: var(--paper);
 }
 @media (max-width: 1100px) {
   .management-page {
@@ -385,8 +387,8 @@
   min-width: 0;
 }
 .settings-organisation-panel > form {
-  background: #fff;
-  border: 1px solid #e7e1d7;
+  background: var(--white);
+  border: 1px solid var(--line);
 }
 .settings-content > div {
   min-width: 0;
@@ -419,26 +421,40 @@
   justify-content: space-between;
   gap: 12px;
   padding: 8px 0;
-  border-bottom: 1px solid #efeae2;
+  border-bottom: 1px solid var(--paper-2);
   font-size: 13px;
 }
 .workspace-member-list li > span:last-child {
-  color: #5e5950;
+  color: var(--muted);
 }
 .management-page {
-  --accent: #c2410c;
-  --muted: #5e5950;
-  --ink: #1a1916;
-  --link: #b4410f;
-  --panel-border: #e7e1d7;
+  --accent: var(--violet);
+  --link: var(--violet-text);
+  --panel-border: var(--line);
 }
 .settings-members-panel {
-  --accent: #c2410c;
-  --muted: #5e5950;
-  --ink: #1a1916;
+  --accent: var(--violet);
   background: transparent;
   min-height: 0;
 }
 .settings-organisation-panel .text-xs {
-  color: #5e5950;
+  color: var(--muted);
+}
+
+.project-status-track button > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  min-height: 22px;
+  padding-inline: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--paper-2);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+.project-status-track button[aria-selected='true'] > span {
+  background: var(--violet);
+  color: var(--white);
 }

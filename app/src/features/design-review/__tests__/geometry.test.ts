@@ -77,6 +77,6 @@ describe('legacy geometry is safe to render', () => {
   it('keeps untrusted paint-server URLs out of SVG styles', () => {
     expect(
       markColour({ x: 0, y: 0, color: 'url(https://example.test/paint)' }),
-    ).toBe('#C2410C')
+    ).toBe('#6659ED')
   })
 })

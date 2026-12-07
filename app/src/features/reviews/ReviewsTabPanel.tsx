@@ -36,7 +36,7 @@ export function ReviewsTabPanel({
   const q = useReviewsForVersion(versionId ?? undefined)
 
   if (!versionId) {
-    return <div className="p-3 text-sm text-[--color-text-muted]">No version selected.</div>
+    return <div className="p-3 text-sm text-[var(--color-text-muted)]">No version selected.</div>
   }
 
   const rows = q.data ?? []
@@ -51,13 +51,13 @@ export function ReviewsTabPanel({
           {sequence === undefined ? 'Start review' : `Start review for V${sequence}`}
         </Button>
       ) : canCreate && !versionIsPublished ? (
-        <p className="rounded-[--radius-sm] border border-dashed border-[--color-border] p-2 text-xs text-[--color-text-subtle]">
+        <p className="rounded-[var(--radius-sm)] border border-dashed border-[var(--color-border)] p-2 text-xs text-[var(--color-text-subtle)]">
           Publish this revision to start a review.
         </p>
       ) : null}
 
       {q.isLoading ? (
-        <p className="text-xs text-[--color-text-muted]">Loading…</p>
+        <p className="text-xs text-[var(--color-text-muted)]">Loading…</p>
       ) : rows.length === 0 ? (
         <EmptyState
           icon={<ClipboardCheck className="h-6 w-6" />}
@@ -71,17 +71,17 @@ export function ReviewsTabPanel({
             <li key={r.id}>
               <Link
                 to={`/workspace/${workspaceId}/project/${projectId}/review/${r.id}`}
-                className="block rounded-[--radius-sm] border border-transparent p-2 hover:border-[--color-border] hover:bg-[--color-surface-2]"
+                className="block rounded-[var(--radius-sm)] border border-transparent p-2 hover:border-[var(--color-border)] hover:bg-[var(--color-surface-2)]"
               >
                 <div className="flex items-center gap-2">
-                  <span className="rounded bg-[--color-surface-2] px-1.5 py-0.5 font-mono text-[10px] text-[--color-text-muted]">
+                  <span className="rounded bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--color-text-muted)]">
                     R{r.round_number}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">{r.title}</span>
                   <StateBadge state={r.status as WorkflowState} label={r.status === 'draft' ? 'Review draft' : undefined} />
                 </div>
                 {r.due_at && (
-                  <p className="mt-0.5 text-[10px] text-[--color-text-subtle]">
+                  <p className="mt-0.5 text-[10px] text-[var(--color-text-subtle)]">
                     due {relative(r.due_at)}
                   </p>
                 )}

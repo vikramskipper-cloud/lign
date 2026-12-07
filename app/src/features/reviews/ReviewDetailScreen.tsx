@@ -111,23 +111,23 @@ export function ReviewDetailScreen() {
         <div className="min-w-0 space-y-1">
           <Link
             to={`/workspace/${ws_id}/project/${proj_id}/reviews`}
-            className="inline-flex items-center gap-1 text-xs text-[--color-text-muted] hover:text-[--color-text]"
+            className="inline-flex items-center gap-1 text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
             Back to reviews
           </Link>
           <div className="flex items-center gap-2">
             <h1 className="truncate text-xl font-semibold">{r.title}</h1>
-            <span className="rounded bg-[--color-surface-2] px-1.5 py-0.5 font-mono text-[10px] text-[--color-text-muted]">
+            <span className="rounded bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--color-text-muted)]">
               R{r.round_number}
             </span>
             <StateBadge state={stateFromReview(r.status)} label={r.status === 'draft' ? 'Review draft' : undefined} />
           </div>
           {r.description && (
-            <p className="text-sm text-[--color-text-muted]">{r.description}</p>
+            <p className="text-sm text-[var(--color-text-muted)]">{r.description}</p>
           )}
           {r.cancellation_reason && (
-            <p className="text-xs text-[--color-danger]">Cancelled: {r.cancellation_reason}</p>
+            <p className="text-xs text-[var(--color-danger)]">Cancelled: {r.cancellation_reason}</p>
           )}
         </div>
         <ReviewActions
@@ -139,7 +139,7 @@ export function ReviewDetailScreen() {
       </div>
 
       {target && latest && latest.sequence > target.sequence && (
-        <div className="rounded-[--radius-md] border border-[--color-warning]/40 bg-[--color-warning]/10 px-3 py-2 text-xs text-[--color-text-muted]">
+        <div className="rounded-[var(--radius-md)] border border-[var(--color-warning)]/40 bg-[var(--color-warning)]/10 px-3 py-2 text-xs text-[var(--color-text-muted)]">
           This review applies to V{target.sequence}.{' '}
           <Link
             to={`/workspace/${ws_id}/project/${proj_id}/asset/${r.design_asset_id}/v/${latest.id}`}
@@ -175,12 +175,12 @@ export function ReviewDetailScreen() {
             focusRef={rosterRef}
           />
 
-          <Tabs value={tab} onValueChange={setTab} className="rounded-[--radius-md] border border-[--color-border] bg-[--color-surface]">
+          <Tabs value={tab} onValueChange={setTab} className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]">
             <TabsList>
               <TabsTrigger value="comments">Comments</TabsTrigger>
               <TabsTrigger value="participants">
                 Participants
-                <span className="ml-1 rounded-full bg-[--color-surface-2] px-1.5 text-[10px] text-[--color-text-muted]">
+                <span className="ml-1 rounded-full bg-[var(--color-surface-2)] px-1.5 text-[10px] text-[var(--color-text-muted)]">
                   {participants.filter((p) => !p.removed_at).length}
                 </span>
               </TabsTrigger>
@@ -198,7 +198,7 @@ export function ReviewDetailScreen() {
               />
             </TabsContent>
             <TabsContent value="participants" className="m-0 p-3">
-              <p className="text-xs text-[--color-text-muted]">
+              <p className="text-xs text-[var(--color-text-muted)]">
                 Roster management is above. Distribution:
               </p>
               <div className="mt-2 grid grid-cols-4 gap-2 text-xs">
@@ -223,8 +223,8 @@ export function ReviewDetailScreen() {
 
 function MetricPill({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-[--radius-sm] border border-[--color-border] p-2 text-center">
-      <div className="text-[10px] uppercase tracking-wide text-[--color-text-subtle]">{label}</div>
+    <div className="rounded-[var(--radius-sm)] border border-[var(--color-border)] p-2 text-center">
+      <div className="text-[10px] uppercase tracking-wide text-[var(--color-text-subtle)]">{label}</div>
       <div className="text-lg font-semibold">{value}</div>
     </div>
   )
@@ -243,10 +243,10 @@ function VersionCard({
 }) {
   const r = detail.review
   return (
-    <div className="space-y-2 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] p-3 text-sm">
-      <div className="text-[10px] uppercase tracking-wide text-[--color-text-subtle]">Version</div>
+    <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-sm">
+      <div className="text-[10px] uppercase tracking-wide text-[var(--color-text-subtle)]">Version</div>
       <div>
-        <p className="text-xs text-[--color-text-muted]">{sequence === undefined ? 'Review applies to the linked revision.' : `Review applies to V${sequence}.`}</p>
+        <p className="text-xs text-[var(--color-text-muted)]">{sequence === undefined ? 'Review applies to the linked revision.' : `Review applies to V${sequence}.`}</p>
       </div>
       <Button asChild size="sm" variant="secondary" className="w-full">
         <Link to={`/workspace/${workspaceId}/project/${projectId}/asset/${r.design_asset_id}/v/${r.version_id}?review=${r.id}`}>
@@ -255,12 +255,12 @@ function VersionCard({
         </Link>
       </Button>
       {detail.metrics.opened_at && (
-        <div className="text-[10px] text-[--color-text-subtle]" title={absolute(detail.metrics.opened_at)}>
+        <div className="text-[10px] text-[var(--color-text-subtle)]" title={absolute(detail.metrics.opened_at)}>
           Opened {relative(detail.metrics.opened_at)}
         </div>
       )}
       {detail.metrics.first_responded_at && (
-        <div className="text-[10px] text-[--color-text-subtle]" title={absolute(detail.metrics.first_responded_at)}>
+        <div className="text-[10px] text-[var(--color-text-subtle)]" title={absolute(detail.metrics.first_responded_at)}>
           First response {relative(detail.metrics.first_responded_at)}
         </div>
       )}
@@ -281,18 +281,18 @@ function TimelineCard({
 }) {
   if (chain.length === 0) return null
   return (
-    <div className="space-y-2 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] p-3 text-sm">
-      <div className="text-[10px] uppercase tracking-wide text-[--color-text-subtle]">Rounds</div>
+    <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-sm">
+      <div className="text-[10px] uppercase tracking-wide text-[var(--color-text-subtle)]">Rounds</div>
       <ul className="space-y-1">
         {chain.map((c) => (
           <li key={c.out_id}>
             <Link
               to={`/workspace/${workspaceId}/project/${projectId}/review/${c.out_id}`}
               className={
-                'flex items-center gap-2 rounded-[--radius-sm] px-2 py-1 text-xs ' +
+                'flex items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1 text-xs ' +
                 (c.out_id === currentReviewId
-                  ? 'bg-[--color-surface-2] font-medium'
-                  : 'hover:bg-[--color-surface-2]')
+                  ? 'bg-[var(--color-surface-2)] font-medium'
+                  : 'hover:bg-[var(--color-surface-2)]')
               }
             >
               <span className="font-mono">R{c.out_round_number}</span>
@@ -320,16 +320,16 @@ function ActivityTab({ reviewId }: { reviewId: string }) {
       return data ?? []
     },
   })
-  if (q.isLoading) return <p className="text-xs text-[--color-text-muted]">Loading…</p>
-  if (q.isError) return <p className="text-xs text-[--color-danger]">Couldn't load activity.</p>
+  if (q.isLoading) return <p className="text-xs text-[var(--color-text-muted)]">Loading…</p>
+  if (q.isError) return <p className="text-xs text-[var(--color-danger)]">Couldn't load activity.</p>
   const rows = q.data ?? []
-  if (rows.length === 0) return <p className="text-xs text-[--color-text-muted]">No activity yet.</p>
+  if (rows.length === 0) return <p className="text-xs text-[var(--color-text-muted)]">No activity yet.</p>
   return (
     <ul className="space-y-1">
       {rows.map((e) => (
-        <li key={e.id} className="rounded-[--radius-sm] px-2 py-1.5 text-xs hover:bg-[--color-surface-2]">
+        <li key={e.id} className="rounded-[var(--radius-sm)] px-2 py-1.5 text-xs hover:bg-[var(--color-surface-2)]">
           <div className="font-medium">{e.event_type}</div>
-          <div className="text-[10px] text-[--color-text-subtle]" title={absolute(e.occurred_at as string)}>
+          <div className="text-[10px] text-[var(--color-text-subtle)]" title={absolute(e.occurred_at as string)}>
             {relative(e.occurred_at as string)}
           </div>
         </li>

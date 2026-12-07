@@ -15,7 +15,7 @@ export function WorkspaceReviewsScreen() {
       projectId={null}
       heading="Reviews"
       subheading={
-        <p className="text-sm text-[--color-text-muted]">
+        <p className="text-sm text-[var(--color-text-muted)]">
           All reviews across every project in this workspace.
         </p>
       }

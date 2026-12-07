@@ -82,7 +82,7 @@ export function SetPasswordScreen() {
     <AuthShell>
       <div style={{ width: '100%', maxWidth: 408 }}>
         <div className="lg:hidden" style={{ marginBottom: 28 }}><Wordmark /></div>
-        <h1 className="auth-display" style={{ fontSize: 34, margin: 0 }}>
+        <h1 className="auth-display" style={{ margin: 0 }}>
           {done ? 'Your access is ready' : 'Set your password'}
         </h1>
         {done ? (

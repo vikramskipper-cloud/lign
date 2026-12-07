@@ -71,7 +71,7 @@ function ImageThumb({ fileId, storageRef }: { fileId: string; storageRef: string
       src={url.data}
       alt=""
       loading="lazy"
-      className="h-full w-full rounded-[--radius-md] object-cover"
+      className="h-full w-full rounded-[var(--radius-md)] object-cover"
       draggable={false}
     />
   )
@@ -79,6 +79,6 @@ function ImageThumb({ fileId, storageRef }: { fileId: string; storageRef: string
 
 function FallbackPlaceholder() {
   return (
-    <div className="h-full w-full rounded-[--radius-md] border border-dashed border-[--color-border] bg-[--color-surface-2]" />
+    <div className="h-full w-full rounded-[var(--radius-md)] border border-dashed border-[var(--color-border)] bg-[var(--color-surface-2)]" />
   )
 }

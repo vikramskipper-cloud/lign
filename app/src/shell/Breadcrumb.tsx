@@ -33,7 +33,7 @@ export function Breadcrumb({ compact = false }: { compact?: boolean } = {}) {
   }, [matches])
 
   return (
-    <div className="flex items-center gap-1 text-sm text-[--color-text-muted]">
+    <div className="flex items-center gap-1 text-sm text-[var(--color-text-muted)]">
       {ws_id && !compact && (
         <>
           <WorkspaceSwitcher currentWorkspaceId={ws_id} currentName={workspace.data?.name} />
@@ -51,13 +51,13 @@ export function Breadcrumb({ compact = false }: { compact?: boolean } = {}) {
         </>
       )}
       {pageCrumb && (
-        <span className={cn('truncate text-[--color-text]')}>
+        <span className={cn('truncate text-[var(--color-text)]')}>
           {pageCrumb}
         </span>
       )}
       {/* Ensure the breadcrumb has a home link even without segments */}
       {!ws_id && !compact && (
-        <Link to="/dashboard" className="text-sm font-medium text-[--color-text]">
+        <Link to="/dashboard" className="text-sm font-medium text-[var(--color-text)]">
           Lign
         </Link>
       )}
@@ -66,5 +66,5 @@ export function Breadcrumb({ compact = false }: { compact?: boolean } = {}) {
 }
 
 function BreadcrumbSep() {
-  return <ChevronRight className="h-4 w-4 shrink-0 text-[--color-text-subtle]" />
+  return <ChevronRight className="h-4 w-4 shrink-0 text-[var(--color-text-subtle)]" />
 }

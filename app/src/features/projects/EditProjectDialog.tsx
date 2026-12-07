@@ -85,7 +85,7 @@ export function EditProjectDialog({ project, open, onOpenChange }: Props) {
         <form className="modal-form" onSubmit={onSubmit}>
           <DialogBody className="space-y-4">
             {error && (
-              <p role="alert" className="text-sm text-red-700">
+              <p role="alert" className="text-sm text-danger">
                 {error}
               </p>
             )}

@@ -47,7 +47,7 @@ export function RequirementTraceabilityView({
               <li key={a.design_asset_id}>
                 <Link
                   to={`/workspace/${workspaceId}/project/${projectId}/asset/${a.design_asset_id}`}
-                  className="rounded-full border border-[--color-border] bg-[--color-surface-2] px-2 py-0.5 text-xs hover:border-[--color-border-strong]"
+                  className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface-2)] px-2 py-0.5 text-xs hover:border-[var(--color-border-strong)]"
                 >
                   {a.name ?? a.design_asset_id.slice(0, 8)}
                 </Link>
@@ -65,13 +65,13 @@ export function RequirementTraceabilityView({
           {t.sub_requirements.map((s) => (
             <li
               key={s.id}
-              className="flex items-center gap-2 rounded-[--radius-sm] border border-[--color-border] px-2 py-1 text-xs"
+              className="flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1 text-xs"
             >
               <Link
                 to={`/workspace/${workspaceId}/project/${projectId}/requirement/${s.id}`}
                 className="min-w-0 flex-1 truncate hover:underline"
               >
-                <span className="font-mono text-[10px] text-[--color-text-muted]">
+                <span className="font-mono text-[10px] text-[var(--color-text-muted)]">
                   {s.code}
                 </span>{' '}
                 {s.title}
@@ -91,22 +91,22 @@ export function RequirementTraceabilityView({
           {t.assessments.map((a) => (
             <li
               key={a.asset_version_id + a.assessed_at}
-              className="rounded-[--radius-sm] border border-[--color-border] px-2 py-1 text-xs"
+              className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1 text-xs"
             >
               <div className="flex items-center gap-2">
-                <span className="font-mono text-[10px] text-[--color-text-subtle]">
+                <span className="font-mono text-[10px] text-[var(--color-text-subtle)]">
                   v{a.version_number ?? '?'}
                 </span>
                 <span className="font-medium">{a.status}</span>
                 <span
-                  className="ml-auto text-[10px] text-[--color-text-subtle]"
+                  className="ml-auto text-[10px] text-[var(--color-text-subtle)]"
                   title={absolute(a.assessed_at)}
                 >
                   {relative(a.assessed_at)}
                 </span>
               </div>
               {a.note && (
-                <p className="mt-1 text-[--color-text-muted]">{a.note}</p>
+                <p className="mt-1 text-[var(--color-text-muted)]">{a.note}</p>
               )}
             </li>
           ))}
@@ -121,16 +121,16 @@ export function RequirementTraceabilityView({
           {t.related_changes.map((c) => (
             <li
               key={c.change_id}
-              className="rounded-[--radius-sm] border border-[--color-border] px-2 py-1 text-xs"
+              className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1 text-xs"
             >
               <span className="font-medium">{c.kind}</span>
               {c.subject_label && (
-                <span className="ml-1 text-[--color-text-muted]">
+                <span className="ml-1 text-[var(--color-text-muted)]">
                   {c.subject_label}
                 </span>
               )}
               <span
-                className="ml-2 text-[10px] text-[--color-text-subtle]"
+                className="ml-2 text-[10px] text-[var(--color-text-subtle)]"
                 title={absolute(c.created_at)}
               >
                 {relative(c.created_at)}
@@ -150,11 +150,11 @@ export function RequirementTraceabilityView({
           {t.related_decisions.map((d) => (
             <li
               key={d.decision_id}
-              className="rounded-[--radius-sm] border border-[--color-border] px-2 py-1 text-xs"
+              className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1 text-xs"
             >
               <span className="font-medium">{d.subject_kind}</span>
               {d.decision_reason_snippet && (
-                <p className="mt-1 text-[--color-text-muted]">
+                <p className="mt-1 text-[var(--color-text-muted)]">
                   {d.decision_reason_snippet}
                 </p>
               )}
@@ -173,7 +173,7 @@ export function RequirementTraceabilityView({
           {t.approval_requests.map((ar) => (
             <li
               key={ar.approval_request_id}
-              className="flex items-center gap-2 rounded-[--radius-sm] border border-[--color-border] px-2 py-1 text-xs"
+              className="flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1 text-xs"
             >
               <Link
                 to={`/workspace/${workspaceId}/project/${projectId}/approval/${ar.approval_request_id}`}
@@ -193,17 +193,17 @@ export function RequirementTraceabilityView({
             <li
               key={c.requirement_id}
               className={
-                'flex items-center gap-2 rounded-[--radius-sm] px-2 py-1 text-xs ' +
+                'flex items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1 text-xs ' +
                 (c.is_current
-                  ? 'bg-[--color-surface-2] font-medium'
-                  : 'hover:bg-[--color-surface-2]')
+                  ? 'bg-[var(--color-surface-2)] font-medium'
+                  : 'hover:bg-[var(--color-surface-2)]')
               }
             >
               <Link
                 to={`/workspace/${workspaceId}/project/${projectId}/requirement/${c.requirement_id}`}
                 className="min-w-0 flex-1 truncate"
               >
-                <span className="font-mono text-[10px] text-[--color-text-muted]">
+                <span className="font-mono text-[10px] text-[var(--color-text-muted)]">
                   {c.code}
                 </span>{' '}
                 {c.title}
@@ -214,7 +214,7 @@ export function RequirementTraceabilityView({
         </ul>
       </Section>
 
-      <div className="rounded-[--radius-md] border border-dashed border-[--color-border] p-3 text-xs text-[--color-text-subtle]">
+      <div className="rounded-[var(--radius-md)] border border-dashed border-[var(--color-border)] p-3 text-xs text-[var(--color-text-subtle)]">
         Discussion count: {t.discussion_count}
       </div>
     </div>
@@ -232,11 +232,11 @@ function Section({
 }) {
   return (
     <div className="space-y-1.5">
-      <div className="text-[10px] uppercase tracking-wide text-[--color-text-subtle]">
+      <div className="text-[10px] uppercase tracking-wide text-[var(--color-text-subtle)]">
         {title}
       </div>
       {empty ? (
-        <div className="rounded-[--radius-sm] border border-dashed border-[--color-border] px-2 py-1.5 text-xs text-[--color-text-subtle]">
+        <div className="rounded-[var(--radius-sm)] border border-dashed border-[var(--color-border)] px-2 py-1.5 text-xs text-[var(--color-text-subtle)]">
           {empty}
         </div>
       ) : (

@@ -121,13 +121,13 @@ export function RequirementDetailScreen() {
         <div className="min-w-0 space-y-1">
           <Link
             to={`/workspace/${ws_id}/project/${proj_id}/requirements`}
-            className="inline-flex items-center gap-1 text-xs text-[--color-text-muted] hover:text-[--color-text]"
+            className="inline-flex items-center gap-1 text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
             Back to requirements
           </Link>
           <div className="flex items-center gap-2">
-            <span className="rounded bg-[--color-surface-2] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[--color-text-muted]">
+            <span className="rounded bg-[var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[var(--color-text-muted)]">
               {r.code}
             </span>
             <h1 className="truncate text-xl font-semibold">{r.title}</h1>
@@ -149,7 +149,7 @@ export function RequirementDetailScreen() {
             />
           </div>
           {r.description && (
-            <p className="max-w-3xl whitespace-pre-wrap text-sm text-[--color-text-muted]">
+            <p className="max-w-3xl whitespace-pre-wrap text-sm text-[var(--color-text-muted)]">
               {r.description}
             </p>
           )}
@@ -193,14 +193,14 @@ export function RequirementDetailScreen() {
           <Tabs
             value={tab}
             onValueChange={setTab}
-            className="rounded-[--radius-md] border border-[--color-border] bg-[--color-surface]"
+            className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]"
           >
             <div className="max-w-full overflow-x-auto"><TabsList className="w-max min-w-full justify-start">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="applicability">Applicability</TabsTrigger>
               <TabsTrigger value="assessments">
                 Assessments
-                <span className="ml-1 rounded-full bg-[--color-surface-2] px-1.5 text-[10px] text-[--color-text-muted]">
+                <span className="ml-1 rounded-full bg-[var(--color-surface-2)] px-1.5 text-[10px] text-[var(--color-text-muted)]">
                   {d.assessment_summary.versions_assessed}/
                   {d.assessment_summary.versions_applicable}
                 </span>
@@ -228,9 +228,9 @@ export function RequirementDetailScreen() {
             </TabsContent>
             <TabsContent value="history" className="m-0 p-3">
               {history.isLoading ? (
-                <p className="text-xs text-[--color-text-muted]">Loading…</p>
+                <p className="text-xs text-[var(--color-text-muted)]">Loading…</p>
               ) : (history.data ?? []).length === 0 ? (
-                <p className="text-xs text-[--color-text-muted]">
+                <p className="text-xs text-[var(--color-text-muted)]">
                   No activity yet.
                 </p>
               ) : (
@@ -238,11 +238,11 @@ export function RequirementDetailScreen() {
                   {(history.data ?? []).map((e) => (
                     <li
                       key={e.id}
-                      className="rounded-[--radius-sm] px-2 py-1.5 text-xs hover:bg-[--color-surface-2]"
+                      className="rounded-[var(--radius-sm)] px-2 py-1.5 text-xs hover:bg-[var(--color-surface-2)]"
                     >
                       <div className="font-medium">{e.event_type}</div>
                       <div
-                        className="text-[10px] text-[--color-text-subtle]"
+                        className="text-[10px] text-[var(--color-text-subtle)]"
                         title={absolute(e.occurred_at)}
                       >
                         {relative(e.occurred_at)}
@@ -283,38 +283,38 @@ function MetadataCard({
   appSummary: import('./queries').RequirementDetail['applicability_summary']
 }) {
   return (
-    <div className="space-y-2 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] p-3 text-sm">
-      <div className="text-[10px] uppercase tracking-wide text-[--color-text-subtle]">
+    <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-sm">
+      <div className="text-[10px] uppercase tracking-wide text-[var(--color-text-subtle)]">
         Metadata
       </div>
       <div className="space-y-1 text-xs">
         <div>
-          <span className="text-[--color-text-subtle]">Owner: </span>
+          <span className="text-[var(--color-text-subtle)]">Owner: </span>
           <span className="font-mono">
             {requirement.owner_profile_id?.slice(0, 8) ?? 'unassigned'}
           </span>
         </div>
         <div>
-          <span className="text-[--color-text-subtle]">Created: </span>
+          <span className="text-[var(--color-text-subtle)]">Created: </span>
           <span title={absolute(requirement.created_at)}>
             {relative(requirement.created_at)}
           </span>
         </div>
         <div>
-          <span className="text-[--color-text-subtle]">Updated: </span>
+          <span className="text-[var(--color-text-subtle)]">Updated: </span>
           <span title={absolute(requirement.updated_at)}>
             {relative(requirement.updated_at)}
           </span>
         </div>
         {requirement.source_ref && (
           <div>
-            <span className="text-[--color-text-subtle]">Source ref: </span>
+            <span className="text-[var(--color-text-subtle)]">Source ref: </span>
             <span className="font-mono">{requirement.source_ref}</span>
           </div>
         )}
         {requirement.due_at && (
           <div>
-            <span className="text-[--color-text-subtle]">Due: </span>
+            <span className="text-[var(--color-text-subtle)]">Due: </span>
             <span title={absolute(requirement.due_at)}>
               {relative(requirement.due_at)}
             </span>
@@ -322,11 +322,11 @@ function MetadataCard({
         )}
         {requirement.verification_method && (
           <div>
-            <span className="text-[--color-text-subtle]">Verification: </span>
+            <span className="text-[var(--color-text-subtle)]">Verification: </span>
             <span>{requirement.verification_method}</span>
           </div>
         )}
-        <div className="pt-2 text-[10px] text-[--color-text-subtle]">
+        <div className="pt-2 text-[10px] text-[var(--color-text-subtle)]">
           Coverage {metrics.coverage_pct}% · {appSummary.asset_count}{' '}
           applicable asset{appSummary.asset_count === 1 ? '' : 's'}
         </div>
@@ -347,8 +347,8 @@ function ChainCard({
   chain: import('./queries').RequirementChainRow[]
 }) {
   return (
-    <div className="space-y-2 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] p-3 text-sm">
-      <div className="text-[10px] uppercase tracking-wide text-[--color-text-subtle]">
+    <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-sm">
+      <div className="text-[10px] uppercase tracking-wide text-[var(--color-text-subtle)]">
         Supersession chain
       </div>
       <ul className="space-y-1">
@@ -357,13 +357,13 @@ function ChainCard({
             <Link
               to={`/workspace/${workspaceId}/project/${projectId}/requirement/${c.requirement_id}`}
               className={
-                'flex items-center gap-2 rounded-[--radius-sm] px-2 py-1 text-xs ' +
+                'flex items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1 text-xs ' +
                 (c.requirement_id === currentId
-                  ? 'bg-[--color-surface-2] font-medium'
-                  : 'hover:bg-[--color-surface-2]')
+                  ? 'bg-[var(--color-surface-2)] font-medium'
+                  : 'hover:bg-[var(--color-surface-2)]')
               }
             >
-              <span className="font-mono text-[10px] text-[--color-text-muted]">
+              <span className="font-mono text-[10px] text-[var(--color-text-muted)]">
                 {c.code}
               </span>
               <span className="flex-1 truncate">{c.title}</span>
@@ -386,8 +386,8 @@ function SubReqsCard({
   subs: import('./queries').RequirementRow[]
 }) {
   return (
-    <div className="space-y-2 rounded-[--radius-md] border border-[--color-border] bg-[--color-surface] p-3 text-sm">
-      <div className="text-[10px] uppercase tracking-wide text-[--color-text-subtle]">
+    <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-sm">
+      <div className="text-[10px] uppercase tracking-wide text-[var(--color-text-subtle)]">
         Sub-requirements
       </div>
       <ul className="space-y-1">
@@ -395,9 +395,9 @@ function SubReqsCard({
           <li key={s.id}>
             <Link
               to={`/workspace/${workspaceId}/project/${projectId}/requirement/${s.id}`}
-              className="flex items-center gap-2 rounded-[--radius-sm] px-2 py-1 text-xs hover:bg-[--color-surface-2]"
+              className="flex items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1 text-xs hover:bg-[var(--color-surface-2)]"
             >
-              <span className="font-mono text-[10px] text-[--color-text-muted]">
+              <span className="font-mono text-[10px] text-[var(--color-text-muted)]">
                 {s.code}
               </span>
               <span className="flex-1 truncate">{s.title}</span>
@@ -419,13 +419,13 @@ function OverviewTab({
   return (
     <div className="space-y-3">
       {!r.description && (
-        <div className="rounded-[--radius-sm] border border-dashed border-[--color-border] p-3 text-xs text-[--color-text-subtle]">
+        <div className="rounded-[var(--radius-sm)] border border-dashed border-[var(--color-border)] p-3 text-xs text-[var(--color-text-subtle)]">
           Add a description on the Applicability tab or via edit.
         </div>
       )}
-      <div className="rounded-[--radius-sm] border border-[--color-border] p-3 text-xs">
+      <div className="rounded-[var(--radius-sm)] border border-[var(--color-border)] p-3 text-xs">
         <div className="font-medium">Applies to</div>
-        <p className="mt-1 text-[--color-text-muted]">
+        <p className="mt-1 text-[var(--color-text-muted)]">
           {detail.applicability_summary.is_project_wide
             ? 'Every design asset in this project.'
             : `${detail.applicability_summary.asset_count} scoped asset${
@@ -467,7 +467,7 @@ function AssessmentsTab({
   const entries = Object.entries(detail.assessment_summary.latest_status_per_asset)
   if (entries.length === 0) {
     return (
-      <p className="text-xs text-[--color-text-muted]">
+      <p className="text-xs text-[var(--color-text-muted)]">
         No assessments recorded yet. Assess from the Design Workspace
         Requirements tab on the applicable version.
       </p>
@@ -478,14 +478,14 @@ function AssessmentsTab({
       {entries.map(([assetId, status]) => (
         <li
           key={assetId}
-          className="flex items-center gap-2 rounded-[--radius-sm] border border-[--color-border] px-2 py-1.5 text-xs"
+          className="flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1.5 text-xs"
         >
-          <span className="font-mono text-[10px] text-[--color-text-subtle]">
+          <span className="font-mono text-[10px] text-[var(--color-text-subtle)]">
             {assetId.slice(0, 8)}
           </span>
           <span className="ml-auto">
             {status === 'unassessed' ? (
-              <span className="text-[--color-warning]">unassessed</span>
+              <span className="text-[var(--color-warning)]">unassessed</span>
             ) : (
               <span>{status}</span>
             )}
@@ -498,8 +498,8 @@ function AssessmentsTab({
 
 function MetricPill({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[--radius-sm] border border-[--color-border] p-2 text-center">
-      <div className="text-[10px] uppercase tracking-wide text-[--color-text-subtle]">
+    <div className="rounded-[var(--radius-sm)] border border-[var(--color-border)] p-2 text-center">
+      <div className="text-[10px] uppercase tracking-wide text-[var(--color-text-subtle)]">
         {label}
       </div>
       <div className="text-base font-semibold">{value}</div>

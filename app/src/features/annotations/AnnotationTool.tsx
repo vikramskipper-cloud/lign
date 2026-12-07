@@ -17,7 +17,7 @@ interface Props {
 export function AnnotationTool({ mode, onChange, canAnnotate }: Props) {
   if (!canAnnotate) return null
   return (
-    <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-full border border-[--color-border] bg-[--color-surface] p-1 shadow-[--shadow-sm]">
+    <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-[var(--shadow-sm)]">
       <Button
         size="sm"
         variant={mode === 'point' ? 'primary' : 'ghost'}

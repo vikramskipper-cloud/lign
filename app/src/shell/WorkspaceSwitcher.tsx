@@ -49,7 +49,7 @@ export function WorkspaceSwitcher({ currentWorkspaceId, currentName, iconOnly=fa
   if (isLoading) return <Skeleton className={iconOnly?'h-7 w-7':'h-8 w-32'} />
   if (!data || data.length <= 1) {
     return !iconOnly&&currentName ? (
-      <span className="text-sm font-medium text-[--color-text]">{currentName}</span>
+      <span className="text-sm font-medium text-[var(--color-text)]">{currentName}</span>
     ) : null
   }
 

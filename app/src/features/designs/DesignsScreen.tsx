@@ -94,7 +94,7 @@ export function DesignsScreen() {
 
       <div className="flex flex-1 min-w-0 flex-col">
         <React.Suspense fallback={null}><InternalReviewQueue workspaceId={ws_id} projectId={proj_id}/></React.Suspense>
-        <div className="flex items-center gap-2 border-b border-[--color-border] p-3">
+        <div className="flex items-center gap-2 border-b border-[var(--color-border)] p-3">
           <DisciplineFilter
             workspaceId={ws_id}
             projectId={proj_id}
@@ -103,7 +103,7 @@ export function DesignsScreen() {
             canEdit={canEditProject}
           />
           <div className="relative ml-auto max-w-xs flex-1">
-            <Search className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-[--color-text-subtle]" />
+            <Search className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-subtle)]" />
             <Input
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
@@ -121,7 +121,7 @@ export function DesignsScreen() {
 
         <div className="flex-1 overflow-auto p-4">
           {assets.isLoading ? (
-            <p className="text-sm text-[--color-text-muted]">Loading…</p>
+            <p className="text-sm text-[var(--color-text-muted)]">Loading…</p>
           ) : assets.isError ? (
             <EmptyState title="Couldn't load assets" description="Try again in a moment." />
           ) : (assets.data ?? []).length === 0 ? (
