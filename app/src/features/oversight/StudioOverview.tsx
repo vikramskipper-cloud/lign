@@ -499,7 +499,6 @@ export function StudioOverview({
     <div className="org-home studio-overview">
       <header className="home-heading">
         <div>
-          <p className="brand-eyebrow">{workspace ? 'Workspace' : 'Overview / All workspaces'}</p>
           <h1>{workspace ? workspace.name : <>{greeting(now.getHours())}, <em>{name}</em>.</>}</h1>
           {summary ? <p className="studio-summary">{summary}</p>
             : workspace ? workspaceSummary ?? <p className="studio-summary" role="status">Checking what needs attention…</p>

@@ -373,9 +373,6 @@
   max-width: 1120px;
   padding: 48px 40px;
 }
-.studio-overview .brand-eyebrow {
-  margin-bottom: 12px;
-}
 .studio-overview h1 em {
   color: var(--violet);
   font-family: Georgia, serif;
