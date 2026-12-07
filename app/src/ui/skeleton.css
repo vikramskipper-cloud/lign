@@ -1,0 +1,24 @@
+.lign-skeleton {
+  display: block;
+  max-width: 100%;
+  background-color: var(--paper-2, #efeee9);
+  background-image: linear-gradient(90deg, transparent 0%, #f6f5f1 50%, transparent 100%);
+  background-position: 200% 0;
+  background-repeat: no-repeat;
+  background-size: 50% 100%;
+  border-radius: 6px;
+  animation: lign-skeleton-shimmer 1.4s linear infinite;
+}
+.lign-skeleton-pill {
+  border-radius: 999px;
+}
+@keyframes lign-skeleton-shimmer {
+  from { background-position: -100% 0; }
+  to { background-position: 200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lign-skeleton {
+    background-image: none;
+    animation: none;
+  }
+}

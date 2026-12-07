@@ -1,15 +1,18 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useSession } from '@/auth/SessionProvider'
+import { qk } from '@/lib/queryKeys'
 import { useNavigationContext } from '@/shell/navigationContext'
 import type { WorkspaceRow } from '@/shell/queries'
 import { useProfileName } from '@/auth/useProfileName'
-import { FullPageLoader } from '@/ui/full-page-loader'
 import { usePortfolioProjects } from '@/features/projects/portfolio'
 import { useOverviewHub } from './hub'
 import { useManageableWorkspaces, useReviewAssignments } from './homeQueries'
 import { homeQueues } from './homeModel'
 import { StudioOverview } from './StudioOverview'
+import { OverviewRetry, useRetryOverviewQuery } from './OverviewLoading'
 import './home.css'
 
 const OrganizationNewProject = lazy(
@@ -19,15 +22,25 @@ const OrganizationNewProject = lazy(
 export default function OrganizationHome() {
   const context = useNavigationContext()
   const [params] = useSearchParams()
+  const { org_id } = useParams()
+  const { user } = useSession()
+  const queryClient = useQueryClient()
   const orgId = context.organizationId
   const scope = params.get('workspace') ?? params.get('ws')
-  if (context.isLoading) return <FullPageLoader label="Loading overview" />
-  if (!orgId) return <p className="org-home">No studio selected.</p>
-
   const workspace = context.workspaces.find(
     (w) => w.id === scope && w.status === 'active' && w.organization_id === orgId,
   )
-  if (scope && !workspace) {
+  const retryScope = () => {
+    void Promise.all([
+      queryClient.cancelQueries({ queryKey: ['organizations', user?.id ?? 'anon'], exact: true }),
+      queryClient.cancelQueries({ queryKey: qk.workspaces(), exact: true }),
+    ]).then(() => context.refresh())
+  }
+  if (!context.isLoading && context.isError && (!orgId || (scope && !workspace))) {
+    return <div className="org-home"><OverviewRetry section="overview" retry={retryScope} /></div>
+  }
+  if (!context.isLoading && !orgId) return <p className="org-home">No studio selected.</p>
+  if (!context.isLoading && scope && !workspace) {
     return (
       <div className="org-home">
         <header>
@@ -44,8 +57,11 @@ export default function OrganizationHome() {
   }
   return (
     <Home
-      key={workspace?.id ?? orgId}
-      orgId={orgId}
+      key={(org_id ?? params.get('org') ?? '') + ':' + (scope ?? '')}
+      orgId={context.isLoading ? undefined : orgId}
+      scopePending={context.isLoading}
+      retryScope={retryScope}
+      scoped={Boolean(scope)}
       workspace={workspace}
       workspaces={workspace ? [workspace] : context.workspaces}
       isAdmin={context.isAdmin}
@@ -55,11 +71,17 @@ export default function OrganizationHome() {
 
 function Home({
   orgId,
+  scopePending,
+  retryScope,
+  scoped,
   workspace,
   workspaces,
   isAdmin,
 }: {
-  orgId: string
+  orgId?: string
+  scopePending: boolean
+  retryScope: () => void
+  scoped: boolean
   workspace?: WorkspaceRow
   workspaces: WorkspaceRow[]
   isAdmin: boolean
@@ -83,10 +105,24 @@ function Home({
     ),
   )
   const assignments = useReviewAssignments(orgId, reviewIds)
-  const queues = overviewData && assignments.isSuccess
-    ? homeQueues({ ...overviewData, projects: queueProjects }, assignments.data, true)
-    : undefined
-  const failedQueue = overview.isError ? overview : assignments.isError ? assignments : null
+  const assignmentData = assignments.data
+  const resolvedQueues = useMemo(() => {
+    if (!overviewData || !assignmentData) return
+    const projects = overviewData.projects.filter((project) => project.status !== 'closed')
+    return homeQueues({ ...overviewData, projects }, assignmentData, true)
+  }, [overviewData, assignmentData])
+  // Changed review IDs can start a new assignment query during a background refresh.
+  const [lastQueue, setLastQueue] = useState<{ orgId: string; queues: ReturnType<typeof homeQueues> }>()
+  useEffect(() => {
+    if (orgId && resolvedQueues) setLastQueue({ orgId, queues: resolvedQueues })
+  }, [orgId, resolvedQueues])
+  const queues = resolvedQueues ?? (lastQueue?.orgId === orgId ? lastQueue?.queues : undefined)
+  const overviewFailed = overview.isError && !overviewData
+  const queueFailed = overviewFailed || (!queues && assignments.isError)
+  const retry = useRetryOverviewQuery()
+  const retryOverview = () => retry('overview-hub', [orgId, workspace?.id, !isAdmin], overview.refetch)
+  const retryAssignments = () => retry('home-review-assignments', [orgId, [...reviewIds].sort()], assignments.refetch)
+  const retryProjects = () => retry('project-portfolio', [orgId, workspace?.id ?? '', 'active', '', 1], projects.refetch)
   const name = profileName?.split(/\s+/)[0] || 'there'
   const available = workspaces.filter((w) => manageable.data?.includes(w.id))
   const canCreate = isAdmin || available.length > 0
@@ -113,18 +149,25 @@ function Home({
       <StudioOverview
         orgId={orgId}
         workspace={workspace}
+        scoped={scoped}
+        scopePending={scopePending}
         isAdmin={isAdmin}
         name={name}
         now={now}
         queues={queues}
-        retryQueue={failedQueue ? () => void failedQueue.refetch() : undefined}
+        queueFailed={queueFailed}
+        overviewFailed={overviewFailed}
+        retryOverview={retryOverview}
+        retryQueue={overviewData ? retryAssignments : retryOverview}
+        retryProjects={retryProjects}
+        retryScope={retryScope}
         data={overviewData}
         projects={projects}
         newProject={newProject}
         canInvite={canCreate}
         creationError={creationError}
       />
-      {creating && (
+      {creating && orgId && (
         <Suspense fallback={<p role="status">Loading project form…</p>}>
           <OrganizationNewProject
             orgId={orgId}

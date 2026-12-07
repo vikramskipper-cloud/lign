@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ArrowRight, CheckCircle2, Eye, FileText, Library, PenLine, Users } from 'lucide-react'
+import { Skeleton } from '@/ui/skeleton'
+import { useMainLoading } from '@/shell/mainLoading'
 import { Badge } from '@/ui/badge'
 import { Modal } from '@/ui/dialog'
 import { absolute, relative } from '@/lib/formatDate'
@@ -21,6 +23,17 @@ import {
   WorkspaceInvite,
   WorkspaceSetup,
 } from './WorkspaceOverviewDetails'
+
+import {
+  OverviewActivitySkeleton,
+  OverviewProjectsSkeleton,
+  OverviewQueueSkeleton,
+  OverviewRetry,
+  OverviewSummarySkeleton,
+  OverviewWorkspaceSkeleton,
+  useOverviewSkeleton,
+  useSlowOverview,
+} from './OverviewLoading'
 
 type Queues = ReturnType<typeof homeQueues>
 type QueueTab = { id: string; label: string; tasks: HomeTask[] }
@@ -194,7 +207,7 @@ function ActiveProjects({
 }) {
   const [showCompleted, setShowCompleted] = useState(false)
   const completedCount = query.data?.counts.closed ?? 0
-  const completedOnly = !workspaceId && query.isSuccess && query.data.counts.active === 0 && completedCount > 0
+  const completedOnly = !workspaceId && query.data?.counts.active === 0 && completedCount > 0
   const completed = usePortfolioProjects(showCompleted || completedOnly ? orgId : undefined, workspaceId ?? '', 'closed', '', 1)
   const activeRows = query.data?.rows ?? []
   const recentCompleted = completedOnly ? completed.data?.rows.slice(0, 3) ?? [] : []
@@ -202,6 +215,7 @@ function ActiveProjects({
   const activeDetails = usePortfolioProjectDetails(orgId, activeRows.map((project) => project.id))
   const completedDetails = usePortfolioProjectDetails(orgId, (showCompleted && !completedOnly ? completedRows : recentCompleted).map((project) => project.id))
   const rows = [...activeRows, ...completedRows]
+  const portfolioFailed = query.isError && !query.data
   const phasesFailed = activeDetails.isError || completedDetails.isError
   const total = (query.data?.total ?? 0) + (showCompleted ? completed.data?.total ?? 0 : 0)
   const filters = new URLSearchParams({ org: orgId })
@@ -268,7 +282,7 @@ function ActiveProjects({
               </Link>
             </div>
             <div className="home-card">
-              {completed.isError ? (
+              {(completed.isError && !completed.data) ? (
                 <p className="home-empty" role="alert">
                   Could not load completed projects.{' '}
                   <button className="home-retry" onClick={() => void completed.refetch()}>Try again</button>
@@ -286,12 +300,12 @@ function ActiveProjects({
           </div>
         </>
       ) : <div className="home-card">
-        {query.isError && (
+        {portfolioFailed && (
           <div className="home-empty" role="alert">
             Could not load active projects. <button className="home-retry" onClick={() => void query.refetch()}>Try again</button>
           </div>
         )}
-        {showCompleted && completed.isError && (
+        {showCompleted && completed.isError && !completed.data && (
           <div className="home-project-notice" role="alert">
             Could not load completed projects. <button className="home-retry" onClick={() => void completed.refetch()}>Try again</button>
           </div>
@@ -305,7 +319,7 @@ function ActiveProjects({
             }}>Try again</button>
           </div>
         )}
-        {!query.isError && (
+        {!portfolioFailed && (
           <div className="home-table-scroll" role="region" aria-label="Active projects table" tabIndex={0}>
             <table className="home-project-table studio-project-table" data-scoped={Boolean(workspaceId)}>
               <thead>
@@ -392,7 +406,7 @@ function ActivityList({ events }: { events: ReturnType<typeof groupStudioActivit
   )
 }
 
-function RecentActivity({ events, loading, failed }: { events: StudioEvent[]; loading: boolean; failed: boolean }) {
+function RecentActivity({ events }: { events: StudioEvent[] }) {
   const [expanded, setExpanded] = useState(false)
   const grouped = groupStudioActivity(events)
   return (
@@ -406,8 +420,7 @@ function RecentActivity({ events, loading, failed }: { events: StudioEvent[]; lo
       <div className="home-card">
         {events.length
           ? <ActivityList events={grouped.slice(0, 5)} />
-          : <p className="home-empty">{failed ? 'Activity is temporarily unavailable.'
-            : loading ? 'Loading recent activity…' : 'No recent activity.'}</p>}
+          : <p className="home-empty">No recent activity.</p>}
       </div>
       {expanded && (
         <Modal size="lg" title="Recent activity" onClose={() => setExpanded(false)}>
@@ -419,15 +432,23 @@ function RecentActivity({ events, loading, failed }: { events: StudioEvent[]; lo
 }
 
 export function StudioOverview({
-  orgId, workspace, isAdmin, name, now, queues, retryQueue, data, projects, newProject, canInvite, creationError,
+  orgId, workspace, scoped, scopePending, isAdmin, name, now, queues, queueFailed, overviewFailed,
+  retryOverview, retryQueue, retryProjects, retryScope, data, projects, newProject, canInvite, creationError,
 }: {
-  orgId: string
+  orgId?: string
   workspace?: WorkspaceRow
+  scoped: boolean
+  scopePending: boolean
   isAdmin: boolean
   name: string
   now: Date
   queues?: Queues
-  retryQueue?: () => void
+  queueFailed: boolean
+  overviewFailed: boolean
+  retryOverview: () => void
+  retryQueue: () => void
+  retryProjects: () => void
+  retryScope: () => void
   data?: OverviewHub
   projects: ReturnType<typeof usePortfolioProjects>
   newProject: (label: string, primary?: boolean) => ReactNode
@@ -439,8 +460,8 @@ export function StudioOverview({
   const firstRun = counts && counts.all === 0 && counts.archived === 0 && (!workspace || canInvite)
   const active = counts?.active ?? 0
   const decisions = queues?.mine.length ?? 0
-  const caughtUp = Boolean(workspace && counts && groups && !groups.length && active === 0 && !firstRun && !retryQueue)
-  const { directory, members, settingsLead, inviting, setInviting } = useWorkspaceOverviewDetails(orgId, workspace, isAdmin)
+  const caughtUp = Boolean(workspace && counts && groups && !groups.length && active === 0 && !firstRun && !queueFailed)
+  const { directory, retryDirectory, members, settingsLead, inviting, setInviting } = useWorkspaceOverviewDetails(orgId, workspace, isAdmin)
   const teamDone = members.length > 1 || Boolean(directory.data?.invitations.some((invite) =>
     invite.scope === 'workspace' && invite.workspaceId === workspace?.id,
   ))
@@ -450,8 +471,8 @@ export function StudioOverview({
     ),
   ))
   const showSetup = workspace && (firstRun ||
-    (active > 0 && canInvite && directory.isSuccess && (!teamDone || !clientDone)))
-  const inviteReady = canInvite && directory.isSuccess
+    (active > 0 && canInvite && directory.data && (!teamDone || !clientDone)))
+  const inviteReady = canInvite && Boolean(directory.data)
   const workspaceLead = settingsLead ?? data?.workspaces.find((entry) => entry.id === workspace?.id)?.lead ?? null
   const events = (data?.projects ?? []).flatMap((project) => project.summary.activity.map((event) => ({
     ...event, projectId: project.id, project: project.name, workspace: workspace ? null : project.workspaceName, shared: project.summary.shared,
@@ -466,9 +487,35 @@ export function StudioOverview({
     }
   }
 
+  const projectsFailed = projects.isError && !projects.data
+  const workspaceFailed = scoped && directory.isError && !directory.data
+  const summaryFailed = !firstRun && (queueFailed || (scoped && projectsFailed))
+  const projectsPending = !counts && !projectsFailed
+  const queuePending = !firstRun && !queues && !queueFailed
+  const summaryPending = !firstRun && !summaryFailed && (queuePending || (scoped && projectsPending))
+  const activityPending = !data && !overviewFailed
+  const workspacePending = scoped && !directory.data && !workspaceFailed
+  const headerSkeleton = useOverviewSkeleton(scopePending && scoped && !workspace)
+  const summarySkeleton = useOverviewSkeleton(summaryPending, summaryFailed)
+  const queueSkeleton = useOverviewSkeleton(queuePending, queueFailed)
+  const projectsSkeleton = useOverviewSkeleton(projectsPending, projectsFailed)
+  const activitySkeleton = useOverviewSkeleton(activityPending, overviewFailed)
+  const workspaceSkeleton = useOverviewSkeleton(workspacePending, workspaceFailed)
+  const pending = scopePending || projectsPending || queuePending || activityPending || workspacePending
+  const slow = useSlowOverview(pending)
+  useMainLoading(pending || headerSkeleton || summarySkeleton || queueSkeleton || projectsSkeleton ||
+    activitySkeleton || workspaceSkeleton ? 'Loading overview…' : '')
+  const retryPending = () => {
+    if (scopePending) return retryScope()
+    if (projectsPending) retryProjects()
+    if (activityPending) retryOverview()
+    else if (queuePending) retryQueue()
+    if (workspacePending) retryDirectory()
+  }
+
   const summary = firstRun
     ? workspace ? 'A new workspace. Three steps and your first project is moving.' : 'No projects yet. Start one to get things moving.'
-    : retryQueue ? 'Attention counts are temporarily unavailable.' : null
+    : null
   const workspaceSummary = workspace && counts && groups ? (
     caughtUp ? (
       <p className="studio-caught-up">
@@ -499,59 +546,62 @@ export function StudioOverview({
     <div className="org-home studio-overview">
       <header className="home-heading">
         <div>
-          <h1>{workspace ? workspace.name : <>{greeting(now.getHours())}, <em>{name}</em>.</>}</h1>
-          {summary ? <p className="studio-summary">{summary}</p>
-            : workspace ? workspaceSummary ?? <p className="studio-summary" role="status">Checking what needs attention…</p>
-            : groups ? <StudioSummary groups={groups} />
-            : <p className="studio-summary" role="status">Checking what needs attention…</p>}
+          {scoped && headerSkeleton ? <Skeleton shimmer style={{ width: 420, height: 44 }} />
+            : (!scoped || workspace) && <h1>{workspace ? workspace.name : <>{greeting(now.getHours())}, <em>{name}</em>.</>}</h1>}
+          {summaryFailed ? <OverviewRetry section="summary" retry={queueFailed ? retryQueue : retryProjects} />
+            : summarySkeleton ? <OverviewSummarySkeleton />
+            : summaryPending ? <div className="overview-skeleton-summary" aria-hidden="true" />
+            : summary ? <p className="studio-summary">{summary}</p>
+            : scoped ? workspaceSummary
+            : groups ? <StudioSummary groups={groups} /> : null}
         </div>
         {!firstRun && newProject(workspace ? 'New project in ' + workspace.name : 'New project')}
       </header>
+      {slow && <OverviewRetry retry={retryPending} />}
       {creationError}
-      {!firstRun && retryQueue && (
-        <div className="home-project-notice" role="alert">
-          Could not load what's next. <button className="home-retry" onClick={retryQueue}>Try again</button>
-        </div>
-      )}
-      {!firstRun && !retryQueue && groups && groups.length > 0 && (
-        <StudioQueue groups={groups} now={now} scoped={Boolean(workspace)} />
-      )}
-      <div className="studio-overview-lower">
-        {firstRun ? setup ?? (
-          <div className="home-card studio-first-run">
-            {newProject('New project')}
-            {canInvite && <Link className="home-button" to={`/people?org=${orgId}&invite=1`}>Invite people</Link>}
-          </div>
-        ) : (
-          <div className="workspace-overview-main">
-            <ActiveProjects
-              orgId={orgId}
-              workspaceId={workspace?.id}
-              query={projects}
-              actionsByProject={actionsByProject}
-              now={now}
-              emptyAction={caughtUp ? newProject('New project', false) : undefined}
-            />
-            {setup}
-          </div>
+      {!firstRun && queueFailed ? <OverviewRetry section="what's next" retry={retryQueue} />
+        : queueSkeleton ? <OverviewQueueSkeleton />
+        : !firstRun && groups && groups.length > 0 && (
+          <StudioQueue groups={groups} now={now} scoped={scoped} />
         )}
-        {(workspace || !firstRun || events.length > 0) && (
-          <div className="workspace-overview-aside">
-            {workspace && (
-              <WorkspaceCard
-                workspace={workspace}
-                lead={workspaceLead}
-                members={members}
-                loadingPeople={directory.isLoading}
-                peopleFailed={directory.isError}
-                canManage={canInvite}
-                isAdmin={isAdmin}
-                onInvite={() => setInviting('people')}
+      <div className="studio-overview-lower">
+        {projectsFailed ? <OverviewRetry section="active projects" retry={retryProjects} />
+          : projectsSkeleton ? <OverviewProjectsSkeleton scoped={scoped} />
+          : firstRun ? setup ?? (
+            <div className="home-card studio-first-run">
+              {newProject('New project')}
+              {canInvite && <Link className="home-button" to={`/people?org=${orgId}&invite=1`}>Invite people</Link>}
+            </div>
+          ) : orgId && counts ? (
+            <div className="workspace-overview-main">
+              <ActiveProjects
+                orgId={orgId}
+                workspaceId={workspace?.id}
+                query={projects}
+                actionsByProject={actionsByProject}
+                now={now}
+                emptyAction={caughtUp ? newProject('New project', false) : undefined}
               />
-            )}
-            {(!firstRun || events.length > 0) && (
-              <RecentActivity events={events} loading={!data} failed={Boolean(retryQueue) && !data} />
-            )}
+              {setup}
+            </div>
+          ) : <div />}
+        {(scoped || !firstRun || events.length > 0 || activitySkeleton) && (
+          <div className="workspace-overview-aside">
+            {workspaceFailed ? <OverviewRetry section="workspace details" retry={retryDirectory} />
+              : workspaceSkeleton ? <OverviewWorkspaceSkeleton />
+              : workspace && directory.data && (
+                <WorkspaceCard
+                  workspace={workspace}
+                  lead={workspaceLead}
+                  members={members}
+                  canManage={canInvite}
+                  isAdmin={isAdmin}
+                  onInvite={() => setInviting('people')}
+                />
+              )}
+            {overviewFailed ? <OverviewRetry section="recent activity" retry={retryOverview} />
+              : activitySkeleton ? <OverviewActivitySkeleton />
+              : data && (!firstRun || events.length > 0) && <RecentActivity events={events} />}
           </div>
         )}
       </div>

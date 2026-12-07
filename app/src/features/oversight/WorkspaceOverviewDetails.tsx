@@ -7,6 +7,7 @@ import type { PeopleData } from '@/features/access/peopleModel'
 import { usePeopleDirectory, usePeoplePermissions } from '@/features/access/peopleQueries'
 import { useWorkspaceSettings } from '@/features/organization/workspaceSettings'
 import type { WorkspaceRow } from '@/shell/queries'
+import { useRetryOverviewQuery } from './OverviewLoading'
 
 const PeopleInviteModal = lazy(() =>
   import('@/features/access/PeopleInviteModal').then(({ PeopleInviteModal }) => ({
@@ -17,28 +18,28 @@ const PeopleInviteModal = lazy(() =>
 type InviteMode = 'people' | 'team' | 'client'
 
 export function useWorkspaceOverviewDetails(
-  orgId: string,
+  orgId: string | undefined,
   workspace: WorkspaceRow | undefined,
   isAdmin: boolean,
 ) {
-  const directory = usePeopleDirectory(orgId, workspace ? [workspace] : [], Boolean(workspace))
+  const directory = usePeopleDirectory(orgId ?? '', workspace ? [workspace] : [], Boolean(workspace))
   const settings = useWorkspaceSettings(orgId, Boolean(workspace && isAdmin))
   const [inviting, setInviting] = useState<InviteMode | null>(null)
   const members = directory.data?.people.filter((person) =>
     person.workspaces.some((membership) => membership.workspaceId === workspace?.id),
   ) ?? []
   const settingsLead = settings.data?.workspaces.find((entry) => entry.id === workspace?.id)?.lead
-  return { directory, members, settingsLead, inviting, setInviting }
+  const retry = useRetryOverviewQuery()
+  const retryDirectory = () => retry('people-directory', [orgId, workspace ? [workspace.id] : []], directory.refetch)
+  return { directory, retryDirectory, members, settingsLead, inviting, setInviting }
 }
 
 export function WorkspaceCard({
-  workspace, lead, members, loadingPeople, peopleFailed, canManage, isAdmin, onInvite,
+  workspace, lead, members, canManage, isAdmin, onInvite,
 }: {
   workspace: WorkspaceRow
   lead: string | null
   members: { id: string; name: string }[]
-  loadingPeople: boolean
-  peopleFailed: boolean
   canManage: boolean
   isAdmin: boolean
   onInvite: () => void
@@ -62,13 +63,13 @@ export function WorkspaceCard({
                 ))}
                 {members.length > 5 && <li aria-label={`${members.length - 5} more members`}>+{members.length - 5}</li>}
               </ul>
-            ) : loadingPeople ? 'Loading members…' : peopleFailed ? 'Members unavailable' : 'No members shown'}
+            ) : 'No members shown'}
           </dd>
         </div>
       </dl>
       {canManage && (
         <div className="workspace-overview-actions">
-          <button id="workspace-overview-invite" className="home-button" onClick={onInvite} disabled={loadingPeople || peopleFailed}>
+          <button id="workspace-overview-invite" className="home-button" onClick={onInvite}>
             Invite people
           </button>
           <Link className="home-button" to={isAdmin

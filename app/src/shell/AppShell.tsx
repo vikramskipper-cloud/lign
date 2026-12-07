@@ -26,11 +26,13 @@ import {
 import { useSharedProjects } from '@/features/shared-projects/queries'
 import { savedProjectsPath } from '@/features/projects/portfolioReturn'
 import { Drawer } from '@/ui/dialog'
+import { MainLoadingContext } from './mainLoading'
 import '@/styles/auth-theme.css'
 
 /** Global destinations only; workspace/project navigation belongs to its layout. */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const shared = useSharedProjects()
+  const [mainLoading, setMainLoading] = React.useState('')
   const context = useNavigationContext(),
     { pathname, search } = useLocation(),
     navigate = useNavigate()
@@ -288,7 +290,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           {rail(true)}
         </Drawer>
-        <main className="app-main">{children}</main>
+        <span className="sr-only" role="status">{mainLoading}</span>
+        <MainLoadingContext.Provider value={setMainLoading}>
+          <main className="app-main" aria-busy={mainLoading ? true : undefined}>{children}</main>
+        </MainLoadingContext.Provider>
       </div>
     </div>
   )

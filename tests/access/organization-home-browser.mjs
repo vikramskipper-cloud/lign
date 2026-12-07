@@ -99,9 +99,120 @@ page.setDefaultTimeout(45000)
 page.on('pageerror', (e) => errors.push(e.message))
 const base = 'http://127.0.0.1:5179',
   home = `${base}/org/${org}/overview`
+// Exercise the initial Overview states with independent responses.
+async function checkOverviewLoading() {
+  const hubRoute = '**/rest/v1/rpc/get_overview_hub'
+  const portfolioRoute = '**/rest/v1/rpc/list_studio_projects'
+  const projectsPlaceholder = page.locator('.overview-skeleton-table')
+  const queuePlaceholder = page.locator('.overview-skeleton-queue')
+  const activityPlaceholder = page.locator('.studio-activity[aria-hidden="true"]')
+  const main = page.getByRole('main')
+  const newProject = page.getByRole('button', { name: 'New project', exact: true })
+  let releaseHub, releaseProjects
+  let pendingHub = new Promise((resolve) => { releaseHub = resolve })
+  const pendingProjects = new Promise((resolve) => { releaseProjects = resolve })
+  let hubRequests = 0
+  async function waitForHubRequest(previous) {
+    for (let i = 0; i < 50 && hubRequests <= previous; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+    assert(hubRequests > previous, 'Expected a new Overview request')
+  }
+  await page.route(hubRoute, async (route) => {
+    hubRequests += 1
+    await pendingHub
+    await route.fulfill({ json: hub }).catch(() => {})
+  })
+  await page.route(portfolioRoute, async (route) => {
+    await pendingProjects
+    await route.fallback()
+  })
+  await page.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      const heading = document.querySelector('.studio-overview .home-heading')
+      if (heading && !window.overviewMountedAt) window.overviewMountedAt = performance.now()
+      const visible = Boolean(document.querySelector('.overview-skeleton-table'))
+      if (visible && !window.projectSkeletonShownAt) window.projectSkeletonShownAt = performance.now()
+      if (!visible && window.projectSkeletonShownAt && !window.projectSkeletonHiddenAt) {
+        window.projectSkeletonHiddenAt = performance.now()
+      }
+    })
+    observer.observe(document, { childList: true, subtree: true })
+  })
+  try {
+    await page.goto(home)
+    await page.getByRole('heading', { name: /Good morning, / }).waitFor()
+    await projectsPlaceholder.waitFor()
+    assert(await page.evaluate(() => window.projectSkeletonShownAt - window.overviewMountedAt >= 195))
+    await queuePlaceholder.waitFor()
+    await activityPlaceholder.waitFor()
+    assert.equal(await main.getAttribute('aria-busy'), 'true')
+    assert.equal(await page.getByRole('status').filter({ hasText: 'Loading overview…' }).count(), 1)
+    await page.waitForFunction(() => !document.querySelector('.home-heading button')?.disabled)
+    assert(await newProject.isEnabled())
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    assert.equal(await queuePlaceholder.locator('.lign-skeleton').first().evaluate((node) => getComputedStyle(node).animationName), 'none')
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    releaseProjects()
+    await main.getByRole('table').waitFor()
+    assert(await queuePlaceholder.isVisible())
+    assert(await page.evaluate(() => window.projectSkeletonHiddenAt - window.projectSkeletonShownAt >= 295))
+    await page.getByText('Still loading…', { exact: true }).waitFor()
+    const originalRequest = hubRequests
+    await page.getByRole('button', { name: 'Retry', exact: true }).click()
+    await waitForHubRequest(originalRequest)
+    releaseHub()
+    await page.getByRole('tab', { name: /Needs you/ }).waitFor()
+    await page.locator('main:not([aria-busy="true"])').waitFor()
+    assert.equal(await page.locator('.studio-overview .lign-skeleton').count(), 0)
+
+    const previousRequests = hubRequests
+    pendingHub = new Promise((resolve) => { releaseHub = resolve })
+    await page.clock.fastForward(31_000)
+    await waitForHubRequest(previousRequests)
+    await page.getByRole('tab', { name: /Needs you/ }).waitFor()
+    assert.equal(await main.getAttribute('aria-busy'), null)
+    assert.equal(await page.locator('.studio-overview .lign-skeleton').count(), 0)
+    releaseHub()
+
+    pendingHub = new Promise((resolve) => { releaseHub = resolve })
+    await page.goto(home + '?workspace=' + workspaces[0])
+    await page.getByRole('heading', { name: 'Architecture', exact: true }).waitFor()
+    await activityPlaceholder.waitFor()
+    await main.getByRole('table').waitFor()
+    assert.equal(await main.getByRole('columnheader', { name: 'Workspace' }).count(), 0)
+    await page.getByRole('region', { name: 'Workspace', exact: true }).waitFor()
+    releaseHub()
+    await page.getByRole('tab', { name: /Needs you/ }).waitFor()
+    await page.locator('main:not([aria-busy="true"])').waitFor()
+
+    // A failed portfolio leaves What's next and activity usable.
+    await page.unroute(portfolioRoute)
+    let failPortfolio = true
+    await page.route(portfolioRoute, (route) => failPortfolio
+      ? route.fulfill({ status: 403, json: { message: 'Projects unavailable' } })
+      : route.fallback())
+    await page.goto(home)
+    const portfolioError = page.getByRole('alert').filter({ hasText: "Couldn't load active projects." })
+    await portfolioError.waitFor()
+    await page.getByRole('tab', { name: /Needs you/ }).waitFor()
+    await page.getByRole('heading', { name: 'Recent activity' }).waitFor()
+    failPortfolio = false
+    await portfolioError.locator('..').getByRole('button', { name: 'Retry' }).click()
+    await main.getByRole('table').waitFor()
+    await page.locator('main:not([aria-busy="true"])').waitFor()
+  } finally {
+    releaseHub()
+    releaseProjects()
+    await page.unroute(hubRoute)
+    await page.unroute(portfolioRoute)
+  }
+}
+
 try {
   await signInLocal(page, base, f.people.owner.email, f.password)
-  await page.clock.setFixedTime(new Date(`${new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())}T11:00:00+05:30`))
+  await page.clock.install({ time: new Date(`${new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())}T11:00:00+05:30`) })
+  await checkOverviewLoading()
   await page.goto(home)
   await page.getByRole('heading', { name: /Good morning, / }).waitFor()
   await page.getByRole('tab', { name: /Needs you/ }).waitFor()
@@ -309,7 +420,7 @@ try {
     r.fulfill({ status: 503, json: { message: 'Queue unavailable' } }),
   )
   await page.reload()
-  await page.getByRole('alert').filter({ hasText: "Could not load what's next." }).waitFor()
+  await page.getByRole('alert').filter({ hasText: "Couldn't load what's next." }).waitFor()
   assert.deepEqual(
     await page.locator('.home-project-table tbody tr td:first-child a').allTextContents(),
     expected.map((p) => p.name),
