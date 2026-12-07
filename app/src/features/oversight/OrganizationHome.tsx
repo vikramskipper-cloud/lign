@@ -36,6 +36,7 @@ import {
   type HomeTask,
 } from './homeModel'
 import './home.css'
+import { StudioOverview } from './StudioOverview'
 const OrganizationNewProject = lazy(
   () => import('@/features/projects/OrganizationNewProject'),
 )
@@ -119,11 +120,11 @@ function Home({
   const { user } = useSession(),
     profile = useHomeProfile(),
     overview = useOverviewHub(orgId, workspace?.id, !isAdmin),
-    recent = usePortfolioProjects(orgId, workspace?.id ?? '', 'all', '', 1),
+    recent = usePortfolioProjects(orgId, workspace?.id ?? '', workspace ? 'all' : 'active', '', 1),
     projects = recent.data?.rows.slice(0, 5) ?? [],
     details = usePortfolioProjectDetails(
       orgId,
-      projects.map((project) => project.id),
+      workspace ? projects.map((project) => project.id) : [],
     ),
     manageable = useManageableWorkspaces(orgId, workspaces)
   const [now, setNow] = useState(() => new Date()),
@@ -135,15 +136,17 @@ function Home({
     const timer = window.setInterval(() => setNow(new Date()), 60_000)
     return () => window.clearInterval(timer)
   }, [])
-  const reviewIds = (overview.data?.projects ?? []).flatMap((p) =>
+  const overviewData = overview.data
+  const queueProjects = overviewData?.projects.filter((project) => workspace || project.status !== 'closed') ?? []
+  const reviewIds = queueProjects.flatMap((p) =>
       p.summary.actions
         .filter((a) => a.kind === 'review')
         .map((a) => a.id.replace(/^review-/, '')),
     ),
     assignments = useReviewAssignments(orgId, reviewIds)
   const queues =
-      overview.data && assignments.isSuccess
-        ? homeQueues(overview.data, assignments.data, true)
+      overviewData && assignments.isSuccess
+        ? homeQueues({ ...overviewData, projects: queueProjects }, assignments.data, true)
         : undefined,
     isOverdue = (task: HomeTask) =>
       Boolean(task.dueAt && new Date(task.dueAt).getTime() < now.getTime()),
@@ -173,9 +176,56 @@ function Home({
     canCreate = isAdmin || available.length > 0
   const projectFilters = new URLSearchParams({ org: orgId })
   if (workspace) projectFilters.set('workspace', workspace.id)
+  const newProject = canCreate ? (
+    <button
+      className="home-button home-primary"
+      disabled={manageable.isLoading || manageable.isError}
+      onClick={() => setCreating(true)}
+    >
+      <Plus size={17} aria-hidden="true" />
+      New project
+    </button>
+  ) : null
+  const creationDialog = creating && (
+    <Suspense fallback={<p role="status">Loading project form…</p>}>
+      <OrganizationNewProject
+        orgId={orgId}
+        workspaces={available}
+        open={creating}
+        onOpenChange={setCreating}
+      />
+    </Suspense>
+  )
+  const creationError = manageable.isError && (
+    <p role="alert">
+      Could not check project creation access.{' '}
+      <button className="auth-link" onClick={() => void manageable.refetch()}>
+        Retry
+      </button>
+    </p>
+  )
   const selectTab = (id: HomeTab) => {
     setTab(id)
     setLimit(initialTaskLimit)
+  }
+  if (!workspace) {
+    return (
+      <>
+        <StudioOverview
+          orgId={orgId}
+          name={name}
+          now={now}
+          queues={queues}
+          retryQueue={failedQueue ? () => void failedQueue.refetch() : undefined}
+          data={overview.data}
+          projects={recent}
+          newProject={newProject}
+          canInvite={canCreate}
+          creationError={creationError}
+        />
+        {creationDialog}
+      </>
+    )
   }
   return (
     <div className="org-home">
@@ -192,28 +242,9 @@ function Home({
                 : 'Checking what needs attention…'}
           </p>
         </div>
-        {canCreate && (
-          <button
-            className="home-button home-primary"
-            disabled={manageable.isLoading || manageable.isError}
-            onClick={() => setCreating(true)}
-          >
-            <Plus size={17} aria-hidden="true" />
-            New project
-          </button>
-        )}
+        {newProject}
       </header>
-      {manageable.isError && (
-        <p role="alert">
-          Could not check project creation access.{' '}
-          <button
-            className="auth-link"
-            onClick={() => void manageable.refetch()}
-          >
-            Retry
-          </button>
-        </p>
-      )}
+      {creationError}
       <section className="home-card" aria-labelledby="whats-next">
         <div className="home-queue-heading">
           <h2 id="whats-next">What's next</h2>
@@ -447,16 +478,7 @@ function Home({
           )}
         </div>
       </section>
-      {creating && (
-        <Suspense fallback={<p role="status">Loading project form…</p>}>
-          <OrganizationNewProject
-            orgId={orgId}
-            workspaces={available}
-            open={creating}
-            onOpenChange={setCreating}
-          />
-        </Suspense>
-      )}
+      {creationDialog}
     </div>
   )
 }

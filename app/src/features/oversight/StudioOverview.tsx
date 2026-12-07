@@ -1,0 +1,403 @@
+import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
+import { ArrowRight, CheckCircle2, Eye, FileText, Library, PenLine, Users } from 'lucide-react'
+import { Badge } from '@/ui/badge'
+import { Modal } from '@/ui/dialog'
+import { absolute, relative } from '@/lib/formatDate'
+import { projectActivitySentence } from '@/features/projects/projectOverviewModel'
+import {
+  usePortfolioProjectDetails,
+  usePortfolioProjects,
+  type PortfolioProject,
+} from '@/features/projects/portfolio'
+import { orderAttention, type AttentionItem, type OverviewHub } from './hub'
+import { greeting, waitingAge, type homeQueues, type HomeTask } from './homeModel'
+
+type Queues = ReturnType<typeof homeQueues>
+type QueueTab = { id: string; label: string; tasks: HomeTask[] }
+type Event = OverviewHub['projects'][number]['summary']['activity'][number] & {
+  project: string
+  workspace: string
+}
+
+const stageNames = ['Brief', 'Proposal', 'Design', 'Delivery'] as const
+const taskLabels = {
+  brief: { icon: FileText, stage: 'Brief', action: 'Open brief' },
+  proposal: { icon: FileText, stage: 'Proposal', action: 'Open proposal' },
+  internal_signoff: { icon: PenLine, stage: 'Design', action: 'Open design' },
+  review: { icon: Eye, stage: 'Design', action: 'Open review' },
+  approval: { icon: PenLine, stage: 'Design', action: 'Open approval' },
+  submission: { icon: FileText, stage: 'Design', action: 'Open submission' },
+  library: { icon: Library, stage: null, action: 'Open collection' },
+}
+
+function waitingParty(task: AttentionItem) {
+  // A reviewer or a standalone approval request can include both internal
+  // members and stakeholders. The overview only carries their display names.
+  if (task.audience === 'reviewers' || task.id.startsWith('approval-')) return 'other'
+  return task.audience
+}
+
+function queueGroups(queues: Queues) {
+  const awaiting = queues.waiting.some((task) => waitingParty(task) === 'other')
+    ? [{ id: 'waiting', label: 'Waiting on others', tasks: queues.waiting }]
+    : [
+        { id: 'client', label: 'Waiting on client', tasks: queues.waiting.filter((task) => waitingParty(task) === 'client') },
+        { id: 'team', label: 'Waiting on team', tasks: queues.waiting.filter((task) => waitingParty(task) === 'team') },
+      ]
+  return [
+    { id: 'mine', label: 'Needs you', tasks: queues.mine },
+    ...awaiting,
+    { id: 'missing', label: 'Missing team', tasks: queues.missing },
+  ].filter((tab) => tab.tasks.length)
+}
+
+function StudioSummary({ groups }: { groups: QueueTab[] }) {
+  if (!groups.length) {
+    return (
+      <p className="studio-caught-up">
+        <CheckCircle2 size={20} aria-hidden="true" />
+        You're all caught up. Nothing is waiting on you or anyone else.
+      </p>
+    )
+  }
+  return (
+    <p className="studio-summary">
+      {groups.map(({ id, tasks }, index) => {
+        const count = tasks.length
+        const missing = new Set(tasks.map((task) => task.projectId)).size
+        const copy = id === 'mine' ? <strong>{count} {count === 1 ? 'decision needs' : 'decisions need'} you</strong>
+          : id === 'client' ? `${count} waiting on a client`
+          : id === 'team' ? `${count} waiting on the team`
+          : id === 'missing' ? `${missing} ${missing === 1 ? 'project' : 'projects'} missing a team`
+          : `${count} waiting on others`
+        return <span key={id}>{index > 0 && ' · '}{copy}</span>
+      })}
+    </p>
+  )
+}
+
+function WaitTime({ since, now }: { since: string; now: Date }) {
+  if (!since) return null
+  const age = now.getTime() - new Date(since).getTime()
+  return (
+    <time dateTime={since} title={absolute(since)} className={age > 7 * 86400000 ? 'studio-aged' : undefined}>
+      {waitingAge(since, now.getTime()).replace(/^Waiting /, 'waiting ')}
+    </time>
+  )
+}
+
+function StudioQueue({ groups, now }: { groups: QueueTab[]; now: Date }) {
+  const [requested, setRequested] = useState<string>()
+  const [limit, setLimit] = useState(4)
+  const selected = groups.find((group) => group.id === requested) ?? groups[0]
+  const rows = orderAttention(selected.tasks)
+  const select = (id: string) => {
+    setRequested(id)
+    setLimit(4)
+  }
+  return (
+    <section className="home-card" aria-labelledby="whats-next">
+      <div className="home-queue-heading">
+        <h2 id="whats-next">What's next</h2>
+        <div className="home-tabs" role="tablist" aria-label="What needs attention">
+          {groups.map(({ id, label, tasks }, index) => (
+            <button
+              key={id}
+              id={'home-tab-' + id}
+              role="tab"
+              aria-selected={selected.id === id}
+              aria-controls="home-task-panel"
+              tabIndex={selected.id === id ? 0 : -1}
+              onClick={() => select(id)}
+              onKeyDown={(event) => {
+                const size = groups.length
+                const target = event.key === 'ArrowRight' ? (index + 1) % size
+                  : event.key === 'ArrowLeft' ? (index + size - 1) % size
+                  : event.key === 'Home' ? 0
+                  : event.key === 'End' ? size - 1 : -1
+                if (target < 0) return
+                event.preventDefault()
+                select(groups[target].id)
+                event.currentTarget.parentElement?.querySelectorAll('button')[target]?.focus()
+              }}
+            >
+              {label}<span className="home-count has-count">{tasks.length}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div id="home-task-panel" role="tabpanel" aria-labelledby={'home-tab-' + selected.id} tabIndex={0}>
+        <ul className="home-task-list">
+          {rows.slice(0, limit).map((task) => {
+            const label = taskLabels[task.kind]
+            const Icon = task.typeLabel ? Users : label.icon
+            const title = task.title.replace(/^Design review(?= ·)/, 'Review the design')
+              .replace(/^Design approval(?= ·)/, 'Approve the design')
+              .replace(/^Internal sign-off(?= ·)/, 'Sign off on the design')
+            return (
+              <li className="home-task-row" key={task.id}>
+                <span className="home-icon-tile" aria-hidden="true"><Icon size={19} /></span>
+                <div className="home-task-copy">
+                  <p className="home-task-title">{title}</p>
+                  <p className="home-task-meta">
+                    {[task.projectName, task.workspaceName, task.typeLabel ?? label.stage].filter(Boolean).join(' · ')}
+                    {task.since && <> · <WaitTime since={task.since} now={now} /></>}
+                  </p>
+                </div>
+                <Link className="home-button home-task-action" to={task.to}>
+                  {task.verb ?? label.action}<ArrowRight size={14} aria-hidden="true" />
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+        {rows.length > limit && (
+          <button className="home-more" onClick={() => setLimit((n) => n + 10)}>
+            Show more ({rows.length - limit})
+          </button>
+        )}
+      </div>
+    </section>
+  )
+}
+
+function Stage({ phase }: { phase?: string }) {
+  const index = phase === 'Requirements & references' ? 0
+    : phase === 'Design proposal' ? 1
+    : phase === 'Detailed design' ? 2
+    : phase === 'Design signed off' || phase === 'Delivered' ? 3 : -1
+  if (index === -1) return <span aria-label="Stage unavailable">—</span>
+  return (
+    <div className="studio-stage">
+      <span className="studio-stage-bar" aria-hidden="true">
+        {stageNames.map((name, i) => <span key={name} data-reached={i <= index} />)}
+      </span>
+      {stageNames[index]}
+    </div>
+  )
+}
+
+function ActiveProjects({
+  orgId, query, actionsByProject, now,
+}: {
+  orgId: string
+  query: ReturnType<typeof usePortfolioProjects>
+  actionsByProject: Map<string, AttentionItem[]>
+  now: Date
+}) {
+  const [showCompleted, setShowCompleted] = useState(false)
+  const completed = usePortfolioProjects(showCompleted ? orgId : undefined, '', 'closed', '', 1)
+  const activeRows = query.data?.rows ?? []
+  const completedRows = showCompleted ? completed.data?.rows ?? [] : []
+  const activeDetails = usePortfolioProjectDetails(orgId, activeRows.map((project) => project.id))
+  const completedDetails = usePortfolioProjectDetails(orgId, completedRows.map((project) => project.id))
+  const rows = [...activeRows, ...completedRows]
+  const phasesFailed = activeDetails.isError || completedDetails.isError
+  const total = (query.data?.total ?? 0) + (showCompleted ? completed.data?.total ?? 0 : 0)
+  function projectRow(project: PortfolioProject) {
+    const isComplete = project.status === 'closed'
+    const detail = isComplete ? completedDetails.data?.[project.id] : activeDetails.data?.[project.id]
+    const actions = actionsByProject.get(project.id) ?? detail?.actions
+    const next = isComplete ? undefined : orderAttention(actions ?? [])[0]
+    const party = next?.canAct ? 'You'
+      : next && waitingParty(next) === 'client' ? 'Client'
+      : next?.responsible || 'Team'
+    return (
+      <tr key={project.id}>
+        <td>
+          <Link to={`/workspace/${project.workspace_id}/project/${project.id}/overview`}>{project.name}</Link>
+          {isComplete && <Badge variant="success">Completed</Badge>}
+        </td>
+        <td>{project.workspace_name}</td>
+        <td><Stage phase={detail?.phase} /></td>
+        <td>
+          {next ? (
+            <div className="studio-waiting">
+              <Badge variant={next.canAct ? 'brand' : 'neutral'}>{party}</Badge>
+              <WaitTime since={next.since} now={now} />
+            </div>
+          ) : <span className="studio-meta" aria-label="No pending action shown">—</span>}
+        </td>
+        <td className="home-updated">
+          <time dateTime={project.updated_at} title={absolute(project.updated_at)}>{relative(project.updated_at)}</time>
+        </td>
+      </tr>
+    )
+  }
+  return (
+    <section aria-labelledby="home-projects">
+      <div className="home-project-heading studio-section-heading">
+        <h2 id="home-projects">Active projects</h2>
+        <div className="studio-project-tools">
+          <label>
+            <input type="checkbox" checked={showCompleted} onChange={(event) => setShowCompleted(event.target.checked)} />
+            Show completed ({query.data?.counts.closed ?? 0})
+          </label>
+          <Link className="home-all-projects" to={`/projects?org=${orgId}`}>
+            All projects <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        </div>
+      </div>
+      <div className="home-card">
+        {query.isError && (
+          <div className="home-empty" role="alert">
+            Could not load active projects. <button className="home-retry" onClick={() => void query.refetch()}>Try again</button>
+          </div>
+        )}
+        {showCompleted && completed.isError && (
+          <div className="home-project-notice" role="alert">
+            Could not load completed projects. <button className="home-retry" onClick={() => void completed.refetch()}>Try again</button>
+          </div>
+        )}
+        {phasesFailed && (
+          <div className="home-project-notice" role="alert">
+            Some project details are unavailable.{' '}
+            <button className="home-retry" onClick={() => {
+              if (activeDetails.isError) void activeDetails.refetch()
+              if (completedDetails.isError) void completedDetails.refetch()
+            }}>Try again</button>
+          </div>
+        )}
+        {!query.isError && (
+          <div className="home-table-scroll" role="region" aria-label="Active projects table" tabIndex={0}>
+            <table className="home-project-table studio-project-table">
+              <thead>
+                <tr>
+                  <th scope="col">Project</th>
+                  <th scope="col">Workspace</th>
+                  <th scope="col">Stage</th>
+                  <th scope="col">Waiting on</th>
+                  <th scope="col" className="home-updated">Updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {query.isLoading ? <tr><td colSpan={5}>Loading projects…</td></tr>
+                  : <>
+                      {!activeRows.length && <tr><td colSpan={5}>No active projects right now.</td></tr>}
+                      {rows.map(projectRow)}
+                      {showCompleted && completed.isLoading && <tr><td colSpan={5}>Loading completed projects…</td></tr>}
+                    </>}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {total > rows.length && !completed.isLoading && (
+          <p className="studio-truncated">Showing {rows.length} of {total} projects</p>
+        )}
+      </div>
+    </section>
+  )
+}
+
+function ActivityList({ events }: { events: Event[] }) {
+  return (
+    <ul className="studio-activity-list">
+      {events.map((event) => {
+        const actor = event.actor?.trim() || 'LIGN'
+        const initials = actor.split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase()
+        return (
+          <li key={event.id}>
+            <span className="studio-activity-avatar" aria-hidden="true">{initials}</span>
+            <div>
+              <p><strong>{actor}</strong>{projectActivitySentence(event).slice(actor.length)}</p>
+              <p className="studio-meta">
+                {event.project} · {event.workspace} · <time dateTime={event.at} title={absolute(event.at)}>{relative(event.at)}</time>
+              </p>
+            </div>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+function RecentActivity({ events, loading, failed }: { events: Event[]; loading: boolean; failed: boolean }) {
+  const [expanded, setExpanded] = useState(false)
+  return (
+    <section aria-labelledby="studio-activity" className="studio-activity">
+      <div className="home-project-heading">
+        <h2 id="studio-activity">Recent activity</h2>
+        {events.length > 0 && (
+          <button className="home-all-projects studio-see-all" onClick={() => setExpanded(true)}>See all</button>
+        )}
+      </div>
+      <div className="home-card">
+        {events.length
+          ? <ActivityList events={events.slice(0, 5)} />
+          : <p className="home-empty">{failed ? 'Activity is temporarily unavailable.'
+            : loading ? 'Loading recent activity…' : 'No recent activity.'}</p>}
+      </div>
+      {expanded && (
+        <Modal size="lg" title="Recent activity" onClose={() => setExpanded(false)}>
+          <ActivityList events={events} />
+        </Modal>
+      )}
+    </section>
+  )
+}
+
+export function StudioOverview({
+  orgId, name, now, queues, retryQueue, data, projects, newProject, canInvite, creationError,
+}: {
+  orgId: string
+  name: string
+  now: Date
+  queues?: Queues
+  retryQueue?: () => void
+  data?: OverviewHub
+  projects: ReturnType<typeof usePortfolioProjects>
+  newProject: ReactNode
+  canInvite: boolean
+  creationError: ReactNode
+}) {
+  const groups = queues && queueGroups(queues)
+  const counts = projects.data?.counts
+  const firstRun = counts && counts.all === 0 && counts.archived === 0
+  const events = (data?.projects ?? []).flatMap((project) => project.summary.activity.map((event) => ({
+    ...event, project: project.name, workspace: project.workspaceName,
+  }))).sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id))
+  const actionsByProject = new Map<string, AttentionItem[]>()
+  if (queues) {
+    for (const task of [...queues.mine, ...queues.waiting, ...queues.missing]) {
+      if (!task.projectId) continue
+      const list = actionsByProject.get(task.projectId) ?? []
+      list.push(task)
+      actionsByProject.set(task.projectId, list)
+    }
+  }
+
+  return (
+    <div className="org-home studio-overview">
+      <header className="home-heading">
+        <div>
+          <p className="brand-eyebrow">Overview / All workspaces</p>
+          <h1>{greeting(now.getHours())}, <em>{name}</em>.</h1>
+          {firstRun ? <p className="studio-summary">No projects yet. Start one to get things moving.</p>
+            : retryQueue ? <p className="studio-summary">Attention counts are temporarily unavailable.</p>
+            : groups ? <StudioSummary groups={groups} />
+            : <p className="studio-summary" role="status">Checking what needs attention…</p>}
+        </div>
+        {!firstRun && newProject}
+      </header>
+      {creationError}
+      {!firstRun && retryQueue && (
+        <div className="home-project-notice" role="alert">
+          Could not load what's next. <button className="home-retry" onClick={retryQueue}>Try again</button>
+        </div>
+      )}
+      {!firstRun && !retryQueue && groups && groups.length > 0 && <StudioQueue groups={groups} now={now} />}
+      <div className="studio-overview-lower">
+        {firstRun ? (
+          <div className="home-card studio-first-run">
+            {newProject}
+            {canInvite && <Link className="home-button" to={`/people?org=${orgId}&invite=1`}>Invite people</Link>}
+          </div>
+        ) : <ActiveProjects orgId={orgId} query={projects} actionsByProject={actionsByProject} now={now} />}
+        {(!firstRun || events.length > 0) && (
+          <RecentActivity events={events} loading={!data} failed={Boolean(retryQueue) && !data} />
+        )}
+      </div>
+    </div>
+  )
+}

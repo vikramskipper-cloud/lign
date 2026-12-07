@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Search } from 'lucide-react'
 import { toast } from 'sonner'
@@ -100,6 +100,19 @@ function PeoplePage() {
       data?.people.some(
         (p) => p.userId === user?.id && p.studioRole === 'owner',
       ) ?? false
+  const canInvite =
+    admin ||
+    Object.values(access.workspaces).some(Boolean) ||
+    Object.values(access.projects).some(Boolean)
+  useEffect(() => {
+    if (!data || !canInvite || params.get('invite') !== '1') return
+    setInviting(true)
+    setParams((current) => {
+      const next = new URLSearchParams(current)
+      next.delete('invite')
+      return next
+    }, { replace: true })
+  }, [data, canInvite, params, setParams])
   if (scope.isLoading || directory.isLoading)
     return (
       <p className="people-page" role="status">
@@ -183,10 +196,6 @@ function PeoplePage() {
             company: null,
           }
         : undefined)
-  const canInvite =
-    admin ||
-    Object.values(access.workspaces).some(Boolean) ||
-    Object.values(access.projects).some(Boolean)
   const canManageInvite = (i: PeopleInvite) =>
     i.scope === 'organization'
       ? admin
@@ -554,7 +563,7 @@ function PeoplePage() {
           />
         )}
       </div>
-      {inviting && (
+      {canInvite && inviting && (
         <PeopleInviteModal
           org={org}
           data={data}

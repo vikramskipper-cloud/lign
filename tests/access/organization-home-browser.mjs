@@ -66,9 +66,12 @@ for (const name of ['Architecture', 'Interiors']) {
     }))
   }
 }
+const closedName = 'Interiors Showroom'
+ok(await service.from('projects').update({ status: 'closed' })
+  .eq('workspace_id', workspaces[1]).eq('name', closedName))
 const expected = ok(await api.from('projects').select('id,name,updated_at')
-  .in('workspace_id', workspaces)
-  .order('updated_at', { ascending: false }).order('id').limit(5))
+  .in('workspace_id', workspaces).in('status', ['draft', 'active'])
+  .order('updated_at', { ascending: false }).order('id'))
 const hub = ok(await api.rpc('get_overview_hub', {
   p_organization_id: org,
   p_workspace_id: null,
@@ -103,7 +106,7 @@ try {
   await page.getByRole('heading', { name: /Good morning, / }).waitFor()
   await page.getByRole('tab', { name: /Needs you/ }).waitFor()
   await page
-    .getByRole('region', { name: 'Recent projects', exact: true })
+    .getByRole('region', { name: 'Active projects table', exact: true })
     .waitFor()
   assert.equal(await page.locator('.org-home input[type=search]').count(), 0)
   assert.equal(
@@ -143,25 +146,20 @@ try {
     links,
     expected.map((p) => p.name),
   )
-  const active = page.getByRole('tab', { name: /Needs you/ })
-  assert.equal(await active.getAttribute('aria-selected'), 'true')
-  await active.focus()
-  await page.keyboard.press('ArrowRight')
-  assert.equal(
-    await page
-      .getByRole('tab', { name: /Waiting on others/ })
-      .getAttribute('aria-selected'),
-    'true',
-  )
-  await page.keyboard.press('End')
-  assert.equal(
-    await page
-      .getByRole('tab', { name: /Missing team/ })
-      .getAttribute('aria-selected'),
-    'true',
-  )
-  await page.keyboard.press('Home')
-  await active.blur()
+  assert.equal(await page.getByRole('tab').count(), 1)
+  const completed = page.getByRole('checkbox', { name: 'Show completed (1)' })
+  assert.equal(await completed.isChecked(), false)
+  assert.equal(await page.getByRole('link', { name: closedName }).count(), 0)
+  await completed.check()
+  await page.getByRole('link', { name: closedName }).waitFor()
+  await completed.uncheck()
+  await page.getByRole('link', { name: closedName }).waitFor({ state: 'hidden' })
+  await page.getByRole('button', { name: 'See all', exact: true }).click()
+  const activity = page.getByRole('dialog', { name: 'Recent activity' })
+  await activity.waitFor()
+  assert((await activity.getByRole('listitem').count()) > 5)
+  await page.keyboard.press('Escape')
+  await activity.waitFor({ state: 'hidden' })
   await page.screenshot({ path: 'ops/.tmp/home-desktop.png', fullPage: true })
   const settings = await page
     .locator('.app-global-sidebar .app-settings-link')
@@ -224,7 +222,7 @@ try {
   await page.setViewportSize({ width: 820, height: 1180 })
   await page.getByRole('heading', { name: /Good morning, / }).waitFor()
   await page
-    .getByRole('region', { name: 'Recent projects', exact: true })
+    .getByRole('region', { name: 'Active projects table', exact: true })
     .waitFor()
   assert(
     await page.evaluate(
@@ -243,20 +241,38 @@ try {
   await page
     .getByRole('dialog', { name: 'Navigation', exact: true })
     .waitFor({ state: 'hidden' })
-  // Empty queues use the specified copy and retain keyboard-accessible tabs.
-  await page.route('**/rest/v1/rpc/get_overview_hub', (r) =>
-    r.fulfill({ json: { ...hub, projects: [], library: [] } }),
-  )
+  const rpc = '**/rest/v1/rpc/get_overview_hub'
+  const sampledProject = hub.projects.find((project) => project.summary.actions.length)
+  const source = sampledProject.summary.actions[0]
+  const mockQueues = (extra) => ({
+    ...hub,
+    projects: [{ ...sampledProject, summary: { ...sampledProject.summary, actions: extra } }],
+  })
+  const client = { ...source, id: 'client-brief', canAct: false, audience: 'client' }
+  const team = { ...source, id: 'team-brief', canAct: false, audience: 'team' }
+  await page.route(rpc, (r) => r.fulfill({ json: mockQueues([source, client, team]) }))
   await page.reload()
-  await page.getByText("You're all caught up.", { exact: true }).waitFor()
-  await page.getByRole('tab', { name: /Waiting on others/ }).click()
-  await page
-    .getByText('Nothing is waiting on approvers.', { exact: true })
-    .waitFor()
-  await page.getByRole('tab', { name: /Missing team/ }).click()
-  await page
-    .getByText('Every project has its team and reviewers.', { exact: true })
-    .waitFor()
+  const needs = page.getByRole('tab', { name: 'Needs you 1', exact: true })
+  await needs.waitFor()
+  await needs.focus()
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await page.getByRole('tab', { name: 'Waiting on client 1' }).getAttribute('aria-selected'), 'true')
+  await page.keyboard.press('End')
+  assert.equal(await page.getByRole('tab', { name: 'Waiting on team 1' }).getAttribute('aria-selected'), 'true')
+  assert.equal(await page.getByRole('tab', { name: /Missing team/ }).count(), 0)
+  await page.route(rpc, (r) => r.fulfill({ json: mockQueues([
+    client, team, { ...source, id: 'approval-test', kind: 'approval', canAct: false, audience: 'client' },
+  ]) }))
+  await page.reload()
+  const waiting = page.getByRole('tab', { name: 'Waiting on others 3' })
+  await waiting.waitFor()
+  assert.equal(await waiting.getAttribute('aria-selected'), 'true')
+
+  await page.route(rpc, (r) => r.fulfill({ json: { ...hub, projects: [], library: [] } }))
+  await page.reload()
+  await page.getByText("You're all caught up. Nothing is waiting on you or anyone else.", { exact: true }).waitFor()
+  assert.equal(await page.getByRole('heading', { name: "What's next" }).count(), 0)
+  assert.equal(await page.getByRole('tab').count(), 0)
   assert.deepEqual(errors, [])
   assert.equal(await page.getByRole('alert').count(), 0)
 
@@ -271,6 +287,35 @@ try {
     expected.map((p) => p.name),
   )
   assert.equal(await page.locator('.home-count').count(), 0)
+
+  const projectsRpc = '**/rest/v1/rpc/list_studio_projects'
+  await page.route(projectsRpc, (r) => r.fulfill({
+    json: {
+      rows: [], workspaces: [], counts: { active: 0, on_hold: 0, closed: 1, all: 1, archived: 0 },
+      total: 0, pages: 1, page: 1,
+    },
+  }))
+  await page.reload()
+  await page.getByText('No active projects right now.', { exact: true }).waitFor()
+  await page.getByRole('checkbox', { name: 'Show completed (1)' }).waitFor()
+  await page.route(projectsRpc, (r) => r.fulfill({
+    json: {
+      rows: [], workspaces: [], counts: { active: 0, on_hold: 0, closed: 0, all: 0, archived: 0 },
+      total: 0, pages: 1, page: 1,
+    },
+  }))
+  await page.route(rpc, (r) => r.fulfill({ json: { ...hub, projects: [], library: [] } }))
+  await page.reload()
+  await page.getByText('No projects yet. Start one to get things moving.', { exact: true }).waitFor()
+  assert.equal(await page.getByRole('table').count(), 0)
+  assert.equal(await page.getByRole('heading', { name: 'Recent activity' }).count(), 0)
+  assert.equal(await page.getByRole('button', { name: 'New project', exact: true }).count(), 1)
+  await page.getByRole('link', { name: 'Invite people', exact: true }).click()
+  const invite = page.getByRole('dialog', { name: 'Invite people' })
+  await invite.waitFor()
+  await page.keyboard.press('Escape')
+  await invite.waitFor({ state: 'hidden' })
+  await page.unroute(projectsRpc)
 
   await switcher.click()
   await page.getByRole('menuitem', { name: 'New workspace', exact: true }).click()
@@ -290,7 +335,7 @@ try {
   await switcher.click()
   await page.getByRole('menuitem', { name: 'Furniture', exact: true }).waitFor()
   console.log(
-    'PASS real-data home, recent-five ordering, navigation, keyboard tabs, creation handoff, workspace filter, empty states, iPad overflow, independent queue failure, workspace-scoped Overview, workspace help and creation',
+    'PASS real-data home, active project ordering, completed toggle, activity, keyboard tabs, first-run invite, empty states, iPad overflow, independent queue failure, workspace-scoped Overview, workspace help and creation',
   )
 } catch (e) {
   console.log((await page.locator('body').innerText()).slice(-4500))

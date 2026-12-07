@@ -1,6 +1,7 @@
 import type { AttentionItem, OverviewHub } from './hub'
 export type HomeTask = AttentionItem & {
   projectName: string
+  projectId?: string
   workspaceName?: string
   typeLabel?: string
   verb?: string
@@ -40,12 +41,13 @@ export function homeQueues(
         since: '',
         dueAt: null,
         projectName: p.name,
+        projectId: p.id,
         workspaceName: p.workspaceName,
         typeLabel: 'Project team',
         verb: 'Assign lead',
       })
     for (const a of p.summary.actions) {
-      const item = { ...a, projectName: p.name, workspaceName: p.workspaceName }
+      const item = { ...a, projectId: p.id, projectName: p.name, workspaceName: p.workspaceName }
       if (
         a.kind === 'review' &&
         assignmentsKnown &&
