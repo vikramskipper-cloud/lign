@@ -123,8 +123,10 @@ export const projectNavGroups: {
 export function ProjectHeader({
   context,
   onStatus,
+  projectsPath,
 }: {
   context: ProjectPageContext
+  projectsPath: string
   onStatus: (status: 'on_hold' | 'closed' | 'active' | 'archived') => void
 }) {
   const {
@@ -219,6 +221,7 @@ export function ProjectHeader({
       })}
     </nav>
   )
+  const archived = p.status === 'archived' || Boolean(p.archived_at)
   const evidence = milestones.data
   const tally = evidence?.planTally
   const scoped = evidence && evidence.mode !== 'legacy'
@@ -232,11 +235,7 @@ export function ProjectHeader({
     <header className="project-header">
       <div className="project-header-inner">
         <nav aria-label="Breadcrumb" className="project-breadcrumb">
-          <Link
-            to={`/projects${workspace?.organization_id ? '?org=' + workspace.organization_id : ''}`}
-          >
-            Projects
-          </Link>
+          <Link to={projectsPath}>Projects</Link>
           <span aria-hidden="true">/</span>
           <span>{p.name}</span>
         </nav>
@@ -254,7 +253,7 @@ export function ProjectHeader({
                 <MessageCircle size={16} aria-hidden="true" /> Chat
               </Link>
             )}
-            {canInvite && (
+            {canInvite && !archived && (
               <button
                 id="project-invite-trigger"
                 className="project-secondary"
@@ -263,7 +262,7 @@ export function ProjectHeader({
                 Invite client
               </button>
             )}
-            {(caps['project.edit'] || caps['project.archive']) && (
+            {!archived && (caps['project.edit'] || caps['project.archive']) && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button

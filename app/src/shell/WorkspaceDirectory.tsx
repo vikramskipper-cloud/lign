@@ -1,122 +1,216 @@
-import { lazy, Suspense, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Search } from 'lucide-react'
+import { toast } from 'sonner'
 import { useNavigationContext } from './navigationContext'
-import { useOverviewHub, orderAttention } from '@/features/oversight/hub'
-import {
-  useManageableWorkspaces,
-  useProjectUpdates,
-} from '@/features/oversight/homeQueries'
+import { orderAttention } from '@/features/oversight/hub'
+import { useManageableWorkspaces } from '@/features/oversight/homeQueries'
 import { waitingAge } from '@/features/oversight/homeModel'
 import {
   projectStatuses,
-  matchesProjectStatus,
-  projectInitials,
-  useProjectTeams,
+  usePortfolioProjectDetails,
+  usePortfolioProjects,
+  type PortfolioProject,
   type ProjectStatusFilter,
 } from '@/features/projects/portfolio'
+import {
+  rememberProjectsPath,
+  withProjectsReturn,
+} from '@/features/projects/portfolioReturn'
 import { relative, absolute } from '@/lib/formatDate'
+import { supabase } from '@/lib/supabase'
+import { humanizeError } from '@/features/shared/errors'
+import { qk } from '@/lib/queryKeys'
+import { useConfirm } from '@/ui/dialog'
 import '@/features/organization/navigation.css'
+
 const OrganizationNewProject = lazy(
   () => import('@/features/projects/OrganizationNewProject'),
 )
+const NewWorkspaceDialog = lazy(() =>
+  import('@/features/workspaces/NewWorkspaceDialog').then((m) => ({
+    default: m.NewWorkspaceDialog,
+  })),
+)
+
 export function Component() {
-  const context = useNavigationContext(),
-    [params, setParams] = useSearchParams(),
-    navigate = useNavigate(),
-    [creating, setCreating] = useState(false),
-    hub = useOverviewHub(context.organizationId, undefined, true),
-    updates = useProjectUpdates(context.organizationId),
-    manageable = useManageableWorkspaces(
-      context.organizationId,
-      context.workspaces,
-    ),
-    tabs = useRef<(HTMLButtonElement | null)[]>([])
-  const scope = params.get('workspace') ?? params.get('ws') ?? '',
-    search = params.get('q') ?? '',
-    raw = params.get('status') ?? 'active',
-    status: ProjectStatusFilter = projectStatuses.some((s) => s.id === raw)
-      ? (raw as ProjectStatusFilter)
-      : 'active'
+  const context = useNavigationContext()
+  const orgId = context.organizationId
+  const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const confirm = useConfirm()
+  const [creating, setCreating] = useState<'project' | 'workspace' | null>(null)
+  const tabs = useRef<(HTMLButtonElement | null)[]>([])
+  const scope = params.get('workspace') ?? params.get('ws') ?? ''
+  const search = params.get('q') ?? ''
+  const [settledSearch, setSettledSearch] = useState(search.trim())
+  useEffect(() => {
+    const debounce = window.setTimeout(
+      () => setSettledSearch(search.trim()),
+      250,
+    )
+    return () => window.clearTimeout(debounce)
+  }, [search])
+  const raw = params.get('status') ?? 'active'
+  const requestedStatus = raw === 'completed' ? 'closed' : raw
+  const status: ProjectStatusFilter =
+    projectStatuses.find((entry) => entry.id === requestedStatus)?.id ??
+    'active'
+  const requestedPage = Number(params.get('page'))
+  const page =
+    Number.isSafeInteger(requestedPage) && requestedPage > 0
+      ? Math.min(requestedPage, 2_147_483_647)
+      : 1
+  const portfolio = usePortfolioProjects(
+    orgId,
+    scope,
+    status,
+    settledSearch,
+    page,
+  )
+  const rows = portfolio.data?.rows ?? []
+  const details = usePortfolioProjectDetails(
+    orgId,
+    rows.map((row) => row.id),
+  )
+  const manageable = useManageableWorkspaces(orgId, context.workspaces)
+  const returnParams = new URLSearchParams(params)
+  if (orgId) returnParams.set('org', orgId)
+  const projectsPath = '/projects?' + returnParams.toString()
+  useEffect(() => {
+    if (orgId) rememberProjectsPath(orgId, projectsPath)
+  }, [orgId, projectsPath])
+
   const setFilter = (key: string, value: string) =>
     setParams(
       (old) => {
         const next = new URLSearchParams(old)
         next.delete('ws')
         if (key !== 'workspace' && scope) next.set('workspace', scope)
-        value ? next.set(key, value) : next.delete(key)
+        if (key !== 'page') next.delete('page')
+        if (value) next.set(key, value)
+        else next.delete(key)
         return next
       },
-      { replace: true },
+      { replace: key === 'q' },
     )
-  const all = hub.data?.projects ?? [],
-    team = useProjectTeams(all.map((p) => p.id)),
-    workspaces = hub.data?.workspaces ?? [],
-    times = new Map(updates.data?.map((p) => [p.id, p.updated_at]) ?? [])
-  const scoped = all.filter((p) => !scope || p.workspaceId === scope),
-    counts = Object.fromEntries(
-      projectStatuses.map((s) => [
-        s.id,
-        scoped.filter((p) => matchesProjectStatus(p, s.id)).length,
-      ]),
+  const restore = useMutation({
+    mutationFn: async (project: PortfolioProject) => {
+      const { data, error } = await supabase.rpc('restore_archived_project', {
+        p_project_id: project.id,
+      })
+      if (error) throw error
+      return data as { code: string | null; codeChanged: boolean }
+    },
+    onSuccess: async (result, project) => {
+      toast.success(
+        result.codeChanged
+          ? 'Project restored with code ' + result.code
+          : 'Project restored',
+      )
+      await Promise.all(
+        [
+          ['project-portfolio'],
+          ['project-portfolio-details'],
+          ['overview-project'],
+          ['overview-hub'],
+          ['home'],
+          ['studio-overview'],
+          ['home-project-updates'],
+          ['shared-projects'],
+          qk.project(project.id),
+          qk.projects(project.workspace_id),
+        ].map((queryKey) => qc.invalidateQueries({ queryKey })),
+      )
+    },
+    onError: (error) => toast.error(humanizeError(error)),
+  })
+  async function restoreProject(project: PortfolioProject) {
+    if (
+      await confirm({
+        title: 'Restore this project?',
+        description:
+          'Work and decisions will be available again. If the old code is in use, the project gets a numbered code.',
+        confirmLabel: 'Restore project',
+      })
     )
-  const projects = scoped
-    .filter(
-      (p) =>
-        matchesProjectStatus(p, status) &&
-        `${p.name} ${p.code ?? ''}`
-          .toLowerCase()
-          .includes(search.trim().toLowerCase()),
-    )
-    .sort(
-      (a, b) =>
-        (times.get(b.id) ?? '').localeCompare(times.get(a.id) ?? '') ||
-        a.id.localeCompare(b.id),
-    )
-  if (context.isLoading || hub.isLoading)
+      restore.mutate(project)
+  }
+
+  if (context.isLoading)
     return (
       <p role="status" className="management-page">
         Loading projects…
       </p>
     )
-  if (context.isError || hub.isError || !hub.data)
+
+  if (context.isError || !orgId)
     return (
       <div className="management-page">
         <h1>Projects</h1>
-        <p role="alert">Could not load projects.</p>
+        <p role="alert">Could not load your organisation.</p>
         <button
           className="management-button"
-          onClick={() => {
-            void context.refresh()
-            void hub.refetch()
-          }}
+          onClick={() => void context.refresh()}
         >
           Retry
         </button>
       </div>
     )
-  const active = all.filter((p) => matchesProjectStatus(p, 'active')).length
+
+  const workspaces = portfolio.data?.workspaces ?? []
+  const selectedWorkspace = workspaces.find(
+    (workspace) => workspace.id === scope,
+  )
+  const counts = portfolio.data?.counts
+  const allowedWorkspaces = context.workspaces.filter((workspace) =>
+    manageable.data?.includes(workspace.id),
+  )
+  const active = counts?.active ?? 0
+  const displayPage = portfolio.data?.page ?? page
+  const pageCount = portfolio.data?.pages ?? 1
+  const visibleTabs = projectStatuses.filter(
+    (tab) =>
+      tab.id !== 'archived' ||
+      context.isMember ||
+      status === 'archived' ||
+      Boolean(counts?.archived),
+  )
+  const showArchive = status === 'archived'
+
   return (
     <div className="management-page">
       <header className="management-heading">
         <div>
           <h1>Projects</h1>
-          <p>
-            {active} active {active === 1 ? 'project' : 'projects'} across{' '}
-            {workspaces.length}{' '}
-            {workspaces.length === 1 ? 'workspace' : 'workspaces'}
-          </p>
+          {counts && (
+            <p>
+              {active} active {active === 1 ? 'project' : 'projects'}
+              {selectedWorkspace ? ' in ' + selectedWorkspace.name : ''}
+            </p>
+          )}
         </div>
-        {(context.isAdmin || Boolean(manageable.data?.length)) && (
-          <button
-            className="management-button management-primary"
-            disabled={manageable.isLoading || manageable.isError}
-            onClick={() => setCreating(true)}
-          >
-            <Plus size={17} aria-hidden="true" />
-            New project
-          </button>
-        )}
+        <div className="flex flex-wrap justify-end gap-2">
+          {context.isAdmin && (
+            <button
+              className="management-button"
+              onClick={() => setCreating('workspace')}
+            >
+              New workspace
+            </button>
+          )}
+          {(context.isAdmin || allowedWorkspaces.length > 0) && (
+            <button
+              className="management-button management-primary"
+              disabled={manageable.isLoading || manageable.isError}
+              onClick={() => setCreating('project')}
+            >
+              <Plus size={17} aria-hidden="true" /> New project
+            </button>
+          )}
+        </div>
       </header>
       <div className="project-toolbar">
         <div
@@ -124,37 +218,38 @@ export function Component() {
           aria-label="Project status"
           className="project-status-track"
         >
-          {projectStatuses.map((s, i) => (
+          {visibleTabs.map((tab, index) => (
             <button
-              key={s.id}
-              ref={(el) => {
-                tabs.current[i] = el
+              key={tab.id}
+              ref={(element) => {
+                tabs.current[index] = element
               }}
               role="tab"
-              id={'project-status-' + s.id}
-              aria-selected={status === s.id}
+              id={'project-status-' + tab.id}
+              aria-selected={status === tab.id}
               aria-controls="project-results"
-              tabIndex={status === s.id ? 0 : -1}
-              onClick={() => setFilter('status', s.id)}
-              onKeyDown={(e) => {
-                const index =
-                  e.key === 'ArrowRight'
-                    ? (i + 1) % 4
-                    : e.key === 'ArrowLeft'
-                      ? (i + 3) % 4
-                      : e.key === 'Home'
+              tabIndex={status === tab.id ? 0 : -1}
+              onClick={() => setFilter('status', tab.id)}
+              onKeyDown={(event) => {
+                const last = visibleTabs.length - 1
+                const next =
+                  event.key === 'ArrowRight'
+                    ? (index + 1) % visibleTabs.length
+                    : event.key === 'ArrowLeft'
+                      ? (index + last) % visibleTabs.length
+                      : event.key === 'Home'
                         ? 0
-                        : e.key === 'End'
-                          ? 3
+                        : event.key === 'End'
+                          ? last
                           : -1
-                if (index < 0) return
-                e.preventDefault()
-                setFilter('status', projectStatuses[index].id)
-                tabs.current[index]?.focus()
+                if (next < 0) return
+                event.preventDefault()
+                setFilter('status', visibleTabs[next].id)
+                tabs.current[next]?.focus()
               }}
             >
-              {s.label}
-              <span>{counts[s.id]}</span>
+              {tab.label}
+              {counts && <span>{counts[tab.id]}</span>}
             </button>
           ))}
         </div>
@@ -166,45 +261,41 @@ export function Component() {
               type="search"
               placeholder="Search name or code"
               value={search}
-              onChange={(e) => setFilter('q', e.target.value)}
+              onChange={(event) => setFilter('q', event.target.value)}
             />
           </label>
-          {workspaces.length > 1 && (
+          {(workspaces.length > 1 || scope) && (
             <label>
               <span className="sr-only">Workspace</span>
               <select
                 aria-label="Workspace"
                 value={scope}
-                onChange={(e) => setFilter('workspace', e.target.value)}
+                onChange={(event) => setFilter('workspace', event.target.value)}
               >
                 <option value="">All workspaces</option>
-                {workspaces.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
+                {workspaces.map((workspace) => (
+                  <option key={workspace.id} value={workspace.id}>
+                    {workspace.name}
                   </option>
                 ))}
-                {scope && !workspaces.some((w) => w.id === scope) && (
-                  <option value={scope}>Unavailable workspace</option>
+                {scope && !selectedWorkspace && (
+                  <option value={scope}>
+                    {context.workspaces.find(
+                      (workspace) => workspace.id === scope,
+                    )?.name ?? 'Unavailable workspace'}
+                  </option>
                 )}
               </select>
             </label>
           )}
         </div>
       </div>
-      {(updates.isError || team.isError || manageable.isError) && (
+      {manageable.isError && (
         <p role="alert">
-          {updates.isError
-            ? 'Update times are unavailable.'
-            : team.isError
-              ? 'Team details are unavailable.'
-              : 'Could not check project creation access.'}{' '}
+          Could not check project creation access.{' '}
           <button
             className="management-text-button"
-            onClick={() => {
-              void updates.refetch()
-              void team.refetch()
-              void manageable.refetch()
-            }}
+            onClick={() => void manageable.refetch()}
           >
             Retry
           </button>
@@ -214,168 +305,284 @@ export function Component() {
         id="project-results"
         role="tabpanel"
         aria-labelledby={'project-status-' + status}
+        aria-busy={
+          portfolio.isPending ||
+          portfolio.isPlaceholderData ||
+          search.trim() !== settledSearch
+        }
         tabIndex={0}
         className="management-card"
       >
-        <div
-          className="management-table-scroll"
-          role="region"
-          aria-label="Projects table"
-          tabIndex={0}
-        >
-          <table className="management-table project-index-table">
-            <thead>
-              <tr>
-                <th scope="col">Project</th>
-                <th scope="col">Phase</th>
-                <th scope="col">Next step</th>
-                <th scope="col">Team</th>
-                <th scope="col" className="align-right">
-                  Updated
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {projects.map((p) => {
-                const to = `/workspace/${p.workspaceId}/project/${p.id}/overview`,
-                  next = orderAttention(p.summary.actions)[0],
-                  members = team.data?.[p.id] ?? [],
-                  old =
-                    next &&
-                    Date.now() - new Date(next.since).getTime() > 7 * 86400000
-                return (
-                  <tr
-                    key={p.id}
-                    className="project-index-row"
-                    onClick={(e) => {
-                      if (
-                        !(e.target as HTMLElement).closest(
-                          'a,button,input,select',
-                        ) &&
-                        !(e.ctrlKey || e.metaKey || e.shiftKey) &&
-                        !window.getSelection()?.toString()
-                      )
-                        navigate(to)
-                    }}
-                  >
-                    <td>
-                      <Link className="project-cell-link" to={to}>
-                        <span className="project-cell-name">{p.name}</span>
-                        <span className="project-cell-meta">
-                          {p.code && (
-                            <>
-                              <code>{p.code}</code> ·{' '}
-                            </>
-                          )}
-                          {p.workspaceName}
-                        </span>
-                      </Link>
-                    </td>
-                    <td>
-                      <span className="management-phase">
-                        {p.summary.phase}
-                      </span>
-                    </td>
-                    <td>
-                      {next ? (
-                        <>
-                          <span>{next.title}</span>
-                          <span
-                            className={
-                              old ? 'management-aged' : 'management-muted'
-                            }
-                          >
-                            {' '}
-                            ·{' '}
-                            {waitingAge(next.since, Date.now()).replace(
-                              /^Waiting /,
-                              'waiting ',
-                            )}
-                          </span>
-                        </>
-                      ) : (
-                        <span className="management-muted">
-                          No pending next step
-                        </span>
-                      )}
-                    </td>
-                    <td>
-                      <div
-                        className="project-avatars"
-                        aria-label={
-                          members.length
-                            ? 'Project team: ' +
-                              members.map((m) => m.name).join(', ')
-                            : team.isLoading
-                              ? 'Loading team'
-                              : 'No assigned team'
-                        }
-                      >
-                        {members.slice(0, 3).map((m) => (
-                          <span
-                            className="project-avatar"
-                            key={m.id}
-                            title={m.name}
-                          >
-                            {projectInitials(m.name)}
-                          </span>
-                        ))}
-                        {members.length > 3 && (
-                          <span
-                            className="project-avatar-more"
-                            title={members
-                              .slice(3)
-                              .map((m) => m.name)
-                              .join(', ')}
-                          >
-                            +{members.length - 3}
-                          </span>
-                        )}
-                        {!members.length && (
-                          <span className="management-muted">
-                            {team.isLoading
-                              ? 'Loading…'
-                              : team.isError
-                                ? 'Unavailable'
-                                : '—'}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="align-right management-updated">
-                      <time
-                        dateTime={times.get(p.id)}
-                        title={absolute(times.get(p.id))}
-                      >
-                        {times.has(p.id) ? relative(times.get(p.id)) : '—'}
-                      </time>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-        {!projects.length && (
-          <p className="management-empty">
-            {search.trim()
-              ? 'No projects match your search.'
-              : scope && status === 'all' && all.length > 0
-                ? 'No projects in this workspace.'
-                : projectStatuses.find((s) => s.id === status)!.empty}
+        {portfolio.isError && !portfolio.data ? (
+          <p role="alert" className="management-empty">
+            Could not load projects.{' '}
+            <button
+              className="management-text-button"
+              onClick={() => void portfolio.refetch()}
+            >
+              Retry
+            </button>
           </p>
+        ) : portfolio.isPending ? (
+          <p role="status" className="management-empty">
+            Loading projects…
+          </p>
+        ) : (
+          <>
+            {details.isError && !details.data && (
+              <p role="alert" className="management-empty">
+                Could not load phases and next steps.{' '}
+                <button
+                  className="management-text-button"
+                  onClick={() => void details.refetch()}
+                >
+                  Retry details
+                </button>
+              </p>
+            )}
+            <div
+              className="management-table-scroll"
+              role="region"
+              aria-label="Projects table"
+              tabIndex={0}
+            >
+              <table className="management-table project-index-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Project</th>
+                    <th scope="col">Phase</th>
+                    <th scope="col">Next step</th>
+                    <th scope="col">Lead</th>
+                    <th scope="col" className="align-right">
+                      Updated
+                    </th>
+                    {showArchive && (
+                      <th scope="col" className="align-right">
+                        Actions
+                      </th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((project) => {
+                    const base =
+                      '/workspace/' +
+                      project.workspace_id +
+                      '/project/' +
+                      project.id
+                    const to = withProjectsReturn(
+                      base + '/overview',
+                      projectsPath,
+                    )
+                    const info = details.data?.[project.id]
+                    const next = info && orderAttention(info.actions)[0]
+                    const old =
+                      next &&
+                      Date.now() - new Date(next.since).getTime() > 7 * 86400000
+                    const pendingDetails = details.isPending
+                      ? 'Loading…'
+                      : 'Unavailable'
+                    return (
+                      <tr
+                        key={project.id}
+                        className="project-index-row"
+                        onClick={(event) => {
+                          if (
+                            !(event.target as HTMLElement).closest(
+                              'a,button,input,select',
+                            ) &&
+                            !(
+                              event.ctrlKey ||
+                              event.metaKey ||
+                              event.shiftKey
+                            ) &&
+                            !window.getSelection()?.toString()
+                          )
+                            navigate(to)
+                        }}
+                      >
+                        <td>
+                          <Link className="project-cell-link" to={to}>
+                            <span className="project-cell-name">
+                              {project.name}
+                            </span>
+                            <span className="project-cell-meta">
+                              {project.code && (
+                                <>
+                                  <code>{project.code}</code> ·{' '}
+                                </>
+                              )}
+                              {project.workspace_name}
+                              {status === 'all' &&
+                                project.status === 'closed' &&
+                                ' · Closed'}
+                              {status === 'all' &&
+                                project.status === 'on_hold' &&
+                                ' · On hold'}
+                            </span>
+                          </Link>
+                        </td>
+                        <td>
+                          {info ? (
+                            <span className="management-phase">
+                              {info.phase}
+                            </span>
+                          ) : (
+                            <span className="management-muted">
+                              {pendingDetails}
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          {showArchive ? (
+                            <span className="management-muted">Archived</span>
+                          ) : next ? (
+                            <>
+                              <Link
+                                className="management-text-button inline-flex items-center"
+                                to={withProjectsReturn(next.to, projectsPath)}
+                              >
+                                {next.title}
+                              </Link>
+                              <div
+                                className={
+                                  old ? 'management-aged' : 'management-muted'
+                                }
+                              >
+                                {next.canAct
+                                  ? 'You can act'
+                                  : next.responsible
+                                    ? 'Waiting on ' + next.responsible
+                                    : 'Waiting on others'}
+                                {' · '}
+                                {waitingAge(next.since, Date.now()).replace(
+                                  /^Waiting /,
+                                  'waiting ',
+                                )}
+                              </div>
+                            </>
+                          ) : info?.readyToIssue ? (
+                            <>
+                              <Link
+                                className="management-text-button inline-flex items-center"
+                                to={withProjectsReturn(
+                                  base + '/delivery',
+                                  projectsPath,
+                                )}
+                              >
+                                Issue final package
+                              </Link>
+                              <div className="management-muted">
+                                {info.canIssue
+                                  ? 'You can act'
+                                  : 'Waiting on project leadership'}
+                              </div>
+                            </>
+                          ) : (
+                            <span className="management-muted">
+                              {info ? 'No pending next step' : pendingDetails}
+                            </span>
+                          )}
+                        </td>
+                        <td>{info?.lead ?? pendingDetails}</td>
+                        <td className="align-right management-updated">
+                          <time
+                            dateTime={project.updated_at}
+                            title={absolute(project.updated_at)}
+                          >
+                            {relative(project.updated_at)}
+                          </time>
+                        </td>
+                        {showArchive && (
+                          <td className="align-right">
+                            <button
+                              className="management-button"
+                              aria-label={`Restore ${project.name}`}
+                              disabled={restore.isPending}
+                              onClick={() => void restoreProject(project)}
+                            >
+                              Restore
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {!rows.length && (
+              <p className="management-empty">
+                {settledSearch
+                  ? 'No projects match your search.'
+                  : scope && status === 'all'
+                    ? 'No projects in this workspace.'
+                    : projectStatuses.find((tab) => tab.id === status)?.empty}
+              </p>
+            )}
+            {pageCount > 1 && (
+              <nav
+                aria-label="Projects pagination"
+                className="flex flex-wrap items-center justify-end gap-3 border-t px-4 py-3"
+              >
+                <span className="management-muted">
+                  Page {displayPage} of {pageCount}
+                </span>
+                <button
+                  type="button"
+                  className="management-button"
+                  disabled={portfolio.isPlaceholderData || displayPage <= 1}
+                  onClick={() =>
+                    setFilter(
+                      'page',
+                      displayPage <= 2 ? '' : String(displayPage - 1),
+                    )
+                  }
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  className="management-button"
+                  disabled={
+                    portfolio.isPlaceholderData || displayPage >= pageCount
+                  }
+                  onClick={() => setFilter('page', String(displayPage + 1))}
+                >
+                  Next
+                </button>
+              </nav>
+            )}
+          </>
         )}
       </section>
-      {creating && context.organizationId && (
-        <Suspense fallback={<p role="status">Loading project form…</p>}>
-          <OrganizationNewProject
-            orgId={context.organizationId}
-            workspaces={context.workspaces.filter((w) =>
-              manageable.data?.includes(w.id),
-            )}
-            open={creating}
-            onOpenChange={setCreating}
-          />
+      {creating && (
+        <Suspense fallback={<p role="status">Loading form…</p>}>
+          {creating === 'project' ? (
+            <OrganizationNewProject
+              orgId={orgId}
+              workspaces={allowedWorkspaces}
+              open
+              onOpenChange={(open) => {
+                if (!open) setCreating(null)
+              }}
+            />
+          ) : (
+            <NewWorkspaceDialog
+              organizationId={orgId}
+              open
+              onOpenChange={(open) => {
+                if (!open) setCreating(null)
+              }}
+              onCreated={(id) => {
+                void qc.invalidateQueries({ queryKey: ['project-portfolio'] })
+                navigate(
+                  '/projects?' +
+                    new URLSearchParams({ org: orgId, workspace: id }),
+                )
+              }}
+            />
+          )}
         </Suspense>
       )}
     </div>

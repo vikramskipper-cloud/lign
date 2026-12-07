@@ -59,6 +59,7 @@ export function EditProjectDialog({ project, open, onOpenChange }: Props) {
       toast.success('Project updated')
       qc.invalidateQueries({ queryKey: qk.project(project.id) })
       qc.invalidateQueries({ queryKey: qk.projects(project.workspace_id) })
+      qc.invalidateQueries({ queryKey: ['project-portfolio'] })
       onOpenChange(false)
     },
     onError: (err) => setError(humanizeError(err)),

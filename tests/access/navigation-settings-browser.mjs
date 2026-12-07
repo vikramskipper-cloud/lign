@@ -114,7 +114,9 @@ try {
   await p.goto(projects)
   await p.getByRole('heading', { name: 'Projects', exact: true }).waitFor()
   await p.getByRole('link', { name: /Courtyard House/ }).waitFor()
-  await p.getByText('+1', { exact: true }).waitFor()
+  await p.getByRole('columnheader', { name: 'Lead', exact: true }).waitFor()
+  await p.getByRole('row').filter({ hasText: 'Courtyard House' })
+    .getByRole('link', { name: 'Gather requirements and references' }).waitFor()
   assert.equal(
     await p.getByRole('link', { name: /Completed Furniture/ }).count(),
     0,
@@ -128,7 +130,18 @@ try {
   assert.equal(new URL(p.url()).searchParams.get('status'), 'on_hold')
   await p.reload()
   await p.getByRole('link', { name: /Studio Refurbishment/ }).waitFor()
-  await p.getByRole('tab', { name: /Completed/ }).click()
+  await p.getByRole('link', { name: /Studio Refurbishment/ }).click()
+  await p.getByRole('button', { name: 'Project actions' }).click()
+  await p.getByRole('menuitem', { name: 'Archive', exact: true }).click()
+  await p.getByRole('dialog', { name: 'Archive this project?' }).getByRole('button', { name: 'Confirm' }).click()
+  await p.waitForURL((url) => url.pathname === '/projects' && url.searchParams.get('status') === 'on_hold')
+  await p.getByRole('tab', { name: /Archived/ }).click()
+  await p.getByRole('button', { name: 'Restore Studio Refurbishment' }).click()
+  await p.getByRole('dialog', { name: 'Restore this project?' }).getByRole('button', { name: 'Restore project' }).click()
+  await p.getByRole('link', { name: /Studio Refurbishment/ }).waitFor({ state: 'hidden' })
+  await p.getByRole('tab', { name: /On hold/ }).click()
+  await p.getByRole('link', { name: /Studio Refurbishment/ }).waitFor()
+  await p.getByRole('tab', { name: /Closed/ }).click()
   await p.getByRole('link', { name: /Completed Furniture/ }).waitFor()
   await p.getByRole('tab', { name: /All/ }).click()
   await p
@@ -149,8 +162,13 @@ try {
   await p
     .getByRole('navigation', { name: 'Project sections', exact: true })
     .waitFor()
-  await p.goto(projects)
+  await p.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Projects', exact: true }).click()
+  await p.waitForURL((url) => url.pathname === '/projects' && url.searchParams.get('q') === 'Courtyard' && url.searchParams.get('workspace') === first)
   await p.getByRole('link', { name: /Courtyard House/ }).waitFor()
+  await p.getByRole('button', { name: 'New workspace', exact: true }).click()
+  await p.getByRole('dialog', { name: 'New workspace' }).waitFor()
+  await p.keyboard.press('Escape')
+  await p.getByRole('dialog', { name: 'New workspace' }).waitFor({ state: 'hidden' })
   await p.screenshot({
     path: 'ops/.tmp/navigation-projects-desktop.png',
     fullPage: true,
@@ -350,7 +368,7 @@ try {
     .waitFor()
   assert.deepEqual(errors, [])
   console.log(
-    'PASS desktop/iPad Projects, URL filters, team avatars, all redirects, unchanged project details, settings tabs/actions/default protection and workspace-filtered People',
+    'PASS desktop/iPad Projects, URL filters, named project lead, archive recovery, all redirects, unchanged project details, settings tabs/actions/default protection and workspace-filtered People',
   )
 } catch (e) {
   for (const c of contexts)

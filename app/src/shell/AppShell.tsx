@@ -22,6 +22,7 @@ import {
   DropdownMenuItem,
 } from '@/ui/dropdown-menu'
 import { useSharedProjects } from '@/features/shared-projects/queries'
+import { savedProjectsPath } from '@/features/projects/portfolioReturn'
 import { Drawer } from '@/ui/dialog'
 import '@/styles/auth-theme.css'
 
@@ -29,7 +30,7 @@ import '@/styles/auth-theme.css'
 export function AppShell({ children }: { children: React.ReactNode }) {
   const shared = useSharedProjects()
   const context = useNavigationContext(),
-    { pathname } = useLocation(),
+    { pathname, search } = useLocation(),
     navigate = useNavigate()
   const chats = useInternalChats(context.organizationId, context.isMember)
   const unreadChats = chats.data?.filter((chat) => chat.unread).length ?? 0
@@ -46,7 +47,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [])
   const org = context.organizationId,
     overview = `/overview${org ? '?org=' + org : ''}`,
-    directory = `/projects${org ? '?org=' + org : ''}`,
+    directory = pathname.startsWith('/workspace/') || pathname.startsWith('/projects/')
+      ? savedProjectsPath(org, new URLSearchParams(search).get('projectsFrom'))
+      : `/projects${org ? '?org=' + org : ''}`,
     externalOnly = !context.isMember && Boolean(shared.data?.length)
   const switchOrg = (id: string) => {
     setNavOpen(false)

@@ -16,6 +16,7 @@ import { useRouteWorkspaceId } from './useRouteWorkspaceId'
 import { useProjectCapabilities } from '@/lib/capabilities'
 import { useWorkspace } from './queries'
 import { ProjectHeader } from '@/features/projects/ProjectHeader'
+import { rememberProjectsPath, savedProjectsPath } from '@/features/projects/portfolioReturn'
 import { useProjectSummary } from '@/features/oversight/hub'
 import { useProjectMilestones } from '@/features/projects/projectPresentationQueries'
 import type { ProjectJourney } from '@/features/projects/projectOverviewModel'
@@ -105,6 +106,13 @@ export function ProjectLayout() {
     Boolean(ready.data?.designReady),
   )
   const legacyMilestones = milestones.data?.mode === 'legacy'
+  const organizationId = workspace.data?.organization_id
+  const projectsFrom = new URLSearchParams(location.search).get('projectsFrom')
+  const projectsPath = savedProjectsPath(organizationId, projectsFrom)
+  useEffect(() => {
+    if (organizationId && projectsFrom) rememberProjectsPath(organizationId, projectsFrom)
+  }, [organizationId, projectsFrom])
+
   const [editOpen, setEditOpen] = useState(false),
     [inviteOpen, setInviteOpen] = useState(false),
     [status, setStatus] = useState<
@@ -143,9 +151,7 @@ export function ProjectLayout() {
       const archived = status === 'archived'
       setStatus(null)
       if (archived)
-        navigate(
-          `/projects?org=${workspace.data?.organization_id ?? ''}&workspace=${ws_id}`,
-        )
+        navigate(projectsPath)
       await Promise.all([
         qc.invalidateQueries({ queryKey: qk.project(proj_id!) }),
         qc.invalidateQueries({ queryKey: qk.projects(ws_id!) }),
@@ -155,6 +161,9 @@ export function ProjectLayout() {
           'home',
           'studio-overview',
           'home-project-updates',
+          'project-portfolio',
+          'project-portfolio-details',
+          'shared-projects',
         ].map((key) => qc.invalidateQueries({ queryKey: [key] })),
       ])
     },
@@ -249,7 +258,7 @@ export function ProjectLayout() {
   }
   return (
     <div className="project-page-frame">
-      <ProjectHeader context={context} onStatus={setStatus} />
+      <ProjectHeader context={context} onStatus={setStatus} projectsPath={projectsPath} />
       <div className="project-page-content">{content}</div>
       {editOpen && (
         <Suspense fallback={null}>

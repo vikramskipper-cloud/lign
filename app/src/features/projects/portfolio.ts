@@ -1,87 +1,97 @@
 import { useQuery } from '@tanstack/react-query'
 import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
-import type { HubProject } from '@/features/oversight/hub'
+import type { AttentionItem } from '@/features/oversight/hub'
+
 export const projectStatuses = [
   { id: 'active', label: 'Active', empty: 'No active projects.' },
   { id: 'on_hold', label: 'On hold', empty: 'No projects on hold.' },
-  { id: 'completed', label: 'Completed', empty: 'No completed projects yet.' },
-  {
-    id: 'all',
-    label: 'All',
-    empty: 'No projects yet. Start one with New project.',
-  },
+  { id: 'closed', label: 'Closed', empty: 'No closed projects yet.' },
+  { id: 'all', label: 'All', empty: 'No projects yet.' },
+  { id: 'archived', label: 'Archived', empty: 'No archived projects.' },
 ] as const
+
 export type ProjectStatusFilter = (typeof projectStatuses)[number]['id']
-export function matchesProjectStatus(
-  p: HubProject,
+
+export interface PortfolioProject {
+  id: string
+  name: string
+  code: string | null
+  workspace_id: string
+  workspace_name: string
+  updated_at: string
+  status: string
+}
+
+type PortfolioPage = {
+  rows: PortfolioProject[]
+  workspaces: { id: string; name: string }[]
+  counts: Record<ProjectStatusFilter, number>
+  total: number
+  pages: number
+  page: number
+}
+
+type ProjectDetails = {
+  lead: string
+  phase: string
+  actions: AttentionItem[]
+  readyToIssue: boolean
+  canIssue: boolean
+}
+
+export function usePortfolioProjects(
+  orgId: string | undefined,
+  workspaceId: string,
   status: ProjectStatusFilter,
+  search: string,
+  page: number,
 ) {
-  return (
-    status === 'all' ||
-    (status === 'active' && ['active', 'draft'].includes(p.status)) ||
-    (status === 'on_hold' && p.status === 'on_hold') ||
-    (status === 'completed' && p.status === 'closed')
-  )
+  const { user } = useSession()
+  const scope = [user?.id, orgId, workspaceId, status, search]
+  return useQuery<PortfolioPage>({
+    queryKey: ['project-portfolio', ...scope, page],
+    enabled: Boolean(user && orgId),
+    placeholderData: (previous, query) =>
+      scope.every((part, index) => part === query?.queryKey[index + 1])
+        ? previous
+        : undefined,
+    refetchInterval: 30_000,
+    queryFn: async ({ signal }): Promise<PortfolioPage> => {
+      const { data, error } = await supabase
+        .rpc('list_studio_projects', {
+          p_org_id: orgId,
+          p_workspace_id: workspaceId || null,
+          p_status: status,
+          p_search: search,
+          p_page: page,
+        })
+        .abortSignal(signal)
+      if (error) throw error
+      return data as PortfolioPage
+    },
+  })
 }
-export function projectInitials(name: string) {
-  return (
-    name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((s) => s[0])
-      .join('')
-      .toUpperCase() || '?'
-  )
-}
-export function useProjectTeams(projectIds: string[]) {
-  const { user } = useSession(),
-    ids = [...projectIds].sort()
+
+export function usePortfolioProjectDetails(
+  orgId: string | undefined,
+  ids: string[],
+) {
+  const { user } = useSession()
+  const projectIds = [...ids].sort()
   return useQuery({
-    queryKey: ['portfolio-teams', user?.id, ids],
-    enabled: Boolean(user),
-    queryFn: async () => {
-      type Raw = {
-        id: string
-        project_id: string
-        workspace_member: {
-          user_id: string
-          profile: { display_name: string } | null
-        } | null
-        stakeholder: {
-          user_id: string | null
-          display_name: string | null
-          email: string
-        } | null
-      }
-      const result: Record<string, { id: string; name: string }[]> = {}
-      for (let i = 0; i < ids.length; i += 75) {
-        for (let start = 0; ; start += 1000) {
-          const { data, error } = await supabase
-            .from('project_participants')
-            .select(
-              'id,project_id,workspace_member:workspace_members!project_participants_workspace_member_fk(user_id,profile:profiles!workspace_members_user_id_fkey(display_name)),stakeholder:stakeholders!project_participants_stakeholder_fk(user_id,display_name)',
-            )
-            .in('project_id', ids.slice(i, i + 75))
-            .eq('status', 'active')
-            .order('id')
-            .range(start, start + 999)
-          if (error) throw error
-          for (const r of data as unknown as Raw[]) {
-            const id =
-                r.workspace_member?.user_id ?? r.stakeholder?.user_id ?? r.id,
-              name =
-                r.workspace_member?.profile?.display_name ??
-                r.stakeholder?.display_name ??
-                'Team member'
-            const rows = (result[r.project_id] ??= [])
-            if (!rows.some((p) => p.id === id)) rows.push({ id, name })
-          }
-          if (data.length < 1000) break
-        }
-      }
-      return result
+    queryKey: ['project-portfolio-details', user?.id, orgId, projectIds],
+    enabled: Boolean(user && orgId && projectIds.length),
+    refetchInterval: 30_000,
+    queryFn: async ({ signal }): Promise<Record<string, ProjectDetails>> => {
+      const { data, error } = await supabase
+        .rpc('get_studio_project_list_details', {
+          p_org_id: orgId,
+          p_project_ids: projectIds,
+        })
+        .abortSignal(signal)
+      if (error) throw error
+      return data as Record<string, ProjectDetails>
     },
   })
 }
