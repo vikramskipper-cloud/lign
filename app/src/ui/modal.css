@@ -176,6 +176,7 @@
 .modal-body :is(.auth-field-help, .form-helper, .modal-help) { color: var(--muted); font-size: 13px; }
 .modal-surface :focus:not(:focus-visible) { outline: none; }
 .modal-surface :focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.modal-surface[role='dialog']:focus-visible { outline: none; }
 
 .modal-row {
   padding: 12px 14px;

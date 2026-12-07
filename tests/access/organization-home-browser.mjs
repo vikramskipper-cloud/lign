@@ -172,7 +172,10 @@ try {
   const switcher = page.getByRole('button', { name: 'Switch workspace' })
   const guide = page.getByRole('dialog', { name: 'How workspaces work' })
   await switcher.click()
-  await page.getByRole('menuitem', { name: 'Architecture', exact: true }).click()
+  const architectureChoice = page.getByRole('menuitem', { name: 'Architecture', exact: true })
+  await architectureChoice.getByText('3 projects', { exact: true }).waitFor()
+  assert.equal(await page.getByRole('textbox', { name: 'Search workspaces' }).count(), 0)
+  await architectureChoice.click()
   await page.getByRole('heading', { name: 'Architecture', exact: true }).waitFor()
   await page.getByText('3 projects in progress', { exact: false }).waitFor()
   const workspaceCard = page.getByRole('region', { name: 'Workspace', exact: true })
@@ -216,6 +219,9 @@ try {
   await switcher.click()
   await page.getByRole('menuitem', { name: 'How workspaces work' }).click()
   await guide.getByText('When to add one').waitFor()
+  const guideCreate = guide.getByRole('button', { name: 'New workspace', exact: true })
+  assert(await guideCreate.evaluate((button) => document.activeElement === button))
+  assert.equal(await guide.evaluate((dialog) => getComputedStyle(dialog).outlineStyle), 'none')
   await page.keyboard.press('Escape')
   await guide.waitFor({ state: 'hidden' })
   await switcher.evaluate((button) => {
@@ -223,7 +229,19 @@ try {
   })
   await switcher.click()
   await page.getByRole('menuitem', { name: 'How workspaces work' }).click()
-  await guide.getByRole('button', { name: 'View all projects' }).click()
+  await guideCreate.click()
+  const guidedCreate = page.getByRole('dialog', { name: 'New workspace', exact: true })
+  const guidedName = guidedCreate.getByLabel('Workspace name')
+  await guidedName.waitFor()
+  assert(await guidedName.evaluate((input) => document.activeElement === input))
+  assert.equal(await guidedCreate.evaluate((dialog) => getComputedStyle(dialog).outlineStyle), 'none')
+  assert.equal(await guidedCreate.getByRole('combobox', { name: 'Workspace lead' }).getByRole('option').first().textContent(), 'Studio owner (you)')
+  const disabledCreate = guidedCreate.getByRole('button', { name: 'Create workspace' })
+  assert(await disabledCreate.isDisabled())
+  assert.equal(await disabledCreate.evaluate((button) => getComputedStyle(button).backgroundColor), 'rgb(229, 227, 223)')
+  await guidedCreate.getByRole('button', { name: 'Cancel' }).click()
+  await guidedCreate.waitFor({ state: 'hidden' })
+  await page.getByRole('link', { name: 'All projects', exact: true }).click()
   await page.getByRole('heading', { name: 'Projects', exact: true }).waitFor()
   await page.getByRole('button', { name: 'Switch workspace' }).click()
   await page.getByRole('menuitem', { name: 'Architecture' }).click()
@@ -473,9 +491,49 @@ try {
   await page.getByRole('link', { name: 'Chair concept', exact: true }).waitFor()
   await page.getByText('Studio owner reopened Chair concept', { exact: true }).waitFor()
   assert(!/sh:[a-f0-9-]+/i.test(await page.locator('.studio-activity-list').innerText()))
+  for (let index = 1; index <= 6; index += 1) {
+    ok(await api.rpc('create_workspace_team', {
+      p_name: 'Searchable workspace ' + index, p_organization_id: org,
+      p_lead_user_id: null, p_member_user_ids: [],
+    }))
+  }
+  ok(await service.from('organization_members').insert(
+    ['manager', 'leadA', 'leadB', 'senior', 'junior', 'reserve'].map((role) => ({
+      organization_id: org, user_id: f.people[role].userId, role: 'member', status: 'active',
+      activated_at: new Date().toISOString(),
+    })),
+  ))
+  await page.reload()
+  await switcher.click()
+  const workspaceSearch = page.getByRole('textbox', { name: 'Search workspaces' })
+  await workspaceSearch.waitFor()
+  await workspaceSearch.fill('searchable workspace 6')
+  assert.equal(await page.getByRole('menuitem', { name: 'Searchable workspace 1', exact: true }).count(), 0)
+  await workspaceSearch.press('ArrowDown')
+  const resultRow = page.getByRole('menuitem', { name: 'Searchable workspace 6', exact: true })
+  assert(await resultRow.evaluate((row) => document.activeElement === row))
+  await page.keyboard.press('Enter')
+  await page.getByRole('heading', { name: 'Searchable workspace 6', exact: true }).waitFor()
+  await switcher.click()
+  assert.equal(await workspaceSearch.inputValue(), '')
+  await page.getByRole('menuitem', { name: 'New workspace', exact: true }).click()
+  const roster = page.getByRole('dialog', { name: 'New workspace' })
+  await roster.getByRole('searchbox', { name: 'Search workspace team' }).waitFor()
+  const lockedLead = roster.getByRole('checkbox', { name: 'Studio owner (you)', exact: true })
+  assert(await lockedLead.isChecked())
+  assert(await lockedLead.isDisabled())
+  await roster.getByRole('button', { name: 'Select all', exact: true }).click()
+  await roster.getByText('7 selected', { exact: true }).waitFor()
+  const alternate = roster.getByRole('combobox', { name: 'Workspace lead' }).getByRole('option').nth(1)
+  const alternateName = await alternate.textContent()
+  await roster.getByRole('combobox', { name: 'Workspace lead' }).selectOption({ index: 1 })
+  const alternateLead = roster.getByRole('checkbox', { name: alternateName, exact: true })
+  assert(await alternateLead.isChecked())
+  assert(await alternateLead.isDisabled())
+  await page.screenshot({ path: 'ops/.tmp/workspace-create-polish.png', fullPage: true })
   assert.deepEqual(errors, [])
   console.log(
-    'PASS real-data home, active project ordering, completed toggle, activity, keyboard tabs, first-run invite, empty states, iPad overflow, independent queue failure, completed-only Overview, grouped activity, workspace setup, scoped invitations, closed and reopened workspace projects, workspace help and creation',
+    'PASS real-data home, active project ordering, completed toggle, activity, keyboard tabs, first-run invite, empty states, iPad overflow, independent queue failure, completed-only Overview, grouped activity, workspace setup, scoped invitations, closed and reopened workspace projects, workspace counts, search, guide focus and team selection',
   )
 } catch (e) {
   console.log((await page.locator('body').innerText()).slice(-4500))

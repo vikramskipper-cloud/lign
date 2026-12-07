@@ -1,6 +1,10 @@
-import { lazy, Suspense, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useQueries } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
-import { Check, ChevronDown, CircleHelp, Plus } from 'lucide-react'
+import { ArrowLeftRight, Check, ChevronDown, CircleHelp, Eye, Layers, LayoutGrid, Plus, Search } from 'lucide-react'
+import { useSession } from '@/auth/SessionProvider'
+import { profileInitials } from '@/lib/profileInitials'
+import { supabase } from '@/lib/supabase'
 import { Button } from '@/ui/button'
 import { DialogClose, Modal } from '@/ui/dialog'
 import {
@@ -13,6 +17,7 @@ import {
 } from '@/ui/dropdown-menu'
 import { useWorkspaces } from '@/shell/queries'
 import { Skeleton } from '@/ui/skeleton'
+import '@/features/workspaces/workspace-polish.css'
 
 interface Props {
   currentWorkspaceId: string
@@ -95,6 +100,24 @@ const NewWorkspaceDialog = lazy(() =>
   })),
 )
 
+const guideSteps = [
+  {
+    icon: Layers,
+    title: 'When to add one',
+    description: 'Start with one. Add another when separate teams or leads run their own projects, e.g. Residential and Commercial, or London and Bengaluru.',
+  },
+  {
+    icon: Eye,
+    title: 'Who can see what',
+    description: "Owners and admins see every workspace. A workspace lead oversees its projects. Clients only see projects they're invited to.",
+  },
+  {
+    icon: ArrowLeftRight,
+    title: 'How to switch',
+    description: 'Pick a workspace in the top bar to focus Overview and Projects. Choose All workspaces to see everything you can access.',
+  },
+]
+
 export function StudioWorkspaceSwitcher({
   organizationId,
   workspaces,
@@ -104,15 +127,55 @@ export function StudioWorkspaceSwitcher({
   onViewProjects,
   onCreated,
 }: StudioWorkspaceSwitcherProps) {
+  const { user } = useSession()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [search, setSearch] = useState('')
   const [dialog, setDialog] = useState<'guide' | 'create' | null>(null)
   const pendingDialog = useRef<typeof dialog>(null)
+  const openCreateAfterGuide = useRef(false)
   const trigger = useRef<HTMLButtonElement>(null)
+  const guidePrimary = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const searchInput = useRef<HTMLInputElement>(null)
   const selected = workspaces.find((workspace) => workspace.id === selectedId)
   const title = selected?.name ?? (selectedId ? 'Unavailable workspace' : 'All workspaces')
+  const searchable = workspaces.length > 8
+  useEffect(() => {
+    if (!menuOpen || !searchable) return
+    const frame = requestAnimationFrame(() => searchInput.current?.focus())
+    return () => cancelAnimationFrame(frame)
+  }, [menuOpen, searchable])
+  const visibleWorkspaces = workspaces.filter((workspace) =>
+    workspace.name.toLowerCase().includes(search.trim().toLowerCase()),
+  )
+  const counts = useQueries({
+    queries: (menuOpen ? visibleWorkspaces : []).map((workspace) => ({
+      queryKey: ['project-portfolio', user?.id, organizationId, 'workspace-count', workspace.id],
+      enabled: Boolean(user) && workspace.id !== selectedId,
+      staleTime: 30_000,
+      queryFn: async ({ signal }) => {
+        const { count, error } = await supabase
+          .from('project_directory')
+          .select('id', { count: 'exact', head: true })
+          .eq('workspace_id', workspace.id)
+          .is('archived_at', null)
+          .neq('status', 'archived')
+          .abortSignal(signal)
+        if (error) throw error
+        return count
+      },
+    })),
+  })
 
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu
+        open={menuOpen}
+        onOpenChange={(open) => {
+          setMenuOpen(open)
+          if (!open) setSearch('')
+        }}
+      >
         <DropdownMenuTrigger asChild>
           <button
             ref={trigger}
@@ -127,8 +190,9 @@ export function StudioWorkspaceSwitcher({
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
+          ref={menu}
           align="start"
-          className="lign-warm management-popover app-workspace-menu"
+          className="lign-warm app-workspace-menu"
           onCloseAutoFocus={(event) => {
             if (!pendingDialog.current) return
             event.preventDefault()
@@ -137,25 +201,72 @@ export function StudioWorkspaceSwitcher({
             pendingDialog.current = null
           }}
         >
-          <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
-          <DropdownMenuItem onSelect={() => onSelect(null)} aria-current={!selectedId ? 'true' : undefined}>
-            <span className="flex-1">All workspaces</span>
-            {!selectedId && <Check size={16} aria-hidden="true" />}
+          {searchable && (
+            <div className="workspace-menu-search">
+              <Search size={16} aria-hidden="true" />
+              <input
+                ref={searchInput}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                aria-label="Search workspaces"
+                placeholder="Search workspaces"
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') return
+                  event.stopPropagation()
+                  if (!['ArrowDown', 'ArrowUp', 'Tab'].includes(event.key)) return
+                  event.preventDefault()
+                  const rows = menu.current?.querySelectorAll<HTMLElement>('[data-workspace-choice]')
+                  if (!rows?.length) return
+                  const target = event.key === 'ArrowUp' || event.shiftKey ? rows[rows.length - 1] : rows[1] ?? rows[0]
+                  target.focus()
+                }}
+              />
+            </div>
+          )}
+          <DropdownMenuItem
+            data-workspace-choice
+            onSelect={() => onSelect(null)}
+            aria-current={!selectedId ? 'true' : undefined}
+            onKeyDown={(event) => {
+              if (!searchable || event.key !== 'ArrowUp') return
+              event.preventDefault()
+              searchInput.current?.focus()
+            }}
+          >
+            <LayoutGrid size={16} aria-hidden="true" />
+            <span className="workspace-menu-name">All workspaces</span>
+            {!selectedId && <Check className="workspace-menu-check" size={16} aria-hidden="true" />}
           </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          {workspaces.map((workspace) => (
-            <DropdownMenuItem
-              key={workspace.id}
-              onSelect={() => onSelect(workspace.id)}
-              aria-current={workspace.id === selectedId ? 'true' : undefined}
-            >
-              <span className="min-w-0 flex-1 break-words">{workspace.name}</span>
-              {workspace.id === selectedId && <Check size={16} aria-hidden="true" />}
-            </DropdownMenuItem>
-          ))}
-          <DropdownMenuSeparator />
+          <DropdownMenuSeparator className="workspace-menu-divider" />
+          <DropdownMenuLabel className="workspace-menu-heading">Workspaces</DropdownMenuLabel>
+          {visibleWorkspaces.map((workspace, index) => {
+            const count = counts[index]?.data
+            return (
+              <DropdownMenuItem
+                key={workspace.id}
+                data-workspace-choice
+                onSelect={() => onSelect(workspace.id)}
+                aria-label={workspace.name}
+                aria-describedby={workspace.id !== selectedId && count != null ? 'workspace-count-' + workspace.id : undefined}
+                aria-current={workspace.id === selectedId ? 'true' : undefined}
+              >
+                <span className="workspace-menu-initial" aria-hidden="true">{profileInitials(workspace.name).slice(0, 1)}</span>
+                <span className="workspace-menu-name">{workspace.name}</span>
+                {workspace.id === selectedId ? (
+                  <Check className="workspace-menu-check" size={16} aria-hidden="true" />
+                ) : count != null && (
+                  <span className="workspace-menu-count" id={'workspace-count-' + workspace.id}>
+                    {count} {count === 1 ? 'project' : 'projects'}
+                  </span>
+                )}
+              </DropdownMenuItem>
+            )
+          })}
+          {!visibleWorkspaces.length && <p className="workspace-menu-empty">No matching workspaces.</p>}
+          <DropdownMenuSeparator className="workspace-menu-divider" />
           {canCreate && (
             <DropdownMenuItem
+              className="workspace-menu-create"
               onSelect={() => {
                 pendingDialog.current = 'create'
               }}
@@ -165,6 +276,7 @@ export function StudioWorkspaceSwitcher({
             </DropdownMenuItem>
           )}
           <DropdownMenuItem
+            className="workspace-menu-help"
             onSelect={() => {
               pendingDialog.current = 'guide'
             }}
@@ -179,45 +291,41 @@ export function StudioWorkspaceSwitcher({
           size="md"
           title="How workspaces work"
           subtitle="A workspace groups projects that share a team, a lead, or a part of your practice."
-          className="lign-warm"
+          className="lign-warm workspace-guide"
+          initialFocusRef={guidePrimary}
           onClose={() => setDialog(null)}
+          onCloseAutoFocus={(event) => {
+            if (!openCreateAfterGuide.current) return
+            event.preventDefault()
+            openCreateAfterGuide.current = false
+            trigger.current?.focus()
+            setDialog('create')
+          }}
           footer={
             <>
               <DialogClose type="button">Close</DialogClose>
               <Button
+                ref={guidePrimary}
                 type="button"
                 onClick={() => {
+                  openCreateAfterGuide.current = canCreate
                   setDialog(null)
-                  onViewProjects()
+                  if (!canCreate) onViewProjects()
                 }}
               >
-                View all projects
+                {canCreate ? 'New workspace' : 'View all projects'}
               </Button>
             </>
           }
         >
-          <dl className="space-y-3">
-            <div>
-              <dt className="font-semibold">When to add one</dt>
-              <dd>
-                Start with one. Add another when teams or leads manage separate groups of
-                projects, such as Residential and Commercial, or London and Bengaluru.
-              </dd>
-            </div>
-            <div>
-              <dt className="font-semibold">Who can see what</dt>
-              <dd>
-                Studio owners and admins can see every workspace. A workspace lead
-                oversees its projects. External guests see the projects they’re invited to.
-              </dd>
-            </div>
-            <div>
-              <dt className="font-semibold">How to switch</dt>
-              <dd>
-                Choose a workspace to focus your Overview or Projects list. Choose All
-                workspaces to see the work you have access to across the studio.
-              </dd>
-            </div>
+          <dl className="workspace-guide-steps">
+            {guideSteps.map(({ icon: Icon, title, description }) => (
+              <div key={title}>
+                <span className="workspace-guide-icon" aria-hidden="true"><Icon size={18} /></span>
+                <dt>{title}</dt>
+                <dd>{description}</dd>
+              </div>
+            ))}
           </dl>
         </Modal>
       )}
