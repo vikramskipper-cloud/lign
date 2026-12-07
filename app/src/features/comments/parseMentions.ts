@@ -1,8 +1,11 @@
 import type { Participant } from '@/features/participants/queries'
 
+export type MentionPerson = Pick<Participant, 'id' | 'displayName'> &
+  Partial<Pick<Participant, 'email' | 'kind' | 'role'>>
+
 export type MentionToken =
   | { kind: 'text'; text: string }
-  | { kind: 'mention'; text: string; participant: Participant }
+  | { kind: 'mention'; text: string; participant: MentionPerson }
 
 /**
  * Split a comment body into text/mention tokens.
@@ -15,7 +18,7 @@ export type MentionToken =
  *   - Duplicate displayNames → rendered as plain text (we don't guess).
  *   - Unrecognised `@`-tokens fall through as plain text.
  */
-export function parseMentions(body: string, participants: Participant[]): MentionToken[] {
+export function parseMentions(body: string, participants: MentionPerson[]): MentionToken[] {
   if (!body) return []
   if (participants.length === 0) return [{ kind: 'text', text: body }]
 
@@ -23,7 +26,7 @@ export function parseMentions(body: string, participants: Participant[]): Mentio
   for (const p of participants) {
     nameCounts.set(p.displayName, (nameCounts.get(p.displayName) ?? 0) + 1)
   }
-  const uniqueByName = new Map<string, Participant>()
+  const uniqueByName = new Map<string, MentionPerson>()
   for (const p of participants) {
     if ((nameCounts.get(p.displayName) ?? 0) === 1) {
       uniqueByName.set(p.displayName, p)

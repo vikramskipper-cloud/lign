@@ -187,6 +187,7 @@ export function updateTypeLabel(n: Notification) {
   )
 }
 const verbs: Record<string, string> = {
+  'design.discussion_mentioned': 'mentioned you in',
   'chat.mentioned': 'mentioned you in',
   'review.opened': 'requested a review of',
   'review.completed': 'completed',

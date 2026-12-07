@@ -1,5 +1,5 @@
 import { parseMentions } from './parseMentions'
-import type { Participant } from '@/features/participants/queries'
+import type { MentionPerson } from './parseMentions'
 
 /**
  * Renders a comment body with @-mentions rendered as inline chips.
@@ -10,7 +10,7 @@ export function CommentBody({
   participants,
 }: {
   body: string
-  participants: Participant[]
+  participants: MentionPerson[]
 }) {
   const tokens = parseMentions(body, participants)
   return (

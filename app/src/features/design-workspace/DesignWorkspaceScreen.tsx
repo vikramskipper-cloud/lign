@@ -284,6 +284,14 @@ export function DesignWorkspaceScreen() {
   if (searchParams.get('discipline'))
     scopeQuery.set('discipline', searchParams.get('discipline')!)
   const scopeQueryStr = scopeQuery.toString()
+  const revisionScope = new URLSearchParams(scopeQuery)
+  if (panelRoute.section === 'feedback' && panelRoute.scope === 'design') {
+    revisionScope.set('tab', 'feedback')
+    revisionScope.set('feedback', 'design')
+    const thread = searchParams.get('designThread')
+    if (thread) revisionScope.set('designThread', thread)
+  }
+  const revisionScopeQuery = revisionScope.toString()
 
   const workspaceHref = `/workspace/${ws_id}/project/${proj_id}/asset/${asset.data.id}${
     activeVersion ? `/v/${activeVersion.id}` : ''
@@ -334,6 +342,7 @@ export function DesignWorkspaceScreen() {
             canCreateVersion={Boolean(caps.data?.['version.upload'])}
             neighbors={neighbors.data ?? []}
             scopeQuery={scopeQueryStr}
+            revisionScopeQuery={revisionScopeQuery}
             onUtility={openUtility}
             reloadDocument={reloadDocument}
           />
@@ -402,6 +411,7 @@ export function DesignWorkspaceScreen() {
                 versions={allVersions}
                 version={activeVersion}
                 canEditAsset={Boolean(caps.data?.['asset.edit'])}
+                assetArchived={Boolean(asset.data.archived_at)}
                 canComment={Boolean(caps.data?.['comment.create'])}
                 canResolveComment={Boolean(caps.data?.['comment.resolve'])}
                 canEditOwnComment={Boolean(caps.data?.['comment.edit_own'])}
@@ -497,7 +507,7 @@ export function DesignWorkspaceScreen() {
                     showLatest={Boolean(versionAccess.data?.internal)}
                     currentVersionId={currentVersionId}
                     canSetCurrent={Boolean(caps.data?.['asset.set_current'])}
-                    scopeQuery={scopeQueryStr}
+                    scopeQuery={revisionScopeQuery}
                   />
                 )}
               </DialogBody>

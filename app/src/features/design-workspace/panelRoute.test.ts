@@ -32,6 +32,17 @@ describe('drawing panel links', () => {
     }
   })
 
+  it('opens the design-wide thread and lets a drawing mark take over the panel', () => {
+    const query = 'tab=feedback&feedback=design&designThread=question'
+    expect(designPanelRoute(new URLSearchParams(query)).scope).toBe('design')
+    expect(
+      designPanelRoute(new URLSearchParams(query + '&annotation=mark')).scope,
+    ).toBe('current')
+    expect(focusDesignFeedback(new URLSearchParams(query)).toString()).toBe(
+      'tab=feedback&feedback=current',
+    )
+  })
+
   it('drops revision-specific focus when navigating to a different revision', () => {
     const params = new URLSearchParams(
       'feedbackReturn=v2&annotation=mark&historyFilter=all&from=unfiled&discipline=design',

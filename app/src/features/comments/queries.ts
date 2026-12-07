@@ -31,6 +31,34 @@ const SELECT = `
   author:profiles!comments_author_profile_id_fkey ( id, display_name, avatar_url )
 `
 
+// The workspace realtime handler already invalidates the asset prefix on comment changes.
+export const designDiscussionKey = (assetId: string) => [...qk.asset(assetId), 'discussion']
+
+export function useDesignDiscussion(assetId: string, userId: string | undefined) {
+  return useQuery({
+    queryKey: [...designDiscussionKey(assetId), userId],
+    enabled: Boolean(userId),
+    refetchInterval: 15_000,
+    queryFn: async (): Promise<CommentRow[]> => {
+      const comments: CommentRow[] = []
+      const pageSize = 500
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await supabase
+          .from('comments')
+          .select(SELECT)
+          .eq('target_design_asset_id', assetId)
+          .is('deleted_at', null)
+          .order('created_at')
+          .order('id')
+          .range(offset, offset + pageSize - 1)
+        if (error) throw error
+        comments.push(...((data ?? []) as unknown as CommentRow[]))
+        if (data.length < pageSize) return comments
+      }
+    },
+  })
+}
+
 /**
  * All non-deleted comments whose target is either:
  *   (a) this version directly (target_version_id = versionId), or

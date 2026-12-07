@@ -45,6 +45,53 @@ assert.equal(ok(await reviewer.from('asset_versions').select('id').eq('id',versi
 await comment(client,'Client feedback');deny(await viewer.from('comments').insert({workspace_id:f.wsA,target_version_id:version,body:'Viewer cannot comment',author_profile_id:people.viewer.userId}),'42501');deny(await client.from('comments').insert({workspace_id:f.wsA,target_version_id:version,parent_comment_id:internalComment,body:'Guess private parent',author_profile_id:people.client.userId}),'42501')
 const reply=await comment(lead,'Answer to the client','internal',sharedComment);assert(ok(await client.from('comments').select('id').eq('id',reply)).length===1)
 ok(await people.pending.c.rpc('claim_stakeholder_invitation',{p_token:people.pending.token}));assert.equal(ok(await people.pending.c.from('asset_versions').select('id').eq('id',version)).length,1)
+const writeDiscussion = (api, body, overrides = {}) => api.rpc('create_internal_design_comment', {
+  p_asset_id: asset, p_body: body, ...overrides,
+})
+const ownerName = ok(await service.from('profiles').select('display_name').eq('id', f.people.owner.userId).single()).display_name
+const studioQuestion = 'Design-wide question about the finish @' + ownerName
+assert.equal(ok(await lead.rpc('can_open_design_discussion', { p_asset_id: asset })), true)
+const thread = ok(await writeDiscussion(lead, studioQuestion, { p_mentions: [f.people.owner.userId, f.people.owner.userId] }))
+const threadReply = ok(await writeDiscussion(owner, 'Use the approved sample across revisions.', { p_parent_comment_id: thread }))
+assert.equal(ok(await lead.from('comments').select('audience').eq('id', thread).single()).audience, 'internal')
+assert.deepEqual(
+  ok(await lead.from('comments').select('id').eq('target_design_asset_id', asset)).map(row => row.id).sort(),
+  [thread, threadReply].sort(),
+)
+const mention = ok(await owner.from('notifications').select('recipient_profile_id,payload')
+  .eq('event_type', 'design.discussion_mentioned').eq('subject_id', thread).single())
+assert.equal(mention.recipient_profile_id, f.people.owner.userId)
+assert.deepEqual(mention.payload.deep_link, { kind: 'comment', id: thread })
+for (const c of [client, viewer, reviewer]) {
+  assert.equal(ok(await c.rpc('can_open_design_discussion', { p_asset_id: asset })), false)
+  assert.deepEqual(ok(await c.rpc('list_design_discussion_people', { p_asset_id: asset })), [])
+  assert.deepEqual(ok(await c.from('comments').select('id,body').in('id', [thread, threadReply])), [])
+  assert.deepEqual(ok(await c.from('notifications').select('id').eq('subject_id', thread)), [])
+  deny(await writeDiscussion(c, 'Outside the studio'), '42501')
+}
+deny(await client.from('comments').insert({
+  workspace_id: f.wsA, target_design_asset_id: asset, body: 'External asset comment',
+  author_profile_id: people.client.userId, audience: 'shared',
+}), '42501')
+deny(await writeDiscussion(lead, 'Reply crosses the revision boundary', { p_parent_comment_id: sharedComment }), '23514')
+deny(await lead.from('comments').insert({
+  workspace_id: f.wsA, target_version_id: version, parent_comment_id: thread,
+  body: 'Internal discussion cannot be copied into a shared revision', author_profile_id: f.people.senior.userId,
+}), '23514')
+const secondAsset = ok(await lead.from('design_assets').insert({
+  workspace_id: f.wsA, project_id: project, name: 'Separate drawing ' + stamp,
+  created_by_profile_id: f.people.senior.userId,
+}).select('id').single()).id
+assert.deepEqual(ok(await lead.from('comments').select('id').eq('target_design_asset_id', secondAsset)), [])
+deny(await writeDiscussion(lead, 'Cross-design reply', { p_asset_id: secondAsset, p_parent_comment_id: thread }), '23514')
+deny(await writeDiscussion(lead, '@Version client', { p_mentions: [people.client.userId] }), '42501')
+ok(await lead.rpc('edit_own_comment', { p_comment_id: thread, p_new_body: studioQuestion + '?' }))
+assert.equal(ok(await owner.from('comment_edits').select('previous_body').eq('comment_id', thread).single()).previous_body, studioQuestion)
+assert.deepEqual(ok(await client.from('comment_edits').select('previous_body').eq('comment_id', thread)), [])
+ok(await owner.from('comments').update({ resolved_at: new Date().toISOString() }).eq('id', thread).select('id').single())
+deny(await writeDiscussion(lead, 'Thread is resolved', { p_parent_comment_id: thread }), '23514')
+ok(await owner.from('comments').update({ resolved_at: null }).eq('id', thread).select('id').single())
+console.log('PASS design-wide threads and replies are studio-only, mentions target eligible recipients, and revisions and designs stay separate')
 console.log('PASS drafts stay private, distinct leadership signs off, content freezes, only chosen recipients see exact approved version/files, internal discussion stays private and pending invitations inherit exact shares')
 const approval=ok(await contributor.rpc('create_approval_draft',{p_project_id:project,p_design_asset_id:asset,p_version_id:version,p_policy:'single',p_approver_sh_ids:[people.client.sh],p_approver_wm_ids:[],p_title:'Client approval only for v1'}));assert.equal(ok(await client.from('approval_requests').select('id').eq('id',approval)).length,0);assert.equal(ok(await service.from('notifications').select('id').eq('subject_id',approval).eq('recipient_profile_id',people.client.userId)).length,0);assert.equal(ok(await client.rpc('get_approval',{p_approval_request_id:approval})),null);deny(await contributor.rpc('send_approval_request',{p_approval_request_id:approval}),'42501');assert.equal(ok(await contributor.rpc('get_approval',{p_approval_request_id:approval})).request.status,'draft');assert.equal(ok(await client.rpc('get_approval',{p_approval_request_id:approval})),null);ok(await lead.rpc('send_approval_request',{p_approval_request_id:approval}));const detail=ok(await client.rpc('get_approval',{p_approval_request_id:approval}));assert.equal(detail.request.id,approval);assert.equal(ok(await other.from('approval_requests').select('id').eq('id',approval)).length,0);assert.equal(ok(await other.rpc('get_approval',{p_approval_request_id:approval})),null);ok(await client.rpc('respond_to_approval',{p_approver_slot_id:detail.slots.find(x=>x.stakeholder_id===people.client.sh).id,p_decision:'approved',p_comment:'Accept this exact version'}))
 const draftApproval = () => lead.rpc('create_approval_draft', {
@@ -204,4 +251,4 @@ assert((await viewer.storage.from(reserved.out_bucket).download(reserved.out_obj
 ok(await reviewer.rpc('transition_deliverable_submission',{p_submission_id:submission,p_action:'submit'}));deny(await contributor.rpc('transition_deliverable_submission',{p_submission_id:submission,p_action:'accept'}),'42501');ok(await owner.rpc('transition_deliverable_submission',{p_submission_id:submission,p_action:'accept',p_note:'Leadership checked consultant drawings'}));assert.equal((await access(owner,v3)).stage,'approved');ok(await owner.rpc('publish_version',{p_asset_version_id:v3}));assert.equal(ok(await viewer.from('asset_versions').select('id').eq('id',v3)).length,0)
 assert.equal(ok(await viewer.rpc('lign_can_join_design_presence',{p_topic:'lign:presence:version:'+version})),true);assert.equal(ok(await viewer.rpc('lign_can_join_design_presence',{p_topic:'lign:presence:version:'+next})),false);assert.equal(ok(await client.rpc('lign_can_join_design_presence',{p_topic:'lign:presence:version:'+version})),false);assert.equal(ok(await viewer.rpc('lign_can_join_design_presence',{p_topic:'lign:presence:version:not-a-uuid'})),false)
 console.log('PASS consultant-owned draft privacy, leadership-only deliverable acceptance, inherited-owner publication and version-scoped presence authorization')
-const path=new URL('../../ops/.tmp/version-sharing-fixture.json',import.meta.url);writeFileSync(path,JSON.stringify({project,asset,version,next,file,nextFile,workspace:f.wsA,password:f.password,owner:f.people.owner,lead:f.people.senior,people:Object.fromEntries(Object.entries(people).map(([k,v])=>[k,{email:v.email,userId:v.userId,participant:v.participant,sh:v.sh}]))}));chmodSync(path,0o600)
+const path=new URL('../../ops/.tmp/version-sharing-fixture.json',import.meta.url);writeFileSync(path,JSON.stringify({project,asset,version,next,file,nextFile,thread,threadReply,secondAsset,workspace:f.wsA,password:f.password,owner:f.people.owner,lead:f.people.senior,people:Object.fromEntries(Object.entries(people).map(([k,v])=>[k,{email:v.email,userId:v.userId,participant:v.participant,sh:v.sh}]))}));chmodSync(path,0o600)

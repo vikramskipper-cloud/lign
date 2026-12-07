@@ -1,3 +1,5 @@
+export type DesignFeedbackScope = 'current' | 'earlier' | 'design'
+
 export type DesignUtility = 'details' | 'files' | 'versions'
 
 function utility(value: string | null): DesignUtility | null {
@@ -18,13 +20,16 @@ export function designPanelRoute(params: URLSearchParams) {
           (!tab && (params.has('approval') || params.has('review')))
         ? 'signoff'
         : 'feedback'
-  const scope: 'current' | 'earlier' =
+  const feedback = params.get('feedback')
+  let scope: DesignFeedbackScope = 'current'
+  if (
     tab === 'feedback' &&
     !params.has('annotation') &&
-    !params.has('comment') &&
-    [null, 'earlier'].includes(params.get('feedback'))
-      ? 'earlier'
-      : 'current'
+    !params.has('comment')
+  ) {
+    if (feedback === 'design') scope = 'design'
+    else if (!feedback || feedback === 'earlier') scope = 'earlier'
+  }
   return {
     section,
     scope,
@@ -39,6 +44,7 @@ export function focusDesignFeedback(params: URLSearchParams) {
   const next = new URLSearchParams(params)
   next.set('tab', 'feedback')
   next.set('feedback', 'current')
+  next.delete('designThread')
   next.delete('panel')
   next.delete('requirement')
   next.delete('signoff')

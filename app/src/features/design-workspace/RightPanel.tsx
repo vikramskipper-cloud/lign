@@ -10,7 +10,15 @@ import { DesignRequirementPanel } from '@/features/design-review/DesignRequireme
 import { FeedbackPanel } from '@/features/design-review/FeedbackPanel'
 import { ApprovalsTabPanel } from '@/features/approvals/ApprovalsTabPanel'
 import { ReviewsTabPanel } from '@/features/reviews/ReviewsTabPanel'
-import { designPanelRoute, feedbackRevisionParams } from './panelRoute'
+import { useQuery } from '@tanstack/react-query'
+import { useSession } from '@/auth/SessionProvider'
+import { supabase } from '@/lib/supabase'
+import { DesignDiscussionPanel } from './DesignDiscussionPanel'
+import {
+  designPanelRoute,
+  feedbackRevisionParams,
+  type DesignFeedbackScope,
+} from './panelRoute'
 import type { AssetVersionRow } from './queries'
 
 interface Props {
@@ -20,6 +28,7 @@ interface Props {
   versions: AssetVersionRow[]
   version: AssetVersionRow | null
   canEditAsset: boolean
+  assetArchived: boolean
   canComment: boolean
   canResolveComment: boolean
   canEditOwnComment: boolean
@@ -41,6 +50,7 @@ export function RightPanel({
   versions,
   version,
   canEditAsset,
+  assetArchived,
   canComment,
   canResolveComment,
   canEditOwnComment,
@@ -56,6 +66,23 @@ export function RightPanel({
 }: Props) {
   const [params, setParams] = useSearchParams()
   const route = designPanelRoute(params)
+  const { user } = useSession()
+  const discussionAccess = useQuery({
+    queryKey: ['design-discussion-access', assetId, user?.id],
+    enabled: Boolean(user),
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('can_open_design_discussion', {
+        p_asset_id: assetId,
+      })
+      if (error) throw error
+      return data === true
+    },
+  })
+  const canViewDiscussion = Boolean(
+    user && !discussionAccess.isError && discussionAccess.data,
+  )
+  const scope =
+    route.scope === 'design' && !canViewDiscussion ? 'current' : route.scope
   const annotations = useAnnotationsForVersion(version?.id)
   const comments = useCommentsForVersion(
     version?.id,
@@ -104,38 +131,49 @@ export function RightPanel({
       ? 'feedback'
       : route.section
 
-  function select(tab: string, scope?: 'current' | 'earlier') {
+  function select(tab: string, selectedScope?: DesignFeedbackScope) {
     const next = new URLSearchParams(params)
     next.set('tab', tab)
     next.delete('signoff')
     if (tab !== 'requirements') next.delete('requirement')
-    if (tab === 'feedback') {
-      const previous = params.get('feedback')
-      next.set(
-        'feedback',
-        scope ?? (previous === 'earlier' ? 'earlier' : 'current'),
-      )
-    } else if (route.section === 'feedback') next.set('feedback', route.scope)
-    if (tab !== 'feedback' || scope === 'earlier') {
+    const previous = params.get('feedback')
+    const rememberedScope =
+      previous === 'design' && canViewDiscussion
+        ? 'design'
+        : previous === 'earlier'
+          ? 'earlier'
+          : 'current'
+    if (tab === 'feedback')
+      next.set('feedback', selectedScope ?? rememberedScope)
+    else if (route.section === 'feedback') next.set('feedback', scope)
+    if (tab !== 'feedback' || (selectedScope && selectedScope !== 'current')) {
       next.delete('comment')
       next.delete('annotation')
     }
+    if (selectedScope && selectedScope !== 'design') next.delete('designThread')
     setParams(next, { replace: true })
   }
 
+  const scopeOptions: {
+    value: DesignFeedbackScope
+    label: string
+    disabled?: boolean
+  }[] = [
+    { value: 'current', label: 'This revision', disabled: !version },
+    {
+      value: 'earlier',
+      label: 'Earlier revisions',
+      disabled: !earlierAvailable,
+    },
+  ]
+  if (canViewDiscussion)
+    scopeOptions.push({ value: 'design', label: 'Design discussion' })
   const scopeControl = (
-    <ReviewSelect<'current' | 'earlier'>
+    <ReviewSelect<DesignFeedbackScope>
       label="Feedback scope"
-      value={route.scope}
-      options={[
-        { value: 'current', label: 'This revision' },
-        {
-          value: 'earlier',
-          label: 'Earlier revisions',
-          disabled: !earlierAvailable,
-        },
-      ]}
-      onChange={(scope) => select('feedback', scope)}
+      value={scope}
+      options={scopeOptions}
+      onChange={(nextScope) => select('feedback', nextScope)}
     />
   )
 
@@ -168,7 +206,19 @@ export function RightPanel({
         </TabsList>
         <div className="flex-1 overflow-auto">
           <TabsContent value="feedback" className="m-0">
-            {version && (
+            {scope === 'design' ? (
+              <DesignDiscussionPanel
+                key={assetId}
+                assetId={assetId}
+                workspaceId={workspaceId}
+                projectId={projectId}
+                focusedId={params.get('designThread')}
+                scopeControl={scopeControl}
+                canComment={canComment && !assetArchived}
+                canResolve={canResolveComment}
+                canEditOwn={canEditOwnComment}
+              />
+            ) : version ? (
               <>
                 {olderRevision && (
                   <div className="review-feedback-revision">
@@ -188,7 +238,7 @@ export function RightPanel({
                     )}
                   </div>
                 )}
-                {route.scope === 'earlier' ? (
+                {scope === 'earlier' ? (
                   <FeedbackPanel
                     key={version.id}
                     versionId={version.id}
@@ -212,6 +262,13 @@ export function RightPanel({
                   />
                 )}
               </>
+            ) : (
+              <div className="review-feedback-list">
+                {canViewDiscussion && scopeControl}
+                <p className="review-feedback-empty">
+                  No revision feedback yet.
+                </p>
+              </div>
             )}
           </TabsContent>
           {canViewRequirements && version && (

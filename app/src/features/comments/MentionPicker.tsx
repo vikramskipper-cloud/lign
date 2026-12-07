@@ -1,11 +1,11 @@
 import * as React from 'react'
 import { cn } from '@/lib/cn'
-import type { Participant } from '@/features/participants/queries'
+import type { MentionPerson } from './parseMentions'
 
 interface Props {
-  participants: Participant[]
+  participants: MentionPerson[]
   query: string
-  onSelect: (p: Participant) => void
+  onSelect: (p: MentionPerson) => void
   onDismiss: () => void
   /** Anchor rect (in client coordinates) for absolute positioning. */
   anchorRect: DOMRect | null
@@ -37,10 +37,11 @@ export function MentionPicker({
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowDown') {
+      if (e.defaultPrevented) return
+      if (e.key === 'ArrowDown' && filtered.length > 0) {
         e.preventDefault()
         setIndex((i) => Math.min(i + 1, filtered.length - 1))
-      } else if (e.key === 'ArrowUp') {
+      } else if (e.key === 'ArrowUp' && filtered.length > 0) {
         e.preventDefault()
         setIndex((i) => Math.max(i - 1, 0))
       } else if (e.key === 'Enter' || e.key === 'Tab') {

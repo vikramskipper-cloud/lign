@@ -30,16 +30,16 @@ import { CommentBody } from './CommentBody'
 import { CommentComposer } from './CommentComposer'
 import { EditCommentDialog } from './EditCommentDialog'
 import { useCopyLink } from './useCopyLink'
-import type { CommentRow } from './queries'
-import type { Participant } from '@/features/participants/queries'
+import { designDiscussionKey, type CommentRow } from './queries'
+import type { MentionPerson } from './parseMentions'
 
 interface Props {
   root: CommentRow
   replies: CommentRow[]
-  participants: Participant[]
+  participants: MentionPerson[]
   workspaceId: string
   projectId: string
-  versionId: string
+  versionId?: string
   /** Header label (e.g. "Pin #3") for annotation threads. Omit for general threads. */
   headerLabel?: React.ReactNode
   /** Icon+action rendered next to the label — used by pins to jump-focus the viewer. */
@@ -92,6 +92,20 @@ export function CommentThreadCard({
   }, [focused, onScrollIntoView])
 
   const resolved = root.resolved_at !== null
+  const assetId = root.target_design_asset_id
+  const listKey = assetId ? designDiscussionKey(assetId) : qk.commentsForVersion(versionId ?? '')
+  const replyTarget = assetId
+    ? { kind: 'design' as const, assetId, workspaceId, projectId }
+    : versionId
+      ? {
+          workspaceId,
+          projectId,
+          versionId,
+          scope: root.target_annotation_id
+            ? { kind: 'annotation' as const, annotationId: root.target_annotation_id }
+            : { kind: 'version' as const },
+        }
+      : null
 
   const resolveToggle = useMutation({
     mutationFn: async () => {
@@ -104,30 +118,10 @@ export function CommentThreadCard({
     },
     onMutate: async () => {
       // Optimistic: flip resolved_at locally.
-      await qc.cancelQueries({
-        predicate: (q) => {
-          const k = q.queryKey as unknown[]
-          return (
-            Array.isArray(k) &&
-            k[0] === 'asset-version' &&
-            k[1] === versionId &&
-            k[2] === 'comments'
-          )
-        },
-      })
-      const snapshots: Array<{ key: unknown; data: unknown }> = []
+      await qc.cancelQueries({ queryKey: listKey })
+      const snapshots: Array<{ key: readonly unknown[]; data: unknown }> = []
       qc.getQueryCache()
-        .findAll({
-          predicate: (q) => {
-            const k = q.queryKey as unknown[]
-            return (
-              Array.isArray(k) &&
-              k[0] === 'asset-version' &&
-              k[1] === versionId &&
-              k[2] === 'comments'
-            )
-          },
-        })
+        .findAll({ queryKey: listKey })
         .forEach((q) => {
           snapshots.push({ key: q.queryKey, data: q.state.data })
           qc.setQueryData<CommentRow[] | undefined>(
@@ -157,7 +151,8 @@ export function CommentThreadCard({
       )
     },
     onSettled: () => {
-      invalidateCommentsForVersion(qc, versionId)
+      if (assetId) void qc.invalidateQueries({ queryKey: listKey })
+      else if (versionId) invalidateCommentsForVersion(qc, versionId)
       qc.invalidateQueries({ queryKey: qk.comment(root.id) })
     },
   })
@@ -281,21 +276,12 @@ export function CommentThreadCard({
       ))}
 
       <div className={compact ? 'review-thread-actions' : undefined}>
-        {canComment && !resolved && (
+        {canComment && !resolved && replyTarget && (
           <>
             {showReply ? (
               <CommentComposer
-                target={{
-                  workspaceId,
-                  projectId,
-                  versionId,
-                  scope: root.target_annotation_id
-                    ? {
-                        kind: 'annotation',
-                        annotationId: root.target_annotation_id,
-                      }
-                    : { kind: 'version' },
-                }}
+                target={replyTarget}
+                designPeople={assetId ? participants : undefined}
                 parentCommentId={root.id}
                 autoFocus
                 onSubmitted={() => setShowReply(false)}
@@ -351,7 +337,7 @@ function CommentRowView({
 }: {
   comment: CommentRow
   withAvatar?: boolean
-  participants: Participant[]
+  participants: MentionPerson[]
   currentUserId: string | null
   canEditOwn: boolean
   onEdit?: () => void

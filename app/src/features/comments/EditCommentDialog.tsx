@@ -15,12 +15,12 @@ import { supabase } from '@/lib/supabase'
 import { qk } from '@/lib/queryKeys'
 import { invalidateCommentsForVersion } from '@/features/shared/invalidate'
 import { humanizeError } from '@/features/shared/errors'
-import type { CommentRow } from './queries'
+import { designDiscussionKey, type CommentRow } from './queries'
 import { cn } from '@/lib/cn'
 
 interface Props {
   comment: CommentRow
-  versionId: string
+  versionId?: string
   open: boolean
   onOpenChange: (open: boolean) => void
 }
@@ -52,7 +52,11 @@ export function EditCommentDialog({ comment, versionId, open, onOpenChange }: Pr
       toast.success('Comment updated')
       qc.invalidateQueries({ queryKey: qk.comment(comment.id) })
       qc.invalidateQueries({ queryKey: qk.commentEdits(comment.id) })
-      invalidateCommentsForVersion(qc, versionId)
+      if (comment.target_design_asset_id) {
+        void qc.invalidateQueries({ queryKey: designDiscussionKey(comment.target_design_asset_id) })
+      } else if (versionId) {
+        invalidateCommentsForVersion(qc, versionId)
+      }
       onOpenChange(false)
     },
     onError: (err) => toast.error(humanizeError(err)),

@@ -259,9 +259,29 @@ function CommentDeepLink({ id }: { id: string }) {
           'id, parent_comment_id, target_version_id, target_annotation_id, target_design_asset_id',
         )
         .eq('id', id)
+        .is('deleted_at', null)
         .maybeSingle()
       if (error) throw error
       if (!data) return null
+
+      if (data.target_design_asset_id) {
+        const { data: asset, error: assetError } = await supabase
+          .from('design_assets')
+          .select('id, workspace_id, project_id')
+          .eq('id', data.target_design_asset_id)
+          .maybeSingle()
+        if (assetError) throw assetError
+        if (!asset) return null
+        const params = new URLSearchParams({
+          tab: 'feedback',
+          feedback: 'design',
+          designThread: id,
+        })
+        return {
+          kind: 'redirect' as const,
+          to: `/workspace/${asset.workspace_id}/project/${asset.project_id}/asset/${asset.id}?${params}`,
+        }
+      }
 
       // If it's a reply, resolve to the root's targeting.
       let root: {

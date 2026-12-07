@@ -43,6 +43,7 @@ interface Props {
   canCreateVersion: boolean
   neighbors: AssetNeighborRow[]
   scopeQuery?: string
+  revisionScopeQuery?: string
 }
 
 export function VersionBar({
@@ -64,6 +65,7 @@ export function VersionBar({
   canCreateVersion,
   neighbors,
   scopeQuery,
+  revisionScopeQuery,
 }: Props) {
   const idx = neighbors.findIndex((n) => n.id === assetId)
   const prev = idx > 0 ? neighbors[idx - 1] : undefined
@@ -106,7 +108,7 @@ export function VersionBar({
           canSetCurrent={canSetCurrent}
           canCreateVersion={canCreateVersion}
           onOpenHistory={() => onUtility('versions')}
-          scopeQuery={scopeQuery}
+          scopeQuery={revisionScopeQuery}
         />
       </div>
       <VersionComparison
