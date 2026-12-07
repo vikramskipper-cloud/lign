@@ -592,7 +592,7 @@ try {
   })
   await page.goto(furnitureHome)
   await page.getByRole('link', { name: 'Chair concept', exact: true }).waitFor()
-  await page.getByText('Studio owner reopened Chair concept', { exact: true }).waitFor()
+  await page.getByText('Studio owner reopened project Chair concept', { exact: true }).waitFor()
   assert(!/sh:[a-f0-9-]+/i.test(await page.locator('.studio-activity-list').innerText()))
   for (let index = 1; index <= 6; index += 1) {
     ok(await api.rpc('create_workspace_team', {
