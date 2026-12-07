@@ -20,11 +20,14 @@ const overview=async(api=owner)=>ok(await api.rpc('get_project_overview',{p_proj
 assert.equal((await overview()).phase,'Requirements & references');assert((await overview()).actions[0].canAct);assert.equal((await overview(viewer)).actions.length,0);deny(await outsider.rpc('get_project_overview',{p_project_id:project}));deny(await anon.rpc('get_project_overview',{p_project_id:project}))
 const document={disciplines:[],fields:[{id:'objective',label:'Objective',help:'',answer:'A clear studio journey'},{id:'deliverables',label:'Deliverables',help:'',answer:'Design files and specifications'}],items:[{id:'quality',kind:'mandatory',title:'Durable finishes',detail:'Meet agreed quality',appliesTo:'Whole project',priority:'high',source:'client',ownerProfileId:'',acceptance:'Client reviews the sample',resolution:''}],references:[]}
 ok(await lead.rpc('save_project_brief',{p_project_id:project,p_document:document,p_expected_version:0,p_respondent_participant_id:participant}))
+ok(await lead.rpc('review_project_brief',{p_project_id:project,p_expected_version:(await brief()).brief.edit_version}))
 ok(await lead.rpc('transition_project_brief',{p_project_id:project,p_expected_version:(await brief()).brief.edit_version,p_action:'request_agreement'}))
 assert((await overview(client)).actions.find(a=>a.kind==='brief').canAct);assert.equal((await overview()).actions[0].canAct,false)
 ok(await client.rpc('respond_project_brief',{p_project_id:project,p_revision_id:(await brief()).brief.current_revision_id,p_decision:'agreed'}))
 assert.equal((await overview()).phase,'Design proposal');assert.equal((await overview(client)).actions.length,0)
-const board=ok(await lead.rpc('save_reference_board',{p_project_id:project,p_title:'Overview direction',p_kind:'references'})),card=ok(await lead.rpc('save_reference_card',{p_board_id:board,p_title:'Design direction',p_url:'https://example.com/reference'}))
+const board=ok(await lead.rpc('save_reference_board',{p_project_id:project,p_title:'Overview direction',p_kind:'references'}))
+ok(await lead.rpc('share_reference_board',{p_board_id:board,p_expected_version:1}))
+const card=ok(await lead.rpc('save_reference_card',{p_board_id:board,p_title:'Design direction',p_url:'https://example.com/reference'}))
 const proposalDoc={title:'Overview proposal',summary:'Respond to the brief',scope:'Agreed deliverables',budget:'To confirm',timing:'As agreed',assumptions:'No additional scope',sections:[{id:'concept',title:'Concept',concept:'Develop direction',materials:'As agreed',areaId:null}],referenceIds:[card],requirementIds:[]}
 ok(await lead.rpc('save_project_proposal',{p_project_id:project,p_document:proposalDoc,p_brief_revision_id:(await brief()).brief.current_revision_id,p_respondent_id:participant,p_expected_version:0}))
 ok(await lead.rpc('transition_project_proposal',{p_project_id:project,p_expected_version:(await proposal()).working.edit_version,p_action:'submit'}))
@@ -51,7 +54,7 @@ const next=ok(await lead.rpc('create_draft_version',{p_project_id:project,p_desi
 const second=ok(await owner.rpc('create_project_full',{p_workspace_id:f.wsB,p_name:`Cross-workspace overview ${stamp}`,p_client_emails:[]})),secondProject=(Array.isArray(second)?second[0]:second).out_project_id
 let hub=ok(await owner.rpc('get_overview_hub',{p_organization_id:org,p_personal:true}));assert(hub.projects.some(p=>p.id===project));assert(hub.projects.some(p=>p.id===secondProject))
 hub=ok(await owner.rpc('get_overview_hub',{p_organization_id:org,p_workspace_id:f.wsA}));assert(hub.projects.some(p=>p.id===project));assert(!hub.projects.some(p=>p.id===secondProject))
-deny(await client.rpc('get_overview_hub',{p_organization_id:org}));hub=ok(await client.rpc('get_overview_hub',{p_organization_id:org,p_personal:true}));assert(!JSON.stringify(hub).includes(next));assert(!hub.projects.some(p=>p.id===secondProject))
+deny(await client.rpc('get_overview_hub',{p_organization_id:org}));deny(await client.rpc('get_overview_hub',{p_organization_id:org,p_personal:true}))
 deny(await owner.rpc('get_overview_hub',{p_organization_id:'00000000-0000-0000-0000-000000000001',p_workspace_id:f.wsA}));deny(await anon.rpc('list_organization_notifications',{p_organization_id:org}))
 const inbox=ok(await client.rpc('list_organization_notifications',{p_organization_id:org,p_limit:1}));assert(inbox.rows.length);assert(inbox.rows.every(n=>n.recipient_profile_id===v.people.client.userId));assert(!JSON.stringify(inbox).includes(next))
 if(inbox.has_more){const page=ok(await client.rpc('list_organization_notifications',{p_organization_id:org,p_before:inbox.next_cursor.created_at,p_before_id:inbox.next_cursor.id,p_limit:1}));assert(page.rows.every(n=>n.id!==inbox.rows[0].id))}

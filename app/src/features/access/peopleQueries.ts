@@ -134,7 +134,7 @@ export function usePeopleDirectory(
         ),
         readAll<ProjectRow>((a, b) =>
           supabase
-            .from('projects')
+            .from('project_directory')
             .select('id,name,workspace_id,client_email,client_company')
             .in('workspace_id', work)
             .is('archived_at', null)

@@ -69,7 +69,7 @@ export function useProjects(wsId: string | undefined) {
     enabled: Boolean(wsId),
     queryFn: async (): Promise<ProjectRow[]> => {
       const { data, error } = await supabase
-        .from('projects')
+        .from('project_directory')
         .select(PROJECT_COLS)
         .eq('workspace_id', wsId as string)
         .is('archived_at', null)
@@ -86,7 +86,7 @@ export function useProject(id: string | undefined) {
     enabled: Boolean(id),
     queryFn: async (): Promise<ProjectRow | null> => {
       const { data, error } = await supabase
-        .from('projects')
+        .from('project_directory')
         .select(PROJECT_COLS)
         .eq('id', id as string)
         .maybeSingle()

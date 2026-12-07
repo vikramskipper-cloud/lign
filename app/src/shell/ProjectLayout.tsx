@@ -15,6 +15,7 @@ import { useProject } from '@/shell/queries'
 import { useRouteWorkspaceId } from './useRouteWorkspaceId'
 import { useProjectCapabilities } from '@/lib/capabilities'
 import { useWorkspace } from './queries'
+import { useMyOrganizations } from './orgQueries'
 import { ProjectHeader } from '@/features/projects/ProjectHeader'
 import { rememberProjectsPath, savedProjectsPath } from '@/features/projects/portfolioReturn'
 import { useProjectSummary } from '@/features/oversight/hub'
@@ -107,11 +108,13 @@ export function ProjectLayout() {
   )
   const legacyMilestones = milestones.data?.mode === 'legacy'
   const organizationId = workspace.data?.organization_id
+  const studios = useMyOrganizations()
+  const isStudioMember = studios.data?.some((studio) => studio.id === organizationId)
   const projectsFrom = new URLSearchParams(location.search).get('projectsFrom')
-  const projectsPath = savedProjectsPath(organizationId, projectsFrom)
+  const projectsPath = isStudioMember ? savedProjectsPath(organizationId, projectsFrom) : '/shared-projects'
   useEffect(() => {
-    if (organizationId && projectsFrom) rememberProjectsPath(organizationId, projectsFrom)
-  }, [organizationId, projectsFrom])
+    if (isStudioMember && organizationId && projectsFrom) rememberProjectsPath(organizationId, projectsFrom)
+  }, [isStudioMember, organizationId, projectsFrom])
 
   const [editOpen, setEditOpen] = useState(false),
     [inviteOpen, setInviteOpen] = useState(false),

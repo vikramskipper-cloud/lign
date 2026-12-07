@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation, useParams } from 'react-router'
 import { LoadingPage } from '@/ui/loading-page'
 import { useWorkspace } from '@/shell/queries'
+import { useMyOrganizations } from '@/shell/orgQueries'
 import {useWorkspaceAccess} from '@/lib/capabilities'
 import {WorkspaceNavigation} from './ContextNavigation'
 import { persistLastWorkspace } from '@/shell/WorkspaceSwitcher'
@@ -14,6 +15,7 @@ export function WorkspaceLayout() {
   const { ws_id } = useParams<{ ws_id: string }>()
   const {pathname}=useLocation()
   const access=useWorkspaceAccess(ws_id)
+  const orgs = useMyOrganizations()
   const { data, isLoading, isError } = useWorkspace(ws_id)
 
   React.useEffect(() => {
@@ -24,6 +26,11 @@ export function WorkspaceLayout() {
   if (isError || !data) return <Navigate to="/dashboard" replace />
 
   const project=pathname.startsWith(`/workspace/${ws_id}/project/`),inbox=pathname===`/workspace/${ws_id}/inbox`
+  if (!project && !inbox) {
+    if (orgs.isLoading) return <LoadingPage />
+    if (!orgs.data?.some((org) => org.id === data.organization_id))
+      return <Navigate to="/shared-projects" replace />
+  }
   return <>{!project&&!inbox&&pathname!==`/workspace/${ws_id}/projects`&&<WorkspaceNavigation workspaceId={ws_id!} name={data.name} canManage={Boolean(access.data?.['workspace.manage'])} canSeeTeam={Boolean(access.data?.['member.invite']||access.data?.['workspace.manage'])}/>}<Outlet/></>
 }
 

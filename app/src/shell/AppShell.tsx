@@ -50,11 +50,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => media.removeEventListener('change', close)
   }, [])
   const org = context.organizationId,
-    overview = `/overview${org ? '?org=' + org : ''}`,
+    overview = context.isMember ? `/overview${org ? '?org=' + org : ''}` : '/shared-projects',
     directory = pathname.startsWith('/workspace/') || pathname.startsWith('/projects/')
       ? savedProjectsPath(org, currentParams.get('projectsFrom'))
       : `/projects${org ? '?org=' + org : ''}`,
-    externalOnly = !context.isMember && Boolean(shared.data?.length)
+    showSharedProjects = !context.isMember || Boolean(shared.data?.length)
   const switchOrg = (id: string) => {
     setNavOpen(false)
     navigate(`/overview?org=${id}`)
@@ -101,7 +101,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   ? 'projects'
                   : ''
   const entries = [
-    ...(!externalOnly
+    ...(context.isMember
       ? [
           {
             key: 'overview',
@@ -117,7 +117,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           },
         ]
       : []),
-    ...(shared.data?.length
+    ...(showSharedProjects
       ? [
           {
             key: 'shared-projects',
@@ -147,7 +147,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           },
         ]
       : []),
-    ...(org && !externalOnly
+    ...(org && context.isMember
       ? [
           {
             key: 'people',

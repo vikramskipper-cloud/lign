@@ -268,7 +268,7 @@ export function ProjectOverviewScreen() {
       (person) =>
         person.kind === 'stakeholder' || person.email === p.client_email,
     ),
-    contactEmail = p.client_email ?? clientApprovers[0]?.email,
+    contactEmail = data.internal ? p.client_email ?? clientApprovers[0]?.email : undefined,
     contactName =
       p.client_contact_name ??
       clientApprovers.find((person) => person.email === contactEmail)
@@ -406,7 +406,7 @@ export function ProjectOverviewScreen() {
               ) : (
                 <Person name={data.lead} label="Lead" />
               )}
-              {contactName && (
+              {data.internal && contactName && (
                 <Person
                   name={contactName}
                   label={

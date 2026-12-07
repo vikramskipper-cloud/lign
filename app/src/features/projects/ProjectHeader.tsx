@@ -235,7 +235,7 @@ export function ProjectHeader({
     <header className="project-header">
       <div className="project-header-inner">
         <nav aria-label="Breadcrumb" className="project-breadcrumb">
-          <Link to={projectsPath}>Projects</Link>
+          <Link to={projectsPath}>{projectsPath === '/shared-projects' ? 'Shared projects' : 'Projects'}</Link>
           <span aria-hidden="true">/</span>
           <span>{p.name}</span>
         </nav>

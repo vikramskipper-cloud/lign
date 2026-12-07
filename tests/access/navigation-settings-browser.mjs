@@ -261,18 +261,35 @@ try {
       role: 'member', status: 'active', activated_at: new Date().toISOString(),
     }))
   }
-  await grantStudio(org)
-  ok(await owner.rpc('assign_workspace_architect', {
-    p_workspace_id: first, p_user_id: testUser.id, p_role: 'member',
-  }))
   const invitation = ok(await owner.rpc('invite_project_participant', {
     p_workspace_id: f.wsA, p_project_id: f.pA1,
     p_email: studioTester.email, p_role: 'observer',
   }))[0]
+  const externalOnly = await login(studioTester)
+  await externalOnly.goto(base + '/invite/' + invitation.out_token)
+  await externalOnly.getByRole('button', { name: 'Accept invitation', exact: true }).click()
+  await externalOnly.getByText("You're in.", { exact: true }).waitFor()
+  for (const url of [
+    '/dashboard',
+    '/overview?org=' + f.orgId,
+    '/projects?org=' + f.orgId,
+    '/people?org=' + f.orgId,
+    '/workspace/' + f.wsA + '/overview',
+  ]) {
+    await externalOnly.goto(base + url)
+    await externalOnly.waitForURL((location) => location.pathname === '/shared-projects')
+    await externalOnly.getByRole('link', { name: outsideProject.name, exact: true }).waitFor()
+  }
+  await externalOnly.getByRole('link', { name: outsideProject.name, exact: true }).click()
+  await externalOnly.getByRole('navigation', { name: 'Breadcrumb' })
+    .getByRole('link', { name: 'Shared projects', exact: true }).waitFor()
+  await externalOnly.close()
+
+  await grantStudio(org)
+  ok(await owner.rpc('assign_workspace_architect', {
+    p_workspace_id: first, p_user_id: testUser.id, p_role: 'member',
+  }))
   const oneStudio = await login(studioTester)
-  await oneStudio.goto(base + '/invite/' + invitation.out_token)
-  await oneStudio.getByRole('button', { name: 'Accept invitation', exact: true }).click()
-  await oneStudio.getByText("You're in.", { exact: true }).waitFor()
   await oneStudio.goto(projects)
   const singleHeader = oneStudio.getByRole('banner')
   await singleHeader.getByText(thisStudio.name, { exact: true }).waitFor()

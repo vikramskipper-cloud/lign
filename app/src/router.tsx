@@ -17,6 +17,7 @@ import { InviteClaimScreen } from '@/auth/InviteClaimScreen'
 import { OrgInviteClaimScreen } from '@/auth/OrgInviteClaimScreen'
 import { DeepLinkResolver } from '@/auth/DeepLinkResolver'
 import { RootLayout } from '@/shell/RootLayout'
+import { useNavigationContext } from '@/shell/navigationContext'
 import { WorkspaceLayout } from '@/shell/WorkspaceLayout'
 import { NotFound } from '@/shell/NotFound'
 import {
@@ -110,6 +111,19 @@ function RequireWorkspace() {
   return <Outlet />
 }
 
+function RequireStudio() {
+  const context = useNavigationContext()
+  if (context.isLoading) return <FullPageLoader label="Loading studio access" />
+  if (context.isMember) return <Outlet />
+  if (context.isError) return (
+    <div className="management-page" role="alert">
+      <p>Could not check studio access.</p>
+      <button className="management-button" onClick={() => void context.refresh()}>Retry</button>
+    </div>
+  )
+  return <Navigate to="/shared-projects" replace />
+}
+
 function Gated() {
   return (
     <AuthGate>
@@ -172,9 +186,24 @@ export const router = createBrowserRouter([
             element: <RootLayout />,
             children: [
               { path: '/dashboard', element: <AccountHome /> },
-              { path: '/my-work', element:<Alias to="/overview"/> },
-              {path:'/overview',lazy:()=>import('@/features/oversight/OrganizationHome').then(m=>({Component:m.default}))},
-              {path:'/projects',lazy:()=>import('@/shell/WorkspaceDirectory')},
+              {
+                element: <RequireStudio />,
+                children: [
+                  { path: '/my-work', element:<Alias to="/overview"/> },
+                  {path:'/overview',lazy:()=>import('@/features/oversight/OrganizationHome').then(m=>({Component:m.default}))},
+                  {path:'/projects',lazy:()=>import('@/shell/WorkspaceDirectory')},
+                  {path:'/settings',element:<Alias to="/settings/organisation"/>},
+                  {path:'/settings/:settings_tab',lazy:()=>import('@/features/organization/SettingsScreen')},
+                  { path: '/messages', lazy: () => import('@/features/messages/MessagesScreen') },
+                  { path: '/org/:org_id/overview', lazy: () => import('@/features/oversight/overview.route'), handle: { crumb: 'Studio overview' } },
+                  { path: '/people', lazy: () => import('@/features/access/PeopleScreen'), handle: { crumb: 'People' } },
+                  { path: '/org/:org_id/access', lazy: () => import('@/features/access/directory.route'), handle: { crumb: 'People' } },
+                  { path: '/org/:org_id/settings', element:<LegacySettingsRedirect/> },
+                  { path: '/library', lazy: () => import('@/features/library/LibraryScreen'), handle: { crumb: 'Library' } },
+                  { path: '/org/:org_id/library', lazy: () => import('@/features/library/LibraryScreen'), handle: { crumb: 'Library' } },
+                  { path: '/org/:org_id/people', element: <OrgPeopleScreen />, handle: OrgPeopleHandle },
+                ],
+              },
               { path: '/shared-projects', lazy: () => import('@/features/shared-projects/SharedProjectsScreen') },
               { path: '/shared-projects/:projectId/delivery', lazy: () => import('@/features/shared-projects/GuestDeliveryScreen') },
               {path:'/projects/:proj_id',lazy:()=>import('@/shell/ProjectLayout'),handle:{navMode:'project'},children:[
@@ -183,20 +212,10 @@ export const router = createBrowserRouter([
                   {path:'requirements',lazy:()=>import('@/features/project-requirements/RequirementsView')},
                 ]},
               ]},
-              {path:'/settings',element:<Alias to="/settings/organisation"/>},
-              {path:'/settings/:settings_tab',lazy:()=>import('@/features/organization/SettingsScreen')},
               { path: '/inbox', element: <Alias to="/notifications" /> },
               { path: '/org/:org_id/inbox', element: <LegacyOrganisationNotifications /> },
               { path: '/notifications', lazy: () => import('@/features/notifications/OrganizationInbox') },
               { path: '/org/:org_id/notifications', lazy: () => import('@/features/notifications/OrganizationInbox') },
-              { path: '/messages', lazy: () => import('@/features/messages/MessagesScreen') },
-              { path: '/org/:org_id/overview', lazy: () => import('@/features/oversight/overview.route'), handle: { crumb: 'Studio overview' } },
-              { path: '/people', lazy: () => import('@/features/access/PeopleScreen'), handle: { crumb: 'People' } },
-              { path: '/org/:org_id/access', lazy: () => import('@/features/access/directory.route'), handle: { crumb: 'People' } },
-              { path: '/org/:org_id/settings', element:<LegacySettingsRedirect/> },
-              { path: '/library', lazy: () => import('@/features/library/LibraryScreen'), handle: { crumb: 'Library' } },
-              { path: '/org/:org_id/library', lazy: () => import('@/features/library/LibraryScreen'), handle: { crumb: 'Library' } },
-              { path: '/org/:org_id/people', element: <OrgPeopleScreen />, handle: OrgPeopleHandle },
               // Not org-scoped in the URL: access_requests has no
               // organization_id — an applicant belongs to nothing yet. The
               // screen and RPC both require a LIGN platform administrator.
