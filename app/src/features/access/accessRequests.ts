@@ -211,19 +211,6 @@ export function useAccessRequests(
   })
 }
 
-/**
- * How many are waiting — for the nav badge.
- *
- * Gated on being a platform admin rather than relying on RLS to return an
- * empty list: an un-gated query would fire on every page load for every signed
- * in user, and read 0 either way.
- */
-export function usePendingAccessRequestCount() {
-  const isOperator = useIsPlatformAdmin()
-  const pending = useAccessRequests('pending', isOperator.data === true)
-  return pending.data?.length ?? 0
-}
-
 export function useDecideAccessRequest() {
   const qc = useQueryClient()
   return useMutation({

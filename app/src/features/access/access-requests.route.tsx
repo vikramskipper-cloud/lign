@@ -1,2 +1,2 @@
-// Shared by the dedicated platform portal and the legacy access-request URL.
+// Access request queue in the dedicated platform portal.
 export { AccessRequestsScreen as Component, AccessRequestsHandle as handle } from './AccessRequestsScreen'

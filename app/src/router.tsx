@@ -106,10 +106,8 @@ function NotificationDeepLink() {
 function RequireWorkspace() {
   const access = useAccessCheck()
   const operator = useIsDedicatedPlatformAdmin()
-  const location = useLocation()
   if (access.isLoading || operator.isLoading) return <FullPageLoader label="Signing you in" />
   if (operator.data) return <Navigate to="/admin" replace />
-  if (location.pathname === '/access-requests') return <Outlet />
   if (access.data?.needsWorkspace) return <Navigate to="/welcome" replace />
   return <Outlet />
 }
@@ -159,6 +157,7 @@ export const router = createBrowserRouter([
   // rename is undoing.
   { path: '/sign-in', element: <SignInScreen /> },
   { path: '/admin/sign-in', element: <SignInScreen platform /> },
+  { path: '/access-requests', element: <Alias to="/admin" /> },
   {
     path: '/admin',
     lazy: () => import('@/features/platform-admin/PlatformAdminPortal'),
@@ -228,10 +227,6 @@ export const router = createBrowserRouter([
               { path: '/org/:org_id/inbox', element: <LegacyOrganisationNotifications /> },
               { path: '/notifications', lazy: () => import('@/features/notifications/OrganizationInbox') },
               { path: '/org/:org_id/notifications', lazy: () => import('@/features/notifications/OrganizationInbox') },
-              // Not org-scoped in the URL: access_requests has no
-              // organization_id — an applicant belongs to nothing yet. The
-              // screen and RPC both require a LIGN platform administrator.
-              { path: '/access-requests', lazy: () => import('@/features/access/access-requests.route') },
               {path:'/workspaces',element:<LegacyWorkspaceRedirect/>},
               {path:'/workspaces/:id',element:<LegacyWorkspaceRedirect/>},
               {path:'/workspaces/:id/projects',element:<LegacyWorkspaceRedirect/>},

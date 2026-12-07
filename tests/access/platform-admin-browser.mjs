@@ -195,6 +195,14 @@ try {
     fixture.people.owner.email,
     fixture.password,
   )
+  await customer.goto(base + '/projects?org=' + fixture.orgId)
+  await customer.getByRole('heading', { name: 'Projects', exact: true }).waitFor()
+  await customer.getByRole('button', { name: 'Account menu' }).click()
+  assert.equal(await customer.getByRole('link', { name: 'Access requests' }).count(), 0)
+  await customer.keyboard.press('Escape')
+  await customer.goto(base + '/access-requests')
+  await customer.waitForURL(base + '/admin')
+  await customer.getByRole('heading', { name: 'Platform admin access required' }).waitFor()
   await customer.goto(base + '/admin/owners')
   await customer
     .getByRole('heading', { name: 'Platform admin access required' })
