@@ -22,7 +22,7 @@ import {
 } from './inboxModel'
 import './inbox.css'
 const emptyTitles = {
-  all: 'Your inbox is empty',
+  all: 'No notifications yet',
   unread: 'No unread updates',
   mentions: 'No mentions yet',
 }
@@ -180,13 +180,13 @@ export function Component() {
     next.delete('tab')
     archive ? next.set('view', 'archived') : next.delete('view')
     if (org) next.set('org', org)
-    return `/inbox?${next}`
+    return `/notifications?${next}`
   }
   const clearHref = (() => {
     const next = new URLSearchParams(params)
     updateFilterKeys.forEach((k) => next.delete(k))
     if (org) next.set('org', org)
-    return `/inbox?${next}`
+    return `/notifications?${next}`
   })()
   const setTab = (next: UpdateTab) =>
     setParams(
@@ -211,7 +211,7 @@ export function Component() {
     <div className="inbox-page">
       <header className="inbox-heading">
         <div>
-          <h1>Inbox</h1>
+          <h1>Notifications</h1>
           <p>
             Updates from your projects. Decisions waiting on you live on
             Overview.
@@ -229,7 +229,7 @@ export function Component() {
             </button>
           )}
           <Link className="inbox-archive-link" to={viewLink(!archived)}>
-            {archived ? 'Back to inbox' : 'Archived'}
+            {archived ? 'Back to notifications' : 'Archived'}
           </Link>
         </div>
       </header>
@@ -237,7 +237,7 @@ export function Component() {
         {archived ? (
           <h2 className="inbox-archive-heading">Archived updates</h2>
         ) : (
-          <div className="inbox-tabs" role="tablist" aria-label="Inbox views">
+          <div className="inbox-tabs" role="tablist" aria-label="Notification views">
             {inboxTabs.map((t, i) => (
               <button
                 key={t.id}

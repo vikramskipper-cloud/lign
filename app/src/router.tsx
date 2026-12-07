@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate, Outlet, useLocation } from 'react-router'
+import { createBrowserRouter, Navigate, Outlet, useLocation, useParams } from 'react-router'
 import { useAccessCheck } from '@/auth/useAccessCheck'
 import { FullPageLoader } from '@/ui/full-page-loader'
 import { AuthGate } from '@/auth/AuthGate'
@@ -130,6 +130,11 @@ function Alias({ to }: { to: string }) {
   return <Navigate to={`${to}${search}${hash}`} replace />
 }
 
+function LegacyOrganisationNotifications() {
+  const { org_id } = useParams()
+  return <Alias to={`/org/${org_id}/notifications`} />
+}
+
 export const router = createBrowserRouter([
   // Canonical auth paths are hyphenated. The unhyphenated spellings are kept
   // as redirects, not duplicates: password-reset emails already in inboxes
@@ -180,8 +185,11 @@ export const router = createBrowserRouter([
               ]},
               {path:'/settings',element:<Alias to="/settings/organisation"/>},
               {path:'/settings/:settings_tab',lazy:()=>import('@/features/organization/SettingsScreen')},
-              { path: '/inbox', lazy: () => import('@/features/notifications/OrganizationInbox') },
-              { path: '/org/:org_id/inbox', lazy: () => import('@/features/notifications/OrganizationInbox') },
+              { path: '/inbox', element: <Alias to="/notifications" /> },
+              { path: '/org/:org_id/inbox', element: <LegacyOrganisationNotifications /> },
+              { path: '/notifications', lazy: () => import('@/features/notifications/OrganizationInbox') },
+              { path: '/org/:org_id/notifications', lazy: () => import('@/features/notifications/OrganizationInbox') },
+              { path: '/messages', lazy: () => import('@/features/messages/MessagesScreen') },
               { path: '/org/:org_id/overview', lazy: () => import('@/features/oversight/overview.route'), handle: { crumb: 'Studio overview' } },
               { path: '/people', lazy: () => import('@/features/access/PeopleScreen'), handle: { crumb: 'People' } },
               { path: '/org/:org_id/access', lazy: () => import('@/features/access/directory.route'), handle: { crumb: 'People' } },

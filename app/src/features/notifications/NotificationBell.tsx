@@ -4,12 +4,11 @@ import { Bell } from 'lucide-react'
 import { useNavigationContext } from '@/shell/navigationContext'
 import { useOrganizationBadge } from './organizationQueries'
 
-/** The global bell and sidebar Inbox always use the same organisation scope. */
 export function NotificationBell() {
   const { organizationId } = useNavigationContext()
   const query = useOrganizationBadge(organizationId)
   const navigate = useNavigate()
-  const to = organizationId ? `/inbox?org=${organizationId}` : '/inbox'
+  const to = organizationId ? `/notifications?org=${organizationId}` : '/notifications'
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== 'n' || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return

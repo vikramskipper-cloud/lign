@@ -9,6 +9,7 @@ export const updateTypes = [
   { id: 'approvals', label: 'Approvals & releases' },
   { id: 'reviews', label: 'Reviews & comments' },
   { id: 'changes', label: 'Changes' },
+  { id: 'messages', label: 'Message mentions' },
   { id: 'deadlines', label: 'Deadlines' },
   { id: 'people', label: 'People & invitations' },
 ] as const
@@ -129,8 +130,10 @@ export function matchesUpdate(n: Notification, f: UpdateFilters) {
     case 'reviews':
       return (
         ['review', 'comment', 'annotation', 'design'].includes(source) ||
-        n.category === 'mentions'
+        (n.category === 'mentions' && source !== 'chat')
       )
+    case 'messages':
+      return source === 'chat'
     case 'changes':
       return ['change', 'requirement'].includes(source)
     case 'deadlines':
@@ -152,6 +155,7 @@ export function updateGroup(createdAt: string, now: Date) {
   return date >= today ? 'Today' : date >= week ? 'This week' : 'Earlier'
 }
 export function updateTypeLabel(n: Notification) {
+  if (n.event_type === 'chat.mentioned') return 'Message'
   if (n.category === 'mentions') return 'Mention'
   if (n.category === 'deadlines') return 'Deadline'
   if (n.event_type.startsWith('project.participant.')) return 'People'
@@ -183,6 +187,7 @@ export function updateTypeLabel(n: Notification) {
   )
 }
 const verbs: Record<string, string> = {
+  'chat.mentioned': 'mentioned you in',
   'review.opened': 'requested a review of',
   'review.completed': 'completed',
   'review.cancelled': 'cancelled',
@@ -296,11 +301,16 @@ export function updateHref(n: Notification, orgId: string) {
       'requirement',
       'release',
     ]
+  if (kind === 'chat_message' && id) {
+    const params = new URLSearchParams({ org: orgId, workspace: n.workspace_id, message: id })
+    if (n.project_id) params.set('project', n.project_id)
+    return `/messages?${params}`
+  }
   if (id && kind && known.includes(kind))
     return `/deep/${kind}/${encodeURIComponent(id)}`
   if (n.project_id)
     return `/workspace/${encodeURIComponent(n.workspace_id)}/project/${encodeURIComponent(n.project_id)}/overview`
   if (kind === 'workspace')
     return `/projects?org=${encodeURIComponent(orgId)}&workspace=${encodeURIComponent(n.workspace_id)}`
-  return `/inbox?org=${encodeURIComponent(orgId)}&highlight=${encodeURIComponent(n.id)}`
+  return `/notifications?org=${encodeURIComponent(orgId)}&highlight=${encodeURIComponent(n.id)}`
 }

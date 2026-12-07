@@ -4,13 +4,13 @@ import {
   Home,
   FolderOpen,
   Library,
-  Inbox,
+  MessageCircle,
   Menu,
   Users,
   Settings,
   ChevronDown,
 } from 'lucide-react'
-import { useOrganizationBadge } from '@/features/notifications/organizationQueries'
+import { useInternalChats } from '@/features/messages/chatQueries'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { UserMenu } from './UserMenu'
 import { Wordmark } from '@/auth/AuthShell'
@@ -30,8 +30,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const shared = useSharedProjects()
   const context = useNavigationContext(),
     { pathname } = useLocation(),
-    navigate = useNavigate(),
-    badge = useOrganizationBadge(context.organizationId)
+    navigate = useNavigate()
+  const chats = useInternalChats(context.organizationId, context.isMember)
+  const unreadChats = chats.data?.filter((chat) => chat.unread).length ?? 0
   const [navOpen, setNavOpen] = React.useState(false),
     toggle = React.useRef<HTMLButtonElement>(null)
   React.useEffect(() => setNavOpen(false), [pathname])
@@ -46,7 +47,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const org = context.organizationId,
     overview = `/overview${org ? '?org=' + org : ''}`,
     directory = `/projects${org ? '?org=' + org : ''}`,
-    scopedInbox = pathname.endsWith('/inbox'),
     externalOnly = !context.isMember && Boolean(shared.data?.length)
   const switchOrg = (id: string) => {
     setNavOpen(false)
@@ -66,8 +66,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               (pathname.startsWith('/org/') &&
                 (pathname.endsWith('/people') || pathname.endsWith('/access')))
             ? 'people'
-            : scopedInbox
-              ? 'inbox'
+            : pathname === '/messages'
+              ? 'messages'
               : pathname.startsWith('/shared-projects')
                 ? 'shared-projects'
                 : pathname.startsWith('/workspace/') ||
@@ -101,13 +101,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           },
         ]
       : []),
-    ...(org && !externalOnly
+    ...(org && context.isMember
       ? [
           {
-            key: 'inbox',
-            to: `/inbox?org=${org}`,
-            label: 'Inbox',
-            icon: <Inbox size={17} />,
+            key: 'messages',
+            to: `/messages?org=${org}`,
+            label: 'Messages',
+            icon: <MessageCircle size={17} />,
           },
         ]
       : []),
@@ -146,10 +146,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <span aria-hidden="true">{e.icon}</span>
             <span>{e.label}</span>
-            {e.key === 'inbox' && (badge.data ?? 0) > 0 && (
-              <span className="app-global-count">
-                {Math.min(badge.data!, 99)}
-                {badge.data! > 99 ? '+' : ''}
+            {e.key === 'messages' && unreadChats > 0 && (
+              <span className="app-global-count" aria-label={`${unreadChats} unread conversations`}>
+                {Math.min(unreadChats, 99)}
+                {unreadChats > 99 ? '+' : ''}
               </span>
             )}
           </Link>

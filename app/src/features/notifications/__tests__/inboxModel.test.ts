@@ -177,7 +177,16 @@ describe('updates-only inbox presentation', () => {
       ),
     ).toBe('/deep/approval/a')
     expect(updateHref({ ...base, project_id: null }, 'o')).toBe(
-      '/inbox?org=o&highlight=n',
+      '/notifications?org=o&highlight=n',
     )
+  })
+  it('opens message mentions in the matching conversation', () => {
+    expect(updateHref({
+      ...base,
+      payload: {
+        ...base.payload,
+        deep_link: { kind: 'chat_message', id: '42', workspace_id: 'w', project_id: 'p' },
+      },
+    }, 'o')).toBe('/messages?org=o&workspace=w&message=42&project=p')
   })
 })

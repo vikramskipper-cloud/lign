@@ -1,5 +1,5 @@
 import { Navigate, useLocation, useParams } from 'react-router'
-export const InboxHandle = { crumb: 'Inbox' }
+export const InboxHandle = { crumb: 'Notifications' }
 export function InboxScreen() {
   const { ws_id } = useParams(),
     location = useLocation(),
@@ -9,7 +9,7 @@ export function InboxScreen() {
     <Navigate
       replace
       to={{
-        pathname: '/inbox',
+        pathname: '/notifications',
         search: params.toString(),
         hash: location.hash,
       }}

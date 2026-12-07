@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { Check, Lock, MoreHorizontal } from 'lucide-react'
+import { Check, Lock, MessageCircle, MoreHorizontal } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -18,6 +18,7 @@ import {
 } from '@/ui/dropdown-menu'
 import type { CapabilityKey } from '@/types/capabilities'
 import type { ProjectPageContext } from './projectPageContext'
+import { chatPath, useCanOpenInternalChat } from '@/features/messages/chatQueries'
 import { briefUrl } from '@/features/project-requirements/model'
 import { isProjectDelivered, stageState, projectStatusLabels } from './projectOverviewModel'
 export const projectNavGroups: {
@@ -143,6 +144,7 @@ export function ProjectHeader({
       : pathname.slice(base.length),
     returnFocus = useRef<HTMLAnchorElement | null>(null),
     [locked, setLocked] = useState<'brief' | 'design' | 'checking' | null>(null)
+  const chat = useCanOpenInternalChat(p.workspace_id, p.id)
   const groups = projectNavGroups
     .map((g) => ({ ...g, items: g.items.filter((i) => caps[i.cap]) }))
     .filter((g) => g.items.length)
@@ -247,6 +249,11 @@ export function ProjectHeader({
             </span>
           </div>
           <div className="project-header-actions">
+            {chat.data && (
+              <Link className="project-secondary" to={chatPath(workspace?.organization_id, { workspace_id: p.workspace_id, project_id: p.id })}>
+                <MessageCircle size={16} aria-hidden="true" /> Chat
+              </Link>
+            )}
             {canInvite && (
               <button
                 id="project-invite-trigger"
