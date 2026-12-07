@@ -207,3 +207,30 @@ assert(
 console.log(
   'PASS archive permissions, original statuses, reused code recovery and legacy archive fallback',
 )
+
+
+const reopen = (api, reason) => api.rpc('reopen_project', {
+  p_project_id: closed.id,
+  p_reason: reason,
+})
+assert.equal((await reopen(junior, 'Not permitted')).error?.code, '42501')
+assert.equal((await reopen(owner, '   ')).error?.code, '22023')
+assert.equal((await reopen(owner, 'x'.repeat(501))).error?.code, '22023')
+const direct = await owner.from('projects').update({ status: 'active' })
+  .eq('id', closed.id).select('id').single()
+assert.equal(direct.error?.code, '23514')
+assert.equal((await list(owner, { p_status: 'closed' })).rows[0].id, closed.id)
+const attempts = await Promise.all([
+  reopen(owner, '  Client requested a late revision  '),
+  reopen(owner, '  Client requested a late revision  '),
+])
+assert.equal(attempts.filter((attempt) => !attempt.error).length, 1)
+assert.equal(attempts.find((attempt) => attempt.error).error.code, '23514')
+assert.equal((await list(owner, { p_search: closed.name, p_status: 'active' })).rows[0].id, closed.id)
+const event = ok(await service.from('activity_events')
+  .select('actor_profile_id, occurred_at, payload')
+  .eq('project_id', closed.id).eq('event_type', 'project.reopened').single())
+assert.equal(event.actor_profile_id, fixture.people.owner.userId)
+assert(event.occurred_at)
+assert.deepEqual(event.payload, { reason: 'Client requested a late revision' })
+console.log('PASS scoped reopen permissions, required reason, concurrent requests and activity record')

@@ -17,7 +17,7 @@ import {
   DropdownMenuTrigger,
 } from '@/ui/dropdown-menu'
 import type { CapabilityKey } from '@/types/capabilities'
-import type { ProjectPageContext } from './projectPageContext'
+import type { ProjectPageContext, ProjectStatusAction } from './projectPageContext'
 import { chatPath, useCanOpenInternalChat } from '@/features/messages/chatQueries'
 import { briefUrl } from '@/features/project-requirements/model'
 import { isProjectDelivered, stageState, projectStatusLabels } from './projectOverviewModel'
@@ -127,7 +127,7 @@ export function ProjectHeader({
 }: {
   context: ProjectPageContext
   projectsPath: string
-  onStatus: (status: 'on_hold' | 'closed' | 'active' | 'archived') => void
+  onStatus: (status: ProjectStatusAction) => void
 }) {
   const {
       project: p,
@@ -295,7 +295,11 @@ export function ProjectHeader({
                           </DropdownMenuItem>
                         )
                       )}
-                      {p.status !== 'closed' && (
+                      {p.status === 'closed' ? (
+                        <DropdownMenuItem onSelect={() => onStatus('reopen')}>
+                          Reopen project
+                        </DropdownMenuItem>
+                      ) : (
                         <DropdownMenuItem onSelect={() => onStatus('closed')}>
                           {scoped ? 'Close project' : 'Mark complete'}
                         </DropdownMenuItem>

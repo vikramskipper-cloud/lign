@@ -21,9 +21,10 @@ import { rememberProjectsPath, savedProjectsPath } from '@/features/projects/por
 import { useProjectSummary } from '@/features/oversight/hub'
 import { useProjectMilestones } from '@/features/projects/projectPresentationQueries'
 import type { ProjectJourney } from '@/features/projects/projectOverviewModel'
-import type { ProjectPageContext } from '@/features/projects/projectPageContext'
+import type { ProjectPageContext, ProjectStatusAction } from '@/features/projects/projectPageContext'
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogTitle,
   DialogDescription,
@@ -118,17 +119,25 @@ export function ProjectLayout() {
 
   const [editOpen, setEditOpen] = useState(false),
     [inviteOpen, setInviteOpen] = useState(false),
-    [status, setStatus] = useState<
-      'on_hold' | 'closed' | 'active' | 'archived' | null
-    >(null)
+    [status, setStatus] = useState<ProjectStatusAction | null>(null),
+    [reopenReason, setReopenReason] = useState('')
   useEffect(() => {
     setEditOpen(false)
     setInviteOpen(false)
     setStatus(null)
+    setReopenReason('')
   }, [proj_id])
   const updateStatus = useMutation({
     mutationFn: async () => {
       if (!status || !proj_id) return
+      if (status === 'reopen') {
+        const { error } = await supabase.rpc('reopen_project', {
+          p_project_id: proj_id,
+          p_reason: reopenReason.trim(),
+        })
+        if (error) throw error
+        return
+      }
       const { error } = await supabase
         .from('projects')
         .update(
@@ -147,9 +156,11 @@ export function ProjectLayout() {
           ? 'Project archived'
           : status === 'closed'
             ? legacyMilestones ? 'Project marked complete' : 'Project closed'
-            : status === 'on_hold'
-              ? 'Project put on hold'
-              : 'Project resumed',
+            : status === 'reopen'
+              ? 'Project reopened'
+              : status === 'on_hold'
+                ? 'Project put on hold'
+                : 'Project resumed',
       )
       const archived = status === 'archived'
       setStatus(null)
@@ -260,7 +271,14 @@ export function ProjectLayout() {
   }
   return (
     <div className="project-page-frame">
-      <ProjectHeader context={context} onStatus={setStatus} projectsPath={projectsPath} />
+      <ProjectHeader
+        context={context}
+        onStatus={(action) => {
+          setReopenReason('')
+          setStatus(action)
+        }}
+        projectsPath={projectsPath}
+      />
       <div className="project-page-content">{content}</div>
       {editOpen && (
         <Suspense fallback={null}>
@@ -286,45 +304,70 @@ export function ProjectLayout() {
           if (!open && !updateStatus.isPending) setStatus(null)
         }}
       >
-        <DialogContent size="md" className="lign-warm project-dialog">
+        <DialogContent size="md" className="lign-warm project-dialog" dismissDisabled={updateStatus.isPending}>
           <DialogHeader>
             <DialogTitle>
-              {status === 'archived'
-                ? 'Archive this project?'
-                : status === 'closed'
-                  ? legacyMilestones
-                    ? 'Mark this project complete?'
-                    : 'Close this project?'
-                  : status === 'on_hold'
-                    ? 'Put this project on hold?'
-                    : 'Resume this project?'}
+              {status === 'reopen'
+                ? 'Reopen this project?'
+                : status === 'archived'
+                  ? 'Archive this project?'
+                  : status === 'closed'
+                    ? legacyMilestones
+                      ? 'Mark this project complete?'
+                      : 'Close this project?'
+                    : status === 'on_hold'
+                      ? 'Put this project on hold?'
+                      : 'Resume this project?'}
             </DialogTitle>
             <DialogDescription>
-              {status === 'archived'
-                ? 'The project is hidden from active lists. Its work and decisions remain in the record.'
-                : status === 'closed' && !legacyMilestones
-                  ? 'The project status will become Closed. Delivery progress is based on issued packages.'
-                  : 'This updates project status. Existing brief, proposal and design approval requirements stay in place.'}
+              {status === 'reopen'
+                ? 'The project moves back to Active projects. Its issued packages and prior approvals stay in the delivery record.'
+                : status === 'archived'
+                  ? 'The project is hidden from active lists. Its work and decisions remain in the record.'
+                  : status === 'closed' && !legacyMilestones
+                    ? 'The project status will become Closed. Delivery progress is based on issued packages.'
+                    : 'This updates project status. Existing brief, proposal and design approval requirements stay in place.'}
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
-            <button
-              data-modal-cancel
-              className="project-text"
-              disabled={updateStatus.isPending}
-              onClick={() => setStatus(null)}
-            >
-              Cancel
-            </button>
-            <button
-              data-modal-primary
-              className="project-primary"
-              disabled={updateStatus.isPending}
-              onClick={() => updateStatus.mutate()}
-            >
-              {updateStatus.isPending ? 'Saving…' : 'Confirm'}
-            </button>
-          </DialogFooter>
+          <form className="modal-form" onSubmit={(event) => {
+            event.preventDefault()
+            if (!updateStatus.isPending) updateStatus.mutate()
+          }}>
+            {status === 'reopen' && (
+              <DialogBody>
+                <label htmlFor="project-reopen-reason">Why are you reopening this project?</label>
+                <textarea
+                  id="project-reopen-reason"
+                  className="w-full p-3"
+                  rows={3}
+                  required
+                  maxLength={500}
+                  value={reopenReason}
+                  onChange={(event) => setReopenReason(event.target.value)}
+                  placeholder="e.g. Client requested a change to the counter after handoff"
+                />
+              </DialogBody>
+            )}
+            <DialogFooter>
+              <button
+                data-modal-cancel
+                type="button"
+                className="project-text"
+                disabled={updateStatus.isPending}
+                onClick={() => setStatus(null)}
+              >
+                Cancel
+              </button>
+              <button
+                data-modal-primary
+                type="submit"
+                className="project-primary"
+                disabled={updateStatus.isPending || (status === 'reopen' && !reopenReason.trim())}
+              >
+                {updateStatus.isPending ? 'Saving…' : status === 'reopen' ? 'Reopen project' : 'Confirm'}
+              </button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </div>

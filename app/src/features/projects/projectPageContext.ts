@@ -4,6 +4,7 @@ import type { CapabilityMap } from '@/types/capabilities'
 import type { useProjectSummary } from '@/features/oversight/hub'
 import type { useProjectMilestones } from './projectPresentationQueries'
 import type { ProjectJourney } from './projectOverviewModel'
+export type ProjectStatusAction = 'on_hold' | 'closed' | 'active' | 'archived' | 'reopen'
 export interface ProjectPageContext {
   project: ProjectRow
   workspace: WorkspaceRow | null | undefined

@@ -398,10 +398,29 @@ try {
   await page.getByRole('table').getByRole('button', { name: 'New project', exact: true }).waitFor()
   await page.getByRole('checkbox', { name: 'Show completed (1)' }).check()
   await page.getByRole('link', { name: 'Chair concept', exact: true }).waitFor()
+  await page.getByRole('link', { name: 'Chair concept', exact: true }).click()
+  await page.getByRole('button', { name: 'Project actions', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Reopen project', exact: true }).click()
+  const reopen = page.getByRole('dialog', { name: 'Reopen this project?' })
+  const reopenButton = reopen.getByRole('button', { name: 'Reopen project', exact: true })
+  assert(await reopenButton.isDisabled())
+  await reopen.getByLabel('Why are you reopening this project?').fill('Client requested a dimension change')
+  await reopenButton.click()
+  await page.locator('.project-status').getByText('Active', { exact: true }).waitFor()
+  assert.deepEqual(ok(await service.from('activity_events')
+    .select('event_type,actor_profile_id,payload')
+    .eq('project_id', projectId).eq('event_type', 'project.reopened').single()), {
+    event_type: 'project.reopened',
+    actor_profile_id: f.people.owner.userId,
+    payload: { reason: 'Client requested a dimension change' },
+  })
+  await page.goto(furnitureHome)
+  await page.getByRole('link', { name: 'Chair concept', exact: true }).waitFor()
+  await page.getByText('Studio owner reopened Chair concept', { exact: true }).waitFor()
   assert(!/sh:[a-f0-9-]+/i.test(await page.locator('.studio-activity-list').innerText()))
   assert.deepEqual(errors, [])
   console.log(
-    'PASS real-data home, active project ordering, completed toggle, activity, keyboard tabs, first-run invite, empty states, iPad overflow, independent queue failure, workspace setup, scoped invitations, completed workspace, workspace help and creation',
+    'PASS real-data home, active project ordering, completed toggle, activity, keyboard tabs, first-run invite, empty states, iPad overflow, independent queue failure, workspace setup, scoped invitations, closed and reopened workspace projects, workspace help and creation',
   )
 } catch (e) {
   console.log((await page.locator('body').innerText()).slice(-4500))

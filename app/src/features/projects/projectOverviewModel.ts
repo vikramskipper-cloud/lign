@@ -217,6 +217,7 @@ export function projectActivitySentence(
     'project.created': `created ${object}`,
     'project.updated': `updated ${object}`,
     'project.archived': `archived ${object}`,
+    'project.reopened': `reopened ${object}`,
     'project.participant.added':
       subject === actor
         ? 'joined the project'
