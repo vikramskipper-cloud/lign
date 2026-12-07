@@ -99,7 +99,7 @@ const base = 'http://127.0.0.1:5179',
 try {
   await signInLocal(page, base, f.people.owner.email, f.password)
   await page.clock.setFixedTime(new Date(`${new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())}T11:00:00+05:30`))
-  await page.goto(home + '?workspace=' + workspaces[0])
+  await page.goto(home)
   await page.getByRole('heading', { name: /Good morning, / }).waitFor()
   await page.getByRole('tab', { name: /Needs you/ }).waitFor()
   await page
@@ -173,6 +173,36 @@ try {
   await page.keyboard.press('Escape')
   const switcher = page.getByRole('button', { name: 'Switch workspace' })
   const guide = page.getByRole('dialog', { name: 'How workspaces work' })
+  await switcher.click()
+  await page.getByRole('menuitem', { name: 'Architecture', exact: true }).click()
+  await page.getByRole('heading', { name: 'Architecture', exact: true }).waitFor()
+  assert.equal(new URL(page.url()).pathname, new URL(home).pathname)
+  assert.equal(new URL(page.url()).searchParams.get('workspace'), workspaces[0])
+  await page.getByRole('region', { name: 'Recent projects', exact: true }).waitFor()
+  const scopedProjects = await page.locator('.home-project-table tbody tr td:first-child a').allTextContents()
+  assert.equal(scopedProjects.length, 3)
+  assert(scopedProjects.every((name) => name.startsWith('Architecture ')))
+  await page.getByRole('tab', { name: 'Needs you 3', exact: true }).waitFor()
+  assert.deepEqual(await page.locator('.home-task-list li').count(), 3)
+  assert.equal(await page.getByRole('columnheader', { name: 'Workspace' }).count(), 0)
+  await page.reload()
+  await page.getByRole('heading', { name: 'Architecture', exact: true }).waitFor()
+  await page.getByRole('tab', { name: 'Needs you 3', exact: true }).waitFor()
+  await page.getByRole('link', { name: 'View workspace projects' }).click()
+  await page.waitForURL((url) =>
+    url.pathname === '/projects' && url.searchParams.get('workspace') === workspaces[0],
+  )
+  await switcher.click()
+  await page.getByRole('menuitem', { name: 'All workspaces', exact: true }).click()
+  await page.waitForURL((url) => url.pathname === '/projects' && !url.searchParams.has('workspace'))
+  await page.goto(home + '?workspace=' + workspaces[1])
+  await page.getByRole('heading', { name: 'Interiors', exact: true }).waitFor()
+  await switcher.click()
+  await page.getByRole('menuitem', { name: 'All workspaces', exact: true }).click()
+  await page.getByRole('heading', { name: /Good morning, / }).waitFor()
+  assert.equal(new URL(page.url()).pathname, new URL(home).pathname)
+  assert.equal(new URL(page.url()).searchParams.get('workspace'), null)
+
   await switcher.click()
   await page.getByRole('menuitem', { name: 'How workspaces work' }).click()
   await guide.getByText('When to add one').waitFor()
@@ -260,7 +290,7 @@ try {
   await switcher.click()
   await page.getByRole('menuitem', { name: 'Furniture', exact: true }).waitFor()
   console.log(
-    'PASS real-data home, recent-five ordering, navigation, keyboard tabs, creation handoff, workspace filter, empty states, iPad overflow, independent queue failure, workspace help and creation',
+    'PASS real-data home, recent-five ordering, navigation, keyboard tabs, creation handoff, workspace filter, empty states, iPad overflow, independent queue failure, workspace-scoped Overview, workspace help and creation',
   )
 } catch (e) {
   console.log((await page.locator('body').innerText()).slice(-4500))

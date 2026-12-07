@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import {
   FileText,
   ClipboardCheck,
@@ -12,6 +12,7 @@ import {
   CheckCircle2,
 } from 'lucide-react'
 import { useNavigationContext } from '@/shell/navigationContext'
+import type { WorkspaceRow } from '@/shell/queries'
 import { useSession } from '@/auth/SessionProvider'
 import { FullPageLoader } from '@/ui/full-page-loader'
 import { relative, absolute } from '@/lib/formatDate'
@@ -68,23 +69,63 @@ function taskVerb(task: HomeTask) {
   }
 }
 export default function OrganizationHome() {
-  const { org_id } = useParams(),
-    context = useNavigationContext(),
-    orgId = org_id ?? context.organizationId,
-    { user } = useSession(),
+  const context = useNavigationContext()
+  const [params] = useSearchParams()
+  const orgId = context.organizationId
+  const scope = params.get('workspace') ?? params.get('ws')
+  if (context.isLoading) return <FullPageLoader label="Loading overview" />
+  if (!orgId) return <p className="org-home">No studio selected.</p>
+
+  const workspace = context.workspaces.find(
+    (w) => w.id === scope && w.status === 'active' && w.organization_id === orgId,
+  )
+  if (scope && !workspace) {
+    return (
+      <div className="org-home">
+        <header>
+          <h1>Workspace unavailable</h1>
+          <p className="home-summary">Choose an available workspace to see its overview.</p>
+        </header>
+        <div>
+          <Link className="home-button" to={`/overview?org=${orgId}`}>
+            All workspaces
+          </Link>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <Home
+      key={workspace?.id ?? orgId}
+      orgId={orgId}
+      workspace={workspace}
+      workspaces={workspace ? [workspace] : context.workspaces}
+      isAdmin={context.isAdmin}
+    />
+  )
+}
+
+function Home({
+  orgId,
+  workspace,
+  workspaces,
+  isAdmin,
+}: {
+  orgId: string
+  workspace?: WorkspaceRow
+  workspaces: WorkspaceRow[]
+  isAdmin: boolean
+}) {
+  const { user } = useSession(),
     profile = useHomeProfile(),
-    overview = useOverviewHub(
-      context.isLoading ? undefined : orgId,
-      undefined,
-      !context.isAdmin,
-    ),
-    recent = usePortfolioProjects(orgId, '', 'all', '', 1),
+    overview = useOverviewHub(orgId, workspace?.id, !isAdmin),
+    recent = usePortfolioProjects(orgId, workspace?.id ?? '', 'all', '', 1),
     projects = recent.data?.rows.slice(0, 5) ?? [],
     details = usePortfolioProjectDetails(
       orgId,
       projects.map((project) => project.id),
     ),
-    manageable = useManageableWorkspaces(orgId, context.workspaces)
+    manageable = useManageableWorkspaces(orgId, workspaces)
   const [now, setNow] = useState(() => new Date()),
     [tab, setTab] = useState<HomeTab>('mine'),
     [limit, setLimit] = useState(initialTaskLimit),
@@ -100,9 +141,6 @@ export default function OrganizationHome() {
         .map((a) => a.id.replace(/^review-/, '')),
     ),
     assignments = useReviewAssignments(orgId, reviewIds)
-  if (context.isLoading) return <FullPageLoader label="Loading overview" />
-  if (!orgId) return <p className="org-home">No studio selected.</p>
-
   const queues =
       overview.data && assignments.isSuccess
         ? homeQueues(overview.data, assignments.data, true)
@@ -117,9 +155,10 @@ export default function OrganizationHome() {
     failedQueue = overview.isError
       ? overview
       : assignments.isError ? assignments : null,
-    showWorkspace =
+    showWorkspace = !workspace && (
       (recent.data?.workspaces.length ?? 0) > 1 ||
       new Set(projects.map((project) => project.workspace_id)).size > 1
+    )
   const displayName =
       profile.data ??
       user?.user_metadata?.display_name ??
@@ -128,10 +167,12 @@ export default function OrganizationHome() {
       (typeof displayName === 'string'
         ? displayName.trim().split(/\s+/)[0]
         : '') || 'there',
-    available = context.workspaces.filter((w) =>
+    available = workspaces.filter((w) =>
       manageable.data?.includes(w.id),
     ),
-    canCreate = context.isAdmin || available.length > 0
+    canCreate = isAdmin || available.length > 0
+  const projectFilters = new URLSearchParams({ org: orgId })
+  if (workspace) projectFilters.set('workspace', workspace.id)
   const selectTab = (id: HomeTab) => {
     setTab(id)
     setLimit(initialTaskLimit)
@@ -141,7 +182,7 @@ export default function OrganizationHome() {
       <header className="home-heading">
         <div>
           <h1>
-            {greeting(now.getHours())}, {name}
+            {workspace?.name ?? `${greeting(now.getHours())}, ${name}`}
           </h1>
           <p className="home-summary">
             {failedQueue
@@ -249,7 +290,7 @@ export default function OrganizationHome() {
                         <p className="home-task-meta">
                           {[
                             task.projectName,
-                            task.workspaceName,
+                            workspace ? undefined : task.workspaceName,
                             task.typeLabel ?? attentionLabels[task.kind],
                           ].filter(Boolean).join(' · ')}
                         </p>
@@ -309,10 +350,10 @@ export default function OrganizationHome() {
         <div className="home-project-heading">
           <h2 id="home-projects">Projects</h2>
           <Link
-            to={`/projects?org=${orgId}`}
+            to={`/projects?${projectFilters}`}
             className="home-all-projects"
           >
-            All projects
+            {workspace ? 'View workspace projects' : 'All projects'}
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </div>
@@ -399,7 +440,9 @@ export default function OrganizationHome() {
             </>
           ) : (
             <p className="home-empty">
-              No projects yet. Create your first project to get started.
+              {workspace
+                ? 'No projects in this workspace yet.'
+                : 'No projects yet. Create your first project to get started.'}
             </p>
           )}
         </div>

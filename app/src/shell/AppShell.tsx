@@ -67,19 +67,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const onStudioOverview =
     pathname === '/overview' ||
     (pathname.startsWith('/org/') && pathname.endsWith('/overview'))
-  const selectedWorkspace = onStudioOverview
-    ? null
-    : routeWorkspace ?? currentParams.get('workspace') ?? currentParams.get('ws')
+  const selectedWorkspace =
+    routeWorkspace ?? currentParams.get('workspace') ?? currentParams.get('ws')
   const switchWorkspace = (id: string | null) => {
-    if (!org || (pathname === '/projects' && selectedWorkspace === id)) return
-    const next =
-      pathname === '/projects' ? new URLSearchParams(search) : new URLSearchParams()
+    const onProjects = pathname === '/projects'
+    if (!org || ((onStudioOverview || onProjects) && selectedWorkspace === id)) return
+    const next = onStudioOverview || onProjects
+      ? new URLSearchParams(search)
+      : new URLSearchParams()
     next.set('org', org)
     next.delete('ws')
     next.delete('page')
     if (id) next.set('workspace', id)
     else next.delete('workspace')
-    const destination = '/projects?' + next.toString()
+    const destination = (onStudioOverview ? pathname : '/projects') + '?' + next
     if (destination !== pathname + search) navigate(destination)
   }
   const activeKey =
@@ -263,6 +264,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               selectedId={selectedWorkspace}
               canCreate={context.isAdmin}
               onSelect={switchWorkspace}
+              onViewProjects={() => navigate('/projects?' + new URLSearchParams({ org }))}
               onCreated={(id) => {
                 navigate('/projects?' + new URLSearchParams({ org, workspace: id }))
               }}

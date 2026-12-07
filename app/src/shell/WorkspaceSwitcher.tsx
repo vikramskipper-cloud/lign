@@ -85,6 +85,7 @@ interface StudioWorkspaceSwitcherProps {
   selectedId: string | null
   canCreate: boolean
   onSelect: (id: string | null) => void
+  onViewProjects: () => void
   onCreated: (id: string) => void
 }
 
@@ -100,6 +101,7 @@ export function StudioWorkspaceSwitcher({
   selectedId,
   canCreate,
   onSelect,
+  onViewProjects,
   onCreated,
 }: StudioWorkspaceSwitcherProps) {
   const [dialog, setDialog] = useState<'guide' | 'create' | null>(null)
@@ -186,7 +188,7 @@ export function StudioWorkspaceSwitcher({
                 type="button"
                 onClick={() => {
                   setDialog(null)
-                  onSelect(null)
+                  onViewProjects()
                 }}
               >
                 View all projects
@@ -212,8 +214,8 @@ export function StudioWorkspaceSwitcher({
             <div>
               <dt className="font-semibold">How to switch</dt>
               <dd>
-                Choose a workspace here to filter Projects. Overview brings together the
-                work you can see across the studio.
+                Choose a workspace to focus your Overview or Projects list. Choose All
+                workspaces to see the work you have access to across the studio.
               </dd>
             </div>
           </dl>
