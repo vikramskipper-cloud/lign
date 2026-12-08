@@ -20,8 +20,8 @@ try{
  const created=[]
  for(const [industry,question,answer] of [
   ['Interiors','Spaces and activities','Reception for eight visitors and a meeting area.'],
-  ['Furniture design','Items, dimensions and fit','A wardrobe fitting a 2200 mm by 600 mm recess.'],
-  ['Fashion design','Collection, audience and sizing','A jacket collection using the agreed size chart.'],
+  ['Structures','Structural system and interfaces','Coordinate the framing with the service openings.'],
+  ['Landscaping','Outdoor uses and access','A continuous garden path connecting both entrances.'],
  ]){
   await owner.goto(`${base}/workspace/${f.wsA}/overview`)
   await owner.getByRole('button',{name:'New project',exact:true}).click()
@@ -36,20 +36,21 @@ try{
   assert.equal(creationResponse.status(),200,await creationResponse.text())
   await owner.waitForURL(u=>/\/project\/[^/]+\/brief$/.test(u.pathname))
   const projectId=new URL(owner.url()).pathname.split('/')[4]
-  await owner.getByText('Adjust questions for this project',{exact:true}).click();await owner.getByLabel(industry,{exact:true}).check()
-  await owner.getByText(/^More project details/).click();await owner.getByLabel(question,{exact:true}).fill(answer)
+  await owner.getByLabel(question,{exact:true}).fill(answer)
   await owner.getByLabel('What should this project achieve?',{exact:true}).fill(`${industry}: an agreed design outcome.`)
   await owner.getByLabel('What should we deliver?',{exact:true}).fill('The agreed designs, specifications and reference samples.')
   if(industry==='Interiors'){
-   await owner.getByLabel('Furniture design',{exact:true}).check()
-   await owner.getByLabel('Items, dimensions and fit',{exact:true}).fill('Custom reception seating with supplied dimensions.')
+   await owner.getByRole('button',{name:'Customise questions',exact:true}).click()
+   await owner.getByText('Start from template',{exact:true}).click()
+   await owner.getByLabel('Construction design',{exact:true}).check()
+   await owner.getByLabel('Site access and logistics',{exact:true}).fill('Keep daytime access to the reception area.')
   }
   await save(owner)
   const state=ok(await ownerApi.rpc('get_project_brief',{p_project_id:projectId}))
   assert(state.brief.document.fields.some(q=>q.answer===answer))
   created.push(projectId)
  }
- console.log('PASS new projects start at the brief; interiors, furniture and fashion share one flow with editable and combinable discipline questions')
+ console.log('PASS new projects start at the brief; interiors, structures and landscaping share one flow with editable and combinable discipline questions')
  const projectId=created[0],briefUrl=`${base}/workspace/${f.wsA}/project/${projectId}/brief`
  ok(await ownerApi.rpc('add_project_participant',{p_project_id:projectId,p_workspace_member_id:null,p_stakeholder_id:f.clients.client.stakeholderId,p_role:'approver'}))
  await owner.goto(briefUrl)

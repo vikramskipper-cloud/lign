@@ -24,7 +24,7 @@ describe('single-page brief presentation', () => {
     expect(sectionForQuestion('budget')).toBe('budget-timing')
     expect(sectionForQuestion('stakeholders')).toBe('decision-makers')
     expect(sectionForQuestion('goals-custom')).toBe('goals')
-    expect(sectionForQuestion('architecture_site')).toBe('other-details')
+    expect(sectionForQuestion('architecture_site')).toBe('design-details')
   })
   it('counts answered questions without treating whitespace as an answer', () => {
     const d = newBriefDocument()

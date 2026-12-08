@@ -1,4 +1,4 @@
-import type { BriefField } from './model'
+import { BRIEF_TEMPLATES, type BriefField } from './model'
 import type { ProjectBriefData } from './queries'
 export const questionSections = [
   { id: 'goals', label: 'Goals', ids: ['objective', 'deliverables'] },
@@ -9,6 +9,7 @@ export const questionSections = [
     label: 'Budget & timing',
     ids: ['budget', 'schedule'],
   },
+  { id: 'design-details', label: 'Design details', ids: BRIEF_TEMPLATES.flatMap((template) => template.fields.map((field) => field.id)) },
   { id: 'other-details', label: 'Other details', ids: [] },
 ]
 export const isRequiredQuestion = (id: string) =>

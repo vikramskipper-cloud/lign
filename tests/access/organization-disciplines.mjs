@@ -14,21 +14,22 @@ deny(await owner.rpc('complete_approved_access_profile',{p_disciplines:['medicin
 const ws=ok(await owner.rpc('complete_approved_access_profile',{p_disciplines:['interiors','architecture']})),org=ok(await owner.from('workspaces').select('organization_id').eq('id',ws).single()).organization_id
 let profile=ok(await owner.rpc('get_organization_design_profile',{p_organization_id:org}));assert.deepEqual(profile.disciplines,['architecture','interiors']);assert.equal(profile.version,1);assert.equal(profile.configured,true)
 assert.equal(ok(await owner.rpc('get_activation_design_profile')).needsProfile,false)
-assert.equal(ok(await owner.rpc('complete_approved_access_profile',{p_disciplines:['fashion']})),ws);assert.deepEqual(ok(await owner.rpc('get_organization_design_profile',{p_organization_id:org})).disciplines,['architecture','interiors'])
+assert.equal(ok(await owner.rpc('complete_approved_access_profile',{p_disciplines:['structures']})),ws);assert.deepEqual(ok(await owner.rpc('get_organization_design_profile',{p_organization_id:org})).disciplines,['architecture','interiors'])
 const createProject=async name=>{const r=ok(await owner.rpc('create_project_full',{p_workspace_id:ws,p_name:name,p_client_emails:[]}));return (Array.isArray(r)?r[0]:r).out_project_id}
 const project=await createProject('Profile brief browser '+stamp)
 assert.deepEqual(ok(await owner.rpc('get_project_brief',{p_project_id:project})).organizationDisciplines,['architecture','interiors'])
-const savedDocument={disciplines:['architecture'],fields:[{id:'objective',label:'Objective',help:'',answer:'Keep this answer'},{id:'deliverables',label:'Deliverables',help:'',answer:'Design package'}],items:[],references:[]}
+const savedDocument={disciplines:['fashion'],fields:[{id:'fashion_collection',label:'Collection, audience and sizing',help:'',answer:'Legacy sample'},{id:'objective',label:'Objective',help:'',answer:'Keep this answer'},{id:'deliverables',label:'Deliverables',help:'',answer:'Design package'}],items:[],references:[]}
 ok(await owner.rpc('save_project_brief',{p_project_id:project,p_document:savedDocument,p_expected_version:0,p_respondent_participant_id:null}))
-ok(await owner.rpc('save_organization_design_profile',{p_organization_id:org,p_disciplines:['fashion'],p_expected_version:1}))
-assert.deepEqual(ok(await owner.rpc('get_project_brief',{p_project_id:project})).brief.document,savedDocument)
-deny(await owner.rpc('save_organization_design_profile',{p_organization_id:org,p_disciplines:['product'],p_expected_version:1}),'PT409')
-for(const ids of [['invalid'],[null],null])deny(await owner.rpc('save_organization_design_profile',{p_organization_id:org,p_disciplines:ids,p_expected_version:2}),'22023')
+const beforeUpdate=ok(await owner.rpc('get_project_brief',{p_project_id:project})).brief.document
+ok(await owner.rpc('save_organization_design_profile',{p_organization_id:org,p_disciplines:['structures'],p_expected_version:1}))
+assert.deepEqual(ok(await owner.rpc('get_project_brief',{p_project_id:project})).brief.document,beforeUpdate)
+deny(await owner.rpc('save_organization_design_profile',{p_organization_id:org,p_disciplines:['construction'],p_expected_version:1}),'PT409')
+for(const ids of [['invalid'],['product'],['furniture'],['fashion'],[null],null])deny(await owner.rpc('save_organization_design_profile',{p_organization_id:org,p_disciplines:ids,p_expected_version:2}),'22023')
 const member=createClient(config.API_URL,config.ANON_KEY,opts);ok(await member.auth.signInWithPassword({email:f.people.reserve.email,password:f.password}));deny(await member.rpc('get_organization_design_profile',{p_organization_id:org}));deny(await member.rpc('get_project_brief',{p_project_id:project}))
 ok(await owner.rpc('add_org_member',{p_organization_id:org,p_user_id:f.people.reserve.userId,p_role:'member'}))
 assert.equal(ok(await member.rpc('get_organization_design_profile',{p_organization_id:org})).canManage,false)
-deny(await member.rpc('save_organization_design_profile',{p_organization_id:org,p_disciplines:['product'],p_expected_version:2}));assert((await anon.rpc('get_activation_design_profile')).error)
-const member2=createClient(config.API_URL,config.ANON_KEY,opts);ok(await member2.auth.signInWithPassword({email:f.people.client.email,password:f.password}));assert.equal(ok(await member2.rpc('get_activation_design_profile')).needsProfile,false);assert.equal(ok(await member2.rpc('complete_approved_access_profile',{p_disciplines:['product']})),null)
+deny(await member.rpc('save_organization_design_profile',{p_organization_id:org,p_disciplines:['construction'],p_expected_version:2}));assert((await anon.rpc('get_activation_design_profile')).error)
+const member2=createClient(config.API_URL,config.ANON_KEY,opts);ok(await member2.auth.signInWithPassword({email:f.people.client.email,password:f.password}));assert.equal(ok(await member2.rpc('get_activation_design_profile')).needsProfile,false);assert.equal(ok(await member2.rpc('complete_approved_access_profile',{p_disciplines:['construction']})),null)
 const general=await founder('general'),generalWs=ok(await general.c.rpc('create_workspace_with_design_profile',{p_name:'General Studio',p_slug:'general-studio',p_disciplines:[]})),generalOrg=ok(await general.c.from('workspaces').select('organization_id').eq('id',generalWs).single()).organization_id
 assert.deepEqual(ok(await general.c.rpc('get_organization_design_profile',{p_organization_id:generalOrg})).disciplines,[])
 // Prepare the isolated owner UI fixture with its new default and an untouched project.

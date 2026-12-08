@@ -45,6 +45,7 @@ import {
   encodeBriefNote,
 } from './briefPageModel'
 import { useProjectPage } from '@/features/projects/projectPageContext'
+import { BriefRequirementExamples } from './BriefRequirementExamples'
 import BriefRequirementList from './BriefRequirementList'
 import './brief-page.css'
 import { relative } from '@/lib/formatDate'
@@ -57,6 +58,7 @@ import {
 } from './queries'
 import {
   BRIEF_TEMPLATES,
+  setBriefTemplate,
   CORE_FIELDS,
   newBriefDocument,
   newBriefItem,
@@ -897,10 +899,8 @@ function BriefEditor({
       .slice(2)
       .filter(
         (s) =>
-          s.id !== 'other-details' ||
-          shownDocument.fields.some(
-            (f) => sectionForQuestion(f.id) === 'other-details',
-          ),
+          !['design-details', 'other-details'].includes(s.id) ||
+          shownDocument.fields.some((field) => sectionForQuestion(field.id) === s.id),
       ),
     { id: 'spaces', label: 'Spaces', ids: [] },
     { id: 'references', label: 'References', ids: [] },
@@ -986,36 +986,34 @@ function BriefEditor({
             <details>
               <summary>Start from template</summary>
               <div className="brief-template-options">
-                {BRIEF_TEMPLATES.map((t) => (
-                  <label key={t.id}>
-                    <input
-                      type="checkbox"
-                      checked={shownDocument.disciplines.includes(t.id)}
-                      onChange={(e) =>
-                        mutateDocument((d) => ({
-                          ...d,
-                          disciplines: e.target.checked
-                            ? [...d.disciplines, t.id]
-                            : d.disciplines.filter((id) => id !== t.id),
-                          fields: e.target.checked
-                            ? [
-                                ...d.fields,
-                                ...t.fields
-                                  .filter(
-                                    (f) =>
-                                      !d.fields.some(
-                                        (existing) => existing.id === f.id,
-                                      ),
-                                  )
-                                  .map((f) => ({ ...f })),
-                              ]
-                            : d.fields,
-                        }))
-                      }
-                    />
-                    {t.label}
-                  </label>
-                ))}
+                {BRIEF_TEMPLATES.map((template) => {
+                  const selected = shownDocument.disciplines.includes(template.id)
+                  const missingQuestions = template.fields.some(
+                    (question) => !shownDocument.fields.some((field) => field.id === question.id),
+                  )
+                  return (
+                    <div key={template.id}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          disabled={!editable}
+                          onChange={(event) => mutateDocument((document) => setBriefTemplate(document, template, event.target.checked))}
+                        />
+                        {template.label}
+                      </label>
+                      {selected && missingQuestions && editable && (
+                        <button
+                          type="button"
+                          className="brief-link"
+                          onClick={() => mutateDocument((document) => setBriefTemplate(document, template, true))}
+                        >
+                          Add missing {template.label.toLowerCase()} questions
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
               <p>
                 Existing questions and answers stay when you remove a template.
@@ -1092,7 +1090,7 @@ function BriefEditor({
             >
               <div className="brief-card-heading">
                 <h2 id={'brief-heading-' + s.id}>{s.label}</h2>
-                {['scope', 'budget-timing', 'other-details'].includes(s.id) && (
+                {['scope', 'budget-timing', 'design-details', 'other-details'].includes(s.id) && (
                   <span className="brief-muted">Optional</span>
                 )}
               </div>
@@ -1241,6 +1239,18 @@ function BriefEditor({
                       }))
                     }}
                   />
+                  {editable && (
+                    <BriefRequirementExamples
+                      disciplines={shownDocument.disciplines}
+                      disabled={shownDocument.items.length >= 100}
+                      add={(title, acceptance) => {
+                        const item = { ...newBriefItem(), title, acceptance }
+                        mutateDocument((document) => document.items.length >= 100
+                          ? document
+                          : { ...document, items: [...document.items, item] })
+                      }}
+                    />
+                  )}
                   {editable && (
                     <button
                       id="brief-add-item"

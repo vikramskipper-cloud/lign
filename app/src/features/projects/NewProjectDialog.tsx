@@ -16,7 +16,7 @@ import { useProfileName } from '@/auth/useProfileName'
 import { useWorkspace, useWorkspaces, type WorkspaceRow } from '@/shell/queries'
 import { useManageableWorkspaces } from '@/features/oversight/homeQueries'
 import { persistLastWorkspace } from '@/shell/WorkspaceSwitcher'
-import { DESIGN_DISCIPLINES } from '@/features/organization/disciplines'
+import { currentDisciplines, DESIGN_DISCIPLINES } from '@/features/organization/disciplines'
 import { useOrganizationDesignProfile } from '@/features/organization/designProfile'
 import {
   CODE_RE,
@@ -89,9 +89,8 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, onOp
   }, [base])
   const suggested = useSuggestedProjectCode(workspaceId, probe)
   const code = probe === base ? suggested.data?.code ?? base : base
-  const type = typeChoice ?? profile.data?.disciplines.find(
-    (id) => DESIGN_DISCIPLINES.some((discipline) => discipline.id === id),
-  ) ?? ''
+  const type = typeChoice ?? currentDisciplines(profile.data?.disciplines)[0] ?? ''
+  const discipline = DESIGN_DISCIPLINES.find((entry) => entry.id === type)
   const me = members.data?.find((member) => member.userId === user?.id)
   const effectiveLead = lead ?? me?.memberId ?? ''
   const disabled = busy || Boolean(createdProjectId)
@@ -275,6 +274,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, onOp
                 ))}
               </select>
               <p className="project-modal-help" id={labelId('type-help')}>
+                {discipline ? discipline.description + '. ' : ''}
                 Sets the starting questions in the brief. You can change them later.
               </p>
             </div>

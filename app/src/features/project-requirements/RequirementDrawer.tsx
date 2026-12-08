@@ -16,6 +16,7 @@ import { useRequirement } from '@/features/requirements/queries'
 import { useEditRequirement } from '@/features/requirements/mutations'
 import { RequirementApplicabilityEditor } from '@/features/requirements/RequirementApplicabilityEditor'
 import { RequirementDiscussionsPanel } from '@/features/requirements/RequirementDiscussionsPanel'
+import { requirementExamples } from '@/features/briefs/requirementExamples'
 import { useProjectBrief } from '@/features/briefs/queries'
 import { useRequirementAreas, type Area } from '@/features/areas/queries'
 import { supabase } from '@/lib/supabase'
@@ -158,6 +159,7 @@ function DrawerForm({
     })
     if (result) close()
   }
+  const checks = requirementExamples(brief.data?.brief?.document.disciplines ?? brief.data?.organizationDisciplines)
   const source = /^Brief revision (\d+) · item (.+)$/.exec(r.source_ref ?? ''),
     revision = brief.data?.revisions.find(
       (v) => v.number === Number(source?.[1]),
@@ -223,10 +225,24 @@ function DrawerForm({
             <textarea
               id="requirement-check"
               value={check}
+              aria-describedby={canEdit ? 'requirement-check-help' : undefined}
               maxLength={3000}
               disabled={!canEdit || busy}
               onChange={(e) => setCheck(e.target.value)}
             />
+            {canEdit && (
+              <div id="requirement-check-help" className="requirements-muted">
+                <p>Name the drawing, measurement, inspection or approval that will verify this requirement.</p>
+                {checks.length > 0 && (
+                  <details>
+                    <summary>Check examples</summary>
+                    <ul className="list-disc pl-5">
+                      {checks.map(({ id, label, check: example }) => <li key={id}>{label}: {example}</li>)}
+                    </ul>
+                  </details>
+                )}
+              </div>
+            )}
             <label htmlFor="requirement-status">Status</label>
             {active ? (
               <select

@@ -162,13 +162,17 @@ try {
   await form.locator('.project-code-pill').filter({ hasText: /^NGF3$/ }).waitFor()
   assert(await submit.isDisabled())
   assert.equal(await projectType.inputValue(), '')
-  await projectType.selectOption('furniture')
+  assert.deepEqual(await projectType.locator('option').allTextContents(), [
+    'Select a project type', 'Interiors', 'Architecture', 'Structures', 'Landscaping', 'Construction design',
+  ])
+  await projectType.selectOption('structures')
+  await form.getByText(/Structural systems, constraints and coordination/).waitFor()
   assert(await submit.isEnabled())
   const lead = form.getByLabel('Lead', { exact: true })
   assert((await lead.locator('option:checked').innerText()).includes('(you)'))
   await form.getByLabel('Workspace', { exact: true }).selectOption(b)
   await form.locator('.project-code-pill').filter({ hasText: /^NGF2$/ }).waitFor()
-  assert.equal(await projectType.inputValue(), 'furniture')
+  assert.equal(await projectType.inputValue(), 'structures')
   await form.getByLabel('Workspace', { exact: true }).selectOption(a)
   await form.getByRole('button', { name: 'Edit', exact: true }).click()
   const code = form.getByLabel('Project code', { exact: true })
@@ -200,13 +204,34 @@ try {
   await p.waitForURL((current) => current.pathname.endsWith(`/project/${id}/brief`))
   assert.equal((await readCreated()).length, 1)
   const brief = ok(await api.rpc('get_project_brief', { p_project_id: id })).brief
-  assert.deepEqual(brief.document.disciplines, ['furniture'])
-  assert(brief.document.fields.some((field) => field.id === 'furniture_fit'))
+  assert.deepEqual(brief.document.disciplines, ['structures'])
+  assert(brief.document.fields.some((field) => field.id === 'structures_basis'))
   assert.deepEqual(brief.document.approverIds, [])
+  await p.getByRole('region', { name: 'Design details', exact: true }).getByLabel('Structural design basis', { exact: true }).waitFor()
+  await p.getByText('Requirement examples', { exact: true }).click()
+  const saveExample = p.waitForResponse((response) => response.url().endsWith('/rpc/save_project_brief_with_approvers') && response.ok())
+  await p.getByRole('button', { name: 'Add structures example to draft' }).click()
+  const exampleTitle = 'Coordinate service openings with the structural framing.'
+  await p.waitForFunction((title) => [...document.querySelectorAll('input')].some((input) => input.value === title), exampleTitle)
+  await saveExample
+  const withRequirement = ok(await api.rpc('get_project_brief', { p_project_id: id })).brief.document
+  assert(withRequirement.items.some((item) => item.title === exampleTitle && item.acceptance.includes('structural engineer approval')))
   const participants = ok(await service.from('project_participants')
     .select('role,stakeholder_id,workspace_member:workspace_members(user_id)').eq('project_id', id))
   assert(participants.some((participant) => participant.role === 'lead' && participant.workspace_member?.user_id === f.people.senior.userId))
   assert(participants.every((participant) => participant.stakeholder_id === null))
+
+  const requirements = new URL(p.url())
+  requirements.pathname += '/requirements'
+  await p.goto(requirements.toString())
+  const draftRequirement = p.getByLabel('Add a requirement to Whole project')
+  await draftRequirement.fill('Check the coordinated service openings')
+  await draftRequirement.press('Enter')
+  await p.getByRole('button', { name: /^Check the coordinated service openings/ }).click()
+  const requirementDrawer = p.getByRole('dialog', { name: 'Requirement details', exact: true })
+  await requirementDrawer.getByText('Check examples', { exact: true }).click()
+  await requirementDrawer.getByText(/Structures: Compare the opening schedule/).waitFor()
+  await p.keyboard.press('Escape')
 
   ok(await api.rpc('save_organization_design_profile', {
     p_organization_id: org, p_disciplines: ['architecture'], p_expected_version: 0,

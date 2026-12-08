@@ -1,3 +1,5 @@
+import { currentDisciplines, DESIGN_DISCIPLINES, type DesignDiscipline } from '@/features/organization/disciplines'
+
 export type BriefKind = 'mandatory' | 'preference' | 'assumption' | 'question'
 export interface BriefField { id: string; label: string; help: string; answer: string }
 export interface BriefItem {
@@ -19,19 +21,71 @@ const field = (id: string, label: string, help: string): BriefField => ({ id, la
 export const CORE_FIELDS = [
   field('objective', 'What should this project achieve?', 'Describe the problem, desired outcome and why it matters.'),
   field('audience', 'Who are we designing for?', 'Users, customers, occupants or the intended audience.'),
-  field('deliverables', 'What should we deliver?', 'List the designs, products, spaces, samples or other outcomes expected.'),
+  field('deliverables', 'What should we deliver?', 'List the drawings, models, schedules, specifications, samples or handover information expected.'),
   field('scope', 'What is included and excluded?', 'Define the boundaries of the work and any existing work to retain.'),
   field('budget', 'What budget or cost constraints apply?', 'Include the currency, what the budget covers, and anything not yet agreed.'),
   field('schedule', 'What timing or milestones matter?', 'Target dates, dependencies and any deadlines that are still assumptions.'),
   field('success', 'How will we judge success?', 'Describe the outcomes, references or checks the client and team should agree on.'),
   field('stakeholders', 'Who should contribute and decide?', 'Identify the client decision-makers, team members and consultant reviewers. Assign their project access through Team & access.'),
 ]
-export const BRIEF_TEMPLATES = [
-  { id: 'interiors', label: 'Interiors', fields: [field('interiors_spaces','Spaces and activities','Which spaces are involved, who uses them, and for which activities?'),field('interiors_finishes','Finishes, furniture and services','Materials, lighting, furniture, services and existing conditions to consider.')] },
-  { id: 'architecture', label: 'Architecture', fields: [field('architecture_site','Site and context','Location, site information, access, surroundings and known constraints.'),field('architecture_accommodation','Accommodation and performance','Required uses, capacity, relationships, access and performance expectations.')] },
-  { id: 'product', label: 'Product design', fields: [field('product_use','Use and functions','Who uses the product, in which situations, and what must it do?'),field('product_production','Components and production','Dimensions, interfaces, materials, manufacturing, assembly and quantities.')] },
-  { id: 'furniture', label: 'Furniture design', fields: [field('furniture_fit','Items, dimensions and fit','Which items are needed, their dimensions, quantities and intended setting?'),field('furniture_build','Materials, finishes and assembly','Material and finish references, hardware, durability, assembly and delivery constraints.')] },
-  { id: 'fashion', label: 'Fashion design', fields: [field('fashion_collection','Collection, audience and sizing','Garments, occasion, audience, fit references, size ranges and quantities.'),field('fashion_construction','Fabric and construction','Fabric, trims, construction, sampling, production and care expectations.')] },
-]
-export const newBriefDocument = (disciplines:string[]=[]): BriefDocument => {const selected=BRIEF_TEMPLATES.filter(t=>disciplines.includes(t.id));return {disciplines:selected.map(t=>t.id),fields:[...CORE_FIELDS,...selected.flatMap(t=>t.fields)].map(f=>({...f})),items:[],references:[]}}
+const disciplineQuestions: Record<DesignDiscipline, BriefField[]> = {
+  interiors: [
+    field('interiors_spaces', 'Spaces and activities', 'Which rooms or zones are included? Describe occupancy, activities, adjacencies, circulation and accessibility needs.'),
+    field('interiors_finishes', 'Finishes, furniture and services', 'Capture materials, furniture, lighting, power and building services. Identify what must be retained, approved or sampled.'),
+    field('interiors_conditions', 'Existing conditions and fit-out limits', 'Record available surveys, landlord constraints, locations of retained services and limits on alterations.'),
+    field('interiors_performance', 'Comfort, maintenance and approvals', 'Identify acoustic, lighting and upkeep expectations, mock-ups or samples, and who signs them off.'),
+  ],
+  architecture: [
+    field('architecture_site', 'Site and context', 'Record the site boundary, topography, access, adjoining uses, climate and known hazards. Link available surveys and site information.'),
+    field('architecture_accommodation', 'Accommodation and performance', 'Describe the uses, capacity, relationships between spaces and any agreed performance targets.'),
+    field('architecture_approvals', 'Planning, access and approvals', 'Identify authorities, accessibility expectations, planning conditions and the decisions needed before issue.'),
+    field('architecture_interfaces', 'Building systems and coordination', 'Identify the structure, services, envelope and external works that need to coordinate, and who owns each interface.'),
+  ],
+  structures: [
+    field('structures_basis', 'Structural design basis', 'Confirm intended uses, load assumptions, performance criteria and who approves the design basis. Identify assumptions still to verify.'),
+    field('structures_existing', 'Ground and existing structures', 'List available geotechnical information, surveys, adjacent structures, retained elements and investigations still needed.'),
+    field('structures_system', 'Structural system and interfaces', 'Describe the proposed system, grid, spans and constraints. Identify service penetrations and interfaces with architecture and the envelope.'),
+    field('structures_verification', 'Reviews, inspections and handover', 'Agree what calculations, coordinated drawings, inspection evidence and sign-offs the project requires, and who reviews them.'),
+  ],
+  landscaping: [
+    field('landscaping_site', 'Site conditions and ecology', 'Record levels, soil, climate, existing trees, services, ecology and items to protect. Identify surveys and seasonal constraints.'),
+    field('landscaping_use', 'Outdoor uses and access', 'Describe outdoor activities, pedestrian routes, inclusive access, edges and relationships to buildings and adjacent land.'),
+    field('landscaping_water', 'Grading, drainage and irrigation', 'Identify drainage routes, runoff constraints, water supply, irrigation needs and the parties coordinating site levels.'),
+    field('landscaping_maintenance', 'Planting, establishment and maintenance', 'Agree planting goals, establishment expectations, maintenance responsibilities and the evidence needed at handover.'),
+  ],
+  construction: [
+    field('construction_sequence', 'Buildability, phasing and temporary conditions', 'Identify the build sequence, occupied areas, temporary works interfaces and approvals needed before each phase.'),
+    field('construction_logistics', 'Site access and logistics', 'Record access, deliveries, lifting, storage, working hours, site restrictions and interfaces with live operations.'),
+    field('construction_packages', 'Work packages and design responsibilities', 'Identify package boundaries, contractor-designed elements, information release dates and responsibility for coordination.'),
+    field('construction_quality', 'Quality checks and handover', 'Agree submittals, mock-ups, inspection and test records, hold points, and the information required before handover.'),
+  ],
+}
+
+export const BRIEF_TEMPLATES = DESIGN_DISCIPLINES.map(({ id, label, description }) => ({
+  id, label, description, fields: disciplineQuestions[id],
+}))
+
+export function newBriefDocument(disciplines: string[] = []): BriefDocument {
+  const selected = currentDisciplines(disciplines)
+  const fields = [...CORE_FIELDS, ...selected.flatMap((id) => disciplineQuestions[id])]
+  return { disciplines: selected, fields: fields.map((question) => ({ ...question })), items: [], references: [] }
+}
+
+export function setBriefTemplate(
+  document: BriefDocument,
+  template: (typeof BRIEF_TEMPLATES)[number],
+  selected: boolean,
+): BriefDocument {
+  const ids = currentDisciplines(document.disciplines)
+  return {
+    ...document,
+    disciplines: selected ? [...new Set([...ids, template.id])] : ids.filter((id) => id !== template.id),
+    fields: selected
+      ? [...document.fields, ...template.fields
+        .filter((question) => !document.fields.some((existing) => existing.id === question.id))
+        .map((question) => ({ ...question }))]
+      : document.fields,
+  }
+}
+
 export const newBriefItem = (): BriefItem => ({ id:crypto.randomUUID(),title:'',detail:'',kind:'mandatory',priority:'medium',source:'client',acceptance:'',appliesTo:'',ownerProfileId:'',resolution:'' })
