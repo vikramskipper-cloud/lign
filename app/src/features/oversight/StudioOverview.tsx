@@ -8,7 +8,7 @@ import { Modal } from '@/ui/dialog'
 import { absolute, relative } from '@/lib/formatDate'
 import { profileInitials } from '@/lib/profileInitials'
 import { groupStudioActivity, type StudioEvent } from './studioActivity'
-import { usePortfolioProjectDetails, type usePortfolioProjects } from '@/features/projects/portfolio'
+import { usePortfolioProjectDetails, usePortfolioProjects } from '@/features/projects/portfolio'
 import { orderAttention, type AttentionItem, type OverviewHub } from './hub'
 import { greeting, waitingAge, type homeQueues, type HomeTask } from './homeModel'
 import type { WorkspaceRow } from '@/shell/queries'
@@ -200,12 +200,9 @@ function OverviewProjects({
   now: Date
 }) {
   const rows = query.data?.rows ?? []
-  const completedCount = query.data?.counts.closed ?? 0
   const details = usePortfolioProjectDetails(orgId, rows.map((project) => project.id))
   const filters = new URLSearchParams({ org: orgId })
   if (workspaceId) filters.set('workspace', workspaceId)
-  const completedFilters = new URLSearchParams(filters)
-  completedFilters.set('status', 'completed')
 
   return (
     <section aria-labelledby="home-projects">
@@ -216,12 +213,7 @@ function OverviewProjects({
         </Link>
       </div>
       {rows.length === 0 ? (
-        <p className="home-card studio-projects-empty">
-          No projects in progress.
-          {completedCount > 0 && (
-            <> · <Link to={`/projects?${completedFilters}`}>{completedCount} completed</Link></>
-          )}
-        </p>
+        <p className="home-card studio-projects-empty">No projects in progress.</p>
       ) : (
         <div className="home-card">
           {details.isError && !details.data && (
@@ -273,6 +265,59 @@ function OverviewProjects({
             <p className="studio-truncated">Showing {rows.length} of {query.data?.total} projects</p>
           )}
         </div>
+      )}
+    </section>
+  )
+}
+
+function RecentlyCompleted({ orgId, workspaceId, now }: { orgId: string; workspaceId?: string; now: Date }) {
+  const completed = usePortfolioProjects(orgId, workspaceId ?? '', 'closed', '', 1)
+  // The project list orders closed projects by updated_at, the timestamp available for closure.
+  const rows = completed.data?.rows.slice(0, 5) ?? []
+  const details = usePortfolioProjectDetails(orgId, rows.map((project) => project.id))
+  const filters = new URLSearchParams({ status: 'completed', org: orgId })
+  if (workspaceId) filters.set('workspace', workspaceId)
+
+  return (
+    <section aria-labelledby="recently-completed-title">
+      <div className="home-project-heading studio-section-heading">
+        <h2 id="recently-completed-title" className="studio-completed-heading">Recently completed</h2>
+        <Link className="home-all-projects" to={`/projects?${filters}`}>
+          View all <ArrowRight size={14} aria-hidden="true" />
+        </Link>
+      </div>
+      {rows.length > 0 ? (
+        <ul className="home-card studio-completed-list">
+          {rows.map((project) => {
+            const delivered = details.data?.[project.id]?.phase === 'Delivered'
+            const date = new Date(project.updated_at)
+            const age = now.getTime() - date.getTime()
+            return (
+              <li key={project.id}>
+                <Link to={`/workspace/${project.workspace_id}/project/${project.id}/overview`}>
+                  <span className="studio-completed-project">
+                    <strong>{project.name}</strong>
+                    {!workspaceId && <span className="studio-completed-workspace">{project.workspace_name}</span>}
+                  </span>
+                  <Badge className="studio-completed-badge" variant={delivered ? 'success' : 'neutral'}>
+                    {delivered ? 'Delivered' : 'Completed'}
+                  </Badge>
+                  <time dateTime={project.updated_at} title={absolute(project.updated_at)}>
+                    {age >= 0 && age < 7 * 86_400_000
+                      ? relative(date)
+                      : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                  </time>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      ) : completed.isError ? (
+        <OverviewRetry section="recently completed projects" retry={() => void completed.refetch()} />
+      ) : (
+        <p className="home-card studio-projects-empty" role="status">
+          {completed.isPending ? 'Loading completed projects…' : 'No recently completed projects to show.'}
+        </p>
       )}
     </section>
   )
@@ -478,6 +523,7 @@ export function StudioOverview({
                 actionsByProject={actionsByProject}
                 now={now}
               />
+              {counts.closed > 0 && <RecentlyCompleted orgId={orgId} workspaceId={workspace?.id} now={now} />}
               {setup}
             </div>
           ) : <div />}

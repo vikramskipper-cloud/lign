@@ -428,15 +428,27 @@ try {
   assert.equal(await page.locator('.home-count').count(), 0)
 
   const projectsRpc = '**/rest/v1/rpc/list_studio_projects'
-  const overviewPortfolioRequests = []
+  const detailsRpc = '**/rest/v1/rpc/get_studio_project_list_details'
+  const newest = await page.evaluate(() => new Date(Date.now() - 2 * 86_400_000).toISOString())
+  const completedRows = Array.from({ length: 7 }, (_, index) => ({
+    id: crypto.randomUUID(),
+    name: 'Completed project ' + (index + 1),
+    workspace_id: workspaces[1],
+    workspace_name: 'Interiors',
+    status: 'closed',
+    updated_at: index === 0 ? newest : `2025-12-0${8 - index}T06:00:00.000Z`,
+  }))
   await page.route(projectsRpc, (r) => {
-    overviewPortfolioRequests.push(r.request().postDataJSON().p_status)
+    const closed = r.request().postDataJSON().p_status === 'closed'
     return r.fulfill({ json: {
-      rows: [], workspaces: [],
+      rows: closed ? completedRows : [], workspaces: [],
       counts: { active: 0, on_hold: 0, closed: 7, all: 7, archived: 0 },
-      total: 0, pages: 1, page: 1,
+      total: closed ? 7 : 0, pages: 1, page: 1,
     } })
   })
+  await page.route(detailsRpc, (r) => r.fulfill({ json: {
+    [completedRows[0].id]: { phase: 'Delivered', actions: [] },
+  } }))
   const activityEvents = [
     { id: 'update-one', eventType: 'project.updated', subject: 'Arrival and welcome desk', at: '2026-12-06T10:00:00Z' },
     { id: 'update-two', eventType: 'project.updated', subject: 'Arrival and welcome desk', at: '2026-12-06T09:00:00Z' },
@@ -457,20 +469,25 @@ try {
     }],
   } }))
   await page.reload()
-  const completedLink = overviewProjects.getByRole('link', { name: '7 completed', exact: true })
-  await completedLink.waitFor()
-  assert.equal(await overviewProjects.locator('.studio-projects-empty').innerText(), 'No projects in progress. · 7 completed')
+  const recentlyCompleted = page.getByRole('region', { name: 'Recently completed', exact: true })
+  const recentRows = recentlyCompleted.getByRole('listitem')
+  await recentRows.first().waitFor()
+  assert.equal(await overviewProjects.locator('.studio-projects-empty').innerText(), 'No projects in progress.')
   assert.equal(await overviewProjects.getByRole('table').count(), 0)
   assert.equal(await overviewProjects.getByRole('button').count(), 0)
   assert.equal(await overviewProjects.getByRole('tablist').count(), 0)
   await selectedProjectsLink.waitFor()
-  const completedUrl = new URL(await completedLink.getAttribute('href'), base)
+  const completedUrl = new URL(await recentlyCompleted.getByRole('link', { name: 'View all' }).getAttribute('href'), base)
   assert.equal(completedUrl.pathname, '/projects')
   assert.equal(completedUrl.searchParams.get('status'), 'completed')
   assert.equal(completedUrl.searchParams.has('workspace'), false)
-  assert.equal(new Set(overviewPortfolioRequests).size, 1)
-  assert.equal(overviewPortfolioRequests[0], 'active')
-  assert.equal(await page.getByRole('heading', { name: 'Recently completed' }).count(), 0)
+  assert.deepEqual(await recentRows.locator('strong').allTextContents(), completedRows.slice(0, 5).map((row) => row.name))
+  await recentRows.first().getByText('Delivered', { exact: true }).waitFor()
+  await recentRows.first().getByText('Interiors', { exact: true }).waitFor()
+  assert.equal(await recentRows.nth(1).getByText('Completed', { exact: true }).count(), 1)
+  assert.equal(await recentRows.first().locator('time').innerText(), '2 days ago')
+  assert.equal(await recentRows.nth(1).locator('time').innerText(), 'Dec 7, 2025')
+  assert.equal(await recentlyCompleted.getByRole('table').count(), 0)
   const activityFeed = page.getByRole('region', { name: 'Recent activity', exact: true })
   await activityFeed.getByText('· 2×', { exact: true }).waitFor()
   assert.equal(await activityFeed.getByRole('listitem').count(), 3)
@@ -479,6 +496,7 @@ try {
   assert.equal(await activityFeed.locator('.studio-activity-avatar').first().textContent(),
     await page.getByRole('button', { name: 'Account menu' }).textContent())
   await page.screenshot({ path: 'ops/.tmp/home-completed-only.png', fullPage: true })
+  await page.unroute(detailsRpc)
   await page.route(projectsRpc, (r) => r.fulfill({
     json: {
       rows: [], workspaces: [], counts: { active: 0, on_hold: 0, closed: 0, all: 0, archived: 0 },
@@ -563,7 +581,7 @@ try {
   ok(await service.from('projects').update({ status: 'closed' }).eq('id', projectId))
   await page.reload()
   await page.getByText("You're all caught up in Furniture.", { exact: true }).waitFor()
-  const scopedCompletedLink = overviewProjects.getByRole('link', { name: '1 completed', exact: true })
+  const scopedCompletedLink = recentlyCompleted.getByRole('link', { name: 'View all', exact: true })
   await scopedCompletedLink.waitFor()
   const scopedFilters = new URL(await scopedCompletedLink.getAttribute('href'), base).searchParams
   assert.equal(scopedFilters.get('status'), 'completed')
@@ -571,9 +589,10 @@ try {
   assert.equal(await overviewProjects.getByRole('table').count(), 0)
   assert.equal(await overviewProjects.getByRole('button').count(), 0)
   assert.equal(await overviewProjects.getByRole('tablist').count(), 0)
-  await scopedCompletedLink.click()
-  await page.waitForURL((url) => url.pathname === '/projects' && url.searchParams.get('status') === 'completed')
-  await page.getByRole('table').getByRole('link', { name: /^Chair concept\b/ }).click()
+  const scopedProject = recentlyCompleted.getByRole('link', { name: /^Chair concept\b/ })
+  await scopedProject.waitFor()
+  assert.equal(await scopedProject.locator('.studio-completed-workspace').count(), 0)
+  await scopedProject.click()
   await page.getByRole('button', { name: 'Project actions', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Reopen project', exact: true }).click()
   const reopen = page.getByRole('dialog', { name: 'Reopen this project?' })
@@ -635,7 +654,7 @@ try {
   await page.screenshot({ path: 'ops/.tmp/workspace-create-polish.png', fullPage: true })
   assert.deepEqual(errors, [])
   console.log(
-    'PASS real-data home, active project ordering and completed Projects links, activity, keyboard tabs, first-run invite, empty states, iPad overflow, independent queue failure, completed-only Overview, grouped activity, workspace setup, scoped invitations, closed and reopened workspace projects, workspace counts, search, guide focus and team selection',
+    'PASS real-data home, active project ordering and recent completed rows in both scopes, activity, keyboard tabs, first-run invite, empty states, iPad overflow, independent queue failure, completed-only Overview, grouped activity, workspace setup, scoped invitations, closed and reopened workspace projects, workspace counts, search, guide focus and team selection',
   )
 } catch (e) {
   console.log((await page.locator('body').innerText()).slice(-4500))
