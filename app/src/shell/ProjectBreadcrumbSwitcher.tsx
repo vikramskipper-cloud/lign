@@ -48,13 +48,13 @@ export function ProjectBreadcrumbSwitcher({ workspaceId, currentProjectId, curre
           <ChevronDown className="h-3.5 w-3.5 opacity-70" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-[16rem]">
+      <DropdownMenuContent align="start" className="lign-warm shell-menu shell-switcher-menu">
         <DropdownMenuLabel>Switch project</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {ordered.map((p) => (
-          <DropdownMenuItem key={p.id} onSelect={() => switchTo(p.id)}>
+          <DropdownMenuItem key={p.id} aria-current={p.id === currentProjectId ? 'true' : undefined} onSelect={() => switchTo(p.id)}>
             <span className="flex-1 truncate">{p.name}{pins.data?.includes(p.id)?' · Pinned':''}</span>
-            {p.id === currentProjectId && <Check className="h-4 w-4" />}
+            {p.id === currentProjectId && <Check className="shell-menu-check h-4 w-4" />}
           </DropdownMenuItem>
         ))}
         {others.length === 0 && (

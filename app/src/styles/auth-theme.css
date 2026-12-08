@@ -278,7 +278,6 @@ h1.auth-display { font-size: var(--title-size); line-height: var(--title-leading
   .app-topbar { gap: 6px; padding: 0 8px; }
   .app-topbar .app-crumb { display: none; }
   .app-workspace-switcher { flex: 1 1 auto; max-width: none; }
-  .app-workspace-menu { position: fixed !important; top: 56px !important; left: 8px !important; right: 8px !important; max-height: calc(100dvh - 72px); overflow-y: auto; }
 }
 
 .app-feed-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 16px 28px; background: var(--surface); border-bottom: 1px solid var(--border-soft); font-size: 12px; color: var(--muted); }

@@ -1,15 +1,16 @@
 import { createContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
-import { Check, PanelLeft, Settings } from 'lucide-react'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/ui/dropdown-menu'
+import { Check, MousePointer, PanelLeft, PanelLeftClose, PanelLeftOpen, Settings } from 'lucide-react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/ui/dropdown-menu'
 
 export interface ShellEntry { key: string; label: string; to: string; icon: ReactNode }
 type RailMode = 'hover' | 'expanded' | 'collapsed'
-const modes: { value: RailMode; label: string }[] = [
-  { value: 'expanded', label: 'Expanded' },
-  { value: 'collapsed', label: 'Collapsed' },
-  { value: 'hover', label: 'Expand on hover' },
-]
+const modes = [
+  { value: 'expanded', label: 'Expanded', icon: PanelLeftOpen },
+  { value: 'collapsed', label: 'Collapsed', icon: PanelLeftClose },
+  { value: 'hover', label: 'Expand on hover', icon: MousePointer },
+] as const
+const openLayer = '[role="menu"][data-state="open"], [role="dialog"][data-state="open"]'
 export const MobileProjectNavigation = createContext<{ target: HTMLDivElement | null; close: () => void } | null>(null)
 
 function readMode(key: string): RailMode {
@@ -44,39 +45,80 @@ export function ShellRail({ entries, active, unread, settings, mobile, forceColl
   children?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
-  const [controlOpen, setControlOpen] = useState(false)
+  const [instant, setInstant] = useState(false)
   const mouse = useRef(false)
   const focus = useRef(false)
+  const dragging = useRef(false)
+  const controlOpen = useRef(false)
   const timer = useRef<number>()
-  const schedule = (expand: boolean, delay: number) => {
-    window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setOpen(expand), delay)
-  }
-  useEffect(() => () => window.clearTimeout(timer.current), [])
   const display = forceCollapsed ? 'collapsed' : mode
-  const expanded = mobile || display === 'expanded' || (display === 'hover' && (open || controlOpen))
+  const hoverMode = !mobile && display === 'hover'
+  const expanded = mobile || display === 'expanded' || (hoverMode && open)
+  const schedule = (expand: boolean, delay: number) => {
+    if (!hoverMode) return
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => {
+      if (expand ? dragging.current || document.querySelector(openLayer) : controlOpen.current) return
+      setInstant(false)
+      setOpen(expand)
+    }, delay)
+  }
+  const collapse = () => {
+    window.clearTimeout(timer.current)
+    setInstant(true)
+    setOpen(false)
+  }
+
+  useEffect(() => {
+    if (!hoverMode) { setOpen(false); return }
+    const startDrag = () => {
+      dragging.current = true
+      window.clearTimeout(timer.current)
+      setOpen(false)
+    }
+    const stopDrag = () => { dragging.current = false }
+    window.addEventListener('dragstart', startDrag, true)
+    window.addEventListener('dragend', stopDrag, true)
+    window.addEventListener('drop', stopDrag, true)
+    return () => {
+      window.clearTimeout(timer.current)
+      window.removeEventListener('dragstart', startDrag, true)
+      window.removeEventListener('dragend', stopDrag, true)
+      window.removeEventListener('drop', stopDrag, true)
+      dragging.current = false
+      mouse.current = false
+      focus.current = false
+    }
+  }, [hoverMode])
   const link = (entry: ShellEntry) => (
-    <Link key={entry.key} to={entry.to} onClick={onNavigate} aria-label={entry.label} aria-description={entry.key === 'messages' && unread > 0 ? unread + ' unread conversations' : undefined} aria-current={active === entry.key ? 'page' : undefined}
-      title={!mobile && display === 'collapsed' ? entry.label : undefined}>
+    <Link key={entry.key} to={entry.to} onClick={() => { if (hoverMode) collapse(); onNavigate?.() }} aria-label={entry.label} aria-description={entry.key === 'messages' && unread > 0 ? unread + ' unread conversations' : undefined} aria-current={active === entry.key ? 'page' : undefined}>
       <span className="rail-icon" aria-hidden="true">{entry.icon}</span>
       <span className="rail-label">{entry.label}</span>
       {entry.key === 'messages' && unread > 0 && (
         <span className="app-global-count" aria-label={unread + ' unread conversations'}>{unread > 99 ? '99+' : unread}</span>
       )}
-      {!mobile && display === 'collapsed' && <span className="rail-tooltip" aria-hidden="true">{entry.label}</span>}
+      {!mobile && display === 'collapsed' && <span className="rail-tooltip" role="tooltip" aria-hidden="true">{entry.label}</span>}
     </Link>
   )
   const split = entries.findIndex((entry) => entry.key === 'library')
   return (
     <div className={'app-global-rail' + (mobile ? ' app-global-rail-mobile' : '')}
-      data-expanded={expanded} data-mode={display}
-      onPointerEnter={(event) => { if (event.pointerType === 'mouse') { mouse.current = true; schedule(true, 150) } }}
-      onPointerLeave={() => { mouse.current = false; if (!focus.current) schedule(false, 200) }}
-      onFocus={() => { focus.current = true; schedule(true, 0) }}
+      data-expanded={expanded} data-mode={display} data-instant={instant}
+      onPointerEnter={(event) => {
+        if (event.pointerType !== 'mouse' || event.buttons) return
+        mouse.current = true
+        schedule(true, 200)
+      }}
+      onPointerLeave={() => { mouse.current = false; if (!focus.current) schedule(false, 250) }}
+      onFocus={(event) => {
+        if (!event.currentTarget.contains(event.target) || !event.target.matches(':focus-visible')) return
+        focus.current = true
+        schedule(true, 0)
+      }}
       onBlur={(event) => {
         if (event.currentTarget.contains(event.relatedTarget)) return
         focus.current = false
-        if (!mouse.current) schedule(false, 200)
+        if (!mouse.current) schedule(false, 250)
       }}>
       <nav aria-label="Main" className="app-global-links">
         {(split < 0 ? entries : entries.slice(0, split)).map(link)}
@@ -86,17 +128,23 @@ export function ShellRail({ entries, active, unread, settings, mobile, forceColl
       {children}
       <div className="rail-footer">
         {settings && link({ key: 'settings', to: settings, label: 'Settings', icon: <Settings size={20} /> })}
-        <DropdownMenu open={controlOpen} onOpenChange={setControlOpen}>
+        <DropdownMenu onOpenChange={(value) => {
+          controlOpen.current = value
+          if (value) window.clearTimeout(timer.current)
+          else if (!mouse.current && !focus.current) schedule(false, 250)
+        }}>
           <DropdownMenuTrigger asChild>
             <button type="button" aria-label="Sidebar display">
               <span className="rail-icon"><PanelLeft size={20} aria-hidden="true" /></span>
               <span className="rail-label">Sidebar display</span>
-              {!mobile && display === 'collapsed' && <span className="rail-tooltip" aria-hidden="true">Sidebar display</span>}
+              {!mobile && display === 'collapsed' && <span className="rail-tooltip" role="tooltip" aria-hidden="true">Sidebar display</span>}
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent className="lign-warm shell-menu" side={mobile ? 'top' : 'right'} align="end">
+          <DropdownMenuContent className="lign-warm shell-menu shell-rail-menu" side={mobile ? 'top' : 'right'} sideOffset={8} align="end">
+            <DropdownMenuLabel className="shell-menu-label">Sidebar</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={mode} onValueChange={(value) => setMode(value as RailMode)}>
               {modes.map((item) => <DropdownMenuRadioItem value={item.value} key={item.value}>
+                <item.icon size={16} aria-hidden="true" />
                 {item.label}{mode === item.value && <Check size={15} className="shell-menu-check" aria-hidden="true" />}
               </DropdownMenuRadioItem>)}
             </DropdownMenuRadioGroup>

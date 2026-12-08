@@ -12,13 +12,13 @@ import { useNavigationContext } from './navigationContext'
 import { useRouteWorkspaceId } from './useRouteWorkspaceId'
 import { StudioWorkspaceSwitcher } from './WorkspaceSwitcher'
 import { MobileProjectNavigation, SettingsNavigation, ShellRail, useRailMode, type ShellEntry } from './ShellNavigation'
-import { StudioSwitcher } from './ShellSwitchers'
 import { MainLoadingContext } from './mainLoading'
 import '@/styles/auth-theme.css'
 import './shell.css'
 
 const feedbackAddress = 'mailto:admin@lignhq.com?subject=LIGN%20feedback'
 const ShellHelp = lazy(() => import('./ShellHelp').then((module) => ({ default: module.ShellHelp })))
+const StudioSwitcher = lazy(() => import('./ShellSwitchers').then((module) => ({ default: module.StudioSwitcher })))
 const ShellProjectSwitcher = lazy(() => import('./ShellProjectSwitcher'))
 const CommandPalette = lazy(() => import('./CommandPalette'))
 
@@ -122,7 +122,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Link className="shell-mark" to={overview} aria-label="LIGN home">l<span>.</span></Link>
           <span className="shell-divider" aria-hidden="true">/</span>
           {context.isMember || context.organizations.length > 1 ? (
-            <StudioSwitcher organizations={context.organizations} organization={context.isMember ? org : undefined} name={context.organizationName} />
+            <Suspense fallback={<span className="shell-switcher"><span className="shell-switcher-name">{context.organizationName}</span></span>}>
+              <StudioSwitcher organizations={context.organizations} organization={context.isMember ? org : undefined} name={context.organizationName} />
+            </Suspense>
           ) : onlyStudio ? (
             <Link className="shell-switcher" to={'/overview?org=' + onlyStudio.id}>
               <span className="shell-switcher-name">Back to {onlyStudio.name}</span>

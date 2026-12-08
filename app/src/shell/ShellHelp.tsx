@@ -14,7 +14,7 @@ export function ShellHelp() {
       <DropdownMenuTrigger asChild>
         <button ref={trigger} className="shell-icon" type="button" aria-label="Help" title="Help"><CircleHelp size={16} aria-hidden="true" /></button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="lign-warm shell-menu">
+      <DropdownMenuContent align="end" className="lign-warm shell-menu shell-account-menu">
         <DropdownMenuItem onSelect={() => setDialog('docs')}><BookOpen size={16} /> Docs</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => setDialog('shortcuts')}><Keyboard size={16} /> Keyboard shortcuts</DropdownMenuItem>
         <DropdownMenuItem asChild><a href={supportAddress}><Mail size={16} /> Contact support</a></DropdownMenuItem>

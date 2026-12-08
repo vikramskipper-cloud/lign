@@ -157,7 +157,7 @@ try {
   await lead.getByRole('menuitemradio', { name: 'Expanded', exact: true }).click()
   assert.equal(Math.round((await rail.boundingBox()).width), 56)
   await lead.goto(asset.split('/asset/')[0] + '/overview')
-  await lead.waitForFunction(() => document.querySelector('.app-global-sidebar')?.getBoundingClientRect().width === 240)
+  await lead.waitForFunction(() => document.querySelector('.app-global-sidebar')?.getBoundingClientRect().width === 232)
   await lead.goto(path)
   await shell.getByRole('button', { name: 'Switch project' }).waitFor()
   assert.equal(Math.round((await rail.boundingBox()).width), 56)

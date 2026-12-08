@@ -15,8 +15,9 @@ export const DropdownMenuRadioItem = DropdownMenuPrimitive.RadioItem
 export const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>
->(({ className, sideOffset = 4, ...props }, ref) => {
+>(({ className, sideOffset, collisionPadding, ...props }, ref) => {
   const dialog = useDialogPortalContainer()
+  const shell = className?.split(' ').includes('shell-menu')
   return (
     <DropdownMenuPrimitive.Portal
       container={
@@ -28,7 +29,8 @@ export const DropdownMenuContent = React.forwardRef<
     >
       <DropdownMenuPrimitive.Content
         ref={ref}
-        sideOffset={sideOffset}
+        sideOffset={sideOffset ?? (shell ? 6 : 4)}
+        collisionPadding={collisionPadding ?? (shell ? 8 : 0)}
         className={cn(
           'z-50 min-w-[10rem] overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--white)] p-1.5 text-sm shadow-[0_12px_32px_rgba(28,28,30,0.14)]',
           className,

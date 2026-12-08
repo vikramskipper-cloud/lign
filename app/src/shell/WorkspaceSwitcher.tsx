@@ -70,13 +70,13 @@ export function WorkspaceSwitcher({ currentWorkspaceId, currentName, iconOnly=fa
           <ChevronDown className="h-4 w-4 opacity-70" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-[14rem]">
+      <DropdownMenuContent align="start" className="lign-warm shell-menu shell-switcher-menu">
         <DropdownMenuLabel>Switch workspace</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {data.map((ws) => (
-          <DropdownMenuItem key={ws.id} onSelect={() => switchTo(ws.id)}>
+          <DropdownMenuItem key={ws.id} aria-current={ws.id === currentWorkspaceId ? 'true' : undefined} onSelect={() => switchTo(ws.id)}>
             <span className="flex-1 truncate">{ws.name}</span>
-            {ws.id === currentWorkspaceId && <Check className="h-4 w-4" />}
+            {ws.id === currentWorkspaceId && <Check className="shell-menu-check h-4 w-4" />}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
