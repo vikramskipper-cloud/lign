@@ -1,4 +1,4 @@
-import { createContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Link, NavLink, useParams } from 'react-router'
 import { Check, MousePointer, PanelLeft, PanelLeftClose, PanelLeftOpen, Settings } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/ui/dropdown-menu'
@@ -14,18 +14,36 @@ const openLayer = '[role="menu"][data-state="open"], [role="dialog"][data-state=
 export const MobileProjectNavigation = createContext<{ target: HTMLDivElement | null; close: () => void } | null>(null)
 export const SidebarDisplay = createContext<ReturnType<typeof useRailMode> | null>(null)
 
-function readMode(key: string): RailMode {
+function readMode(key: string): RailMode | null {
   try {
     const saved = localStorage.getItem(key)
-    return saved === 'expanded' || saved === 'collapsed' ? saved : 'hover'
-  } catch { return 'hover' }
+    return saved === 'expanded' || saved === 'collapsed' || saved === 'hover' ? saved : null
+  } catch { return null }
+}
+
+const expandedMinimum = '(min-width: 1024px)'
+const defaultExpandedMinimum = '(min-width: 1280px)'
+
+function subscribeToRailBreakpoints(notify: () => void) {
+  const queries = [expandedMinimum, defaultExpandedMinimum].map((query) => window.matchMedia(query))
+  queries.forEach((query) => query.addEventListener('change', notify))
+  return () => queries.forEach((query) => query.removeEventListener('change', notify))
+}
+
+function viewportWidthClass() {
+  if (window.matchMedia(defaultExpandedMinimum).matches) return 'wide'
+  return window.matchMedia(expandedMinimum).matches ? 'medium' : 'narrow'
 }
 
 export function useRailMode(userId?: string) {
   const key = 'lign.sidebar.' + (userId ?? 'anonymous')
   const [preference, setPreference] = useState(() => ({ key, mode: readMode(key) }))
+  const viewport = useSyncExternalStore(subscribeToRailBreakpoints, viewportWidthClass)
+  const saved = preference.key === key ? preference.mode : readMode(key)
+  const mode = saved ?? (viewport === 'wide' ? 'expanded' : 'collapsed')
   return {
-    mode: preference.key === key ? preference.mode : readMode(key),
+    mode,
+    display: mode === 'expanded' && viewport === 'narrow' ? 'collapsed' : mode,
     setMode(mode: RailMode) {
       setPreference({ key, mode })
       try { localStorage.setItem(key, mode) } catch { /* The current session still remembers the selection. */ }
@@ -33,13 +51,13 @@ export function useRailMode(userId?: string) {
   }
 }
 
-export function ShellRail({ entries, active, unread, settings, mobile, forceCollapsed, mode, setMode, onNavigate, children }: {
+export function ShellRail({ entries, active, unread, settings, mobile, display, mode, setMode, onNavigate, children }: {
   entries: ShellEntry[]
   active: string
   unread: number
   settings?: string
   mobile?: boolean
-  forceCollapsed?: boolean
+  display: RailMode
   mode: RailMode
   setMode: (mode: RailMode) => void
   onNavigate?: () => void
@@ -49,10 +67,10 @@ export function ShellRail({ entries, active, unread, settings, mobile, forceColl
   const [instant, setInstant] = useState(false)
   const mouse = useRef(false)
   const focus = useRef(false)
+  const keyboard = useRef(false)
   const dragging = useRef(false)
   const controlOpen = useRef(false)
   const timer = useRef<number>()
-  const display = forceCollapsed ? 'collapsed' : mode
   const hoverMode = !mobile && display === 'hover'
   const expanded = mobile || display === 'expanded' || (hoverMode && open)
   const schedule = (expand: boolean, delay: number) => {
@@ -72,6 +90,13 @@ export function ShellRail({ entries, active, unread, settings, mobile, forceColl
 
   useEffect(() => {
     if (!hoverMode) { setOpen(false); return }
+    const keyboardNavigation = (event: KeyboardEvent) => {
+      if (event.key === 'Tab') keyboard.current = true
+    }
+    const pointerNavigation = () => {
+      keyboard.current = false
+      focus.current = false
+    }
     const startDrag = () => {
       dragging.current = true
       window.clearTimeout(timer.current)
@@ -81,14 +106,19 @@ export function ShellRail({ entries, active, unread, settings, mobile, forceColl
     window.addEventListener('dragstart', startDrag, true)
     window.addEventListener('dragend', stopDrag, true)
     window.addEventListener('drop', stopDrag, true)
+    window.addEventListener('keydown', keyboardNavigation, true)
+    window.addEventListener('pointerdown', pointerNavigation, true)
     return () => {
       window.clearTimeout(timer.current)
       window.removeEventListener('dragstart', startDrag, true)
       window.removeEventListener('dragend', stopDrag, true)
       window.removeEventListener('drop', stopDrag, true)
+      window.removeEventListener('keydown', keyboardNavigation, true)
+      window.removeEventListener('pointerdown', pointerNavigation, true)
       dragging.current = false
       mouse.current = false
       focus.current = false
+      keyboard.current = false
     }
   }, [hoverMode])
   const link = (entry: ShellEntry) => (
@@ -108,11 +138,11 @@ export function ShellRail({ entries, active, unread, settings, mobile, forceColl
       onPointerEnter={(event) => {
         if (event.pointerType !== 'mouse' || event.buttons) return
         mouse.current = true
-        schedule(true, 200)
+        schedule(true, 250)
       }}
       onPointerLeave={() => { mouse.current = false; if (!focus.current) schedule(false, 250) }}
       onFocus={(event) => {
-        if (!event.currentTarget.contains(event.target) || !event.target.matches(':focus-visible')) return
+        if (!keyboard.current || !event.currentTarget.contains(event.target) || !event.target.matches(':focus-visible')) return
         focus.current = true
         schedule(true, 0)
       }}

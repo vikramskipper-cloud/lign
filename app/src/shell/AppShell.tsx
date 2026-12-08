@@ -113,7 +113,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     ] : []),
   ]
   const closeMenu = () => setNavOpen(false)
-  const railProps = { entries, active, unread: unreadChats, settings, mode: rail.mode, setMode: rail.setMode }
+  const display = viewer ? 'collapsed' : rail.display
+  const railProps = { entries, active, unread: unreadChats, settings, display, mode: rail.mode, setMode: rail.setMode }
   return (
     <div className="lign-warm app-frame" data-viewer={viewer}>
       <header className="app-topbar app-global-topbar">
@@ -152,8 +153,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <div className="app-frame-body">
-        <aside className="app-global-sidebar" data-mode={viewer ? 'collapsed' : rail.mode}>
-          <ShellRail {...railProps} forceCollapsed={viewer} />
+        <aside className="app-global-sidebar" data-mode={display}>
+          <ShellRail {...railProps} />
         </aside>
         {onSettings && org && context.isMember && <SettingsNavigation org={org} admin={context.isAdmin} />}
         {onAccount && <AccountNavigation />}

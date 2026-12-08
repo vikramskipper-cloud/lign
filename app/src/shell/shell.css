@@ -77,9 +77,21 @@ button.shell-switcher, a.shell-switcher { cursor: pointer; }
     --shell-sidebar-width: 56px;
     display: grid;
     grid-template-columns: var(--shell-sidebar-width) minmax(0, 1fr);
+    transition: grid-template-columns 180ms cubic-bezier(.2,.8,.2,1);
   }
   .app-frame-body:has(> .app-global-sidebar[data-mode='expanded']) { --shell-sidebar-width: 232px; }
   .app-frame-body:has(> .shell-settings-nav) { grid-template-columns: var(--shell-sidebar-width) 240px minmax(0, 1fr); }
+  .app-frame-body::after {
+    content: '';
+    position: fixed;
+    inset: var(--app-topbar-height) 0 0 56px;
+    z-index: 29;
+    pointer-events: none;
+    background: rgba(28,28,30,.06);
+    opacity: 0;
+    transition: opacity 150ms ease-out;
+  }
+  .app-frame-body:has(> .app-global-sidebar > .app-global-rail[data-mode='hover'][data-expanded='true'])::after { opacity: 1; }
 }
 .app-global-sidebar {
   position: sticky;
@@ -110,7 +122,7 @@ button.shell-switcher, a.shell-switcher { cursor: pointer; }
 }
 .app-global-sidebar > .app-global-rail[data-mode='hover'][data-expanded='true'] {
   width: 232px;
-  box-shadow: 12px 0 32px rgba(28,28,30,.10);
+  box-shadow: 16px 0 40px rgba(28,28,30,.14);
 }
 .app-global-sidebar > .app-global-rail[data-mode='hover'][data-instant='true'] { transition: none; }
 .app-global-links, .rail-footer { display: flex; flex-direction: column; gap: 2px; }
@@ -125,6 +137,7 @@ button.shell-switcher, a.shell-switcher { cursor: pointer; }
   padding: 0;
   border: 0;
   border-radius: 8px;
+  outline: none;
   background: none;
   color: var(--text-2);
   text-decoration: none;
@@ -133,12 +146,13 @@ button.shell-switcher, a.shell-switcher { cursor: pointer; }
   cursor: pointer;
 }
 .app-global-rail :is(.app-global-links, .rail-footer) > :is(a, button):hover { background: var(--paper); }
+.app-global-rail :is(.app-global-links, .rail-footer) > :is(a, button):focus-visible,
+.shell-settings-nav a:focus-visible { outline: 2px solid var(--violet); outline-offset: -2px; }
 .app-global-rail :is(.app-global-links, .rail-footer) > a[aria-current='page'] { background: var(--paper-2); color: var(--ink); font-weight: 600; }
 .rail-icon { display: grid; place-items: center; width: 40px; flex: none; }
-.rail-label { display: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.app-global-rail[data-expanded='true'] .rail-label { display: block; }
-.app-global-rail[data-expanded='true'][data-mode='hover'] .rail-label { animation: shell-label-in 120ms 60ms both ease-out; }
-@keyframes shell-label-in { from { opacity: 0; } to { opacity: 1; } }
+.rail-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0; transition: opacity 120ms ease-out; }
+.app-global-rail[data-expanded='true'] .rail-label { opacity: 1; transition-delay: 60ms; }
+.app-global-rail[data-instant='true'] .rail-label { transition: none; }
 .rail-divider { height: 1px; margin: 8px; background: var(--line); }
 .app-global-count { margin: 0 8px 0 auto; min-width: 18px; padding: 1px 5px; border-radius: 10px; background: var(--violet); color: var(--white); font-size: 10px; text-align: center; }
 .app-global-rail[data-expanded='false'] .app-global-count { position: absolute; width: 6px; height: 6px; min-width: 0; margin: 0; top: 7px; left: 26px; padding: 0; font-size: 0; }
@@ -273,8 +287,7 @@ body:has([data-state='open']:is([role='menu'],[role='dialog'])) .rail-tooltip { 
 .shell-mobile-project a[aria-current='page'] { background: var(--paper-2); color: var(--ink); }
 .shell-mobile-feedback { padding: 9px 10px; text-decoration: none; color: var(--text-2); font-size: 14px; }
 @media (prefers-reduced-motion: reduce) {
-  .app-global-sidebar > .app-global-rail[data-mode='hover'] { transition: none; }
-  .app-global-rail[data-expanded='true'][data-mode='hover'] .rail-label,
+  .app-frame-body, .app-frame-body::after, .app-global-sidebar > .app-global-rail[data-mode='hover'], .rail-label { transition: none; }
   .shell-menu[data-state],
   .modal-surface.shell-mobile-menu[data-placement='drawer'] { animation: none; }
 }
