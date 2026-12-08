@@ -211,7 +211,7 @@ export function invalidateNotifications(qc: QueryClient, wsId?: string) {
     predicate: (q) => {
       const k = q.queryKey as QueryKey
       if (!Array.isArray(k) || k[0] !== 'notification') return false
-      if (!wsId || k[1] === 'organization-inbox' || k[1] === 'organization-badge') return true
+      if (!wsId || k[1] === 'drawer-feed' || k[1] === 'drawer-badge') return true
       // wsId lives at index 2 for inbox/unread/center/badge/inbox-facets keys.
       if (typeof k[2] === 'string' && k[2] === wsId) return true
       // qk.notification(id) has no wsId — always invalidate on wsId-scoped calls too.
@@ -224,6 +224,7 @@ export function invalidateNotifications(qc: QueryClient, wsId?: string) {
 /** APP 010: bump only the bell badge for the workspace. */
 export function invalidateNotificationBadge(qc: QueryClient, wsId: string) {
   qc.invalidateQueries({ queryKey: ['notification', 'badge', wsId] })
+  qc.invalidateQueries({ queryKey: ['notification', 'drawer-badge'] })
 }
 
 /**
@@ -232,9 +233,7 @@ export function invalidateNotificationBadge(qc: QueryClient, wsId: string) {
  * rows for the caller) should invoke this after success.
  */
 export function invalidateNotificationSurfaces(qc: QueryClient, wsId: string) {
-  qc.invalidateQueries({ queryKey: ['notification', 'badge', wsId] })
-  qc.invalidateQueries({ queryKey: ['notification', 'unread', wsId] })
-  qc.invalidateQueries({ queryKey: ['notification', 'center', wsId] })
+  invalidateNotifications(qc, wsId)
 }
 
 /** Invalidate all asset-neighbor caches in the app (used when the ordering may shift globally). */

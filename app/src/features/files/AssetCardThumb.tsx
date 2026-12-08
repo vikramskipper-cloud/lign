@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { qk } from '@/lib/queryKeys'
@@ -6,8 +7,11 @@ import { MimePlaceholder } from './MimePlaceholder'
 import { viewerFor } from './mime'
 import type { FileRole } from './mime'
 
+const PdfCardThumbnail = lazy(() => import('./PdfCardThumbnail'))
+
 interface Props {
   currentVersionId: string | null
+  previewPdf?: boolean
 }
 
 interface PrimaryHit {
@@ -27,7 +31,7 @@ interface PrimaryHit {
  * an inline image thumbnail (image mimes) or a mime placeholder. Grid-safe:
  * per-tile query is small, uses React Query cache, lazily loads image bytes.
  */
-export function AssetCardThumb({ currentVersionId }: Props) {
+export function AssetCardThumb({ currentVersionId, previewPdf = false }: Props) {
   const q = useQuery({
     queryKey: currentVersionId
       ? [...qk.versionFiles(currentVersionId), 'primary']
@@ -55,17 +59,23 @@ export function AssetCardThumb({ currentVersionId }: Props) {
 
   const hit = q.data
   const kind = viewerFor(hit.file.mime_type)
-  if (kind === 'image') {
-    return <ImageThumb fileId={hit.file.id} storageRef={hit.file.storage_ref} />
+  if (kind === 'image' || (kind === 'pdf' && previewPdf)) {
+    return <FileThumb fileId={hit.file.id} storageRef={hit.file.storage_ref} pdf={kind === 'pdf'} />
   }
+
   return (
     <MimePlaceholder mime={hit.file.mime_type} filename={hit.display_name ?? undefined} />
   )
 }
 
-function ImageThumb({ fileId, storageRef }: { fileId: string; storageRef: string }) {
+function FileThumb({ fileId, storageRef, pdf }: { fileId: string; storageRef: string; pdf: boolean }) {
   const url = useSignedUrl({ fileId, storageRef, purpose: 'thumb' })
   if (url.isLoading || !url.data) return <FallbackPlaceholder />
+  if (pdf) return (
+    <Suspense fallback={<FallbackPlaceholder />}>
+      <PdfCardThumbnail src={url.data} />
+    </Suspense>
+  )
   return (
     <img
       src={url.data}

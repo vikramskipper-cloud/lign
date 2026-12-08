@@ -94,6 +94,7 @@ type SurfaceProps = React.ComponentPropsWithoutRef<
   dismissDisabled?: boolean
   portalContainer?: HTMLElement | null
   hideClose?: boolean
+  overlayClassName?: string
 }
 
 export const DialogContent = React.forwardRef<HTMLDivElement, SurfaceProps>(
@@ -110,6 +111,7 @@ export const DialogContent = React.forwardRef<HTMLDivElement, SurfaceProps>(
       dismissDisabled = false,
       portalContainer,
       hideClose,
+      overlayClassName,
       className,
       children,
       onOpenAutoFocus,
@@ -197,7 +199,7 @@ export const DialogContent = React.forwardRef<HTMLDivElement, SurfaceProps>(
     return (
       <DialogPrimitive.Portal container={portalContainer ?? fullScreen}>
         <DialogPrimitive.Overlay
-          className="modal-overlay"
+          className={cn('modal-overlay', overlayClassName)}
           data-placement={placement}
         />
         <DialogPrimitive.Content

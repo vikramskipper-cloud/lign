@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate, Outlet, useLocation, useParams } from 'react-router'
+import { createBrowserRouter, Navigate, Outlet, useLocation } from 'react-router'
 import { useAccessCheck } from '@/auth/useAccessCheck'
 import { useIsDedicatedPlatformAdmin } from '@/features/access/accessRequests'
 import { FullPageLoader } from '@/ui/full-page-loader'
@@ -145,11 +145,6 @@ function Alias({ to }: { to: string }) {
   return <Navigate to={`${to}${search}${hash}`} replace />
 }
 
-function LegacyOrganisationNotifications() {
-  const { org_id } = useParams()
-  return <Alias to={`/org/${org_id}/notifications`} />
-}
-
 export const router = createBrowserRouter([
   // Canonical auth paths are hyphenated. The unhyphenated spellings are kept
   // as redirects, not duplicates: password-reset emails already in inboxes
@@ -223,10 +218,10 @@ export const router = createBrowserRouter([
                   {path:'requirements',lazy:()=>import('@/features/project-requirements/RequirementsView')},
                 ]},
               ]},
-              { path: '/inbox', element: <Alias to="/notifications" /> },
-              { path: '/org/:org_id/inbox', element: <LegacyOrganisationNotifications /> },
-              { path: '/notifications', lazy: () => import('@/features/notifications/OrganizationInbox') },
-              { path: '/org/:org_id/notifications', lazy: () => import('@/features/notifications/OrganizationInbox') },
+              { path: '/inbox', element: <InboxScreen /> },
+              { path: '/org/:org_id/inbox', element: <InboxScreen /> },
+              { path: '/notifications', element: <InboxScreen /> },
+              { path: '/org/:org_id/notifications', element: <InboxScreen /> },
               {path:'/workspaces',element:<LegacyWorkspaceRedirect/>},
               {path:'/workspaces/:id',element:<LegacyWorkspaceRedirect/>},
               {path:'/workspaces/:id/projects',element:<LegacyWorkspaceRedirect/>},

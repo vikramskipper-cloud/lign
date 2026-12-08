@@ -1,41 +1,178 @@
-// UI-only inbox verification against existing local notification APIs and isolated fixtures.
+// Local-only drawer regression with scoped notifications and a real recipient-filtered realtime feed.
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {createRequire} from 'node:module'
-import {signInLocal} from './helpers/local-browser-auth.mjs'
-const require=createRequire(new URL('../../app/package.json',import.meta.url)),{createClient}=require('@supabase/supabase-js')
-const cfg=JSON.parse(readFileSync(new URL('../../ops/.tmp/access-local.json',import.meta.url))),f=JSON.parse(readFileSync(new URL('../../ops/.tmp/planning-fixture.json',import.meta.url)))
-const apiUrl=new URL(cfg.API_URL);assert(['127.0.0.1','localhost'].includes(apiUrl.hostname)&&apiUrl.port==='58321')
-const opts={auth:{persistSession:false,autoRefreshToken:false}},service=createClient(cfg.API_URL,cfg.SERVICE_ROLE_KEY,opts),owner=createClient(cfg.API_URL,cfg.ANON_KEY,opts),ok=r=>{assert.equal(r.error,null,r.error?.message);return r.data}
-ok(await owner.auth.signInWithPassword({email:f.people.owner.email,password:f.password}))
-const stamp=Date.now(),org=ok(await service.from('organizations').insert({name:'Inbox studio '+stamp,slug:'inbox-'+stamp}).select('id').single()).id
-ok(await service.from('organization_members').insert({organization_id:org,user_id:f.people.owner.userId,role:'owner',status:'active',activated_at:new Date().toISOString()}))
-const workspace=async name=>ok(await owner.rpc('create_workspace_team',{p_name:name,p_organization_id:org,p_lead_user_id:null,p_member_user_ids:[]}))
-const ws=await workspace('Residential team'),otherWs=await workspace('Commercial team')
-async function project(name,w=ws){const member=ok(await service.from('workspace_members').select('id').eq('workspace_id',w).eq('user_id',f.people.owner.userId).single()).id;return ok(await owner.rpc('create_project_with_client',{p_workspace_id:w,p_name:name,p_lead_member_id:member,p_client_emails:[]}))[0].out_project_id}
-const a=await project('Courtyard House'),b=await project('Kitchen Study'),c=await project('Atelier',otherWs),now=new Date('2026-11-25T09:00:00.000Z')
-const specs=Array.from({length:60},(_,i)=>({label:'Update '+String(i).padStart(2,'0'),event:'comment.created',category:'project_activity',priority:i===1?'high':'informational',project:a,workspace:ws,at:new Date(+now-i*60_000).toISOString()}))
-specs.push({label:'Kitchen drawing',event:'annotation.resolved',category:'project_activity',priority:'critical',project:b,workspace:ws,at:new Date(+now-10*86400000).toISOString()},{label:'Courtyard discussion',event:'comment.mentioned',category:'mentions',priority:'high',project:a,workspace:ws,at:new Date(+now-86400000).toISOString()},{label:'Atelier team',event:'workspace.member.role_changed',category:'system',priority:'low',project:c,workspace:otherWs,at:new Date(+now-2*86400000).toISOString()},{label:'Kitchen proposal',event:'approval.requested',category:'governance_state_change',priority:'high',project:a,workspace:ws,at:new Date(+now-3*86400000).toISOString()})
-const events=ok(await service.from('activity_events').insert(specs.map(s=>({workspace_id:s.workspace,project_id:s.project,event_type:'test.inbox_fixture',actor_profile_id:f.people.owner.userId,actor_kind:'user',subject_kind:'project',subject_id:s.project,subject_label:s.label,payload:{},occurred_at:s.at}))).select('id'))
-const seeded=ok(await service.from('notifications').insert(specs.map((s,i)=>({workspace_id:s.workspace,project_id:s.project,recipient_profile_id:f.people.owner.userId,source_event_id:events[i].id,event_type:s.event,notification_type:s.event,category:s.category,priority:s.priority,subject_kind:'project',subject_id:s.project,subject_label:s.label,actor_profile_id:f.people.owner.userId,payload:{actor_display_name:'Maya Rao',subject_label:s.label,source_event_type:s.event,deep_link:{kind:'project',id:s.project,workspace_id:s.workspace,project_id:s.project},preview_snippet:s.event},created_at:s.at}))).select('id,subject_label,payload,event_type,category,priority'))
-const initial=ok(await owner.rpc('list_organization_notifications',{p_organization_id:org,p_limit:1}));assert(initial.facets.unread_count>=64)
-const {chromium}=await import(process.env.PLAYWRIGHT_MODULE??'playwright'),browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_PATH}),contexts=[],errors=[]
-async function login(touch=false){const context=await browser.newContext({viewport:touch?{width:768,height:1024}:{width:1440,height:1000},hasTouch:touch,timezoneId:'Asia/Kolkata'});contexts.push(context);await context.route('**/*',r=>new URL(r.request().url()).hostname.endsWith('supabase.co')?r.abort('blockedbyclient'):r.continue());const p=await context.newPage();p.setDefaultTimeout(45000);p.on('pageerror',e=>errors.push(e.message));await signInLocal(p,'http://127.0.0.1:5179',f.people.owner.email,f.password);await p.clock.setFixedTime(now);return p}
-const base='http://127.0.0.1:5179',url=`${base}/inbox?org=${org}`,row=(p,text)=>p.locator('.inbox-update-row').filter({hasText:text})
-try{
- const p=await login();await p.goto(url);await p.getByRole('heading',{name:'Notifications',exact:true}).waitFor();await row(p,'Maya Rao commented on Update 00').waitFor();assert.equal(await p.getByRole('region',{name:'Filter updates',exact:true}).count(),0);assert.equal(await p.getByRole('tab',{name:/Assigned|Governance|Archived/}).count(),0);assert.equal(await p.getByLabel('Workspace scope').count(),0)
- assert.equal(await p.getByRole('tab',{name:'All',exact:true}).getAttribute('aria-selected'),'true');await p.screenshot({path:'ops/.tmp/inbox-desktop.png',fullPage:false})
- const n0=seeded.find(n=>n.subject_label==='Update 00');await row(p,'Maya Rao commented on Update 00').hover();await row(p,'Maya Rao commented on Update 00').getByRole('button',{name:'Mark read',exact:true}).click();await row(p,'Maya Rao commented on Update 00').getByRole('button',{name:'Mark unread',exact:true}).waitFor();await row(p,'Maya Rao commented on Update 00').getByRole('button',{name:'Mark unread',exact:true}).click();await row(p,'Maya Rao commented on Update 00').getByRole('button',{name:'Mark read',exact:true}).waitFor()
- await row(p,'Maya Rao commented on Update 00').getByRole('link').click();await p.waitForURL(u=>u.pathname===`/workspace/${ws}/project/${a}/overview`);assert(ok(await service.from('notifications').select('read_at').eq('id',n0.id).single()).read_at)
- await p.goto(url);await row(p,'Update 00').waitFor();await p.getByRole('button',{name:'Filter',exact:true}).click();await p.getByLabel('Project',{exact:true}).selectOption(b);await row(p,'Maya Rao resolved Kitchen drawing').waitFor();assert.equal(await p.locator('.inbox-update-row').count(),1);assert.equal(new URL(p.url()).searchParams.get('project'),b)
- await p.getByLabel('Type',{exact:true}).selectOption('reviews');await p.getByLabel('High priority only',{exact:true}).check();await row(p,'Kitchen drawing').waitFor();await p.getByLabel('Date',{exact:true}).selectOption('7');await p.getByRole('heading',{name:'Nothing matches these filters',exact:true}).waitFor();await p.getByRole('link',{name:'Clear filters',exact:true}).click();await row(p,'Update 00').waitFor();assert.equal(new URL(p.url()).searchParams.has('project'),false)
- await p.getByRole('button',{name:'Filter',exact:true}).click();await p.getByLabel('Type',{exact:true}).selectOption('people');await p.getByLabel('Workspace',{exact:true}).selectOption(otherWs);await row(p,'Maya Rao updated access for Atelier team').waitFor();assert.equal(await p.locator('.inbox-update-row').count(),1);await p.reload();await row(p,'Atelier team').waitFor();await p.getByRole('button',{name:/Filter · 2/}).click();await p.getByRole('button',{name:'Clear',exact:true}).click()
- await p.getByLabel('Date',{exact:true}).selectOption('custom');await p.getByLabel('From',{exact:true}).fill('2026-11-15');await p.getByLabel('To',{exact:true}).fill('2026-11-15');await row(p,'Kitchen drawing').waitFor();assert.equal(await p.locator('.inbox-update-row').count(),1);await p.getByRole('button',{name:'Clear',exact:true}).click();await p.getByRole('button',{name:'Filter',exact:true}).click()
- await p.getByRole('tab',{name:/Mentions/}).click();const mention=row(p,'Maya Rao mentioned you in Courtyard discussion');await mention.waitFor();await mention.hover();await mention.getByRole('button',{name:'Archive',exact:true}).click();await p.getByRole('heading',{name:'No mentions yet',exact:true}).waitFor();await p.getByRole('link',{name:'Archived',exact:true}).click();await mention.waitFor();assert.equal(await mention.getByRole('button',{name:'Archive',exact:true}).count(),0);await p.getByRole('link',{name:'Back to notifications',exact:true}).click()
- await p.getByRole('button',{name:'Mark all read',exact:true}).click();await p.getByRole('button',{name:'Mark all read',exact:true}).waitFor({state:'hidden'});await p.getByRole('tab',{name:/Unread/}).click();await p.getByRole('heading',{name:'No unread updates',exact:true}).waitFor();assert.equal(await p.locator('.app-global-sidebar .app-global-count').count(),0)
- await p.getByRole('tab',{name:'All',exact:true}).click();await row(p,'Update 00').waitFor();await p.getByRole('button',{name:'Load more updates',exact:true}).click();await p.getByRole('heading',{name:'Today',exact:true}).waitFor();await p.getByRole('heading',{name:'This week',exact:true}).waitFor();await p.getByRole('heading',{name:'Earlier',exact:true}).waitFor()
- assert(!/governance_state_change|\bannotation\b|\binformational\b/.test(await p.locator('.inbox-page').innerText()));await p.screenshot({path:'ops/.tmp/inbox-read-desktop.png',fullPage:false})
- const touch=await login(true);await touch.goto(url);await row(touch,'Update 00').waitFor();assert(await row(touch,'Update 00').getByRole('button',{name:'Mark unread',exact:true}).isVisible());assert(await touch.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await touch.screenshot({path:'ops/.tmp/inbox-ipad-portrait.png',fullPage:false});await touch.setViewportSize({width:1024,height:768});assert(await touch.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await touch.screenshot({path:'ops/.tmp/inbox-ipad-landscape.png',fullPage:false})
- const after=ok(await service.from('notifications').select('id,subject_label,payload,event_type,category,priority').in('id',seeded.map(n=>n.id)));assert.deepEqual(after.sort((a,b)=>a.id.localeCompare(b.id)),seeded.sort((a,b)=>a.id.localeCompare(b.id)));assert.deepEqual(errors,[])
- console.log('PASS desktop/iPad updates feed, read/unread/opening/archive, badge sync, cross-page project/type filters, date/custom ranges, URL state and unchanged notification content')
-}catch(e){for(const context of contexts)for(const p of context.pages()){console.log(p.url(),(await p.locator('body').innerText()).slice(-5000));await p.screenshot({path:'ops/.tmp/inbox-browser-failure.png',fullPage:false})}throw e}finally{await browser.close()}
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { randomUUID } from 'node:crypto'
+import { signInLocal } from './helpers/local-browser-auth.mjs'
+
+const require = createRequire(new URL('../../app/package.json', import.meta.url))
+const { createClient } = require('@supabase/supabase-js')
+const config = JSON.parse(readFileSync(new URL('../../ops/.tmp/access-local.json', import.meta.url)))
+const fixture = JSON.parse(readFileSync(new URL('../../ops/.tmp/planning-fixture.json', import.meta.url)))
+assert.equal(new URL(config.API_URL).host, '127.0.0.1:58321')
+const options = { auth: { persistSession: false, autoRefreshToken: false } }
+const service = createClient(config.API_URL, config.SERVICE_ROLE_KEY, options)
+const api = createClient(config.API_URL, config.ANON_KEY, options)
+const ok = (result) => { assert.equal(result.error, null, result.error?.message); return result.data }
+const owner = fixture.people.owner
+ok(await api.auth.signInWithPassword({ email: owner.email, password: fixture.password }))
+
+const stamp = Date.now()
+const org = ok(await service.from('organizations')
+  .insert({ name: 'Notification test studio', slug: 'notification-test-' + stamp }).select('id').single()).id
+ok(await service.from('organization_members').insert({
+  organization_id: org, user_id: owner.userId, role: 'owner', status: 'active', activated_at: new Date().toISOString(),
+}))
+const workspace = ok(await api.rpc('create_workspace_team', {
+  p_organization_id: org, p_name: 'Design team', p_lead_user_id: null, p_member_user_ids: [],
+}))
+const project = ok(await api.rpc('create_project_with_client', { p_workspace_id: workspace, p_name: 'North Gate' }))[0].out_project_id
+const actor = fixture.people.senior.userId
+const source = async () => ok(await service.from('activity_events').insert({
+  workspace_id: workspace, project_id: project, event_type: 'project.updated', actor_kind: 'user',
+  actor_profile_id: actor, subject_kind: 'project', subject_id: project,
+}).select('id').single()).id
+
+async function seed(eventType, label, options = {}) {
+  const row = ok(await service.from('notifications').insert({
+    workspace_id: workspace, project_id: project, recipient_profile_id: options.recipient ?? owner.userId,
+    source_event_id: await source(), event_type: eventType, notification_type: eventType,
+    category: options.category ?? 'project_activity', subject_kind: 'project',
+    subject_id: options.subject ?? randomUUID(), subject_label: label,
+    actor_profile_id: options.system ? null : actor,
+    payload: {
+      actor_display_name: options.system ? 'System' : 'North Gate Demo Designer',
+      deep_link: { kind: 'project', id: project },
+      excerpt: options.excerpt,
+    },
+    created_at: options.date ?? new Date().toISOString(),
+  }).select('id').single())
+  return row.id
+}
+
+const sharedId = randomUUID()
+const first = await seed('comment.mentioned', 'Reception plan', { category: 'mentions', subject: sharedId, excerpt: '@Studio owner check the reception plan.' })
+const second = await seed('comment.mentioned', 'Reception plan', { category: 'mentions', subject: sharedId, excerpt: '@Studio owner the new reception notes are ready.' })
+await seed('approval.approved', 'Final Entrance', { system: true })
+await seed('release.finalized', 'General release activity')
+await seed('chat.reply', 'A regular chat reply')
+await seed('comment.mentioned', 'Someone else’s mention', { category: 'mentions', recipient: actor })
+for (let i = 0; i < 21; i++) {
+  await seed('comment.on_your_work', 'Earlier design ' + i, { date: new Date(stamp - (8 + i) * 86_400_000).toISOString() })
+}
+const initial = ok(await api.rpc('list_notification_drawer', { p_org: org, p_unread: true, p_limit: 2 }))
+assert.equal(initial.unread_count, 24)
+assert(initial.next_cursor)
+assert.deepEqual(initial.rows.find((row) => row.object_name === 'Reception plan').ids.sort(), [first, second].sort())
+assert((await createClient(config.API_URL, config.ANON_KEY, options).rpc('list_notification_drawer', { p_org: org })).error)
+const other = createClient(config.API_URL, config.ANON_KEY, options)
+ok(await other.auth.signInWithPassword({ email: fixture.people.senior.email, password: fixture.password }))
+assert.equal(ok(await other.rpc('list_notification_drawer', { p_org: org })).rows.length, 0)
+ok(await other.rpc('update_notification_drawer', { p_org: org, p_action: 'read', p_ids: [first, second] }))
+assert(ok(await service.from('notifications').select('read_at').in('id', [first, second])).every((row) => !row.read_at))
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
+const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH })
+const base = 'http://127.0.0.1:5179'
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+await context.route('**/*', (route) => new URL(route.request().url()).hostname.endsWith('supabase.co') ? route.abort() : route.continue())
+const page = await context.newPage()
+const errors = []
+const realtimeEvents = []
+page.on('websocket', (socket) => {
+  if (!socket.url().includes('/realtime/')) return
+  socket.on('framereceived', ({ payload }) => {
+    const frame = JSON.parse(payload)
+    const { topic, event, payload: body } = Array.isArray(frame)
+      ? { topic: frame[2], event: frame[3], payload: frame[4] }
+      : frame
+    if (topic?.startsWith('realtime:notifications:profile:')) realtimeEvents.push([event, body?.status, body?.extension])
+  })
+  socket.on('socketerror', (error) => realtimeEvents.push(error))
+})
+page.on('pageerror', (error) => errors.push(error.message))
+page.setDefaultTimeout(30000)
+
+try {
+  await signInLocal(page, base, owner.email, fixture.password)
+  await page.goto(`${base}/projects?org=${org}`)
+  const bell = page.getByRole('button', { name: 'Notifications, 24 unread', exact: true })
+  await bell.waitFor()
+  assert.equal(await bell.locator('.notification-badge').innerText(), '9+')
+  await bell.click()
+  const drawer = page.getByRole('dialog', { name: 'Notifications', exact: true })
+  const close = drawer.getByRole('button', { name: 'Close notifications', exact: true })
+  await close.and(page.locator(':focus')).waitFor()
+  assert.equal(new URL(page.url()).pathname, '/projects')
+  assert.equal(new URL(page.url()).searchParams.get('notifications'), 'open')
+  assert.equal(await page.locator('.app-global-sidebar a[aria-current=page]').textContent(), 'Projects')
+  await drawer.locator('.notification-row').first().waitFor()
+  assert.equal(await drawer.getByRole('tab', { name: 'Unread 24' }).getAttribute('aria-selected'), 'true')
+  assert.equal(Math.round((await drawer.boundingBox()).y), 56)
+  const grouped = drawer.locator('.notification-row').filter({ hasText: 'Reception plan' })
+  assert.equal(await grouped.count(), 1)
+  await grouped.getByText('Demo Designer', { exact: true }).waitFor()
+  await grouped.getByText('· 2 updates', { exact: true }).waitFor()
+  await grouped.getByText(/reception notes are ready/).waitFor()
+  assert.equal(await drawer.getByText(/General release activity|Someone else’s mention|A regular chat reply|High priority/).count(), 0)
+  await drawer.getByText('Design Final Entrance was approved', { exact: true }).waitFor()
+  await grouped.hover()
+  const markRead = page.waitForResponse((response) => response.url().endsWith('/rpc/update_notification_drawer'))
+  await grouped.getByRole('button', { name: 'Mark as read', exact: true }).click()
+  assert.equal((await markRead).ok(), true)
+  await grouped.waitFor({ state: 'hidden' })
+  assert(ok(await service.from('notifications').select('read_at').in('id', [first, second])).every((row) => row.read_at))
+
+  await drawer.getByRole('tab', { name: 'All', exact: true }).click()
+  await grouped.waitFor()
+  await grouped.hover()
+  await grouped.getByRole('button', { name: 'Archive', exact: true }).click()
+  await grouped.waitFor({ state: 'hidden' })
+  await drawer.getByRole('button', { name: 'Filter', exact: true }).click()
+  await drawer.getByLabel('Show archived').check()
+  await grouped.waitFor()
+  await drawer.getByLabel('Type', { exact: true }).selectOption('approvals')
+  await drawer.getByText('Nothing matches these filters', { exact: true }).waitFor()
+  await drawer.locator('.notification-empty').getByRole('button', { name: 'Clear filters' }).click()
+  await drawer.getByText('Earlier design 0', { exact: true }).waitFor()
+  await drawer.getByRole('button', { name: 'Load more notifications' }).scrollIntoViewIfNeeded()
+  await drawer.getByText('Earlier design 20', { exact: true }).waitFor()
+  await drawer.getByRole('button', { name: 'Mark all read', exact: true }).click()
+  await drawer.getByRole('tab', { name: 'Unread 0' }).click()
+  await drawer.getByText("You're all caught up", { exact: true }).waitFor()
+  await page.screenshot({ path: 'ops/.tmp/notifications-drawer.png' })
+  await page.keyboard.press('Escape')
+  await drawer.waitFor({ state: 'hidden' })
+  await page.getByRole('button', { name: 'Notifications, 0 unread', exact: true }).and(page.locator(':focus')).waitFor()
+
+  await page.goto(`${base}/notifications?org=${org}`)
+  await page.waitForURL((url) => url.pathname === '/projects' && url.searchParams.get('notifications') === 'open')
+  await drawer.waitFor()
+  await page.locator('.notification-bell').click()
+  await drawer.waitFor({ state: 'hidden' })
+  await page.locator('.notification-bell').click()
+  await drawer.waitFor()
+  await page.mouse.click(340, 155)
+  await drawer.waitFor({ state: 'hidden' })
+
+  await page.waitForFunction(() => document.querySelector('.notification-bell')?.getAttribute('aria-expanded') === 'false')
+  const liveId = await seed('review.opened', 'Arrival drawing', { category: 'assigned_to_me' })
+  assert.equal(ok(await api.rpc('list_notification_drawer', { p_org: org, p_notification_id: liveId })).rows[0]?.action_required, true)
+  const live = page.locator('.notification-toast')
+  await live.getByText(/submitted design Arrival drawing for your review/).waitFor()
+  await seed('approval.sent', 'Counter drawing', { category: 'assigned_to_me' })
+  assert.equal(await live.count(), 1)
+  await live.getByRole('button', { name: 'Dismiss', exact: true }).click()
+  await live.getByText(/asked you to approve design Counter drawing/).waitFor()
+  await live.getByRole('link', { name: 'Open approval', exact: true }).click()
+  await page.waitForURL((url) => url.pathname.endsWith(`/project/${project}/overview`))
+  assert.deepEqual(errors, [])
+  console.log('PASS scoped notification drawer, grouping and batch actions, filters, pagination, legacy redirect, focus, realtime and toast queue')
+} catch (error) {
+  await page.screenshot({ path: 'ops/.tmp/notification-drawer-failure.png' })
+  console.log((await page.locator('body').innerText()).slice(-5000))
+  console.log('Realtime events', realtimeEvents)
+  throw error
+} finally {
+  await browser.close()
+}
