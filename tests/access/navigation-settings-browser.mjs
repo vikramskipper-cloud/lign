@@ -112,7 +112,7 @@ async function switchWorkspace(page, name, expectedId) {
   await page.getByRole('menuitem', { name, exact: true }).click()
   await page.waitForURL((url) => url.pathname === '/projects' &&
     url.searchParams.get('workspace') === expectedId)
-  assert.equal(await trigger.getAttribute('aria-description'), name)
+  await trigger.and(page.locator('[aria-description=' + JSON.stringify(name) + ']')).waitFor()
 }
 const base = 'http://127.0.0.1:5179',
   projects = `${base}/projects?org=${org}`,
