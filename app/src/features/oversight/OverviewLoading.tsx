@@ -89,7 +89,11 @@ export function OverviewQueueSkeleton() {
 export function OverviewProjectsSkeleton({ scoped }: { scoped: boolean }) {
   return (
     <div aria-hidden="true">
-      <div className="home-project-heading overview-skeleton-heading"><Line w={160} h={20} /><Line w={90} /></div>
+      <div className="home-project-heading overview-skeleton-heading studio-section-heading">
+        <Line w={90} h={20} />
+        <SkeletonPill w={186} h={32} />
+        <Skeleton shimmer className="studio-all-projects" style={{ width: 90, height: 14 }} />
+      </div>
       <div className="home-card">
         <div className="home-table-scroll">
           <table className="home-project-table studio-project-table overview-skeleton-table" data-scoped={scoped}>
