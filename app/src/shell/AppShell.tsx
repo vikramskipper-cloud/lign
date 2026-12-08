@@ -39,7 +39,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
   const searchTrigger = useRef<HTMLButtonElement>(null)
-  const searchReturn = useRef<HTMLElement | null>(null)
   const rail = useRailMode(user?.id)
   const viewer = Boolean(projectId && /\/asset\/[^/]+/.test(pathname))
 
@@ -55,8 +54,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       if (event.defaultPrevented || event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.altKey || event.repeat) return
       if (document.querySelector('[role="dialog"][data-state="open"]')) return
       event.preventDefault()
-      searchReturn.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body
-        ? document.activeElement : searchTrigger.current
       setSearchOpen(true)
     }
     window.addEventListener('keydown', shortcut)
@@ -138,7 +135,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="shell-utilities">
           <a className="shell-feedback" href={feedbackAddress}>Feedback</a>
           <button type="button" ref={searchTrigger} aria-label="Search" aria-keyshortcuts="Meta+K Control+K"
-            className="shell-search-trigger" onClick={() => { searchReturn.current = searchTrigger.current; setSearchOpen(true) }}>
+            className="shell-search-trigger" onClick={() => setSearchOpen(true)}>
             <Search size={16} aria-hidden="true" /><span>Search…</span><kbd>⌘K</kbd>
           </button>
           <ShellHelp />
@@ -172,7 +169,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {searchOpen && <Suspense fallback={null}>
         <CommandPalette entries={[...entries, ...(settings ? [{ key: 'settings', to: settings, label: 'Settings' }] : [])]}
           org={context.isMember ? org : undefined} workspaces={context.workspaces} shared={shared.data ?? []}
-          userId={user?.id} activePath={pathname + search} close={() => setSearchOpen(false)} returnFocus={searchReturn} />
+          userId={user?.id} activePath={pathname + search} close={() => setSearchOpen(false)} returnFocus={searchTrigger} />
       </Suspense>}
     </div>
   )

@@ -75,7 +75,7 @@ export default function CommandPalette({ entries, org, workspaces, shared, userI
 
   useEffect(() => { activeRef.current?.scrollIntoView({ block: 'nearest' }) }, [active])
   return <Dialog open onOpenChange={(shown) => { if (!shown) close() }}>
-    <DialogContent className="lign-warm shell-command" overlayClassName="shell-command-overlay" size="lg" hideClose initialFocusRef={inputRef}
+    <DialogContent className="lign-warm shell-command" overlayClassName="shell-command-overlay" size="lg" hideClose dirty={false} initialFocusRef={inputRef}
       onCloseAutoFocus={(event) => { event.preventDefault(); returnFocus.current?.focus({ preventScroll: true }) }}>
       <DialogTitle className="sr-only">Search LIGN</DialogTitle>
       <div className="shell-command-input">
