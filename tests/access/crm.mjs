@@ -1,0 +1,229 @@
+// Local-only CRM integration test. Uses the deployed SQL routines via PostgREST.
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { randomUUID } from 'node:crypto'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { pathToFileURL } from 'node:url'
+import { signInLocal } from './helpers/local-browser-auth.mjs'
+
+const require = createRequire(new URL('../../app/package.json', import.meta.url))
+const { createClient } = require('@supabase/supabase-js')
+const config = JSON.parse(readFileSync(new URL('../../ops/.tmp/access-local.json', import.meta.url)))
+const fixture = JSON.parse(readFileSync(new URL('../../ops/.tmp/planning-fixture.json', import.meta.url)))
+assert.equal(config.API_URL, 'http://127.0.0.1:58321')
+const options = { auth: { persistSession: false, autoRefreshToken: false } }
+const service = createClient(config.API_URL, config.SERVICE_ROLE_KEY, options)
+const anon = createClient(config.API_URL, config.ANON_KEY, options)
+const ok = (result) => { assert.equal(result.error, null, result.error?.message); return result.data }
+async function login(person) {
+  const client = createClient(config.API_URL, config.ANON_KEY, options)
+  let result = await client.auth.signInWithPassword({ email: person.email, password: fixture.password })
+  if (result.error?.status >= 500) result = await client.auth.signInWithPassword({ email: person.email, password: fixture.password })
+  ok(result)
+  return client
+}
+const owner = await login(fixture.people.owner)
+const memberApi = await login(fixture.people.senior)
+const outsider = await login(fixture.people.junior)
+const createOrg = async () => {
+  const org = ok(await service.from('organizations').insert({
+    name: 'CRM test studio', slug: 'crm-test-' + randomUUID(),
+  }).select('id').single()).id
+  ok(await service.from('organization_members').insert({
+    organization_id: org, user_id: fixture.people.owner.userId, role: 'owner', status: 'active', activated_at: new Date().toISOString(),
+  }))
+  return org
+}
+const createWorkspace = async (organization, name) => ok(await owner.rpc('create_workspace_team', {
+  p_organization_id: organization, p_name: name, p_lead_user_id: null, p_member_user_ids: [],
+}))
+const org = await createOrg()
+const otherOrg = await createOrg()
+const workspace = await createWorkspace(org, 'Architecture')
+const second = await createWorkspace(org, 'Interiors')
+const foreignWorkspace = await createWorkspace(otherOrg, 'Other studio')
+ok(await service.from('organization_members').insert({
+  organization_id: org, user_id: fixture.people.senior.userId, role: 'member', status: 'active', activated_at: new Date().toISOString(),
+}))
+const member = ok(await owner.rpc('assign_workspace_architect', {
+  p_workspace_id: workspace, p_user_id: fixture.people.senior.userId, p_role: 'member',
+}))
+
+const enquiryData = {
+  name: 'Riverside restaurant', company: 'Riverside Ltd', email: 'riverside@example.com',
+  requirements: 'Refit the dining room', timeline: 'Before September', budget: 'GBP 40,000',
+  notes: 'Internal negotiation only', source: 'Referral', assigned_member_id: member, follow_up_on: '2026-12-01',
+}
+const save = (api, data, id = null, expected = null) => api.rpc('crm_save_enquiry', {
+  p_workspace: workspace, p_id: id, p_data: data, p_expected: expected,
+})
+const enquiry = ok(await save(owner, enquiryData))
+const unassigned = ok(await save(owner, { ...enquiryData, name: 'Unassigned test', assigned_member_id: '' }))
+assert.deepEqual(ok(await memberApi.from('crm_enquiries').select('id').in('id', [enquiry, unassigned])).map((row) => row.id), [enquiry])
+assert.equal(ok(await outsider.from('crm_enquiries').select('id').eq('id', enquiry)).length, 0)
+assert((await anon.from('crm_enquiries').select('id').eq('id', enquiry)).error)
+assert((await memberApi.rpc('crm_manage_intake', { p_workspace: workspace, p_channel: 'form', p_action: 'rotate' })).error)
+assert((await memberApi.from('crm_enquiries').update({ status: 'converted' }).eq('id', enquiry)).error)
+const assigned = ok(await memberApi.from('crm_enquiries').select('updated_at').eq('id', enquiry).single())
+ok(await save(memberApi, { ...enquiryData, assigned_member_id: '', status: 'contacted' }, enquiry, assigned.updated_at))
+assert((await save(owner, enquiryData, enquiry, assigned.updated_at)).error?.code === 'PT409')
+const search = ok(await owner.rpc('crm_list', {
+  p_org: org, p_workspace: workspace, p_tab: 'enquiries', p_search: 'riverside', p_status: 'contacted', p_assignee: member, p_due: '2026-12-08', p_page: 0,
+}))
+assert.deepEqual(search.rows.map((row) => row.id), [enquiry])
+assert(search.rows[0].assignee_name)
+
+const reference = Buffer.from('%PDF-1.4\nReference fixture\n%%EOF')
+const reservation = ok(await memberApi.rpc('crm_reserve_file', {
+  p_enquiry: enquiry, p_name: 'Reference.pdf', p_mime: 'application/pdf', p_bytes: reference.byteLength,
+}))
+ok(await memberApi.storage.from('crm-references').upload(reservation.path, reference, { contentType: 'application/pdf' }))
+ok(await memberApi.rpc('crm_finish_file', { p_file: reservation.id }))
+assert(ok(await owner.storage.from('crm-references').createSignedUrl(reservation.path, 60)).signedUrl)
+assert((await outsider.storage.from('crm-references').createSignedUrl(reservation.path, 60)).error)
+
+const date = ok(await owner.from('crm_enquiries').select('updated_at').eq('id', enquiry).single()).updated_at
+const answers = { objective: '', deliverables: '', scope: enquiryData.requirements, schedule: enquiryData.timeline }
+const brief = { disciplines: ['architecture'], items: [], references: [],
+  fields: Object.entries(answers).map(([id, answer]) => ({ id, label: id, answer })) }
+const args = { p_workspace: workspace, p_name: 'Riverside Fit-out', p_code: 'RF', p_lead: null, p_client: null,
+  p_enquiry: enquiry, p_request: randomUUID(), p_brief: brief, p_expected: date }
+assert((await memberApi.rpc('crm_create_project', args)).error?.code === '42501')
+assert((await owner.rpc('crm_create_project', { ...args, p_brief: {} })).error)
+assert.equal(ok(await owner.from('crm_clients').select('id').eq('workspace_id', workspace)).length, 0)
+assert.equal(ok(await owner.from('project_directory').select('id').eq('workspace_id', workspace).eq('code', 'RF')).length, 0)
+const [project, retried] = (await Promise.all([
+  owner.rpc('crm_create_project', args), owner.rpc('crm_create_project', { ...args, p_request: randomUUID() }),
+])).map(ok)
+assert.equal(project, retried)
+const converted = ok(await owner.from('crm_enquiries').select('*').eq('id', enquiry).single())
+assert.equal(converted.status, 'converted')
+assert.equal(converted.project_id, project)
+assert.equal(converted.follow_up_on, null)
+const stored = ok(await owner.from('project_briefs').select('document').eq('project_id', project).single()).document
+assert.equal(stored.fields.find((field) => field.id === 'scope').answer, enquiryData.requirements)
+assert(!JSON.stringify(stored).includes(enquiryData.notes))
+assert(!JSON.stringify(stored).includes(enquiryData.budget))
+assert.equal(ok(await service.from('project_participants').select('role').eq('project_id', project)).some((row) => row.role === 'approver'), false)
+const existing = { ...args, p_enquiry: null, p_client: converted.client_id, p_workspace: second, p_name: 'Second commission', p_request: randomUUID() }
+assert.ok(ok(await owner.rpc('crm_create_project', existing)))
+assert.equal(ok(await owner.rpc('crm_related_projects', { p_client: converted.client_id })).length, 2)
+assert((await owner.rpc('crm_create_project', { ...existing, p_workspace: foreignWorkspace, p_request: randomUUID() })).error?.code === '42501')
+const guest = ok(await service.from('stakeholders').insert({
+  workspace_id: workspace, user_id: fixture.people.junior.userId, email: fixture.people.junior.email, status: 'active',
+}).select('id').single()).id
+ok(await owner.rpc('add_project_participant', {
+  p_project_id: project, p_workspace_member_id: null, p_stakeholder_id: guest, p_role: 'observer',
+}))
+assert.equal(ok(await outsider.from('project_directory').select('id').eq('id', project)).length, 1)
+assert.equal(ok(await outsider.from('crm_enquiries').select('id').eq('id', enquiry)).length, 0)
+assert.equal(ok(await outsider.rpc('crm_related_projects', { p_client: converted.client_id })).length, 0)
+assert((await outsider.storage.from('crm-references').createSignedUrl(reservation.path, 60)).error)
+assert.ok(ok(await owner.rpc('crm_save_client', {
+  p_workspace: workspace, p_id: null, p_data: { kind: 'individual', name: 'Direct client' },
+})))
+
+const settings = (channel, action) => owner.rpc('crm_manage_intake', { p_workspace: workspace, p_channel: channel, p_action: action }).then(ok)
+assert.equal((await settings('form', 'status')).enabled, false)
+const web = await settings('webhook', 'rotate')
+const form = await settings('form', 'rotate')
+assert.equal((await settings('webhook', 'status')).token, null)
+assert((await owner.from('crm_intake_links').select('*')).error)
+
+// Exercise the same Edge handler under Node against the local Supabase database.
+const source = readFileSync(new URL('../../supabase/functions/crm-intake/index.ts', import.meta.url), 'utf8')
+const { code } = await require('esbuild').transform(source.replace(/npm:@supabase\/supabase-js@[\d.]+/,
+  pathToFileURL(require.resolve('@supabase/supabase-js')).href), { loader: 'ts', format: 'esm' })
+let handler
+globalThis.Deno = {
+  serve: (fn) => { handler = fn },
+  env: { get: (name) => ({ SUPABASE_URL: config.API_URL, SUPABASE_SERVICE_ROLE_KEY: config.SERVICE_ROLE_KEY })[name] },
+}
+await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+delete globalThis.Deno.serve
+const submitWebhook = (token, idempotency) => handler(new Request(config.API_URL + '/functions/v1/crm-intake/webhook', {
+  method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Idempotency-Key': idempotency },
+  body: JSON.stringify({ name: 'Web lead', email: 'web@example.com', requirements: 'New studio', source: 'Studio website', workspace_id: foreignWorkspace, status: 'converted' }),
+}))
+const submission = randomUUID()
+const sent = await submitWebhook(web.token, submission)
+assert.equal(sent.status, 200)
+const first = await sent.json()
+assert.deepEqual(await (await submitWebhook(web.token, submission)).json(), first)
+const saved = ok(await owner.from('crm_enquiries').select('workspace_id,status,source').eq('id', first.enquiryId).single())
+assert.deepEqual(saved, { workspace_id: workspace, status: 'new', source: 'Studio website' })
+await settings('webhook', 'revoke')
+assert.equal((await submitWebhook(web.token, randomUUID())).status, 403)
+
+if (process.env.PLAYWRIGHT_MODULE) {
+  const { chromium } = await import(process.env.PLAYWRIGHT_MODULE)
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH })
+  const publicContext = await browser.newContext({ viewport: { width: 820, height: 1000 } })
+  const studioContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+  const base = 'http://127.0.0.1:5179'
+  for (const context of [publicContext, studioContext]) {
+    await context.route('**/*', (route) => new URL(route.request().url()).hostname.endsWith('supabase.co') ? route.abort() : route.continue())
+    await context.route(config.API_URL + '/functions/v1/crm-intake', async (route) => {
+      const response = await handler(new Request(route.request().url(), {
+        method: route.request().method(), headers: route.request().headers(), body: route.request().postData() ?? undefined,
+      }))
+      await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() })
+    })
+  }
+  const page = await studioContext.newPage()
+  const landing = createServer((_request, response) => {
+    response.writeHead(200, { 'Content-Type': 'text/html' })
+    response.end('<iframe title="Project enquiry" src="' + base + '/enquire/' + form.token + '?embed=1" width="720" height="740"></iframe>')
+  })
+  landing.listen(0, '127.0.0.1')
+  await once(landing, 'listening')
+  try {
+    const prospect = await publicContext.newPage()
+    await prospect.goto('http://127.0.0.1:' + landing.address().port)
+    const embedded = prospect.frameLocator('iframe')
+    await embedded.getByLabel('Client name').fill('Embedded prospect')
+    await embedded.getByLabel('Email').fill('embedded@example.com')
+    await embedded.getByLabel('Project requirements').fill('A landscape plan')
+    await embedded.getByRole('button', { name: 'Send enquiry' }).click()
+    await embedded.getByRole('heading', { name: 'Enquiry received' }).waitFor()
+    await signInLocal(page, base, fixture.people.owner.email, fixture.password)
+    await page.goto(base + '/crm?org=' + org)
+    await page.getByRole('button', { name: 'Embedded prospect', exact: true }).click()
+    const panel = page.getByRole('dialog', { name: 'Embedded prospect', exact: true })
+    await panel.getByRole('button', { name: 'Convert to project' }).click()
+    const conversion = page.getByRole('dialog', { name: 'Convert to project', exact: true })
+    await conversion.getByLabel('Project name').fill('Landscape MVP')
+    await conversion.getByLabel('Project type').selectOption('landscaping')
+    assert.equal(await conversion.getByLabel('Scope in draft Brief').inputValue(), 'A landscape plan')
+    await conversion.getByRole('button', { name: 'Create project', exact: true }).click()
+    await page.waitForURL((address) => address.pathname.endsWith('/brief'), { timeout: 60_000 })
+    await page.setViewportSize({ width: 820, height: 1000 })
+    await page.goto(base + '/crm?org=' + org + '&view=clients')
+    await page.getByRole('button', { name: 'Embedded prospect', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Embedded prospect', exact: true }).getByRole('link', { name: 'Landscape MVP', exact: true }).waitFor()
+  } catch (error) {
+    await page.screenshot({ path: 'ops/.tmp/crm-browser-failure.png' })
+    throw error
+  } finally { landing.close(); await browser.close() }
+} else {
+  const response = await handler(new Request(config.API_URL + '/functions/v1/crm-intake', {
+    method: 'POST', body: JSON.stringify({ token: form.token, submissionId: randomUUID(), name: 'Form lead', phone: '1234567890', requirements: 'Landscape' }),
+  }))
+  assert.equal(response.status, 200)
+}
+for (let attempt = 0; attempt < 6; attempt++) {
+  const limited = await handler(new Request(config.API_URL + '/functions/v1/crm-intake', {
+    method: 'POST', headers: { 'cf-connecting-ip': '192.0.2.81' },
+    body: JSON.stringify({ token: form.token, submissionId: randomUUID(), name: 'Rate test', phone: '1234567890', requirements: 'Test' }),
+  }))
+  assert.equal(limited.status, attempt < 5 ? 200 : 429)
+}
+await settings('form', 'revoke')
+const revoked = await handler(new Request(config.API_URL + '/functions/v1/crm-intake', {
+  method: 'POST', body: JSON.stringify({ token: form.token, submissionId: randomUUID(), name: 'Form lead', phone: '1234567890', requirements: 'Landscape' }),
+}))
+assert.equal(revoked.status, 403)
+console.log('PASS CRM scope, private files, transactional conversion, client reuse, form intake, webhook retry and revocation' +
+  (process.env.PLAYWRIGHT_MODULE ? ', and desktop/iPad browser handoff' : ''))

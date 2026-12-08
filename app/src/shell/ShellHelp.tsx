@@ -3,7 +3,6 @@ import { BookOpen, CircleHelp, Keyboard, Mail } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu'
 
 // During the beta, the platform admin inbox handles product enquiries.
-export const feedbackAddress = 'mailto:admin@lignhq.com?subject=LIGN%20feedback'
 const HelpDetails = lazy(() => import('./ShellHelpDetails'))
 const supportAddress = 'mailto:admin@lignhq.com?subject=LIGN%20support'
 

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
+import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { UserRound } from 'lucide-react'
 import {
@@ -30,12 +31,15 @@ import {
   useCreateProject,
   useWorkspaceMemberOptions,
 } from './newProject'
+import { newBriefDocument } from '@/features/briefs/model'
+import { crmError, crmRpc, useClientOptions, type Enquiry } from '@/features/crm/queries'
 import '@/styles/auth-theme.css'
 import './new-project.css'
 
 interface Props {
   workspaceId: string
   workspaces?: WorkspaceRow[]
+  enquiry?: Enquiry
   open: boolean
   onOpenChange: (open: boolean) => void
 }
@@ -51,10 +55,11 @@ export function NewProjectDialog(props: Props) {
   return props.open ? <ProjectForm {...props} /> : null
 }
 
-function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, onOpenChange }: Props) {
+function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enquiry, onOpenChange }: Props) {
   const { user } = useSession()
   const profileName = useProfileName()
   const navigate = useNavigate()
+  const cache = useQueryClient()
   const uid = useId()
   const initial = useWorkspace(initialWorkspace)
   const allWorkspaces = useWorkspaces()
@@ -69,7 +74,16 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, onOp
   const members = useWorkspaceMemberOptions(workspaceId)
   const create = useCreateProject(workspaceId)
 
-  const [name, setName] = useState('')
+  const initialName = enquiry ? (enquiry.company ?? enquiry.name).slice(0, 120) : ''
+  const [name, setName] = useState(initialName)
+  const [showClient, setShowClient] = useState(Boolean(enquiry))
+  const [clientId, setClientId] = useState('')
+  const [clientSearch, setClientSearch] = useState(enquiry?.email ?? '')
+  const [briefScope, setBriefScope] = useState(enquiry?.requirements ?? '')
+  const [briefTimeline, setBriefTimeline] = useState(enquiry?.timeline ?? '')
+  const [briefBudget, setBriefBudget] = useState('')
+  const [requestId] = useState(() => crypto.randomUUID())
+  const clients = useClientOptions(workspaceId, true, clientSearch.trim(), showClient, clientId || null)
   const [customCode, setCustomCode] = useState<string | null>(null)
   const [editingCode, setEditingCode] = useState(false)
   const [typeChoice, setTypeChoice] = useState<string | null>(null)
@@ -127,6 +141,27 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, onOp
         let allocated = await availableProjectCode(workspaceId, base)
         for (let attempt = 0; attempt < 3; attempt++) {
           try {
+            if (enquiry || clientId) {
+              const document = newBriefDocument([type])
+              const answers: Record<string, string> = { scope: briefScope.trim(), schedule: briefTimeline.trim(), budget: briefBudget.trim() }
+              document.fields = document.fields.map((field) => ({ ...field, answer: answers[field.id] ?? field.answer }))
+              const id = await crmRpc<string>('crm_create_project', {
+                p_workspace: workspaceId, p_name: name.trim(), p_code: allocated.code,
+                p_lead: effectiveLead && effectiveLead !== me?.memberId ? effectiveLead : null,
+                p_client: clientId || null, p_enquiry: enquiry?.id ?? null, p_request: requestId,
+                p_brief: document, p_expected: enquiry?.updated_at ?? null,
+              }).catch((error) => {
+                if (error?.code === '23505' && /PROJECT_CODE_TAKEN|projects_workspace_code_active_key/.test(error.message ?? '')) {
+                  throw new CodeTakenError(null)
+                }
+                throw error
+              })
+              void Promise.all(['crm', 'workspace', 'project-portfolio', 'home', 'overview-hub', 'studio-overview']
+                .map((key) => cache.invalidateQueries({ queryKey: [key] })))
+              toast.success(enquiry ? 'Enquiry converted.' : 'Project created.')
+              openBrief(id)
+              return
+            }
             const result = await create.mutateAsync({
               name: name.trim(),
               code: allocated.code,
@@ -160,7 +195,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, onOp
       } else if (error instanceof CodeTakenError) {
         setCodeError('That code was just taken. Edit the code or try again.')
       } else {
-        setBanner("Couldn't create the project. Check your connection and try again.")
+        setBanner(crmError(error, "Couldn't create the project. Check your connection and try again."))
       }
     } finally {
       flight.current = false
@@ -174,19 +209,20 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, onOp
       <DialogContent
         size="md"
         className="lign-warm project-modal"
-        dirty={!createdProjectId && Boolean(name || customCode !== null)}
+        dirty={!createdProjectId && Boolean(name !== initialName || customCode !== null || typeChoice || lead || clientId ||
+          briefScope !== (enquiry?.requirements ?? '') || briefTimeline !== (enquiry?.timeline ?? '') || briefBudget)}
         discardConfirmation={discardProject}
         dismissDisabled={busy}
         initialFocusRef={nameRef}
       >
         <DialogHeader>
-          <DialogTitle>New project</DialogTitle>
-          <DialogDescription>A name, a type and a lead is all you need to start.</DialogDescription>
+          <DialogTitle>{enquiry ? 'Convert to project' : 'New project'}</DialogTitle>
+          <DialogDescription>{enquiry ? 'Choose a client and review what to copy into the draft Brief.' : 'A name, a type and a lead is all you need to start.'}</DialogDescription>
         </DialogHeader>
         <form className="modal-form" onSubmit={submit}>
           <DialogBody>
             {banner && <p className="project-modal-error" role="alert">{banner}</p>}
-            {(orgWorkspaces.length > 1 || options.length > 1) && (
+            {!enquiry && (orgWorkspaces.length > 1 || options.length > 1) && (
               <div className="project-modal-field">
                 <label htmlFor={labelId('workspace')}>Workspace</label>
                 <select
@@ -196,6 +232,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, onOp
                   onChange={(event) => {
                     setWorkspaceId(event.target.value)
                     setLead(null)
+                    setClientId('')
                     setCodeError('')
                     setBanner('')
                   }}
@@ -300,10 +337,42 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, onOp
                 </p>
               )}
             </div>
-            <p className="project-modal-note">
+            {!enquiry && !showClient && (
+              <button type="button" className="project-modal-text" onClick={() => setShowClient(true)}>Link an existing client</button>
+            )}
+            {showClient && (
+              <div className="project-modal-field">
+                <label htmlFor={labelId('client-search')}>Find a client</label>
+                <input id={labelId('client-search')} value={clientSearch} onChange={(event) => setClientSearch(event.target.value)} disabled={disabled} />
+                <label htmlFor={labelId('client')}>Client</label>
+                <select id={labelId('client')} value={clientId} onChange={(event) => setClientId(event.target.value)} disabled={disabled}>
+                  <option value="">{enquiry ? 'Create client from enquiry' : 'No client'}</option>
+                  {clients.data?.map((client) => <option key={client.id} value={client.id}>{client.name}{client.email ? ' · ' + client.email : ''}</option>)}
+                </select>
+                {clients.isError && <button type="button" className="project-modal-text" onClick={() => void clients.refetch()}>Could not load clients. Retry</button>}
+                {enquiry && !clientId && clients.data?.length ? <p className="project-modal-help">Check for an existing client before creating another record.</p> : null}
+                {enquiry && <p className="project-modal-help">Linking a client won’t send an invitation.</p>}
+              </div>
+            )}
+            {enquiry && <>
+              <div className="project-modal-field">
+                <label htmlFor={labelId('scope')}>Scope in draft Brief</label>
+                <textarea id={labelId('scope')} rows={3} maxLength={5000} value={briefScope} onChange={(event) => setBriefScope(event.target.value)} disabled={disabled} />
+              </div>
+              <div className="project-modal-field">
+                <label htmlFor={labelId('timeline')}>Timing in draft Brief</label>
+                <input id={labelId('timeline')} maxLength={200} value={briefTimeline} onChange={(event) => setBriefTimeline(event.target.value)} disabled={disabled} />
+              </div>
+              {enquiry.budget && <div className="project-modal-field">
+                <label htmlFor={labelId('budget')}>Budget in draft Brief (optional)</label>
+                <input id={labelId('budget')} maxLength={120} placeholder={enquiry.budget} value={briefBudget} onChange={(event) => setBriefBudget(event.target.value)} disabled={disabled} />
+                <button type="button" className="project-modal-text" disabled={disabled} onClick={() => setBriefBudget(enquiry.budget ?? '')}>Copy enquiry budget</button>
+              </div>}
+            </>}
+            {!enquiry && <p className="project-modal-note">
               <UserRound size={16} aria-hidden="true" />
               Next, choose whether to write the brief yourself or ask your client to fill it in.
-            </p>
+            </p>}
           </DialogBody>
           <DialogFooter>
             <button type="button" data-modal-cancel onClick={close} disabled={busy}>

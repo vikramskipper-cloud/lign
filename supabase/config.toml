@@ -433,3 +433,6 @@ enabled = true
 # Authenticated by getUser() or the private scheduled-worker token in the handler.
 [functions.send-emails]
 verify_jwt = false
+
+[functions.crm-intake]
+verify_jwt = false

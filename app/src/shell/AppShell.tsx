@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { FolderOpen, House, Library, Menu, MessageCircle, Search, Users } from 'lucide-react'
+import { ContactRound, FolderOpen, House, Library, Menu, MessageCircle, Search, Users } from 'lucide-react'
 import { useSession } from '@/auth/SessionProvider'
 import { useInternalChats } from '@/features/messages/chatQueries'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
@@ -13,11 +13,12 @@ import { useRouteWorkspaceId } from './useRouteWorkspaceId'
 import { StudioWorkspaceSwitcher } from './WorkspaceSwitcher'
 import { MobileProjectNavigation, SettingsNavigation, ShellRail, useRailMode, type ShellEntry } from './ShellNavigation'
 import { StudioSwitcher } from './ShellSwitchers'
-import { feedbackAddress, ShellHelp } from './ShellHelp'
 import { MainLoadingContext } from './mainLoading'
 import '@/styles/auth-theme.css'
 import './shell.css'
 
+const feedbackAddress = 'mailto:admin@lignhq.com?subject=LIGN%20feedback'
+const ShellHelp = lazy(() => import('./ShellHelp').then((module) => ({ default: module.ShellHelp })))
 const ShellProjectSwitcher = lazy(() => import('./ShellProjectSwitcher'))
 const CommandPalette = lazy(() => import('./CommandPalette'))
 
@@ -74,14 +75,16 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const switchWorkspace = (id: string | null) => {
     const onProjects = pathname === '/projects'
-    if (!org || ((onOverview || onProjects) && selectedWorkspace === id)) return
-    const next = onOverview || onProjects ? new URLSearchParams(search) : new URLSearchParams()
+    const staysOnPage = onOverview || onProjects || pathname === '/crm'
+    if (!org || (staysOnPage && selectedWorkspace === id)) return
+    const next = staysOnPage ? new URLSearchParams(search) : new URLSearchParams()
     next.set('org', org)
     next.delete('ws')
     next.delete('page')
+    if (pathname === '/crm') next.delete('record')
     if (id) next.set('workspace', id)
     else next.delete('workspace')
-    const destination = (onOverview ? pathname : '/projects') + '?' + next
+    const destination = (staysOnPage ? pathname : '/projects') + '?' + next
     if (destination !== pathname + search) navigate(destination)
   }
 
@@ -90,6 +93,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     : onOverview ? 'overview'
     : /\/(?:people|access)$/.test(pathname) && !projectId && !pathname.startsWith('/workspace/') ? 'people'
     : pathname === '/messages' ? 'messages'
+    : pathname === '/crm' ? 'crm'
     : pathname.startsWith('/shared-projects') ? 'shared-projects'
     : pathname.startsWith('/projects') || pathname.startsWith('/workspace/') ? 'projects' : ''
   const entries: ShellEntry[] = [
@@ -104,6 +108,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     ...(context.isMember && org ? [
       { key: 'library', to: `/library?org=${org}`, label: 'Library', icon: <Library size={20} /> },
       { key: 'people', to: `/people?org=${org}`, label: 'People', icon: <Users size={20} /> },
+      { key: 'crm', to: `/crm?org=${org}`, label: 'CRM', icon: <ContactRound size={20} /> },
     ] : []),
   ]
   const closeMenu = () => setNavOpen(false)
@@ -138,7 +143,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             className="shell-search-trigger" onClick={() => setSearchOpen(true)}>
             <Search size={16} aria-hidden="true" /><span>Search…</span><kbd>⌘K</kbd>
           </button>
-          <ShellHelp />
+          <Suspense fallback={<span className="shell-icon" aria-hidden="true" />}><ShellHelp /></Suspense>
           <NotificationBell />
           <UserMenu settings={settings} />
         </div>

@@ -168,6 +168,7 @@ export const router = createBrowserRouter([
   { path: '/reset-password', element: <ResetPasswordScreen /> },
   // Public and ungated: an applicant has no account yet. Not a sign-up
   // form — it creates no session, only a row an admin triages.
+  { path: '/enquire/:intake_token', lazy: () => import('@/features/crm/PublicEnquiry') },
   { path: '/request-access', lazy: () => import('@/auth/request-access.route') },
   { path: '/invite/:token', element: <InviteClaimScreen /> },
   { path: '/org-invite/:token', element: <OrgInviteClaimScreen /> },
@@ -198,6 +199,7 @@ export const router = createBrowserRouter([
                   { path: '/my-work', element:<Alias to="/overview"/> },
                   {path:'/overview',lazy:()=>import('@/features/oversight/OrganizationHome').then(m=>({Component:m.default}))},
                   {path:'/projects',lazy:()=>import('@/shell/WorkspaceDirectory')},
+                  {path:'/crm',lazy:()=>import('@/features/crm/CrmScreen')},
                   {path:'/settings',element:<Alias to="/settings/organisation"/>},
                   {path:'/settings/:settings_tab',lazy:()=>import('@/features/organization/SettingsScreen')},
                   { path: '/messages', lazy: () => import('@/features/messages/MessagesScreen') },
