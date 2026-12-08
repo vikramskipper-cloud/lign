@@ -31,9 +31,7 @@ export default function OrganizationNewProject({
       workspaces[0]?.id
   if (selected)
     return (
-      <Suspense
-        fallback={open ? <p role="status">Loading project form…</p> : null}
-      >
+      <Suspense fallback={null}>
         <NewProjectDialog
           workspaceId={selected}
           workspaces={workspaces}

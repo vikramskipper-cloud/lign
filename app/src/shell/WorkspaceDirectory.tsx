@@ -537,7 +537,7 @@ export function Component() {
         )}
       </section>
       {creating && (
-        <Suspense fallback={<p role="status">Loading form…</p>}>
+        <Suspense fallback={creating === 'workspace' ? <p role="status">Loading form…</p> : null}>
           {creating === 'project' ? (
             <OrganizationNewProject
               orgId={orgId}

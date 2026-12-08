@@ -168,7 +168,7 @@ function Home({
         creationError={creationError}
       />
       {creating && orgId && (
-        <Suspense fallback={<p role="status">Loading project form…</p>}>
+        <Suspense fallback={null}>
           <OrganizationNewProject
             orgId={orgId}
             workspaces={available}
