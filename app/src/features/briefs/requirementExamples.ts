@@ -17,6 +17,10 @@ const examples: Record<DesignDiscipline, { title: string; check: string }> = {
     title: 'Direct runoff away from entrances and accessible paths.',
     check: 'Review grading and drainage drawings at the entrances and verify the finished levels during the site inspection.',
   },
+  building_services: {
+    title: 'Keep service routes and maintenance access clear of structure and joinery.',
+    check: 'Review the coordinated services drawings and sections for clashes and access clearances. Record the building-services reviewer’s confirmation before issue.',
+  },
   construction: {
     title: 'Keep the agreed access route open during each occupied-site phase.',
     check: 'Review the phasing plan and record a site walk before each changeover.',

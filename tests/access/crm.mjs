@@ -195,7 +195,7 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await panel.getByRole('button', { name: 'Convert to project' }).click()
     const conversion = page.getByRole('dialog', { name: 'Convert to project', exact: true })
     await conversion.getByLabel('Project name').fill('Landscape MVP')
-    await conversion.getByLabel('Project type').selectOption('landscaping')
+    await conversion.getByLabel('Starting brief').selectOption('landscaping')
     assert.equal(await conversion.getByLabel('Scope in draft Brief').inputValue(), 'A landscape plan')
     await conversion.getByRole('button', { name: 'Create project', exact: true }).click()
     await page.waitForURL((address) => address.pathname.endsWith('/brief'), { timeout: 60_000 })

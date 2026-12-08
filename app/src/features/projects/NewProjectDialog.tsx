@@ -17,7 +17,7 @@ import { useProfileName } from '@/auth/useProfileName'
 import { useWorkspace, useWorkspaces, type WorkspaceRow } from '@/shell/queries'
 import { useManageableWorkspaces } from '@/features/oversight/homeQueries'
 import { persistLastWorkspace } from '@/shell/WorkspaceSwitcher'
-import { currentDisciplines, DESIGN_DISCIPLINES } from '@/features/organization/disciplines'
+import { STARTING_BRIEFS } from '@/features/organization/disciplines'
 import { useOrganizationDesignProfile } from '@/features/organization/designProfile'
 import {
   CODE_RE,
@@ -103,8 +103,8 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
   }, [base])
   const suggested = useSuggestedProjectCode(workspaceId, probe)
   const code = probe === base ? suggested.data?.code ?? base : base
-  const type = typeChoice ?? currentDisciplines(profile.data?.disciplines)[0] ?? ''
-  const discipline = DESIGN_DISCIPLINES.find((entry) => entry.id === type)
+  const type = typeChoice ?? STARTING_BRIEFS.find(({ id }) => profile.data?.disciplines.includes(id))?.id ?? ''
+  const discipline = STARTING_BRIEFS.find((entry) => entry.id === type)
   const me = members.data?.find((member) => member.userId === user?.id)
   const effectiveLead = lead ?? me?.memberId ?? ''
   const disabled = busy || Boolean(createdProjectId)
@@ -217,7 +217,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
       >
         <DialogHeader>
           <DialogTitle>{enquiry ? 'Convert to project' : 'New project'}</DialogTitle>
-          <DialogDescription>{enquiry ? 'Choose a client and review what to copy into the draft Brief.' : 'A name, a type and a lead is all you need to start.'}</DialogDescription>
+          <DialogDescription>{enquiry ? 'Choose a client and review what to copy into the draft Brief.' : 'Name the project, choose a starting brief and assign a lead.'}</DialogDescription>
         </DialogHeader>
         <form className="modal-form" onSubmit={submit}>
           <DialogBody>
@@ -296,7 +296,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
               {codeError && <p id={labelId('code-error')} className="project-modal-error" role="alert">{codeError}</p>}
             </div>
             <div className="project-modal-field">
-              <label htmlFor={labelId('type')}>Project type</label>
+              <label htmlFor={labelId('type')}>Starting brief</label>
               <select
                 id={labelId('type')}
                 required
@@ -305,14 +305,14 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
                 aria-describedby={labelId('type-help')}
                 onChange={(event) => setTypeChoice(event.target.value)}
               >
-                <option value="" disabled>Select a project type</option>
-                {DESIGN_DISCIPLINES.map((discipline) => (
+                <option value="" disabled>Select a starting brief</option>
+                {STARTING_BRIEFS.map((discipline) => (
                   <option key={discipline.id} value={discipline.id}>{discipline.label}</option>
                 ))}
               </select>
               <p className="project-modal-help" id={labelId('type-help')}>
                 {discipline ? discipline.description + '. ' : ''}
-                Sets the starting questions in the brief. You can change them later.
+                You can add more design scopes in the Brief.
               </p>
             </div>
             <div className="project-modal-field">

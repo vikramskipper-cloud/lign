@@ -90,7 +90,7 @@ try {
   await dialog
     .getByLabel('Project code', { exact: true })
     .fill('V' + String(stamp).slice(-10))
-  await dialog.getByLabel('Project type', { exact: true }).selectOption('interiors')
+  await dialog.getByLabel('Starting brief', { exact: true }).selectOption('interiors')
   await dialog
     .getByRole('button', { name: 'Create project', exact: true })
     .click()

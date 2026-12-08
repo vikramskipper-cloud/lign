@@ -9,6 +9,7 @@ describe('building and site disciplines', () => {
     ['structures', 'structures_basis'],
     ['landscaping', 'landscaping_site'],
     ['construction', 'construction_sequence'],
+    ['building_services', 'mep_existing'],
   ])('seeds %s questions and provides a checkable requirement example', (discipline, question) => {
     const document = newBriefDocument([discipline])
     expect(document.disciplines).toEqual([discipline])

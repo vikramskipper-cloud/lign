@@ -53,6 +53,12 @@ const disciplineQuestions: Record<DesignDiscipline, BriefField[]> = {
     field('landscaping_water', 'Grading, drainage and irrigation', 'Identify drainage routes, runoff constraints, water supply, irrigation needs and the parties coordinating site levels.'),
     field('landscaping_maintenance', 'Planting, establishment and maintenance', 'Agree planting goals, establishment expectations, maintenance responsibilities and the evidence needed at handover.'),
   ],
+  building_services: [
+    field('mep_existing', 'Existing services and capacity', 'Record available surveys, utility connections, known capacity limits and equipment or services to retain. Identify what still needs to be verified.'),
+    field('mep_mechanical', 'Ventilation and comfort', 'Capture ventilation, heating and cooling needs by space, including operating hours, comfort and noise expectations.'),
+    field('mep_electrical', 'Power and lighting', 'Identify equipment and power needs, lighting controls, emergency lighting, and any client or landlord requirements.'),
+    field('mep_plumbing', 'Water, drainage and service routes', 'Identify fixtures and equipment, water and drainage connections, service routes and maintenance access. Agree who coordinates openings and interfaces with the structure and interiors.'),
+  ],
   construction: [
     field('construction_sequence', 'Buildability, phasing and temporary conditions', 'Identify the build sequence, occupied areas, temporary works interfaces and approvals needed before each phase.'),
     field('construction_logistics', 'Site access and logistics', 'Record access, deliveries, lifting, storage, working hours, site restrictions and interfaces with live operations.'),

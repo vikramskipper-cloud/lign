@@ -12,7 +12,7 @@ export function DisciplineChoices({ value, onChange, disabled = false }: {
     <fieldset disabled={disabled} className="space-y-3">
       <legend className="text-sm font-semibold">Which disciplines does your studio cover?</legend>
       <p className="text-xs leading-relaxed text-[var(--muted)]">
-        Select the disciplines you use. New projects can start with questions for the selected project type.
+        Select the disciplines you use. A selected primary discipline can prefill the starting brief for new projects.
       </p>
       <div className="grid gap-2 sm:grid-cols-2">
         {DESIGN_DISCIPLINES.map((discipline) => (

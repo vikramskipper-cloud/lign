@@ -239,6 +239,8 @@ function BriefEditor({
   const [error, setError] = React.useState<string | null>(null)
   const [reviewOpen, setReviewOpen] = React.useState(false)
   const [customising, setCustomising] = React.useState(false)
+  const [scopesOpen, setScopesOpen] = React.useState(false)
+  const scopesId = React.useId()
   const [activeSection, setActiveSection] = React.useState('goals')
   const [askId, setAskId] = React.useState<string | null>(null)
   const [referencesOpen, setReferencesOpen] = React.useState(false)
@@ -962,12 +964,15 @@ function BriefEditor({
             )}
           </div>
           {canEditDocument && (
-            <button
-              className="brief-link"
-              onClick={() => setCustomising((v) => !v)}
-            >
-              {customising ? 'Done' : 'Customise questions'}
-            </button>
+            <div className="brief-actions">
+              <button className="brief-link" aria-expanded={scopesOpen} aria-controls={scopesId}
+                onClick={() => setScopesOpen((open) => !open)}>
+                Add design scopes
+              </button>
+              <button className="brief-link" onClick={() => setCustomising((v) => !v)}>
+                {customising ? 'Done' : 'Customise questions'}
+              </button>
+            </div>
           )}
         </div>
         {customising && (
@@ -983,43 +988,45 @@ function BriefEditor({
               Goals and deliverables stay required. All other questions are
               optional.
             </p>
-            <details>
-              <summary>Start from template</summary>
-              <div className="brief-template-options">
-                {BRIEF_TEMPLATES.map((template) => {
-                  const selected = shownDocument.disciplines.includes(template.id)
-                  const missingQuestions = template.fields.some(
-                    (question) => !shownDocument.fields.some((field) => field.id === question.id),
-                  )
-                  return (
-                    <div key={template.id}>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={selected}
-                          disabled={!editable}
-                          onChange={(event) => mutateDocument((document) => setBriefTemplate(document, template, event.target.checked))}
-                        />
-                        {template.label}
-                      </label>
-                      {selected && missingQuestions && editable && (
-                        <button
-                          type="button"
-                          className="brief-link"
-                          onClick={() => mutateDocument((document) => setBriefTemplate(document, template, true))}
-                        >
-                          Add missing {template.label.toLowerCase()} questions
-                        </button>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-              <p>
-                Existing questions and answers stay when you remove a template.
-              </p>
-            </details>
           </div>
+        )}
+        {canEditDocument && (
+          <fieldset className="brief-design-scopes" id={scopesId} hidden={!scopesOpen} disabled={!editable}>
+            <legend>Design scopes</legend>
+            <p>Select the scopes that apply. Removing a scope keeps its questions and answers.</p>
+            <div className="brief-template-options">
+              {BRIEF_TEMPLATES.map((template) => {
+                const selected = shownDocument.disciplines.includes(template.id)
+                const missingQuestions = template.fields.some(
+                  (question) => !shownDocument.fields.some((field) => field.id === question.id),
+                )
+                const descriptionId = `${scopesId}-${template.id}`
+                return (
+                  <div key={template.id}>
+                    <label>
+                      <input
+                        type="checkbox"
+                        aria-label={template.label}
+                        aria-describedby={descriptionId}
+                        checked={selected}
+                        onChange={(event) => mutateDocument((document) => setBriefTemplate(document, template, event.target.checked))}
+                      />
+                      <span>
+                        <strong>{template.label}</strong>
+                        <small id={descriptionId}>{template.description}</small>
+                      </span>
+                    </label>
+                    {selected && missingQuestions && editable && (
+                      <button type="button" className="brief-link"
+                        onClick={() => mutateDocument((document) => setBriefTemplate(document, template, true))}>
+                        Add missing {template.label.toLowerCase()} questions
+                      </button>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </fieldset>
         )}
         {error && (
           <p role="alert" className="brief-error">

@@ -17,7 +17,7 @@ try{
  await owner.goto(`${base}/workspace/${f.wsA}/projects`);await owner.getByRole('button',{name:'New project',exact:true}).first().click()
  const dialog=owner.getByRole('dialog');await dialog.getByLabel('Project name',{exact:true}).fill(name)
  await dialog.getByRole('button',{name:'Edit',exact:true}).click();await dialog.getByLabel('Project code',{exact:true}).fill('B'+String(stamp).slice(-10))
- await dialog.getByLabel('Project type',{exact:true}).selectOption('construction')
+ await dialog.getByLabel('Starting brief',{exact:true}).selectOption('architecture')
  await dialog.getByRole('button',{name:'Create project',exact:true}).click();await owner.waitForURL(u=>u.pathname.endsWith('/brief'))
  const id=new URL(owner.url()).pathname.split('/project/')[1].split('/')[0],project=`${base}/workspace/${f.wsA}/project/${id}`
  await owner.getByRole('heading',{name:'Project brief',exact:true}).waitFor()
@@ -42,6 +42,6 @@ try{
  await owner.getByRole('button',{name:'New asset',exact:true}).first().waitFor();assert.equal(await owner.getByRole('heading',{name:'Agree the brief before design work',exact:true}).count(),0)
  await owner.goto(project+'/brief?step=agreement');await rpcClick(owner,'transition_project_brief','Start a new revision');await owner.goto(project+'/designs');await owner.getByRole('button',{name:'New asset',exact:true}).first().waitFor()
  console.log('PASS actual brief gathering, independent agreement, proposal acceptance and design unlock; revising the brief preserves the agreed baseline')
- await owner.goto(`${base}/workspace/${f.wsA}/projects`);await owner.setViewportSize({width:1024,height:768});await owner.getByRole('button',{name:'New project',exact:true}).first().click();await owner.getByLabel('Project type',{exact:true}).waitFor();assert(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));mkdirSync('ops/.tmp',{recursive:true});await owner.screenshot({path:'ops/.tmp/project-setup-ipad.png',fullPage:true});assert.deepEqual(errors,[])
+ await owner.goto(`${base}/workspace/${f.wsA}/projects`);await owner.setViewportSize({width:1024,height:768});await owner.getByRole('button',{name:'New project',exact:true}).first().click();await owner.getByLabel('Starting brief',{exact:true}).waitFor();assert(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));mkdirSync('ops/.tmp',{recursive:true});await owner.screenshot({path:'ops/.tmp/project-setup-ipad.png',fullPage:true});assert.deepEqual(errors,[])
  console.log('PASS iPad creation form fits and no browser page errors')
 }catch(err){mkdirSync('ops/.tmp',{recursive:true});for(let i=0;i<contexts.length;i++){const p=contexts[i].pages()[0];if(p){console.log((await p.locator('body').innerText()).slice(-1800));await p.screenshot({path:`ops/.tmp/project-setup-error-${i}.png`,fullPage:true})}}throw err}finally{await browser.close()}

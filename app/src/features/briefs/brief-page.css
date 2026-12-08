@@ -256,8 +256,7 @@
   flex-direction: column;
   gap: 10px;
 }
-.brief-question-edit,
-.brief-template-options {
+.brief-question-edit {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -292,26 +291,44 @@
   align-items: center;
   justify-content: space-between;
 }
-.brief-customise-banner p,
-.brief-customise-banner details {
+.brief-customise-banner p {
   width: 100%;
   margin: 0;
   font-size: 13px;
   color: var(--muted);
 }
-.brief-customise-banner summary {
-  display: flex;
-  align-items: center;
-  color: var(--violet-text);
+.brief-design-scopes {
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 12px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--white);
+}
+.brief-design-scopes legend {
+  padding-inline: 4px;
+  font-weight: 600;
+}
+.brief-design-scopes p, .brief-template-options small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.brief-design-scopes p { margin: 0 0 10px; }
+.brief-template-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 8px 16px;
 }
 .brief-template-options label {
   display: flex;
   gap: 8px;
-  align-items: center;
+  align-items: flex-start;
   min-height: 40px;
 }
+.brief-template-options small { display: block; }
 .brief-template-options input {
-  margin: 0 !important;
+  flex: none;
+  accent-color: var(--violet);
 }
 .brief-error {
   border: 1px solid var(--danger-line);

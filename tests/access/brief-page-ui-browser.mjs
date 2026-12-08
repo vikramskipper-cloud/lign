@@ -291,7 +291,7 @@ try {
   await owner
     .getByRole('button', { name: 'Customise questions', exact: true })
     .click()
-  await owner.getByText('Start from template', { exact: true }).click()
+  await owner.getByRole('button', { name: 'Add design scopes', exact: true }).click()
   await owner.getByLabel('Architecture', { exact: true }).check()
   await owner
     .getByLabel('Site and context', { exact: true })

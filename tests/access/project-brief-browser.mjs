@@ -19,9 +19,9 @@ try{
  const owner=await login(f.people.owner.email)
  const created=[]
  for(const [industry,question,answer] of [
-  ['Interiors','Spaces and activities','Reception for eight visitors and a meeting area.'],
-  ['Structures','Structural system and interfaces','Coordinate the framing with the service openings.'],
-  ['Landscaping','Outdoor uses and access','A continuous garden path connecting both entrances.'],
+  ['Interior design','Spaces and activities','Reception for eight visitors and a meeting area.'],
+  ['Architecture','Site and context','Record the site boundaries and access.'],
+  ['Landscape design','Outdoor uses and access','A continuous garden path connecting both entrances.'],
  ]){
   await owner.goto(`${base}/workspace/${f.wsA}/overview`)
   await owner.getByRole('button',{name:'New project',exact:true}).click()
@@ -29,7 +29,7 @@ try{
   await dialog.getByLabel('Project name',{exact:true}).fill(`${industry} brief ${Date.now()}`)
   await dialog.getByRole('button',{name:'Edit',exact:true}).click();await dialog.getByLabel('Project code').fill(`B${Date.now().toString(36).toUpperCase()}${created.length}`)
   await dialog.getByLabel('Lead',{exact:true}).selectOption({label:'Studio senior'})
-  await dialog.getByLabel('Project type',{exact:true}).selectOption({label:industry})
+  await dialog.getByLabel('Starting brief',{exact:true}).selectOption({label:industry})
   const creation=owner.waitForResponse(r=>r.url().endsWith('/rpc/create_project_with_client'))
   await dialog.getByRole('button',{name:'Create project',exact:true}).click()
   const creationResponse=await creation
@@ -39,10 +39,9 @@ try{
   await owner.getByLabel(question,{exact:true}).fill(answer)
   await owner.getByLabel('What should this project achieve?',{exact:true}).fill(`${industry}: an agreed design outcome.`)
   await owner.getByLabel('What should we deliver?',{exact:true}).fill('The agreed designs, specifications and reference samples.')
-  if(industry==='Interiors'){
-   await owner.getByRole('button',{name:'Customise questions',exact:true}).click()
-   await owner.getByText('Start from template',{exact:true}).click()
-   await owner.getByLabel('Construction design',{exact:true}).check()
+  if(industry==='Interior design'){
+   await owner.getByRole('button',{name:'Add design scopes',exact:true}).click()
+   await owner.getByLabel('Construction coordination',{exact:true}).check()
    await owner.getByLabel('Site access and logistics',{exact:true}).fill('Keep daytime access to the reception area.')
   }
   await save(owner)
@@ -50,7 +49,7 @@ try{
   assert(state.brief.document.fields.some(q=>q.answer===answer))
   created.push(projectId)
  }
- console.log('PASS new projects start at the brief; interiors, structures and landscaping share one flow with editable and combinable discipline questions')
+ console.log('PASS new projects start at the brief; interiors, architecture and landscape share one flow with editable and combinable scope questions')
  const projectId=created[0],briefUrl=`${base}/workspace/${f.wsA}/project/${projectId}/brief`
  ok(await ownerApi.rpc('add_project_participant',{p_project_id:projectId,p_workspace_member_id:null,p_stakeholder_id:f.clients.client.stakeholderId,p_role:'approver'}))
  await owner.goto(briefUrl)

@@ -141,7 +141,7 @@ try {
   await open(p)
   const form = dialog(p)
   const name = form.getByLabel('Project name', { exact: true })
-  const projectType = form.getByLabel('Project type', { exact: true })
+  const projectType = form.getByLabel('Starting brief', { exact: true })
   const submit = form.getByRole('button', { name: 'Create project', exact: true })
   await name.and(p.locator(':focus')).waitFor()
   assert.equal(await form.getByLabel('Workspace', { exact: true }).inputValue(), a)
@@ -163,16 +163,16 @@ try {
   assert(await submit.isDisabled())
   assert.equal(await projectType.inputValue(), '')
   assert.deepEqual(await projectType.locator('option').allTextContents(), [
-    'Select a project type', 'Interiors', 'Architecture', 'Structures', 'Landscaping', 'Construction design',
+    'Select a starting brief', 'Interior design', 'Architecture', 'Landscape design',
   ])
-  await projectType.selectOption('structures')
-  await form.getByText(/Structural systems, constraints and coordination/).waitFor()
+  await projectType.selectOption('architecture')
+  await form.getByText(/Site, building design, access and performance/).waitFor()
   assert(await submit.isEnabled())
   const lead = form.getByLabel('Lead', { exact: true })
   assert((await lead.locator('option:checked').innerText()).includes('(you)'))
   await form.getByLabel('Workspace', { exact: true }).selectOption(b)
   await form.locator('.project-code-pill').filter({ hasText: /^NGF2$/ }).waitFor()
-  assert.equal(await projectType.inputValue(), 'structures')
+  assert.equal(await projectType.inputValue(), 'architecture')
   await form.getByLabel('Workspace', { exact: true }).selectOption(a)
   await form.getByRole('button', { name: 'Edit', exact: true }).click()
   const code = form.getByLabel('Project code', { exact: true })
@@ -204,18 +204,27 @@ try {
   await p.waitForURL((current) => current.pathname.endsWith(`/project/${id}/brief`))
   assert.equal((await readCreated()).length, 1)
   const brief = ok(await api.rpc('get_project_brief', { p_project_id: id })).brief
-  assert.deepEqual(brief.document.disciplines, ['structures'])
-  assert(brief.document.fields.some((field) => field.id === 'structures_basis'))
+  assert.deepEqual(brief.document.disciplines, ['architecture'])
+  assert(brief.document.fields.some((field) => field.id === 'architecture_site'))
   assert.deepEqual(brief.document.approverIds, [])
+  await p.getByRole('button', { name: 'Add design scopes' }).click()
+  await p.getByRole('checkbox', { name: 'Structural engineering', exact: true }).check()
+  await p.getByRole('checkbox', { name: 'Building services (MEP)', exact: true }).check()
   await p.getByRole('region', { name: 'Design details', exact: true }).getByLabel('Structural design basis', { exact: true }).waitFor()
+  await p.getByLabel('Existing services and capacity', { exact: true }).fill('Verify retained electrical capacity.')
+  await p.getByRole('button', { name: 'Add design scopes' }).click()
   await p.getByText('Requirement examples', { exact: true }).click()
-  const saveExample = p.waitForResponse((response) => response.url().endsWith('/rpc/save_project_brief_with_approvers') && response.ok())
-  await p.getByRole('button', { name: 'Add structures example to draft' }).click()
-  const exampleTitle = 'Coordinate service openings with the structural framing.'
+  const exampleTitle = 'Keep service routes and maintenance access clear of structure and joinery.'
+  const saveExample = p.waitForResponse((response) =>
+    response.url().endsWith('/rpc/save_project_brief_with_approvers') && response.ok() &&
+    response.request().postDataJSON()?.p_document?.items?.some((item) => item.title === exampleTitle))
+  await p.getByRole('button', { name: 'Add building services (mep) example to draft', exact: true }).click()
   await p.waitForFunction((title) => [...document.querySelectorAll('input')].some((input) => input.value === title), exampleTitle)
   await saveExample
   const withRequirement = ok(await api.rpc('get_project_brief', { p_project_id: id })).brief.document
-  assert(withRequirement.items.some((item) => item.title === exampleTitle && item.acceptance.includes('structural engineer approval')))
+  assert(withRequirement.items.some((item) => item.title === exampleTitle && item.acceptance.includes('access clearances')))
+  assert(withRequirement.disciplines.includes('building_services'))
+  assert(withRequirement.fields.some((field) => field.id === 'mep_existing' && field.answer === 'Verify retained electrical capacity.'))
   const participants = ok(await service.from('project_participants')
     .select('role,stakeholder_id,workspace_member:workspace_members(user_id)').eq('project_id', id))
   assert(participants.some((participant) => participant.role === 'lead' && participant.workspace_member?.user_id === f.people.senior.userId))
@@ -230,7 +239,8 @@ try {
   await p.getByRole('button', { name: /^Check the coordinated service openings/ }).click()
   const requirementDrawer = p.getByRole('dialog', { name: 'Requirement details', exact: true })
   await requirementDrawer.getByText('Check examples', { exact: true }).click()
-  await requirementDrawer.getByText(/Structures: Compare the opening schedule/).waitFor()
+  await requirementDrawer.getByText(/Structural engineering: Compare the opening schedule/).waitFor()
+  await requirementDrawer.getByText(/Building services \(MEP\): Review the coordinated services drawings/).waitFor()
   await p.keyboard.press('Escape')
 
   ok(await api.rpc('save_organization_design_profile', {
