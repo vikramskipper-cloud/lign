@@ -168,3 +168,9 @@ export function personRemovalAccess(person: Person, data: PeopleData, admin: boo
   )
   return { lastWorkspaceOwner, removable }
 }
+
+export function personAvatarTone(email: string) {
+  let hash = 0
+  for (const letter of email) hash = (hash * 31 + letter.charCodeAt(0)) >>> 0
+  return ['sage', 'sand', 'blue', 'rose'][hash % 4]
+}

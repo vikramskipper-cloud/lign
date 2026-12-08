@@ -344,9 +344,6 @@ export default function WorkspacesSettings({
             organizationId={orgId}
             open={creating}
             onOpenChange={onCreatingChange}
-            onCreated={(id) => {
-              void refresh().then(() => open(id))
-            }}
           />
         </Suspense>
       )}

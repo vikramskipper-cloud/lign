@@ -554,7 +554,7 @@ export function Component() {
               onOpenChange={(open) => {
                 if (!open) setCreating(null)
               }}
-              onCreated={(id) => {
+              onSwitch={(id) => {
                 navigate(
                   '/projects?' +
                     new URLSearchParams({ org: orgId, workspace: id }),

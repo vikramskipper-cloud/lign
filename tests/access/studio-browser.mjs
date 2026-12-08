@@ -62,13 +62,15 @@ try {
  const dialog=owner.getByRole('dialog')
  const workspaceName=`Browser Team ${Date.now()}`
  await dialog.getByLabel('Workspace name',{exact:true}).fill(workspaceName)
- await dialog.getByLabel('Workspace lead',{exact:true}).selectOption(f.people.leadB.userId)
+ await dialog.getByRole('button',{name:/^Lead /}).click()
+ await owner.getByRole('menuitemradio',{name:'Studio leadB',exact:true}).click()
  await dialog.getByLabel('Studio senior',{exact:true}).check()
  await dialog.getByLabel('Studio junior',{exact:true}).check()
  await dialog.getByRole('button',{name:'Create workspace',exact:true}).click()
- await owner.waitForURL((u)=>/^\/workspace\/[^/]+\/overview$/.test(u.pathname))
- const newWs=new URL(owner.url()).pathname.split('/')[2]
- await owner.getByText(/Workspace lead: Studio leadB/).waitFor()
+ await owner.getByRole('button',{name:'Switch to it',exact:true}).click()
+ await owner.waitForURL((u)=>u.pathname==='/projects'&&u.searchParams.has('workspace'))
+ const newWs=new URL(owner.url()).searchParams.get('workspace')
+ assert.equal(ok(await service.from('workspace_members').select('role').eq('workspace_id',newWs).eq('user_id',f.people.leadB.userId).single()).role,'admin')
  const projectName=`Browser Villa ${Date.now()}`
  await createProject(owner,projectName,'Studio senior')
  await owner.goto(`${base}/org/${f.orgId}/overview`)

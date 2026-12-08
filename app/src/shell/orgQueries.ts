@@ -73,12 +73,13 @@ export function useAdminOrganizations() {
 export function useCreateWorkspace() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (input: { name: string; organizationId: string | null; leadUserId?: string | null; memberUserIds?: string[] }): Promise<string> => {
-      const { data, error } = await supabase.rpc('create_workspace_team', {
+    mutationFn: async (input: { name: string; organizationId: string | null; leadUserId?: string | null; memberUserIds?: string[]; invitationIds?: string[] }): Promise<string> => {
+      const { data, error } = await supabase.rpc('create_workspace_with_invite_selection', {
         p_name: input.name,
         p_organization_id: input.organizationId,
         p_lead_user_id: input.leadUserId ?? null,
         p_member_user_ids: input.memberUserIds ?? [],
+        p_invitation_ids: input.invitationIds ?? [],
       })
       if (error) throw error
       return data as string
@@ -92,6 +93,7 @@ export function useCreateWorkspace() {
         qc.invalidateQueries({ queryKey: ['access-check'], refetchType: 'all' }),
         qc.invalidateQueries({ queryKey: ['organizations'], refetchType: 'all' }),
         qc.invalidateQueries({ queryKey: ['studio-overview'] }),
+        qc.invalidateQueries({ queryKey: ['workspace-settings-directory'] }),
         qc.invalidateQueries({ queryKey: ['project-portfolio'] }),
         qc.invalidateQueries({ queryKey: ['access-directory'] }),
       ])

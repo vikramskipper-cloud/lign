@@ -138,7 +138,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <StudioWorkspaceSwitcher key={org} organizationId={org} workspaces={workspaces} selectedId={selectedWorkspace}
               canCreate={context.isAdmin} onSelect={switchWorkspace}
               onViewProjects={() => navigate('/projects?org=' + org)}
-              onCreated={(id) => navigate('/projects?' + new URLSearchParams({ org, workspace: id }))} />
+              onSwitch={(id) => navigate('/projects?' + new URLSearchParams({ org, workspace: id }))} />
           </>}
           {projectId && <Suspense fallback={null}><ShellProjectSwitcher id={projectId} workspace={routeWorkspace} studioOrg={context.isMember ? org : undefined} /></Suspense>}
         </div>

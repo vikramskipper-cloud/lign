@@ -22,6 +22,7 @@ import {
 import { projectLabels, studioLabels, type PeopleData } from './peopleModel'
 import type { PeoplePermissions } from './peopleQueries'
 import type { ProjectRole } from './queries'
+import './people.css'
 export function PeopleInviteModal({
   org,
   data,

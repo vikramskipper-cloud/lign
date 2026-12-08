@@ -91,7 +91,7 @@ interface StudioWorkspaceSwitcherProps {
   canCreate: boolean
   onSelect: (id: string | null) => void
   onViewProjects: () => void
-  onCreated: (id: string) => void
+  onSwitch: (id: string) => void
 }
 
 const NewWorkspaceDialog = lazy(() =>
@@ -107,7 +107,7 @@ export function StudioWorkspaceSwitcher({
   canCreate,
   onSelect,
   onViewProjects,
-  onCreated,
+  onSwitch,
 }: StudioWorkspaceSwitcherProps) {
   const { user } = useSession()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -294,7 +294,7 @@ export function StudioWorkspaceSwitcher({
             onOpenChange={(open) => {
               if (!open) setDialog(null)
             }}
-            onCreated={onCreated}
+            onSwitch={onSwitch}
           />
         </Suspense>
       )}

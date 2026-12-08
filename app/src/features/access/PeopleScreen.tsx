@@ -36,6 +36,7 @@ import {
   isTeam,
   matchesPerson,
   personProjects,
+  personAvatarTone,
   personRemovalAccess,
   projectLabels,
   studioLabels,
@@ -655,12 +656,9 @@ function PeopleActions({ name, children }: { name: string; children: ReactNode }
 
 function PersonName({ person, self, external, onOpen }: { person: Person; self: boolean; external: boolean; onOpen: () => void }) {
   const named = hasPersonName(person)
-  const colors = ['sage', 'sand', 'blue', 'rose']
-  let hash = 0
-  for (const letter of person.email) hash = (hash * 31 + letter.charCodeAt(0)) >>> 0
   return (
     <button type="button" className="people-name" id={'people-person-' + person.id} onClick={(e) => { e.stopPropagation(); onOpen() }}>
-      <span className="people-avatar" data-color={self ? 'lilac' : colors[hash % colors.length]} aria-hidden="true">
+      <span className="people-avatar" data-color={self ? 'lilac' : personAvatarTone(person.email)} aria-hidden="true">
         {named ? profileInitials(person.name) : profileInitials(person.email).slice(0, 1)}
       </span>
       <span className="people-identity-text">
