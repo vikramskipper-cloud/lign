@@ -1,4 +1,5 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
+import { Plus } from 'lucide-react'
 import {
   Link,
   Navigate,
@@ -15,13 +16,14 @@ const OrganizationSettings = lazy(() =>
 )
 const pages = {
   organisation: ['General', 'Manage your studio profile and regional defaults.'],
-  workspaces: ['Workspaces', 'Group projects by team or client and manage who leads each workspace.'],
+  workspaces: ['Workspaces', 'Group projects by team or client, each with its own lead.'],
   billing: ['Billing', 'Manage your organisation’s billing.'],
   disciplines: ['Disciplines & briefs', 'Choose project disciplines and set up starting brief questions.'],
   approvals: ['Approvals & reviews', 'Set studio-wide defaults for sharing and approvals.'],
 } as const
 
 export function Component() {
+  const [creatingWorkspaceIn, setCreatingWorkspaceIn] = useState<string>()
   const context = useNavigationContext(),
     { settings_tab: tab = 'organisation' } = useParams()
   if (context.isLoading)
@@ -45,7 +47,15 @@ export function Component() {
   return (
     <div className="management-page studio-settings-page">
       <header className="studio-settings-heading">
-        <h1>{title}</h1>
+        {tab === 'workspaces' && !forbidden ? (
+          <div className="workspace-settings-heading-row">
+            <h1>{title}</h1>
+            <button type="button" className="management-button workspace-settings-new" onClick={() => setCreatingWorkspaceIn(org)}>
+              <Plus size={16} aria-hidden="true" />
+              New workspace
+            </button>
+          </div>
+        ) : <h1>{title}</h1>}
         <p>{description}</p>
       </header>
       <section className="settings-content">
@@ -54,7 +64,12 @@ export function Component() {
             <p role="alert">{tab === 'billing' ? 'Only organisation owners can access Billing.' : 'Only organisation owners and administrators can manage workspaces.'}</p>
             <Link className="management-text-button" to={`/settings/organisation?org=${org}`}>General settings</Link>
           </SettingsCard> : tab === 'workspaces' ? (
-            <WorkspacesSettings key={org} orgId={org} />
+            <WorkspacesSettings
+              key={org}
+              orgId={org}
+              creating={creatingWorkspaceIn === org}
+              onCreatingChange={(open) => setCreatingWorkspaceIn(open ? org : undefined)}
+            />
           ) : tab === 'disciplines' ? (
             <OrganizationSettings organizationId={org} />
           ) : tab === 'approvals' ? (

@@ -1,6 +1,6 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { MoreHorizontal, Plus } from 'lucide-react'
+import { MoreHorizontal } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -22,9 +22,13 @@ import { useWorkspacePeople } from '@/features/access/queries'
 import { WORKSPACE_ROLE_LABELS } from '@/features/access/roleLabels'
 import { planningRpc } from '@/features/planning/queries'
 import { humanizeError } from '@/features/shared/errors'
-import { SettingsCard } from './SettingsCard'
+import { WorkspaceGuide } from '@/features/workspaces/WorkspaceGuide'
+import { profileInitials } from '@/lib/profileInitials'
+import { Avatar, AvatarFallback, AvatarImage } from '@/ui/avatar'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip'
 import {
   useWorkspaceSettings,
+  useWorkspaceDirectoryMembers,
   useRefreshWorkspaceSettings,
   type SettingsWorkspace,
 } from './workspaceSettings'
@@ -33,15 +37,27 @@ const NewWorkspaceDialog = lazy(() =>
     default: m.NewWorkspaceDialog,
   })),
 )
-export default function WorkspacesSettings({ orgId }: { orgId: string }) {
+export default function WorkspacesSettings({
+  orgId,
+  creating,
+  onCreatingChange,
+}: {
+  orgId: string
+  creating: boolean
+  onCreatingChange: (open: boolean) => void
+}) {
   const query = useWorkspaceSettings(orgId),
     refresh = useRefreshWorkspaceSettings(),
     [params, setParams] = useSearchParams(),
     [search, setSearch] = useState(''),
-    [creating, setCreating] = useState(false),
+    [guide, setGuide] = useState(false),
+    createAfterGuide = useRef(false),
+    [settingDefault, setSettingDefault] = useState(false),
+    [defaultError, setDefaultError] = useState(''),
     [archive, setArchive] = useState<SettingsWorkspace | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
+  const directoryMembers = useWorkspaceDirectoryMembers(query.data?.workspaces.map((w) => w.id) ?? [])
   const selected = query.data?.workspaces.find(
     (w) => w.id === params.get('workspace'),
   )
@@ -83,131 +99,181 @@ export default function WorkspacesSettings({ orgId }: { orgId: string }) {
           (data.workspaces.length > 8 ? search : '').trim().toLowerCase(),
         ),
     )
+  async function setDefault(w: SettingsWorkspace) {
+    if (settingDefault) return
+    setDefaultError('')
+    if (!w.leadUserId) {
+      open(w.id, 'default')
+      return
+    }
+    setSettingDefault(true)
+    try {
+      await planningRpc('save_workspace_settings', {
+        p_workspace_id: w.id,
+        p_expected_updated_at: w.updatedAt,
+        p_name: w.name,
+        p_lead_user_id: w.leadUserId,
+        p_make_default: true,
+      })
+      await refresh()
+    } catch (e) {
+      setDefaultError(humanizeError(e))
+      await query.refetch()
+    } finally {
+      setSettingDefault(false)
+    }
+  }
+
   return (
-    <>
-      <div className="management-section-heading">
-        <button className="management-button" onClick={() => setCreating(true)}>
-          <Plus size={16} aria-hidden="true" />
-          New workspace
-        </button>
-      </div>
-      {data.workspaces.length > 8 && (
-        <label className="project-search">
-          <span className="sr-only">Search workspaces</span>
-          <input
-            type="search"
-            aria-label="Search workspaces"
-            placeholder="Search workspaces"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </label>
-      )}
-      <SettingsCard title="Workspace directory" description="Set the default workspace and manage workspace leads.">
-        <div
-          className="management-table-scroll"
-          role="region"
-          aria-label="Workspace settings"
-          tabIndex={0}
-        >
-          <table className="management-table">
-            <thead>
-              <tr>
-                <th scope="col">Workspace</th>
-                <th scope="col">Lead</th>
-                <th scope="col">Projects</th>
-                <th scope="col">Members</th>
-                <th scope="col">Created</th>
-                <th scope="col">
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((w) => (
-                <tr key={w.id}>
-                  <td>
-                    <button
-                      className="workspace-name-button"
-                      onClick={() => open(w.id)}
-                    >
-                      {w.name}
-                    </button>
-                    {data.defaultWorkspaceId === w.id && (
-                      <span className="default-workspace-pill">Default</span>
+    <div className="workspace-settings-directory">
+      <div className="workspace-directory-card">
+        <div className="workspace-directory-header">
+          <span>{data.workspaces.length} {data.workspaces.length === 1 ? 'workspace' : 'workspaces'}</span>
+          {data.workspaces.length > 8 && (
+            <label>
+              <span className="sr-only">Search workspaces</span>
+              <input
+                type="search"
+                placeholder="Search workspaces"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </label>
+          )}
+        </div>
+        <div role="table" aria-label="Workspace settings">
+          <div role="row" className="workspace-directory-grid workspace-directory-columns">
+            <span role="columnheader">Workspace</span>
+            <span role="columnheader">Lead</span>
+            <span role="columnheader">Projects</span>
+            <span role="columnheader">Members</span>
+            <span role="columnheader" className="sr-only">Actions</span>
+          </div>
+          {rows.map((w) => {
+            const isDefault = data.defaultWorkspaceId === w.id
+            const people = directoryMembers.data?.get(w.id) ?? []
+            const lead = people.find((person) => person.id === w.leadUserId)
+            const projectLabel = w.projects ? `${w.projects} ${w.projects === 1 ? 'project' : 'projects'}` : 'No projects'
+            const peoplePath = `/people?org=${orgId}&workspace=${w.id}`
+            const projectCount = w.projects > 0
+              ? <Link to={`/projects?org=${orgId}&workspace=${w.id}`}>{projectLabel}</Link>
+              : <span>{projectLabel}</span>
+            const memberLabel = `${w.members} ${w.members === 1 ? 'member' : 'members'}`
+            const more = w.members - Math.min(4, people.length)
+
+            return (
+              <div role="row" className="workspace-directory-grid workspace-directory-row" key={w.id}>
+                <div role="cell" className="workspace-directory-name">
+                  <button type="button" className="workspace-name-button" onClick={() => open(w.id)} title={w.name}>
+                    <span className="workspace-directory-initial" aria-hidden="true">{profileInitials(w.name).slice(0, 1)}</span>
+                    <span className="workspace-directory-truncate">{w.name}</span>
+                  </button>
+                  {isDefault && <span className="default-workspace-pill">Default</span>}
+                </div>
+                <div role="cell" className="workspace-directory-lead">
+                  {w.lead && <WorkspaceAvatar name={w.lead} avatarUrl={lead?.avatarUrl} />}
+                  <span className="workspace-directory-truncate" title={w.lead ?? undefined}>{w.lead ?? 'Not assigned'}</span>
+                </div>
+                <div role="cell" className="workspace-directory-projects">{projectCount}</div>
+                <div role="cell" className="workspace-directory-members">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Link className="workspace-directory-roster" to={peoplePath} aria-label={`Manage members for ${w.name}, ${memberLabel}`}>
+                        {people.length ? (
+                          <>
+                            {people.slice(0, 4).map(({ id, name, avatarUrl }) => (
+                              <WorkspaceAvatar key={id} name={name} avatarUrl={avatarUrl} />
+                            ))}
+                            {more > 0 && <span className="workspace-directory-more">+{more}</span>}
+                          </>
+                        ) : <span>{w.members ? memberLabel : 'No members'}</span>}
+                      </Link>
+                    </TooltipTrigger>
+                    {people.length > 0 && (
+                      <TooltipContent className="workspace-directory-tooltip">
+                        {people.map((person) => person.name).join(', ')}
+                      </TooltipContent>
                     )}
-                  </td>
-                  <td>{w.lead ?? 'Not assigned'}</td>
-                  <td>
-                    <Link to={`/projects?org=${orgId}&workspace=${w.id}`}>
-                      {w.projects} {w.projects === 1 ? 'project' : 'projects'}
-                    </Link>
-                  </td>
-                  <td>{w.members}</td>
-                  <td>
-                    <time dateTime={w.createdAt}>
-                      {new Date(w.createdAt).toLocaleDateString(undefined, {
-                        year: 'numeric',
-                        month: 'short',
-                        day: 'numeric',
-                      })}
-                    </time>
-                  </td>
-                  <td>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <button
-                          className="workspace-actions-button"
-                          aria-label="Workspace actions"
-                          title={`Actions for ${w.name}`}
-                        >
-                          <MoreHorizontal size={18} aria-hidden="true" />
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent
-                        align="end"
-                        className="lign-warm management-popover"
+                  </Tooltip>
+                </div>
+                <div role="cell" className="workspace-directory-compact">
+                  <span>Lead {w.lead ?? 'not assigned'}</span>
+                  <span aria-hidden="true"> · </span>
+                  {projectCount}
+                  <span aria-hidden="true"> · </span>
+                  <Link to={peoplePath} aria-label={`Manage members for ${w.name}, ${memberLabel}`}>{memberLabel}</Link>
+                </div>
+                <div role="cell" className="workspace-directory-actions">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button className="workspace-actions-button" aria-label="Workspace actions" title={`Actions for ${w.name}`}>
+                        <MoreHorizontal size={18} aria-hidden="true" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="lign-warm shell-menu workspace-directory-menu">
+                      <DropdownMenuItem disabled>
+                        Created {new Date(w.createdAt).toLocaleDateString(undefined, {
+                          year: 'numeric',
+                          month: 'short',
+                          day: 'numeric',
+                        })}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => open(w.id, 'name')}>Rename</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => open(w.id, 'lead')}>Change lead</DropdownMenuItem>
+                      <DropdownMenuItem asChild><Link to={peoplePath}>Manage members</Link></DropdownMenuItem>
+                      <DropdownMenuItem disabled={isDefault || settingDefault} onSelect={() => void setDefault(w)}>
+                        Set as default
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        aria-label="Archive"
+                        aria-describedby={isDefault ? `archive-hint-${w.id}` : undefined}
+                        className="workspace-directory-archive"
+                        disabled={isDefault}
+                        onSelect={() => {
+                          setArchive(w)
+                          setError('')
+                        }}
                       >
-                        <DropdownMenuItem onSelect={() => open(w.id, 'name')}>
-                          Rename
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => open(w.id, 'lead')}>
-                          Change lead
-                        </DropdownMenuItem>
-                        <DropdownMenuItem asChild>
-                          <Link to={`/people?org=${orgId}&workspace=${w.id}`}>
-                            Manage members
-                          </Link>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => open(w.id)}>
-                          Workspace settings
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          disabled={data.defaultWorkspaceId === w.id}
-                          onSelect={() => {
-                            setArchive(w)
-                            setError('')
-                          }}
-                        >
-                          Archive
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                        Archive
+                        {isDefault && <small id={`archive-hint-${w.id}`}>Set another default first</small>}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </div>
+            )
+          })}
         </div>
         {!rows.length && (
-          <p className="management-empty">
+          <p className="workspace-directory-empty">
             {search
               ? 'No workspaces match your search.'
               : 'No workspaces yet. Add your first workspace to group projects.'}
           </p>
         )}
-      </SettingsCard>
+      </div>
+      {defaultError && <p role="alert" className="workspace-directory-error">{defaultError}</p>}
+      {data.workspaces.length === 1 && data.workspaces[0].id === data.defaultWorkspaceId && (
+        <p className="workspace-directory-help">
+          Most studios start with one workspace. Add another when separate teams or leads run their own projects.{' '}
+          <button type="button" className="management-text-button" onClick={() => setGuide(true)}>How workspaces work</button>
+        </p>
+      )}
+      {guide && (
+        <WorkspaceGuide
+          onClose={() => setGuide(false)}
+          onPrimary={() => {
+            createAfterGuide.current = true
+            setGuide(false)
+          }}
+          onCloseAutoFocus={() => {
+            if (!createAfterGuide.current) return
+            createAfterGuide.current = false
+            onCreatingChange(true)
+          }}
+        />
+      )}
       {selected && (
         <WorkspaceEditor
           key={selected.id}
@@ -230,8 +296,7 @@ export default function WorkspacesSettings({ orgId }: { orgId: string }) {
             <DialogTitle>Archive workspace?</DialogTitle>
             <DialogDescription>
               {archive?.name} will leave active workspace and project lists. Its
-              projects and access history stay stored. It will leave active project
-              and workspace lists.
+              projects and access history stay stored.
             </DialogDescription>
           </DialogHeader>
           <DialogBody>{error && <p role="alert">{error}</p>}</DialogBody>
@@ -274,20 +339,30 @@ export default function WorkspacesSettings({ orgId }: { orgId: string }) {
         </DialogContent>
       </Dialog>
       {creating && (
-        <Suspense fallback={<p role="status">Loading workspace form…</p>}>
+        <Suspense fallback={null}>
           <NewWorkspaceDialog
             organizationId={orgId}
             open={creating}
-            onOpenChange={setCreating}
+            onOpenChange={onCreatingChange}
             onCreated={(id) => {
               void refresh().then(() => open(id))
             }}
           />
         </Suspense>
       )}
-    </>
+    </div>
   )
 }
+
+function WorkspaceAvatar({ name, avatarUrl }: { name: string; avatarUrl?: string | null }) {
+  return (
+    <Avatar className="workspace-directory-avatar" aria-hidden="true">
+      {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
+      <AvatarFallback>{profileInitials(name)}</AvatarFallback>
+    </Avatar>
+  )
+}
+
 function WorkspaceEditor({
   orgId,
   workspace: w,
@@ -308,7 +383,7 @@ function WorkspaceEditor({
     members = useOrgMembers(orgId),
     [name, setName] = useState(w.name),
     [lead, setLead] = useState(w.leadUserId ?? ''),
-    [makeDefault, setMakeDefault] = useState(isDefault),
+    [makeDefault, setMakeDefault] = useState(isDefault || focus === 'default'),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [loaded] = useState(w.updatedAt)
@@ -334,7 +409,7 @@ function WorkspaceEditor({
         if (!v && !busy) onClose()
       }}
     >
-      <DialogContent size="md" className="lign-warm">
+      <DialogContent placement="drawer" className="lign-warm">
         <DialogHeader>
           <DialogTitle>Workspace settings</DialogTitle>
           <DialogDescription>

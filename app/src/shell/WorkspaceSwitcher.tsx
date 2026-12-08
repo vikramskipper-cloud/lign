@@ -1,12 +1,12 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
-import { ArrowLeftRight, Check, ChevronDown, ChevronsUpDown, CircleHelp, Eye, Layers, LayoutGrid, Plus, Search } from 'lucide-react'
+import { Check, ChevronDown, ChevronsUpDown, CircleHelp, LayoutGrid, Plus, Search } from 'lucide-react'
 import { useSession } from '@/auth/SessionProvider'
 import { profileInitials } from '@/lib/profileInitials'
 import { supabase } from '@/lib/supabase'
 import { Button } from '@/ui/button'
-import { DialogClose, Modal } from '@/ui/dialog'
+import { WorkspaceGuide } from '@/features/workspaces/WorkspaceGuide'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -100,24 +100,6 @@ const NewWorkspaceDialog = lazy(() =>
   })),
 )
 
-const guideSteps = [
-  {
-    icon: Layers,
-    title: 'When to add one',
-    description: 'Start with one. Add another when separate teams or leads run their own projects, e.g. Residential and Commercial, or London and Bengaluru.',
-  },
-  {
-    icon: Eye,
-    title: 'Who can see what',
-    description: "Owners and admins see every workspace. A workspace lead oversees its projects. Clients only see projects they're invited to.",
-  },
-  {
-    icon: ArrowLeftRight,
-    title: 'How to switch',
-    description: 'Pick a workspace in the top bar to focus Overview and Projects. Choose All workspaces to see everything you can access.',
-  },
-]
-
 export function StudioWorkspaceSwitcher({
   organizationId,
   workspaces,
@@ -134,7 +116,6 @@ export function StudioWorkspaceSwitcher({
   const pendingDialog = useRef<typeof dialog>(null)
   const openCreateAfterGuide = useRef(false)
   const trigger = useRef<HTMLButtonElement>(null)
-  const guidePrimary = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const searchInput = useRef<HTMLInputElement>(null)
   const selected = workspaces.find((workspace) => workspace.id === selectedId)
@@ -288,13 +269,14 @@ export function StudioWorkspaceSwitcher({
         </DropdownMenuContent>
       </DropdownMenu>
       {dialog === 'guide' && (
-        <Modal
-          size="md"
-          title="How workspaces work"
-          subtitle="A workspace groups projects that share a team, a lead, or a part of your practice."
-          className="lign-warm workspace-guide"
-          initialFocusRef={guidePrimary}
+        <WorkspaceGuide
           onClose={() => setDialog(null)}
+          primaryLabel={canCreate ? 'New workspace' : 'View all projects'}
+          onPrimary={() => {
+            openCreateAfterGuide.current = canCreate
+            setDialog(null)
+            if (!canCreate) onViewProjects()
+          }}
           onCloseAutoFocus={(event) => {
             if (!openCreateAfterGuide.current) return
             event.preventDefault()
@@ -302,33 +284,7 @@ export function StudioWorkspaceSwitcher({
             trigger.current?.focus()
             setDialog('create')
           }}
-          footer={
-            <>
-              <DialogClose type="button">Close</DialogClose>
-              <Button
-                ref={guidePrimary}
-                type="button"
-                onClick={() => {
-                  openCreateAfterGuide.current = canCreate
-                  setDialog(null)
-                  if (!canCreate) onViewProjects()
-                }}
-              >
-                {canCreate ? 'New workspace' : 'View all projects'}
-              </Button>
-            </>
-          }
-        >
-          <dl className="workspace-guide-steps">
-            {guideSteps.map(({ icon: Icon, title, description }) => (
-              <div key={title}>
-                <span className="workspace-guide-icon" aria-hidden="true"><Icon size={18} /></span>
-                <dt>{title}</dt>
-                <dd>{description}</dd>
-              </div>
-            ))}
-          </dl>
-        </Modal>
+        />
       )}
       {dialog === 'create' && canCreate && (
         <Suspense fallback={<span className="sr-only" role="status">Loading workspace form…</span>}>

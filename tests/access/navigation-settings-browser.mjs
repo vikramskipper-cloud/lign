@@ -506,13 +506,29 @@ try {
   await p.goto(settings)
   await p.getByRole('button', { name: 'Default studio', exact: true }).waitFor()
   assert.equal(
-    await p.getByRole('textbox', { name: 'Search workspaces' }).count(),
+    await p.getByRole('searchbox', { name: 'Search workspaces' }).count(),
     0,
   )
   const defaultRow = p.getByRole('row').filter({
     has: p.getByRole('button', { name: 'Default studio', exact: true }),
   })
+  const directory = p.getByRole('table', { name: 'Workspace settings' })
+  await directory.getByRole('columnheader', { name: 'Lead' }).waitFor()
+  assert.equal(await directory.getByRole('columnheader', { name: 'Created' }).count(), 0)
+  assert.equal(await p.locator('.studio-settings-heading').getByRole('button', { name: 'New workspace' }).count(), 1)
+  const roster = defaultRow.getByRole('link', { name: /Manage members for Default studio/ })
+  assert.equal(new URL(await roster.getAttribute('href'), base).searchParams.get('workspace'), first)
+  await defaultRow.locator('.workspace-directory-roster .workspace-directory-avatar').first().waitFor()
+  await roster.hover()
+  await p.getByRole('tooltip').waitFor()
+  await showAt(700)
+  await defaultRow.getByText(/^Lead /).waitFor()
+  assert.equal(await directory.getByRole('columnheader', { name: 'Lead' }).isVisible(), false)
+  assert.equal(await directory.evaluate((element) => element.scrollWidth <= element.clientWidth), true)
+  await showAt(1440)
   await defaultRow.getByRole('button', { name: 'Workspace actions' }).click()
+  await p.getByRole('menuitem', { name: /^Created / }).waitFor()
+  await p.getByText('Set another default first', { exact: true }).waitFor()
   assert.equal(
     await p
       .getByRole('menuitem', { name: 'Archive', exact: true })
@@ -543,13 +559,11 @@ try {
     .waitFor()
   await p
     .getByRole('dialog')
-    .getByLabel('Default workspace', { exact: true })
-    .check()
-  await p
-    .getByRole('dialog')
     .getByRole('button', { name: 'Save changes', exact: true })
     .click()
   await p.getByRole('dialog').waitFor({ state: 'hidden' })
+  await otherRow.getByRole('button', { name: 'Workspace actions' }).click()
+  await p.getByRole('menuitem', { name: 'Set as default', exact: true }).click()
   await otherRow.getByText('Default', { exact: true }).waitFor()
   await otherRow.getByRole('button', { name: 'Workspace actions' }).click()
   await p.getByRole('menuitem', { name: 'Archive', exact: true }).waitFor()
