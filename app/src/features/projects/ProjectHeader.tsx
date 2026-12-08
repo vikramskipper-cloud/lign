@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useContext, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router'
 import { Check, Lock, MessageCircle, MoreHorizontal } from 'lucide-react'
 import {
@@ -19,6 +20,7 @@ import {
 import type { CapabilityKey } from '@/types/capabilities'
 import type { ProjectPageContext, ProjectStatusAction } from './projectPageContext'
 import { chatPath, useCanOpenInternalChat } from '@/features/messages/chatQueries'
+import { MobileProjectNavigation } from '@/shell/ShellNavigation'
 import { briefUrl } from '@/features/project-requirements/model'
 import { isProjectDelivered, stageState, projectStatusLabels } from './projectOverviewModel'
 export const projectNavGroups: {
@@ -146,6 +148,7 @@ export function ProjectHeader({
       : pathname.slice(base.length),
     returnFocus = useRef<HTMLAnchorElement | null>(null),
     [locked, setLocked] = useState<'brief' | 'design' | 'checking' | null>(null)
+  const mobile = useContext(MobileProjectNavigation)
   const chat = useCanOpenInternalChat(p.workspace_id, p.id)
   const groups = projectNavGroups
     .map((g) => ({ ...g, items: g.items.filter((i) => caps[i.cap]) }))
@@ -184,6 +187,7 @@ export function ProjectHeader({
     }[],
     selected: string,
     label: string,
+    inDrawer = false,
   ) => (
     <nav
       className={
@@ -200,16 +204,12 @@ export function ProjectHeader({
             aria-current={selected === item.key ? 'page' : undefined}
             className={blocked ? 'is-locked' : ''}
             title={blocked ? lockText(blocked) : undefined}
-            onClick={(e) => {
-              if (
-                blocked &&
-                !e.ctrlKey &&
-                !e.metaKey &&
-                !e.shiftKey &&
-                !e.altKey
-              ) {
-                e.preventDefault()
-                returnFocus.current = e.currentTarget
+            onClick={(event) => {
+              if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+              if (inDrawer) mobile?.close()
+              if (blocked) {
+                event.preventDefault()
+                if (!inDrawer) returnFocus.current = event.currentTarget
                 setLocked(blocked)
               }
             }}
@@ -231,7 +231,12 @@ export function ProjectHeader({
     isProjectDelivered(p.status, evidence),
   )
   const visibleStages = evidence?.deliveryVisible === false ? stages.slice(0, -1) : stages
+  const mainTabs = groups.map((g) => ({ key: g.key, label: g.label, path: g.items[0].path, gate: g.items[0].gate }))
+  const subTabs = active && active.key !== 'brief' && active.items.length > 1
+    ? active.items.map((i) => ({ key: i.path, label: i.label, path: i.path, gate: i.gate })) : []
+  const viewer = part.startsWith('asset/')
   return (
+    <>
     <header className="project-header">
       <div className="project-header-inner">
         <nav aria-label="Breadcrumb" className="project-breadcrumb">
@@ -355,30 +360,18 @@ export function ProjectHeader({
             Design progress reflects the versions shared with you.
           </p>
         )}
-        {tabs(
-          groups.map((g) => ({
-            key: g.key,
-            label: g.label,
-            path: g.items[0].path,
-            gate: g.items[0].gate,
-          })),
-          active?.key ?? 'overview',
-          'Project sections',
-        )}
-        {active &&
-          active.key !== 'brief' &&
-          active.items.length > 1 &&
-          tabs(
-            active.items.map((i) => ({
-              key: i.path,
-              label: i.label,
-              path: i.path,
-              gate: i.gate,
-            })),
-            match?.item.path ?? active.items[0].path,
-            'Project pages',
-          )}
       </div>
+    </header>
+    {!viewer && <div className="project-sticky-nav">
+      {tabs(mainTabs, active?.key ?? 'overview', 'Project sections')}
+      {subTabs.length > 0 && tabs(subTabs, match?.item.path ?? subTabs[0].path, 'Project pages')}
+    </div>}
+    {mobile?.target && createPortal(
+      <>
+        <div className="shell-menu-label">Project sections</div>
+        {tabs(mainTabs, active?.key ?? 'overview', 'Project sections', true)}
+        {subTabs.length > 0 && tabs(subTabs, match?.item.path ?? subTabs[0].path, 'Project pages', true)}
+      </>, mobile.target)}
       <Dialog
         open={Boolean(locked)}
         onOpenChange={(open) => {
@@ -390,7 +383,9 @@ export function ProjectHeader({
           className="lign-warm project-dialog"
           onCloseAutoFocus={(e) => {
             e.preventDefault()
-            returnFocus.current?.focus()
+            const trigger = returnFocus.current ?? document.querySelector<HTMLButtonElement>('.app-nav-toggle')
+            trigger?.focus()
+            returnFocus.current = null
           }}
         >
           <DialogHeader>
@@ -423,6 +418,6 @@ export function ProjectHeader({
           <DialogCloseFooter />
         </DialogContent>
       </Dialog>
-    </header>
+    </>
   )
 }

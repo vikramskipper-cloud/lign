@@ -271,26 +271,6 @@
   color: var(--muted);
   font-size: 14px;
 }
-.settings-tabs {
-  display: flex;
-  gap: 24px;
-  border-bottom: 1px solid var(--line);
-  flex-wrap: wrap;
-}
-.settings-tabs a {
-  min-height: 44px;
-  padding: 12px 0;
-  border-bottom: 2px solid transparent;
-  color: var(--muted);
-  text-decoration: none;
-  font-size: 14px;
-  box-sizing: border-box;
-}
-.settings-tabs [aria-selected='true'] {
-  border-color: var(--violet);
-  font-weight: 600;
-  color: var(--ink);
-}
 .management-page :is(button, a, input, select):focus-visible {
   outline: 2px solid var(--violet);
   outline-offset: 3px;

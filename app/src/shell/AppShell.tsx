@@ -1,300 +1,179 @@
-import * as React from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
-import {
-  Home,
-  FolderOpen,
-  Library,
-  MessageCircle,
-  Menu,
-  Users,
-  Settings,
-  ChevronDown,
-} from 'lucide-react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { FolderOpen, House, Library, Menu, MessageCircle, Search, Users } from 'lucide-react'
+import { useSession } from '@/auth/SessionProvider'
 import { useInternalChats } from '@/features/messages/chatQueries'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
+import { useSharedProjects } from '@/features/shared-projects/queries'
+import { savedProjectsPath } from '@/features/projects/portfolioReturn'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/ui/dialog'
 import { UserMenu } from './UserMenu'
-import { Wordmark } from '@/auth/AuthShell'
 import { useNavigationContext } from './navigationContext'
 import { useRouteWorkspaceId } from './useRouteWorkspaceId'
 import { StudioWorkspaceSwitcher } from './WorkspaceSwitcher'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from '@/ui/dropdown-menu'
-import { useSharedProjects } from '@/features/shared-projects/queries'
-import { savedProjectsPath } from '@/features/projects/portfolioReturn'
-import { Drawer } from '@/ui/dialog'
+import { MobileProjectNavigation, SettingsNavigation, ShellRail, useRailMode, type ShellEntry } from './ShellNavigation'
+import { StudioSwitcher } from './ShellSwitchers'
+import { feedbackAddress, ShellHelp } from './ShellHelp'
 import { MainLoadingContext } from './mainLoading'
 import '@/styles/auth-theme.css'
+import './shell.css'
 
-/** Global destinations only; workspace/project navigation belongs to its layout. */
-export function AppShell({ children }: { children: React.ReactNode }) {
+const ShellProjectSwitcher = lazy(() => import('./ShellProjectSwitcher'))
+const CommandPalette = lazy(() => import('./CommandPalette'))
+
+export function AppShell({ children }: { children: ReactNode }) {
   const shared = useSharedProjects()
-  const [mainLoading, setMainLoading] = React.useState('')
-  const context = useNavigationContext(),
-    { pathname, search } = useLocation(),
-    navigate = useNavigate()
+  const { user } = useSession()
+  const [mainLoading, setMainLoading] = useState('')
+  const context = useNavigationContext()
+  const location = useLocation()
+  const { pathname, search } = location
+  const { proj_id: projectId } = useParams()
+  const navigate = useNavigate()
   const routeWorkspace = useRouteWorkspaceId()
-  const currentParams = new URLSearchParams(search)
+  const params = new URLSearchParams(search)
   const chats = useInternalChats(context.organizationId, context.isMember)
   const unreadChats = chats.data?.filter((chat) => chat.unread).length ?? 0
-  const [navOpen, setNavOpen] = React.useState(false),
-    toggle = React.useRef<HTMLButtonElement>(null)
-  React.useEffect(() => setNavOpen(false), [pathname])
-  React.useEffect(() => {
-    const media = window.matchMedia('(min-width:1024px)')
-    const close = () => {
-      if (media.matches) setNavOpen(false)
-    }
+  const [navOpen, setNavOpen] = useState(false)
+  const [mobileNavTarget, setMobileNavTarget] = useState<HTMLDivElement | null>(null)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const toggle = useRef<HTMLButtonElement>(null)
+  const searchTrigger = useRef<HTMLButtonElement>(null)
+  const searchReturn = useRef<HTMLElement | null>(null)
+  const rail = useRailMode(user?.id)
+  const viewer = Boolean(projectId && /\/asset\/[^/]+/.test(pathname))
+
+  useEffect(() => setNavOpen(false), [pathname, search])
+  useEffect(() => {
+    const media = window.matchMedia('(min-width:900px)')
+    const close = () => { if (media.matches) setNavOpen(false) }
     media.addEventListener('change', close)
     return () => media.removeEventListener('change', close)
   }, [])
-  const org = context.organizationId,
-    overview = context.isMember ? `/overview${org ? '?org=' + org : ''}` : '/shared-projects',
-    directory = pathname.startsWith('/workspace/') || pathname.startsWith('/projects/')
-      ? savedProjectsPath(org, currentParams.get('projectsFrom'))
-      : `/projects${org ? '?org=' + org : ''}`,
-    showSharedProjects = !context.isMember || Boolean(shared.data?.length)
-  const switchOrg = (id: string) => {
-    setNavOpen(false)
-    navigate(`/overview?org=${id}`)
-  }
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.altKey || event.repeat) return
+      if (document.querySelector('[role="dialog"][data-state="open"]')) return
+      event.preventDefault()
+      searchReturn.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+        ? document.activeElement : searchTrigger.current
+      setSearchOpen(true)
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [])
+
+  const org = context.organizationId
+  const overview = context.isMember ? `/overview${org ? '?org=' + org : ''}` : '/shared-projects'
+  const directory = projectId || pathname.startsWith('/workspace/')
+    ? savedProjectsPath(org, params.get('projectsFrom'))
+    : `/projects${org ? '?org=' + org : ''}`
+  const settings = org && context.isMember ? '/settings/organisation?org=' + org : undefined
+  const onSettings = pathname === '/settings' || pathname.startsWith('/settings/') || /^\/org\/[^/]+\/settings/.test(pathname)
+  const onOverview = pathname === '/overview' || /^\/org\/[^/]+\/overview$/.test(pathname) || pathname === '/dashboard'
+  const selectedWorkspace = routeWorkspace ?? params.get('workspace') ?? params.get('ws')
   const onlyStudio = context.organizations.length === 1 ? context.organizations[0] : undefined
-  const studioWorkspaces = context.workspaces.filter(
-    (workspace) =>
-      workspace.organization_id === org && workspace.status === 'active',
-  )
-  const onStudioOverview =
-    pathname === '/overview' ||
-    (pathname.startsWith('/org/') && pathname.endsWith('/overview'))
-  const selectedWorkspace =
-    routeWorkspace ?? currentParams.get('workspace') ?? currentParams.get('ws')
+  const workspaces = context.workspaces.filter((workspace) => workspace.organization_id === org && workspace.status === 'active')
+
   const switchWorkspace = (id: string | null) => {
     const onProjects = pathname === '/projects'
-    if (!org || ((onStudioOverview || onProjects) && selectedWorkspace === id)) return
-    const next = onStudioOverview || onProjects
-      ? new URLSearchParams(search)
-      : new URLSearchParams()
+    if (!org || ((onOverview || onProjects) && selectedWorkspace === id)) return
+    const next = onOverview || onProjects ? new URLSearchParams(search) : new URLSearchParams()
     next.set('org', org)
     next.delete('ws')
     next.delete('page')
     if (id) next.set('workspace', id)
     else next.delete('workspace')
-    const destination = (onStudioOverview ? pathname : '/projects') + '?' + next
+    const destination = (onOverview ? pathname : '/projects') + '?' + next
     if (destination !== pathname + search) navigate(destination)
   }
-  const activeKey =
-    pathname.startsWith('/settings') ||
-    (pathname.startsWith('/org/') && pathname.endsWith('/settings'))
-      ? 'settings'
-      : pathname.endsWith('/library')
-        ? 'library'
-        : onStudioOverview || pathname === '/dashboard'
-          ? 'overview'
-          : pathname === '/people' ||
-              (pathname.startsWith('/org/') &&
-                (pathname.endsWith('/people') || pathname.endsWith('/access')))
-            ? 'people'
-            : pathname === '/messages'
-              ? 'messages'
-              : pathname.startsWith('/shared-projects')
-                ? 'shared-projects'
-                : pathname.startsWith('/workspace/') ||
-                    pathname.startsWith('/projects')
-                  ? 'projects'
-                  : ''
-  const entries = [
-    ...(context.isMember
-      ? [
-          {
-            key: 'overview',
-            to: overview,
-            label: 'Overview',
-            icon: <Home size={17} />,
-          },
-          {
-            key: 'projects',
-            to: directory,
-            label: 'Projects',
-            icon: <FolderOpen size={17} />,
-          },
-        ]
-      : []),
-    ...(showSharedProjects
-      ? [
-          {
-            key: 'shared-projects',
-            to: '/shared-projects',
-            label: 'Shared projects',
-            icon: <FolderOpen size={17} />,
-          },
-        ]
-      : []),
-    ...(org && context.isMember
-      ? [
-          {
-            key: 'messages',
-            to: `/messages?org=${org}`,
-            label: 'Messages',
-            icon: <MessageCircle size={17} />,
-          },
-        ]
-      : []),
-    ...(context.isMember && org
-      ? [
-          {
-            key: 'library',
-            to: `/library?org=${org}`,
-            label: 'Library',
-            icon: <Library size={17} />,
-          },
-        ]
-      : []),
-    ...(org && context.isMember
-      ? [
-          {
-            key: 'people',
-            to: `/people?org=${org}`,
-            label: 'People',
-            icon: <Users size={17} />,
-          },
-        ]
-      : []),
+
+  const active = onSettings ? 'settings'
+    : pathname.endsWith('/library') ? 'library'
+    : onOverview ? 'overview'
+    : /\/(?:people|access)$/.test(pathname) && !projectId && !pathname.startsWith('/workspace/') ? 'people'
+    : pathname === '/messages' ? 'messages'
+    : pathname.startsWith('/shared-projects') ? 'shared-projects'
+    : pathname.startsWith('/projects') || pathname.startsWith('/workspace/') ? 'projects' : ''
+  const entries: ShellEntry[] = [
+    ...(context.isMember ? [
+      { key: 'overview', to: overview, label: 'Overview', icon: <House size={20} /> },
+      { key: 'projects', to: directory, label: 'Projects', icon: <FolderOpen size={20} /> },
+      { key: 'messages', to: `/messages?org=${org}`, label: 'Messages', icon: <MessageCircle size={20} /> },
+    ] : []),
+    ...(!context.isMember || shared.data?.length ? [
+      { key: 'shared-projects', to: '/shared-projects', label: 'Shared projects', icon: <FolderOpen size={20} /> },
+    ] : []),
+    ...(context.isMember && org ? [
+      { key: 'library', to: `/library?org=${org}`, label: 'Library', icon: <Library size={20} /> },
+      { key: 'people', to: `/people?org=${org}`, label: 'People', icon: <Users size={20} /> },
+    ] : []),
   ]
-  const rail = (mobile: boolean) => (
-    <div
-      className={'app-global-rail ' + (mobile ? 'app-global-rail-mobile' : '')}
-    >
-      <nav aria-label="Main" className="app-global-links">
-        {entries.map((e) => (
-          <Link
-            key={e.key}
-            to={e.to}
-            aria-current={activeKey === e.key ? 'page' : undefined}
-            onClick={() => setNavOpen(false)}
-          >
-            <span aria-hidden="true">{e.icon}</span>
-            <span>{e.label}</span>
-            {e.key === 'messages' && unreadChats > 0 && (
-              <span className="app-global-count" aria-label={`${unreadChats} unread conversations`}>
-                {Math.min(unreadChats, 99)}
-                {unreadChats > 99 ? '+' : ''}
-              </span>
-            )}
-          </Link>
-        ))}
-      </nav>
-      {context.isAdmin && org && (
-        <Link
-          className="app-settings-link"
-          to={`/settings/organisation?org=${org}`}
-          aria-current={activeKey === 'settings' ? 'page' : undefined}
-        >
-          <Settings size={17} aria-hidden="true" />
-          Settings
-        </Link>
-      )}
-    </div>
-  )
+  const closeMenu = () => setNavOpen(false)
+  const railProps = { entries, active, unread: unreadChats, settings, mode: rail.mode, setMode: rail.setMode }
   return (
-    <div className="lign-warm app-frame">
+    <div className="lign-warm app-frame" data-viewer={viewer}>
       <header className="app-topbar app-global-topbar">
-        <button
-          ref={toggle}
-          className="app-nav-toggle"
-          aria-label="Open navigation"
-          aria-expanded={navOpen}
-          onClick={() => setNavOpen(!navOpen)}
-        >
-          <Menu size={20} />
-        </button>
-        <Link className="app-brand" to={overview} aria-label="LIGN home">
-          <Wordmark />
-        </Link>
-        <span className="app-org-divider" aria-hidden="true">
-          /
-        </span>
-        {context.organizations.length > 1 ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                className="app-topbar-org app-org-button"
-                aria-label="Organisation switcher"
-              >
-                <span>{context.organizationName}</span>
-                <ChevronDown size={14} aria-hidden="true" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="start"
-              className="lign-warm management-popover"
-            >
-              {context.organizations.map((studio) => (
-                <DropdownMenuItem
-                  key={studio.id}
-                  onSelect={() => switchOrg(studio.id)}
-                  aria-current={studio.id === org ? 'true' : undefined}
-                >
-                  {studio.name}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : onlyStudio && !context.isMember ? (
-          <Link
-            className="app-topbar-org app-org-button"
-            to={'/overview?' + new URLSearchParams({ org: onlyStudio.id })}
-          >
-            <span>Back to {onlyStudio.name}</span>
-          </Link>
-        ) : (
-          <span className="app-topbar-org app-org-button app-studio-name">
-            <span>{context.organizationName}</span>
-          </span>
-        )}
-        {org && context.isMember && (studioWorkspaces.length > 0 || context.isAdmin) && (
-          <>
-            <span className="app-org-divider app-workspace-divider" aria-hidden="true">
-              /
-            </span>
-            <StudioWorkspaceSwitcher
-              key={org}
-              organizationId={org}
-              workspaces={studioWorkspaces}
-              selectedId={selectedWorkspace}
-              canCreate={context.isAdmin}
-              onSelect={switchWorkspace}
-              onViewProjects={() => navigate('/projects?' + new URLSearchParams({ org }))}
-              onCreated={(id) => {
-                navigate('/projects?' + new URLSearchParams({ org, workspace: id }))
-              }}
-            />
-          </>
-        )}
-        <span className="app-topbar-spacer" />
-        <NotificationBell />
-        <UserMenu />
+        <button ref={toggle} className="app-nav-toggle shell-icon" type="button" aria-label="Open menu" aria-expanded={navOpen}
+          onClick={() => setNavOpen(true)}><Menu size={17} aria-hidden="true" /></button>
+        <div className="shell-breadcrumb">
+          <Link className="shell-mark" to={overview} aria-label="LIGN home">l<span>.</span></Link>
+          <span className="shell-divider" aria-hidden="true">/</span>
+          {context.isMember || context.organizations.length > 1 ? (
+            <StudioSwitcher organizations={context.organizations} organization={context.isMember ? org : undefined} name={context.organizationName} />
+          ) : onlyStudio ? (
+            <Link className="shell-switcher" to={'/overview?org=' + onlyStudio.id}>
+              <span className="shell-switcher-name">Back to {onlyStudio.name}</span>
+            </Link>
+          ) : <span className="shell-switcher"><span className="shell-switcher-name">{context.organizationName}</span></span>}
+          {org && context.isMember && (workspaces.length > 0 || context.isAdmin) && <>
+            <span className="shell-divider" aria-hidden="true">/</span>
+            <StudioWorkspaceSwitcher key={org} organizationId={org} workspaces={workspaces} selectedId={selectedWorkspace}
+              canCreate={context.isAdmin} onSelect={switchWorkspace}
+              onViewProjects={() => navigate('/projects?org=' + org)}
+              onCreated={(id) => navigate('/projects?' + new URLSearchParams({ org, workspace: id }))} />
+          </>}
+          {projectId && <Suspense fallback={null}><ShellProjectSwitcher id={projectId} workspace={routeWorkspace} studioOrg={context.isMember ? org : undefined} /></Suspense>}
+        </div>
+        <div className="shell-utilities">
+          <a className="shell-feedback" href={feedbackAddress}>Feedback</a>
+          <button type="button" ref={searchTrigger} aria-label="Search" aria-keyshortcuts="Meta+K Control+K"
+            className="shell-search-trigger" onClick={() => { searchReturn.current = searchTrigger.current; setSearchOpen(true) }}>
+            <Search size={16} aria-hidden="true" /><span>Search…</span><kbd>⌘K</kbd>
+          </button>
+          <ShellHelp />
+          <NotificationBell />
+          <UserMenu settings={settings} />
+        </div>
       </header>
       <div className="app-frame-body">
-        <aside className="app-global-sidebar">{rail(false)}</aside>
-        <Drawer
-          open={navOpen}
-          title="Navigation"
-          onClose={() => setNavOpen(false)}
-          onCloseAutoFocus={(e) => {
-            e.preventDefault()
-            toggle.current?.focus()
-          }}
-        >
-          {rail(true)}
-        </Drawer>
+        <aside className="app-global-sidebar" data-mode={viewer ? 'collapsed' : rail.mode}>
+          <ShellRail {...railProps} forceCollapsed={viewer} />
+        </aside>
+        {onSettings && org && context.isMember && <SettingsNavigation org={org} admin={context.isAdmin} />}
+        <Dialog open={navOpen} onOpenChange={setNavOpen}>
+          <DialogContent placement="drawer" data-side="left" drawerWidth={280} className="lign-warm shell-mobile-menu"
+            onCloseAutoFocus={(event) => { event.preventDefault(); toggle.current?.focus() }}>
+            <DialogHeader><DialogTitle>Navigation</DialogTitle></DialogHeader>
+            <ShellRail {...railProps} mobile onNavigate={closeMenu}>
+              {onSettings && org && context.isMember && <SettingsNavigation org={org} admin={context.isAdmin} mobile onNavigate={closeMenu} />}
+              {projectId && <div className="shell-mobile-project" ref={setMobileNavTarget} />}
+              <a className="shell-mobile-feedback" href={feedbackAddress}>Feedback</a>
+            </ShellRail>
+          </DialogContent>
+        </Dialog>
         <span className="sr-only" role="status">{mainLoading}</span>
         <MainLoadingContext.Provider value={setMainLoading}>
-          <main className="app-main" aria-busy={mainLoading ? true : undefined}>{children}</main>
+          <MobileProjectNavigation.Provider value={{ target: mobileNavTarget, close: closeMenu }}>
+            <main className="app-main" aria-busy={mainLoading ? true : undefined}>{children}</main>
+          </MobileProjectNavigation.Provider>
         </MainLoadingContext.Provider>
       </div>
+      {searchOpen && <Suspense fallback={null}>
+        <CommandPalette entries={[...entries, ...(settings ? [{ key: 'settings', to: settings, label: 'Settings' }] : [])]}
+          org={context.isMember ? org : undefined} workspaces={context.workspaces} shared={shared.data ?? []}
+          userId={user?.id} activePath={pathname + search} close={() => setSearchOpen(false)} returnFocus={searchReturn} />
+      </Suspense>}
     </div>
   )
 }

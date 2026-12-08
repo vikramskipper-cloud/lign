@@ -149,6 +149,18 @@ async function saveMark(p, note) {
 try {
   const lead = await login(f.lead)
   await lead.goto(path)
+  const rail = lead.locator('.app-global-sidebar')
+  const shell = lead.locator('.app-global-topbar')
+  await shell.getByRole('button', { name: 'Switch project' }).waitFor()
+  assert.equal(await rail.getAttribute('data-mode'), 'collapsed')
+  await rail.getByRole('button', { name: 'Sidebar display' }).click()
+  await lead.getByRole('menuitemradio', { name: 'Expanded', exact: true }).click()
+  assert.equal(Math.round((await rail.boundingBox()).width), 56)
+  await lead.goto(asset.split('/asset/')[0] + '/overview')
+  await lead.waitForFunction(() => document.querySelector('.app-global-sidebar')?.getBoundingClientRect().width === 240)
+  await lead.goto(path)
+  await shell.getByRole('button', { name: 'Switch project' }).waitFor()
+  assert.equal(Math.round((await rail.boundingBox()).width), 56)
   await lead
     .getByRole('navigation', { name: 'PDF pages', exact: true })
     .waitFor()

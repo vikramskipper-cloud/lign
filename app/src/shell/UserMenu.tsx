@@ -1,51 +1,39 @@
-import { useNavigate } from 'react-router'
-import { LogOut, UserRound } from 'lucide-react'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/ui/dropdown-menu'
-import { Avatar, AvatarFallback } from '@/ui/avatar'
-import { Button } from '@/ui/button'
+import { useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { LogOut } from 'lucide-react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/ui/dropdown-menu'
+import { Modal } from '@/ui/dialog'
 import { useSession } from '@/auth/SessionProvider'
-
 import { useProfileName } from '@/auth/useProfileName'
 import { profileInitials } from '@/lib/profileInitials'
 
-export function UserMenu() {
+export function UserMenu({ settings }: { settings?: string }) {
   const { user, signOut } = useSession()
   const navigate = useNavigate()
   const profileName = useProfileName()
-
-  const handleSignOut = async () => {
-    await signOut()
-    navigate('/sign-in', { replace: true })
-  }
-
-  return (
+  const [profile, setProfile] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const name = profileName ?? user?.email ?? 'Signed in'
+  return <>
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Account menu">
-          <Avatar className="h-7 w-7">
-            <AvatarFallback>{profileInitials(profileName ?? user?.email)}</AvatarFallback>
-          </Avatar>
-        </Button>
+        <button ref={trigger} type="button" className="shell-avatar" aria-label="Account menu" title="Account menu">
+          {profileInitials(name)}
+        </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-[14rem]">
-        <DropdownMenuLabel className="flex items-center gap-2">
-          <UserRound className="h-3.5 w-3.5" />
-          <span className="truncate">{user?.email ?? 'Signed in'}</span>
-        </DropdownMenuLabel>
-
+      <DropdownMenuContent align="end" className="lign-warm shell-menu shell-account-menu">
+        <DropdownMenuLabel className="shell-account-label"><strong>{name}</strong>{user?.email !== name && <span>{user?.email}</span>}</DropdownMenuLabel>
+        <DropdownMenuItem onSelect={() => setProfile(true)}>Profile</DropdownMenuItem>
+        {settings && <DropdownMenuItem asChild><Link to={settings}>Settings</Link></DropdownMenuItem>}
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={handleSignOut}>
-          <LogOut className="h-4 w-4" />
-          Sign out
+        <DropdownMenuItem onSelect={async () => { await signOut(); navigate('/sign-in', { replace: true }) }}>
+          <LogOut size={16} /> Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-  )
+    {profile && <Modal title="Profile" subtitle={name} className="lign-warm" onClose={() => setProfile(false)}
+      onCloseAutoFocus={(event) => { event.preventDefault(); trigger.current?.focus() }}>
+      <dl className="shell-help-list"><div><dt>Email</dt><dd>{user?.email}</dd></div></dl>
+    </Modal>}
+  </>
 }

@@ -64,7 +64,7 @@ function PeoplePage() {
     ),
     permissions = usePeoplePermissions(directory.data, org),
     action = usePeopleAction()
-  const [selected, setSelected] = useState(''),
+  const [chosen, setChosen] = useState(''),
     [inviting, setInviting] = useState(false),
     [confirm, setConfirm] = useState<{
       invite: PeopleInvite
@@ -74,6 +74,16 @@ function PeoplePage() {
     [error, setError] = useState(''),
     [replacement, setReplacement] = useState<PreparedInvite | null>(null),
     tabs = useRef<(HTMLButtonElement | null)[]>([])
+  const linkedPerson = params.get('person') ?? ''
+  const selected = chosen || linkedPerson
+  const setSelected = (id: string) => {
+    setChosen(id)
+    if (linkedPerson) setParams((previous) => {
+      const next = new URLSearchParams(previous)
+      next.delete('person')
+      return next
+    }, { replace: true })
+  }
   const tab: PeopleTab =
       params.get('tab') === 'external'
         ? 'external'

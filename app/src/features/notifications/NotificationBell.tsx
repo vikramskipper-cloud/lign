@@ -100,8 +100,8 @@ export function NotificationBell() {
         aria-expanded={isOpen}
         onClick={() => setOpen(!isOpen)}
       >
-        <Bell size={19} aria-hidden="true" />
-        {unread > 0 && <span className="notification-badge" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}
+        <Bell size={16} aria-hidden="true" />
+        {unread > 0 && <span className="notification-badge" aria-hidden="true" />}
       </button>
       <Suspense fallback={null}>
         {isOpen && !isLoading && (

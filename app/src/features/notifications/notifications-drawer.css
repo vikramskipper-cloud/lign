@@ -2,16 +2,16 @@
   position: relative;
   display: inline-grid;
   place-items: center;
-  flex: 0 0 40px;
-  width: 40px;
-  height: 40px;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--line);
   border-radius: 999px;
   background: transparent;
-  color: var(--ink);
+  color: var(--text-2);
 }
-.app-global-topbar .notification-bell:hover { background: var(--paper-2); }
+.app-global-topbar .notification-bell:hover { background: var(--paper); }
 .app-global-topbar .notification-bell[aria-expanded='true'] {
   background: var(--lilac);
   color: var(--violet-text);
@@ -20,25 +20,22 @@
 .app-global-topbar .notification-bell:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
 .notification-badge {
   position: absolute;
-  top: 0;
-  right: 0;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 999px;
-  box-shadow: 0 0 0 2px var(--white);
+  top: 5px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
   background: var(--violet);
-  color: var(--white);
-  font: 700 10px/16px var(--font-sans);
+  box-shadow: 0 0 0 2px var(--white);
 }
 .modal-overlay.notifications-overlay {
-  inset: 56px 0 0;
+  inset: var(--app-topbar-height, 48px) 0 0;
   background: rgb(28 28 30 / 16%);
 }
 .modal-surface.notifications-drawer[data-placement='drawer'] {
-  inset: 56px 0 0 auto;
+  inset: var(--app-topbar-height, 48px) 0 0 auto;
   width: min(420px, 100vw);
-  height: calc(100dvh - 56px);
+  height: calc(100dvh - var(--app-topbar-height, 48px));
   margin: 0;
   border-left: 1px solid var(--line);
   border-radius: 0;

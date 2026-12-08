@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
-import { ArrowLeftRight, Check, ChevronDown, CircleHelp, Eye, Layers, LayoutGrid, Plus, Search } from 'lucide-react'
+import { ArrowLeftRight, Check, ChevronDown, ChevronsUpDown, CircleHelp, Eye, Layers, LayoutGrid, Plus, Search } from 'lucide-react'
 import { useSession } from '@/auth/SessionProvider'
 import { profileInitials } from '@/lib/profileInitials'
 import { supabase } from '@/lib/supabase'
@@ -180,19 +180,20 @@ export function StudioWorkspaceSwitcher({
           <button
             ref={trigger}
             type="button"
-            className="app-topbar-org app-org-button app-workspace-button"
+            className="shell-switcher shell-workspace-switcher"
             aria-label="Switch workspace"
             aria-description={title}
             title={title}
           >
-            <span>{title}</span>
-            <ChevronDown size={14} aria-hidden="true" />
+            <LayoutGrid size={16} className="shell-switcher-decoration" aria-hidden="true" />
+            <span className="shell-switcher-name">{title}</span>
+            <ChevronsUpDown size={14} className="shell-switcher-decoration shell-chevron" aria-hidden="true" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
           ref={menu}
           align="start"
-          className="lign-warm app-workspace-menu"
+          className="lign-warm shell-menu app-workspace-menu"
           onCloseAutoFocus={(event) => {
             if (!pendingDialog.current) return
             event.preventDefault()

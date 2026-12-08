@@ -15,7 +15,7 @@
 }
 .project-header-inner {
   max-width: 1120px;
-  padding: 20px 32px 0;
+  padding: 20px 32px 14px;
   margin: 0 auto;
   box-sizing: border-box;
   display: flex;
@@ -215,6 +215,19 @@
   color: var(--muted);
   margin: -10px 0 0;
 }
+.project-sticky-nav {
+  position: sticky;
+  top: var(--app-topbar-height, 48px);
+  z-index: 20;
+  background: var(--white);
+  border-bottom: 1px solid var(--line);
+}
+.project-sticky-nav > nav {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding-inline: 32px;
+}
+.project-sticky-nav > .project-subtabs { border-top: 1px solid var(--line); }
 .project-tabs,
 .project-subtabs {
   display: flex;
@@ -250,7 +263,6 @@
 }
 .project-subtabs {
   gap: 22px;
-  margin-top: -18px;
 }
 .project-subtabs > a {
   font-size: 13px;
@@ -609,4 +621,8 @@
 .project-also-open li > div {
   overflow-wrap: anywhere;
   min-width: 0;
+}
+
+@media (max-width: 899.98px) {
+  .project-sticky-nav > nav { padding-inline: 24px; mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%); }
 }

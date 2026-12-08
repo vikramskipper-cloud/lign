@@ -10,6 +10,7 @@ export const DropdownMenuGroup = DropdownMenuPrimitive.Group
 export const DropdownMenuPortal = DropdownMenuPrimitive.Portal
 export const DropdownMenuSub = DropdownMenuPrimitive.Sub
 export const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup
+export const DropdownMenuRadioItem = DropdownMenuPrimitive.RadioItem
 
 export const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
@@ -29,7 +30,7 @@ export const DropdownMenuContent = React.forwardRef<
         ref={ref}
         sideOffset={sideOffset}
         className={cn(
-          'z-50 min-w-[10rem] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-md)]',
+          'z-50 min-w-[10rem] overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--white)] p-1.5 text-sm shadow-[0_12px_32px_rgba(28,28,30,0.14)]',
           className,
         )}
         {...props}
@@ -49,7 +50,7 @@ export const DropdownMenuItem = React.forwardRef<
     ref={ref}
     className={cn(
       'relative flex cursor-pointer select-none items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 outline-none',
-      'data-[highlighted]:bg-[var(--color-surface-2)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+      'data-[highlighted]:bg-[var(--paper)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       inset && 'pl-8',
       className,
     )}
@@ -94,7 +95,7 @@ export const DropdownMenuCheckboxItem = React.forwardRef<
     checked={checked}
     className={cn(
       'relative flex cursor-pointer select-none items-center gap-2 rounded-[var(--radius-sm)] py-1.5 pl-8 pr-2 outline-none',
-      'data-[highlighted]:bg-[var(--color-surface-2)]',
+      'data-[highlighted]:bg-[var(--paper)]',
       className,
     )}
     {...props}
@@ -118,7 +119,7 @@ export const DropdownMenuSubTrigger = React.forwardRef<
     ref={ref}
     className={cn(
       'flex cursor-pointer select-none items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 outline-none',
-      'data-[highlighted]:bg-[var(--color-surface-2)]',
+      'data-[highlighted]:bg-[var(--paper)]',
       className,
     )}
     {...props}
@@ -137,7 +138,7 @@ export const DropdownMenuSubContent = React.forwardRef<
   <DropdownMenuPrimitive.SubContent
     ref={ref}
     className={cn(
-      'z-50 min-w-[10rem] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-md)]',
+      'z-50 min-w-[10rem] overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--white)] p-1.5 text-sm shadow-[0_12px_32px_rgba(28,28,30,0.14)]',
       className,
     )}
     {...props}

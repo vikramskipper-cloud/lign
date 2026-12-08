@@ -1,10 +1,8 @@
-import { lazy, Suspense, useRef } from 'react'
+import { lazy, Suspense } from 'react'
 import {
   Link,
   Navigate,
-  useNavigate,
   useParams,
-  useSearchParams,
 } from 'react-router'
 import { useNavigationContext } from '@/shell/navigationContext'
 import './navigation.css'
@@ -14,10 +12,7 @@ const OrganizationSettings = lazy(() =>
 )
 export function Component() {
   const context = useNavigationContext(),
-    { settings_tab: tab = 'organisation' } = useParams(),
-    [params] = useSearchParams(),
-    navigate = useNavigate(),
-    refs = useRef<(HTMLAnchorElement | null)[]>([])
+    { settings_tab: tab = 'organisation' } = useParams()
   if (context.isLoading)
     return (
       <p role="status" className="management-page">
@@ -30,12 +25,7 @@ export function Component() {
         Organisation settings unavailable.
       </p>
     )
-  const org = context.organizationId,
-    tabs = [
-      { id: 'organisation', label: 'Organisation' },
-      ...(context.isAdmin ? [{ id: 'workspaces', label: 'Workspaces' }] : []),
-      { id: 'billing', label: 'Billing' },
-    ]
+  const org = context.organizationId
   if (tab === 'members') return <Navigate replace to={`/people?org=${org}`} />
   if (!['organisation', 'workspaces', 'billing'].includes(tab))
     return <Navigate replace to={`/settings/organisation?org=${org}`} />
@@ -54,13 +44,6 @@ export function Component() {
         </Link>
       </div>
     )
-  const to = (id: string) => {
-    const next = new URLSearchParams(params)
-    next.set('org', org)
-    next.delete('workspace')
-    next.delete('focus')
-    return `/settings/${id}?${next}`
-  }
   return (
     <div className="management-page">
       <header className="management-heading">
@@ -69,47 +52,7 @@ export function Component() {
           <p>{context.organizationName}</p>
         </div>
       </header>
-      <nav className="settings-tabs" role="tablist" aria-label="Settings">
-        {tabs.map((t, i) => (
-          <Link
-            key={t.id}
-            ref={(el) => {
-              refs.current[i] = el
-            }}
-            id={'settings-tab-' + t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            aria-controls="settings-content"
-            tabIndex={tab === t.id ? 0 : -1}
-            to={to(t.id)}
-            onKeyDown={(e) => {
-              const index =
-                e.key === 'ArrowRight'
-                  ? (i + 1) % tabs.length
-                  : e.key === 'ArrowLeft'
-                    ? (i + tabs.length - 1) % tabs.length
-                    : e.key === 'Home'
-                      ? 0
-                      : e.key === 'End'
-                        ? tabs.length - 1
-                        : -1
-              if (index < 0) return
-              e.preventDefault()
-              navigate(to(tabs[index].id))
-              refs.current[index]?.focus()
-            }}
-          >
-            {t.label}
-          </Link>
-        ))}
-      </nav>
-      <section
-        id="settings-content"
-        role="tabpanel"
-        aria-labelledby={'settings-tab-' + tab}
-        tabIndex={0}
-        className="settings-content"
-      >
+      <section className="settings-content">
         <Suspense fallback={<p role="status">Loading settings…</p>}>
           {tab === 'workspaces' ? (
             <WorkspacesSettings key={org} orgId={org} />
