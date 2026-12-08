@@ -1,17 +1,18 @@
 import { createContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, NavLink, useParams } from 'react-router'
 import { Check, MousePointer, PanelLeft, PanelLeftClose, PanelLeftOpen, Settings } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/ui/dropdown-menu'
 
 export interface ShellEntry { key: string; label: string; to: string; icon: ReactNode }
 type RailMode = 'hover' | 'expanded' | 'collapsed'
-const modes = [
+export const sidebarModes = [
   { value: 'expanded', label: 'Expanded', icon: PanelLeftOpen },
   { value: 'collapsed', label: 'Collapsed', icon: PanelLeftClose },
   { value: 'hover', label: 'Expand on hover', icon: MousePointer },
 ] as const
 const openLayer = '[role="menu"][data-state="open"], [role="dialog"][data-state="open"]'
 export const MobileProjectNavigation = createContext<{ target: HTMLDivElement | null; close: () => void } | null>(null)
+export const SidebarDisplay = createContext<ReturnType<typeof useRailMode> | null>(null)
 
 function readMode(key: string): RailMode {
   try {
@@ -143,7 +144,7 @@ export function ShellRail({ entries, active, unread, settings, mobile, forceColl
           <DropdownMenuContent className="lign-warm shell-menu shell-rail-menu" side={mobile ? 'top' : 'right'} sideOffset={8} align="end">
             <DropdownMenuLabel className="shell-menu-label">Sidebar</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={mode} onValueChange={(value) => setMode(value as RailMode)}>
-              {modes.map((item) => <DropdownMenuRadioItem value={item.value} key={item.value}>
+              {sidebarModes.map((item) => <DropdownMenuRadioItem value={item.value} key={item.value}>
                 <item.icon size={16} aria-hidden="true" />
                 {item.label}{mode === item.value && <Check size={15} className="shell-menu-check" aria-hidden="true" />}
               </DropdownMenuRadioItem>)}
@@ -168,5 +169,20 @@ export function SettingsNavigation({ org, admin, mobile, onNavigate }: { org: st
     <div className="shell-menu-label">Organisation</div>
     {items.map((item) => <Link key={item.id} onClick={onNavigate} to={`/settings/${item.id}?org=${org}`}
       aria-current={(tab === item.id || (!tab && item.id === 'organisation')) ? 'page' : undefined}>{item.label}</Link>)}
+  </nav>
+}
+
+export const accountNavigation = [
+  { path: '/account', label: 'Profile' },
+  { path: '/account/notifications', label: 'Notifications' },
+  { path: '/account/preferences', label: 'Preferences' },
+  { path: '/account/security', label: 'Security' },
+] as const
+
+export function AccountNavigation({ mobile, onNavigate }: { mobile?: boolean; onNavigate?: () => void }) {
+  return <nav aria-label="Account" className={'shell-settings-nav' + (mobile ? ' is-mobile' : '')}>
+    <div className="shell-settings-title">Account</div>
+    <div className="shell-menu-label">Personal</div>
+    {accountNavigation.map(({ path, label }) => <NavLink key={path} to={path} end onClick={onNavigate}>{label}</NavLink>)}
   </nav>
 }

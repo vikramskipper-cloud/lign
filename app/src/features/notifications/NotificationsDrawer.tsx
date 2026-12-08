@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react'
 import { Link, useNavigate } from 'react-router'
 import * as Tabs from '@radix-ui/react-tabs'
-import { Archive, CheckCircle2, Filter, Mail, MailOpen, X } from 'lucide-react'
+import { Archive, CheckCircle2, Filter, Mail, MailOpen, Settings, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Dialog, DialogContent, DialogTitle } from '@/ui/dialog'
 import { relative } from '@/lib/formatDate'
@@ -130,6 +130,7 @@ export default function NotificationsDrawer({ org, unreadCount, archivedInitiall
         <div className="notifications-title-row">
           <DialogTitle>Notifications</DialogTitle>
           {unread > 0 && <button className="notification-text-button" disabled={mutation.isPending} onClick={() => changeRows('read_all')}>Mark all read</button>}
+          <Link className="notification-icon" to="/account/notifications" aria-label="Notification preferences" title="Notification preferences"><Settings size={18} aria-hidden="true" /></Link>
           <button className="notification-icon" type="button" ref={firstFocus} aria-label="Close notifications" onClick={close}><X size={19} /></button>
         </div>
         <Tabs.Root className="notifications-content" value={tab} onValueChange={(value) => {

@@ -191,7 +191,8 @@ try {
     await top.getByRole('button', { name, exact: true }).click()
     await activeMenu.evaluate(async (menu) => { await Promise.all(menu.getAnimations().map((animation) => animation.finished)) })
     const menuBox = await activeMenu.boundingBox()
-    assert.equal(Math.round(menuBox.width), name === 'Switch workspace' ? 280 : 240)
+    const menuWidth = { 'Switch workspace': 280, Help: 240, 'Account menu': 260 }[name]
+    assert.equal(Math.round(menuBox.width), menuWidth)
     assert(menuBox.height <= 360)
     await p.keyboard.press('Escape')
     await activeMenu.waitFor({ state: 'hidden' })

@@ -104,8 +104,10 @@ function NotificationDeepLink() {
  * the chrome is never built for an account about to be sent elsewhere.
  */
 function RequireWorkspace() {
+  const { pathname } = useLocation()
   const access = useAccessCheck()
   const operator = useIsDedicatedPlatformAdmin()
+  if (pathname === '/account' || pathname.startsWith('/account/')) return <Outlet />
   if (access.isLoading || operator.isLoading) return <FullPageLoader label="Signing you in" />
   if (operator.data) return <Navigate to="/admin" replace />
   if (access.data?.needsWorkspace) return <Navigate to="/welcome" replace />
@@ -193,6 +195,7 @@ export const router = createBrowserRouter([
             element: <RootLayout />,
             children: [
               { path: '/dashboard', element: <AccountHome /> },
+              { path: '/account/:account_tab?', lazy: () => import('@/features/account/AccountScreen') },
               {
                 element: <RequireStudio />,
                 children: [

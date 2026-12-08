@@ -7,17 +7,17 @@ import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useSharedProjects } from '@/features/shared-projects/queries'
 import { savedProjectsPath } from '@/features/projects/portfolioReturn'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/ui/dialog'
-import { UserMenu } from './UserMenu'
 import { useNavigationContext } from './navigationContext'
 import { useRouteWorkspaceId } from './useRouteWorkspaceId'
 import { StudioWorkspaceSwitcher } from './WorkspaceSwitcher'
-import { MobileProjectNavigation, SettingsNavigation, ShellRail, useRailMode, type ShellEntry } from './ShellNavigation'
+import { AccountNavigation, MobileProjectNavigation, SettingsNavigation, ShellRail, SidebarDisplay, useRailMode, type ShellEntry } from './ShellNavigation'
 import { MainLoadingContext } from './mainLoading'
 import '@/styles/auth-theme.css'
 import './shell.css'
 
 const feedbackAddress = 'mailto:admin@lignhq.com?subject=LIGN%20feedback'
 const ShellHelp = lazy(() => import('./ShellHelp').then((module) => ({ default: module.ShellHelp })))
+const UserMenu = lazy(() => import('./UserMenu').then((module) => ({ default: module.UserMenu })))
 const StudioSwitcher = lazy(() => import('./ShellSwitchers').then((module) => ({ default: module.StudioSwitcher })))
 const ShellProjectSwitcher = lazy(() => import('./ShellProjectSwitcher'))
 const CommandPalette = lazy(() => import('./CommandPalette'))
@@ -68,6 +68,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     : `/projects${org ? '?org=' + org : ''}`
   const settings = org && context.isMember ? '/settings/organisation?org=' + org : undefined
   const onSettings = pathname === '/settings' || pathname.startsWith('/settings/') || /^\/org\/[^/]+\/settings/.test(pathname)
+  const onAccount = pathname === '/account' || pathname.startsWith('/account/')
   const onOverview = pathname === '/overview' || /^\/org\/[^/]+\/overview$/.test(pathname) || pathname === '/dashboard'
   const selectedWorkspace = routeWorkspace ?? params.get('workspace') ?? params.get('ws')
   const onlyStudio = context.organizations.length === 1 ? context.organizations[0] : undefined
@@ -147,7 +148,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
           <Suspense fallback={<span className="shell-icon" aria-hidden="true" />}><ShellHelp /></Suspense>
           <NotificationBell />
-          <UserMenu settings={settings} />
+          <Suspense fallback={<span className="shell-avatar" aria-hidden="true" />}><UserMenu active={onAccount} /></Suspense>
         </div>
       </header>
       <div className="app-frame-body">
@@ -155,12 +156,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           <ShellRail {...railProps} forceCollapsed={viewer} />
         </aside>
         {onSettings && org && context.isMember && <SettingsNavigation org={org} admin={context.isAdmin} />}
+        {onAccount && <AccountNavigation />}
         <Dialog open={navOpen} onOpenChange={setNavOpen}>
           <DialogContent placement="drawer" data-side="left" drawerWidth={280} className="lign-warm shell-mobile-menu"
             onCloseAutoFocus={(event) => { event.preventDefault(); toggle.current?.focus() }}>
             <DialogHeader><DialogTitle>Navigation</DialogTitle></DialogHeader>
             <ShellRail {...railProps} mobile onNavigate={closeMenu}>
               {onSettings && org && context.isMember && <SettingsNavigation org={org} admin={context.isAdmin} mobile onNavigate={closeMenu} />}
+              {onAccount && <AccountNavigation mobile onNavigate={closeMenu} />}
               {projectId && <div className="shell-mobile-project" ref={setMobileNavTarget} />}
               <a className="shell-mobile-feedback" href={feedbackAddress}>Feedback</a>
             </ShellRail>
@@ -169,7 +172,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         <span className="sr-only" role="status">{mainLoading}</span>
         <MainLoadingContext.Provider value={setMainLoading}>
           <MobileProjectNavigation.Provider value={{ target: mobileNavTarget, close: closeMenu }}>
-            <main className="app-main" aria-busy={mainLoading ? true : undefined}>{children}</main>
+            <SidebarDisplay.Provider value={rail}>
+              <main className="app-main" aria-busy={mainLoading ? true : undefined}>{children}</main>
+            </SidebarDisplay.Provider>
           </MobileProjectNavigation.Provider>
         </MainLoadingContext.Provider>
       </div>

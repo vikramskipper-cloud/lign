@@ -54,6 +54,10 @@ button.shell-switcher, a.shell-switcher { cursor: pointer; }
 .shell-icon:hover, .shell-search-trigger:hover, .shell-feedback:hover { background: var(--paper); }
 .shell-avatar { border: 0; background: var(--lilac); color: var(--violet-text); font: 700 12px var(--font-ui); }
 .shell-avatar:hover { box-shadow: 0 0 0 2px var(--lilac); }
+.shell-avatar[data-account-active='true'] { box-shadow: 0 0 0 1px var(--violet); }
+.account-avatar { width: var(--account-avatar-size, 36px); height: var(--account-avatar-size, 36px); }
+.account-avatar img { object-fit: cover; }
+.shell-avatar { --account-avatar-size: 32px; padding: 0; }
 .shell-feedback { padding: 0 6px; border: 0; border-radius: 8px; font: 500 13px var(--font-ui); }
 .shell-search-trigger { width: 220px; gap: 8px; justify-content: flex-start; padding: 0 9px; border-radius: 8px; font: 400 13px var(--font-ui); color: var(--muted); }
 .shell-search-trigger kbd { margin-left: auto; }
@@ -207,7 +211,7 @@ body:has([data-state='open']:is([role='menu'],[role='dialog'])) .rail-tooltip { 
 .shell-menu .shell-menu-secondary { color: var(--text-2); }
 .shell-switcher-menu, .app-workspace-menu { width: 280px; }
 .shell-rail-menu { width: 200px; }
-.shell-menu-name, .shell-account-label :is(strong, span) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shell-menu-name, .shell-account-identity :is(strong, span) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shell-menu-check { margin-left: auto; flex: none; color: var(--violet-text); }
 .shell-menu-search { display: flex; align-items: center; gap: 6px; margin: 2px 2px 6px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); }
 .shell-menu-search input { flex: 1; min-width: 0; height: 36px; border: 0; outline: none; color: var(--ink); }
@@ -216,9 +220,11 @@ body:has([data-state='open']:is([role='menu'],[role='dialog'])) .rail-tooltip { 
 .shell-menu-empty { margin: 0; padding: 12px; font-size: 13px; color: var(--muted); }
 .shell-menu-label { padding: 8px 10px 4px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
 .shell-account-menu { width: 240px; }
-.shell-account-label { display: grid; gap: 3px; padding: 8px 10px; }
-.shell-account-label strong { font-size: 14px; color: var(--ink); }
-.shell-account-label span { font-size: 12px; color: var(--muted); }
+.shell-user-menu { width: 260px; }
+.shell-account-label { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
+.shell-account-identity { display: grid; min-width: 0; gap: 3px; }
+.shell-account-identity strong { font-size: 14px; color: var(--ink); font-weight: 600; }
+.shell-account-identity span { font-size: 12px; color: var(--muted); }
 .shell-help-list { display: grid; gap: 16px; }
 .shell-help-list dt { font-weight: 600; }
 .shell-help-list dd { margin: 3px 0 0; color: var(--text-2); }
