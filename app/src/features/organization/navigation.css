@@ -289,7 +289,7 @@
   white-space: nowrap;
 }
 .workspace-settings-directory { container: workspace-directory / inline-size; }
-.workspace-directory-card {
+.workspace-settings-list-card {
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--white);
@@ -314,7 +314,7 @@
   border-radius: 10px;
   font-weight: 400;
 }
-.workspace-directory-grid {
+.workspace-settings-list-grid {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) 110px 120px 40px;
   align-items: center;

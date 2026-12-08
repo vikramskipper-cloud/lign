@@ -126,7 +126,7 @@ export default function WorkspacesSettings({
 
   return (
     <div className="workspace-settings-directory">
-      <div className="workspace-directory-card">
+      <div className="workspace-settings-list-card">
         <div className="workspace-directory-header">
           <span>{data.workspaces.length} {data.workspaces.length === 1 ? 'workspace' : 'workspaces'}</span>
           {data.workspaces.length > 8 && (
@@ -142,7 +142,7 @@ export default function WorkspacesSettings({
           )}
         </div>
         <div role="table" aria-label="Workspace settings">
-          <div role="row" className="workspace-directory-grid workspace-directory-columns">
+          <div role="row" className="workspace-settings-list-grid workspace-directory-columns">
             <span role="columnheader">Workspace</span>
             <span role="columnheader">Lead</span>
             <span role="columnheader">Projects</span>
@@ -162,7 +162,7 @@ export default function WorkspacesSettings({
             const more = w.members - Math.min(4, people.length)
 
             return (
-              <div role="row" className="workspace-directory-grid workspace-directory-row" key={w.id}>
+              <div role="row" className="workspace-settings-list-grid workspace-directory-row" key={w.id}>
                 <div role="cell" className="workspace-directory-name">
                   <button type="button" className="workspace-name-button" onClick={() => open(w.id)} title={w.name}>
                     <span className="workspace-directory-initial" aria-hidden="true">{profileInitials(w.name).slice(0, 1)}</span>

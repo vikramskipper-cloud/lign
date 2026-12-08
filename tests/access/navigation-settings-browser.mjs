@@ -514,6 +514,7 @@ try {
   })
   const directory = p.getByRole('table', { name: 'Workspace settings' })
   await directory.getByRole('columnheader', { name: 'Lead' }).waitFor()
+  assert.equal(await directory.evaluate((element) => getComputedStyle(element.parentElement).padding), '0px')
   assert.equal(await directory.getByRole('columnheader', { name: 'Created' }).count(), 0)
   assert.equal(await p.locator('.studio-settings-heading').getByRole('button', { name: 'New workspace' }).count(), 1)
   const roster = defaultRow.getByRole('link', { name: /Manage members for Default studio/ })
@@ -606,6 +607,7 @@ try {
   await workspaceSwitcher.click()
   await p.getByRole('menuitem', { name: 'Samples team', exact: true }).waitFor()
   await p.keyboard.press('Escape')
+  await p.getByRole('menuitem', { name: 'Samples team', exact: true }).waitFor({ state: 'hidden' })
   await p.screenshot({
     path: 'ops/.tmp/navigation-workspaces-desktop.png',
     fullPage: true,
