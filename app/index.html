@@ -12,6 +12,71 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400..750&display=swap"
     />
+    <style>
+      body { margin: 0; background: #F8F7F4; }
+      .startup-screen {
+        box-sizing: border-box;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: #F8F7F4;
+        color: #1C1C1E;
+        font: 400 14px/1.5 system-ui, sans-serif;
+        text-align: center;
+      }
+      .startup-content {
+        width: min(100%, 360px);
+        animation: startup-reveal 150ms ease-out calc(250ms + var(--startup-offset, 0ms)) both;
+      }
+      .startup-wordmark { font: 700 28px/1 system-ui, sans-serif; letter-spacing: -.055em; }
+      .startup-wordmark span { color: #6659ED; }
+      .startup-progress {
+        width: 96px;
+        height: 3px;
+        margin: 14px auto 0;
+        overflow: hidden;
+        border-radius: 999px;
+        background: #E8E6FA;
+      }
+      .startup-progress::after {
+        content: '';
+        display: block;
+        width: 36px;
+        height: 100%;
+        border-radius: inherit;
+        background: #6659ED;
+        animation: startup-progress 1.4s ease-in-out var(--startup-offset, 0ms) infinite alternate;
+      }
+      .startup-message { margin: 10px 0 0; color: #68666A; }
+      .startup-retry {
+        min-height: 40px;
+        margin-top: 12px;
+        padding: 0 16px;
+        border: 1px solid #E5E3DF;
+        border-radius: 999px;
+        background: #FFFFFF;
+        color: #1C1C1E;
+        font: inherit;
+        cursor: pointer;
+      }
+      .startup-retry:focus-visible { outline: 2px solid #6659ED; outline-offset: 2px; }
+      .startup-detail {
+        margin: 12px 0 0;
+        padding: 12px;
+        border: 1px solid #E5E3DF;
+        border-radius: 8px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        text-align: left;
+      }
+      @keyframes startup-reveal { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes startup-progress { from { transform: translateX(0); } to { transform: translateX(60px); } }
+      @media (prefers-reduced-motion: reduce) {
+        .startup-content { animation-duration: 0ms; }
+        .startup-progress::after { animation: none; transform: translateX(30px); }
+      }
+    </style>
   </head>
   <body>
     <!--
@@ -22,37 +87,48 @@
       entry. A blank page is the least diagnosable failure a deploy can have.
     -->
     <div id="root">
-      <div id="boot-fallback" style="font-family: -apple-system, BlinkMacSystemFont, Inter, Helvetica Neue, Segoe UI, sans-serif; max-width: 34rem; margin: 15vh auto; padding: 0 1.5rem; color: #1C1C1E;">
-        <div style="font-size: 1.5rem; font-weight: 700; letter-spacing: -0.05em;">lign<span style="color: #6659ED;">.</span></div>
-        <p id="boot-msg" style="margin-top: 0.75rem; color: #68666A;">Loading…</p>
-        <pre id="boot-detail" style="display: none; margin-top: 1rem; padding: 0.75rem 1rem; background: #EFEEE9; border: 1px solid #E5E3DF; border-radius: 6px; font-size: 0.8125rem; line-height: 1.5; white-space: pre-wrap; word-break: break-word; color: #B42318;"></pre>
-        <p id="boot-hint" style="display: none; margin-top: 1rem; font-size: 0.875rem; color: #68666A;"></p>
+      <div id="boot-fallback" class="startup-screen">
+        <div class="startup-content">
+          <div class="startup-wordmark" aria-hidden="true">lign<span>.</span></div>
+          <div id="boot-progress" class="startup-progress" aria-hidden="true"></div>
+          <p id="boot-msg" class="startup-message" role="status">Loading LIGN…</p>
+          <button id="boot-retry" class="startup-retry" type="button" hidden>Reload</button>
+          <pre id="boot-detail" class="startup-detail" hidden></pre>
+        </div>
       </div>
     </div>
 
     <script>
       (function () {
-        var shown = false;
-        function report(message) {
-          if (shown) return;
-          var fallback = document.getElementById('boot-fallback');
-          if (!fallback || !fallback.isConnected) return; // React mounted; not our problem
-          shown = true;
-          document.getElementById('boot-msg').textContent = 'This build could not start.';
+        var fallback = document.getElementById('boot-fallback');
+        var message = document.getElementById('boot-msg');
+        var retry = document.getElementById('boot-retry');
+        var failed = false;
+        fallback.style.setProperty('--startup-offset', '-' + performance.now() + 'ms');
+        retry.addEventListener('click', function () { window.location.reload(); });
+        window.setTimeout(function () {
+          if (failed || !fallback.isConnected) return;
+          message.textContent = 'Still loading LIGN…';
+          retry.hidden = false;
+        }, Math.max(0, 10000 - performance.now()));
+
+        function report(reason) {
+          if (failed || !fallback.isConnected) return;
+          failed = true;
+          fallback.style.setProperty('--startup-offset', '-400ms');
+          message.textContent = 'LIGN couldn’t start. Try reloading the page.';
+          document.getElementById('boot-progress').hidden = true;
+          retry.hidden = false;
           var detail = document.getElementById('boot-detail');
-          detail.style.display = 'block';
-          detail.textContent = String(message);
-          if (/env var|import\.meta\.env|supabase/i.test(String(message))) {
-            var hint = document.getElementById('boot-hint');
-            hint.style.display = 'block';
-            hint.textContent =
-              'VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are compiled into the bundle at build time, ' +
-              'so setting them in the host is not enough — the app must be rebuilt afterwards.';
-          }
+          detail.hidden = false;
+          detail.textContent = String(reason);
         }
         window.addEventListener('error', function (e) {
-          report((e && e.message) || 'Unknown script error');
-        });
+          if (e.target === window) report(e.message || 'Unknown script error');
+          else if (e.target instanceof HTMLScriptElement && e.target.type === 'module') {
+            report('The app could not download its startup files.');
+          }
+        }, true);
         window.addEventListener('unhandledrejection', function (e) {
           report((e && e.reason && (e.reason.message || e.reason)) || 'Unhandled promise rejection');
         });

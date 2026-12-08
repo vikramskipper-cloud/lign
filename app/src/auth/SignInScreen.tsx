@@ -4,7 +4,7 @@ import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
 import { setSessionPersistence } from '@/lib/sessionPersistence'
 import { resolveRedirect } from '@/auth/redirect'
-import { FullPageLoader } from '@/ui/full-page-loader'
+import { StartupLoader } from '@/ui/full-page-loader'
 import { AuthShell, BuildString, Wordmark } from '@/auth/AuthShell'
 import '@/styles/auth-theme.css'
 
@@ -71,7 +71,7 @@ export function SignInScreen({ platform = false }: { platform?: boolean }) {
     if (error) errorRef.current?.focus()
   }, [error])
 
-  if (isLoading) return <FullPageLoader />
+  if (isLoading) return <StartupLoader />
   // A signed-in visitor never sees this page.
   if (session) return <Navigate to={redirectTo} replace />
 

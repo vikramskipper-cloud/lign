@@ -1,4 +1,28 @@
 import '@/styles/auth-theme.css'
+import { useEffect, useState, type CSSProperties } from 'react'
+
+/** Shares the inline startup styles and navigation clock with index.html. */
+export function StartupLoader() {
+  const [elapsed] = useState(() => performance.now())
+  const [slow, setSlow] = useState(elapsed >= 10_000)
+
+  useEffect(() => {
+    if (slow) return
+    const timer = window.setTimeout(() => setSlow(true), Math.max(0, 10_000 - performance.now()))
+    return () => window.clearTimeout(timer)
+  }, [slow])
+
+  return (
+    <div className="startup-screen" style={{ '--startup-offset': `-${elapsed}ms` } as CSSProperties}>
+      <div className="startup-content">
+        <div className="startup-wordmark" aria-hidden="true">lign<span>.</span></div>
+        <div className="startup-progress" aria-hidden="true" />
+        <p className="startup-message" role="status">{slow ? 'Still loading LIGN…' : 'Loading LIGN…'}</p>
+        {slow && <button type="button" className="startup-retry" onClick={() => window.location.reload()}>Reload</button>}
+      </div>
+    </div>
+  )
+}
 
 /**
  * Full-viewport loading surface on the warm palette.

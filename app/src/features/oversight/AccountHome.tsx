@@ -3,7 +3,7 @@ import { useMyOrganizations } from '@/shell/orgQueries'
 import { useActiveWorkspaceId } from '@/shell/useActiveWorkspace'
 import { useWorkspaces } from '@/shell/queries'
 import { useWorkspaceAccess } from '@/lib/capabilities'
-import { FullPageLoader } from '@/ui/full-page-loader'
+import { LoadingPage } from '@/ui/loading-page'
 
 /** Owners land on studio oversight; workspace leads land on their workspace. */
 export function AccountHome() {
@@ -11,7 +11,7 @@ export function AccountHome() {
   const workspaces = useWorkspaces()
   const orgs = useMyOrganizations()
   const access = useWorkspaceAccess(workspaceId)
-  if (workspaces.isLoading || orgs.isLoading || access.isLoading) return <FullPageLoader />
+  if (workspaces.isLoading || orgs.isLoading || access.isLoading) return <LoadingPage label="Loading your workspace" />
   const currentOrg = workspaces.data?.find((w) => w.id === workspaceId)?.organization_id
   const adminOrgs = (orgs.data ?? []).filter((o) => o.role === 'owner' || o.role === 'admin')
   const org = adminOrgs.find((o) => o.id === currentOrg) ?? adminOrgs[0]

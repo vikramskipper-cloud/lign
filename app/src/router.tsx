@@ -1,11 +1,11 @@
-import { createBrowserRouter, Navigate, Outlet, useLocation } from 'react-router'
+import { createBrowserRouter, Navigate, Outlet, useLocation, type RouteObject } from 'react-router'
 import { useAccessCheck } from '@/auth/useAccessCheck'
 import { useIsDedicatedPlatformAdmin } from '@/features/access/accessRequests'
-import { FullPageLoader } from '@/ui/full-page-loader'
+import { StartupLoader } from '@/ui/full-page-loader'
+import { LoadingPage } from '@/ui/loading-page'
 import { AuthGate } from '@/auth/AuthGate'
 import { SignInScreen } from '@/auth/SignInScreen'
 import { SetPasswordScreen } from '@/auth/SetPasswordScreen'
-import { ResetPasswordScreen } from '@/auth/ResetPasswordScreen'
 import { NoAccessScreen } from '@/auth/NoAccessScreen'
 import { CreateWorkspaceScreen } from '@/auth/CreateWorkspaceScreen'
 import { AccountHome } from '@/features/oversight/AccountHome'
@@ -108,7 +108,7 @@ function RequireWorkspace() {
   const access = useAccessCheck()
   const operator = useIsDedicatedPlatformAdmin()
   if (pathname === '/account' || pathname.startsWith('/account/')) return <Outlet />
-  if (access.isLoading || operator.isLoading) return <FullPageLoader label="Signing you in" />
+  if (access.isLoading || operator.isLoading) return <StartupLoader />
   if (operator.data) return <Navigate to="/admin" replace />
   if (access.data?.needsWorkspace) return <Navigate to="/welcome" replace />
   return <Outlet />
@@ -116,7 +116,7 @@ function RequireWorkspace() {
 
 function RequireStudio() {
   const context = useNavigationContext()
-  if (context.isLoading) return <FullPageLoader label="Loading studio access" />
+  if (context.isLoading) return <LoadingPage label="Loading studio access" />
   if (context.isMember) return <Outlet />
   if (context.isError) return (
     <div className="management-page" role="alert">
@@ -147,7 +147,7 @@ function Alias({ to }: { to: string }) {
   return <Navigate to={`${to}${search}${hash}`} replace />
 }
 
-export const router = createBrowserRouter([
+const routes: RouteObject[] = [
   // Canonical auth paths are hyphenated. The unhyphenated spellings are kept
   // as redirects, not duplicates: password-reset emails already in inboxes
   // point at /signin, and one page served from two URLs is the thing this
@@ -167,7 +167,7 @@ export const router = createBrowserRouter([
   { path: '/sign-up', element: <Navigate to="/request-access" replace /> },
   { path: '/signup', element: <Navigate to="/request-access" replace /> },
   { path: '/set-password', element: <SetPasswordScreen /> },
-  { path: '/reset-password', element: <ResetPasswordScreen /> },
+  { path: '/reset-password', lazy: () => import('@/auth/ResetPasswordScreen').then(({ ResetPasswordScreen }) => ({ Component: ResetPasswordScreen })) },
   // Public and ungated: an applicant has no account yet. Not a sign-up
   // form — it creates no session, only a row an admin triages.
   { path: '/enquire/:intake_token', lazy: () => import('@/features/crm/PublicEnquiry') },
@@ -296,4 +296,6 @@ export const router = createBrowserRouter([
       },
     ],
   },
-])
+]
+
+export const router = createBrowserRouter([{ HydrateFallback: StartupLoader, children: routes }])
