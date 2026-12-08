@@ -63,7 +63,7 @@ export default function OrganizationHome() {
       retryScope={retryScope}
       scoped={Boolean(scope)}
       workspace={workspace}
-      workspaces={workspace ? [workspace] : context.workspaces}
+      workspaces={context.workspaces}
       isAdmin={context.isAdmin}
     />
   )
@@ -125,7 +125,7 @@ function Home({
   const retryProjects = () => retry('project-portfolio', [orgId, workspace?.id ?? '', 'active', '', 1], projects.refetch)
   const name = profileName?.split(/\s+/)[0] || 'there'
   const available = workspaces.filter((w) => manageable.data?.includes(w.id))
-  const canCreate = isAdmin || available.length > 0
+  const canCreate = isAdmin || (workspace ? available.some((w) => w.id === workspace.id) : available.length > 0)
   const newProject = (label: string, primary = true) => canCreate ? (
     <button
       className={'home-button' + (primary ? ' home-primary' : '')}

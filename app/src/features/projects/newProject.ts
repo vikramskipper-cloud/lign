@@ -2,6 +2,7 @@ import type { ClientDetails } from './ClientDetailsFields'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { qk } from '@/lib/queryKeys'
+import { newBriefDocument } from '@/features/briefs/model'
 import { queueInvitationEmails } from '@/lib/queueInvitationEmail'
 
 /**
@@ -121,6 +122,19 @@ export function useCreateProject(workspaceId: string) {
       qc.invalidateQueries({ queryKey: ['overview-hub'] })
     },
   })
+}
+
+/** Initialize a new draft using the same document and version guard as the Brief editor. */
+export async function initializeProjectBrief(projectId: string, discipline: string) {
+  const { error } = await supabase.rpc('save_project_brief_with_approvers', {
+    p_project_id: projectId,
+    p_document: newBriefDocument([discipline]),
+    p_expected_version: 0,
+    p_approver_ids: [],
+  })
+  if (error?.code === 'PT409') return false
+  if (error) throw error
+  return true
 }
 
 /**

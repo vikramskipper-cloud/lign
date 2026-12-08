@@ -1,4 +1,7 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router'
+import { toast } from 'sonner'
+import { UserRound } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -8,594 +11,310 @@ import {
   DialogBody,
   DialogFooter,
 } from '@/ui/dialog'
-import { useNavigate } from 'react-router'
-import { toast } from 'sonner'
-import { ChevronDown, X } from 'lucide-react'
 import { useSession } from '@/auth/SessionProvider'
+import { useProfileName } from '@/auth/useProfileName'
 import { useWorkspace, useWorkspaces, type WorkspaceRow } from '@/shell/queries'
 import { useManageableWorkspaces } from '@/features/oversight/homeQueries'
 import { persistLastWorkspace } from '@/shell/WorkspaceSwitcher'
+import { DESIGN_DISCIPLINES } from '@/features/organization/disciplines'
+import { useOrganizationDesignProfile } from '@/features/organization/designProfile'
 import {
   CODE_RE,
-  EMAIL_RE,
   CodeTakenError,
   PermissionError,
   deriveCode,
   suggestCode,
   availableProjectCode,
+  initializeProjectBrief,
   useSuggestedProjectCode,
   useCreateProject,
   useWorkspaceMemberOptions,
-  type CreatedInvite,
 } from './newProject'
-import type { ClientDetails } from './ClientDetailsFields'
 import '@/styles/auth-theme.css'
 import './new-project.css'
+
 interface Props {
   workspaceId: string
   workspaces?: WorkspaceRow[]
   open: boolean
   onOpenChange: (open: boolean) => void
 }
+
+const discardProject = {
+  title: 'Discard this project?',
+  description: 'Your project details will be lost.',
+  confirmLabel: 'Discard project',
+  tone: 'danger',
+} as const
+
 export function NewProjectDialog(props: Props) {
-  // Each opening starts a fresh form; workspace changes inside it retain the typed basics.
   return props.open ? <ProjectForm {...props} /> : null
 }
-function ProjectForm({
-  workspaceId: initialWorkspace,
-  workspaces: provided,
-  onOpenChange,
-}: Props) {
-  const { user } = useSession(),
-    navigate = useNavigate(),
-    uid = useId(),
-    workspace = useWorkspace(initialWorkspace),
-    allWorkspaces = useWorkspaces()
+
+function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, onOpenChange }: Props) {
+  const { user } = useSession()
+  const profileName = useProfileName()
+  const navigate = useNavigate()
+  const uid = useId()
+  const initial = useWorkspace(initialWorkspace)
+  const allWorkspaces = useWorkspaces()
+  const organizationId = initial.data?.organization_id ?? provided?.[0]?.organization_id
   const orgWorkspaces = (allWorkspaces.data ?? []).filter(
-    (w) =>
-      w.organization_id === workspace.data?.organization_id &&
-      w.status === 'active',
+    (workspace) => workspace.organization_id === organizationId && workspace.status === 'active',
   )
-  const manageable = useManageableWorkspaces(
-    provided ? undefined : workspace.data?.organization_id,
-    orgWorkspaces,
-  )
-  const options =
-    provided ?? orgWorkspaces.filter((w) => manageable.data?.includes(w.id))
-  const [workspaceId, setWorkspaceId] = useState(initialWorkspace),
-    members = useWorkspaceMemberOptions(workspaceId),
-    create = useCreateProject(workspaceId)
-  const [name, setName] = useState(''),
-    [customCode, setCustomCode] = useState<string | null>(null),
-    [editingCode, setEditingCode] = useState(false),
-    [lead, setLead] = useState<string | null>(null)
-  const [emails, setEmails] = useState<string[]>([]),
-    [emailDraft, setEmailDraft] = useState(''),
-    [detailsOpen, setDetailsOpen] = useState(false)
-  const [details, setDetails] = useState<ClientDetails>({
-    clientCompany: '',
-    clientContactName: '',
-    clientEmail: '',
-    clientPhone: '',
-  })
-  const [errors, setErrors] = useState<Record<string, string>>({}),
-    [banner, setBanner] = useState(''),
-    [resolving, setResolving] = useState(false)
-  const nameRef = useRef<HTMLInputElement>(null),
-    codeRef = useRef<HTMLInputElement>(null),
-    emailRef = useRef<HTMLInputElement>(null),
-    flight = useRef(false)
-  const busy = resolving || create.isPending,
-    base = (customCode ?? deriveCode(name)).trim().toUpperCase(),
-    [probe, setProbe] = useState('')
+  const manageable = useManageableWorkspaces(provided ? undefined : organizationId, orgWorkspaces)
+  const options = provided ?? orgWorkspaces.filter((workspace) => manageable.data?.includes(workspace.id))
+  const profile = useOrganizationDesignProfile(organizationId)
+  const [workspaceId, setWorkspaceId] = useState(initialWorkspace)
+  const members = useWorkspaceMemberOptions(workspaceId)
+  const create = useCreateProject(workspaceId)
+
+  const [name, setName] = useState('')
+  const [customCode, setCustomCode] = useState<string | null>(null)
+  const [editingCode, setEditingCode] = useState(false)
+  const [typeChoice, setTypeChoice] = useState<string | null>(null)
+  const [lead, setLead] = useState<string | null>(null)
+  const [codeError, setCodeError] = useState('')
+  const [banner, setBanner] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [createdProjectId, setCreatedProjectId] = useState<string>()
+  const [probe, setProbe] = useState('')
+  const nameRef = useRef<HTMLInputElement>(null)
+  const flight = useRef(false)
+
+  const base = (customCode ?? deriveCode(name)).trim().toUpperCase()
   useEffect(() => {
-    const t = window.setTimeout(() => setProbe(base), 300)
-    return () => window.clearTimeout(t)
+    const timer = window.setTimeout(() => setProbe(base), 300)
+    return () => window.clearTimeout(timer)
   }, [base])
   const suggested = useSuggestedProjectCode(workspaceId, probe)
-  const suggestedCode = probe === base ? suggested.data?.code : undefined,
-    code = suggestedCode ?? base,
-    clash = suggestedCode && suggestedCode !== base ? `${base} is taken` : ''
-  const me = members.data?.find((m) => m.userId === user?.id),
-    effectiveLead = lead ?? me?.memberId ?? ''
-  const dirty = Boolean(
-    name ||
-    emailDraft ||
-    emails.length ||
-    customCode ||
-    Object.values(details).some(Boolean),
-  )
-  const close = () => {
-    if (flight.current || busy) return
+  const code = probe === base ? suggested.data?.code ?? base : base
+  const type = typeChoice ?? profile.data?.disciplines.find(
+    (id) => DESIGN_DISCIPLINES.some((discipline) => discipline.id === id),
+  ) ?? ''
+  const me = members.data?.find((member) => member.userId === user?.id)
+  const effectiveLead = lead ?? me?.memberId ?? ''
+  const disabled = busy || Boolean(createdProjectId)
+
+  const openBrief = (id: string) => {
+    persistLastWorkspace(workspaceId)
     onOpenChange(false)
+    navigate(`/workspace/${workspaceId}/project/${id}/brief`)
   }
-  const clearError = (field: string) =>
-    setErrors((old) => {
-      const next = { ...old }
-      delete next[field]
-      return next
-    })
-  const commitEmails = (
-    text: string,
-    includeDraft = false,
-  ): string[] | null => {
-    const parts = text
-      .split(/[,;\s]+/)
-      .map((s) => s.trim().toLowerCase())
-      .filter(Boolean)
-    if (parts.some((email) => email.length > 254 || !EMAIL_RE.test(email))) {
-      setErrors((old) => ({
-        ...old,
-        email: "That doesn't look like an email address.",
-      }))
-      emailRef.current?.focus()
-      return null
-    }
-    const next = [...new Set([...emails, ...parts])]
-    if (!includeDraft) {
-      setEmails(next)
-      setEmailDraft('')
-      clearError('email')
-    }
-    return next
-  }
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const close = () => {
     if (flight.current) return
-    const next: Record<string, string> = {},
-      trimmed = name.trim(),
-      clientEmails = commitEmails(emailDraft, true)
-    if (!trimmed) next.name = 'Give the project a name.'
-    else if (trimmed.length > 120) next.name = 'Use up to 120 characters.'
-    if (!base || !CODE_RE.test(base))
-      next.code =
-        'Use up to 16 letters, digits or dashes, starting with a letter or digit.'
-    const contact =
-      clientEmails?.[0] ?? details.clientEmail.trim().toLowerCase()
-    if (contact && (!EMAIL_RE.test(contact) || contact.length > 254))
-      next.contact = 'Enter a valid contact email.'
-    if (!clientEmails) {
-      setErrors((old) => ({ ...old, ...next }))
+    if (createdProjectId) {
+      toast.info('Choose the starting questions in the Brief.')
+      openBrief(createdProjectId)
+    } else onOpenChange(false)
+  }
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (flight.current || !name.trim() || !type) return
+    if (!CODE_RE.test(base)) {
+      setCodeError('Use up to 16 letters, digits or dashes, starting with a letter or digit.')
+      setEditingCode(true)
       return
     }
-    setErrors(next)
-    if (Object.keys(next).length) {
-      if (next.name) nameRef.current?.focus()
-      else if (next.code) {
-        setEditingCode(true)
-        window.setTimeout(() => codeRef.current?.focus(), 0)
-      } else setDetailsOpen(true)
-      return
-    }
-    if (members.isError) {
-      setBanner(
-        'Could not load project leads. Retry before creating the project.',
-      )
-      return
-    }
+    if (!createdProjectId && members.isError) return
+
     flight.current = true
-    setResolving(true)
+    setBusy(true)
     setBanner('')
-    setEmails(clientEmails)
-    setEmailDraft('')
+    let projectId = createdProjectId
     try {
-      let allocated = await availableProjectCode(workspaceId, base)
-      // Only a confirmed uniqueness rejection can retry creation: the rejected RPC rolled back.
-      for (let attempt = 0; attempt < 3; attempt++) {
-        try {
-          const result = await create.mutateAsync({
-            name: trimmed,
-            code: allocated.code,
-            description: null,
-            leadMemberId:
-              effectiveLead && effectiveLead !== me?.memberId
-                ? effectiveLead
-                : null,
-            clientEmails,
-            ...details,
-            clientEmail: contact,
-          })
-          persistLastWorkspace(workspaceId)
-          onOpenChange(false)
-          const count = clientEmails.length
-          toast.success(
-            'Project created.' +
-              (count
-                ? result.queuedInviteCount === count
-                  ? ` Invites queued for ${count} approver${count === 1 ? '' : 's'}.`
-                  : ` ${count} approver${count === 1 ? '' : 's'} added.`
-                : ''),
-          )
-          surfaceInvites(result.invites)
-          navigate(
-            `/workspace/${workspaceId}/project/${result.projectId}/brief`,
-          )
-          return
-        } catch (error) {
-          if (error instanceof CodeTakenError && attempt < 2) {
-            allocated = await availableProjectCode(
-              workspaceId,
-              suggestCode(allocated.code),
-            )
-            continue
+      if (!projectId) {
+        let allocated = await availableProjectCode(workspaceId, base)
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            const result = await create.mutateAsync({
+              name: name.trim(),
+              code: allocated.code,
+              description: null,
+              leadMemberId: effectiveLead && effectiveLead !== me?.memberId ? effectiveLead : null,
+              clientEmails: [],
+              clientCompany: '',
+              clientContactName: '',
+              clientEmail: '',
+              clientPhone: '',
+            })
+            projectId = result.projectId
+            setCreatedProjectId(projectId)
+            break
+          } catch (error) {
+            if (!(error instanceof CodeTakenError) || attempt === 2) throw error
+            allocated = await availableProjectCode(workspaceId, suggestCode(allocated.code))
           }
-          throw error
         }
       }
+      if (!projectId) return
+      const initialized = await initializeProjectBrief(projectId, type)
+      toast.success('Project created.')
+      if (!initialized) toast.info('The Brief already has a saved draft.')
+      openBrief(projectId)
     } catch (error) {
-      if (error instanceof PermissionError)
-        setBanner(
-          "You don't have permission to create projects in this workspace.",
-        )
-      else if (error instanceof CodeTakenError)
-        setErrors({
-          code: 'That code was just taken. Edit the code or try again.',
-        })
-      else
-        setBanner(
-          "Couldn't create the project. Check your connection and try again.",
-        )
+      if (projectId) {
+        setBanner('Project created. The starting questions could not be saved. Retry or open the Brief to choose them there.')
+      } else if (error instanceof PermissionError) {
+        setBanner("You don't have permission to create projects in this workspace.")
+      } else if (error instanceof CodeTakenError) {
+        setCodeError('That code was just taken. Edit the code or try again.')
+      } else {
+        setBanner("Couldn't create the project. Check your connection and try again.")
+      }
     } finally {
       flight.current = false
-      setResolving(false)
+      setBusy(false)
     }
   }
-  const setWorkspace = (id: string) => {
-    setWorkspaceId(id)
-    setLead(null)
-    setErrors({})
-    setBanner('')
-  }
+
   const labelId = (key: string) => uid + '-' + key
   return (
-    <Dialog
-      open
-      onOpenChange={(next) => {
-        if (!next) close()
-      }}
-    >
+    <Dialog open onOpenChange={(open) => { if (!open) close() }}>
       <DialogContent
         size="md"
         className="lign-warm project-modal"
-        dirty={dirty || undefined}
+        dirty={!createdProjectId && Boolean(name || customCode !== null)}
+        discardConfirmation={discardProject}
         dismissDisabled={busy}
         initialFocusRef={nameRef}
       >
         <DialogHeader>
           <DialogTitle>New project</DialogTitle>
-          <DialogDescription>You'll write the brief next.</DialogDescription>
+          <DialogDescription>A name, a type and a lead is all you need to start.</DialogDescription>
         </DialogHeader>
-        <form className="modal-form" noValidate onSubmit={submit}>
+        <form className="modal-form" onSubmit={submit}>
           <DialogBody>
-            {banner && (
-              <p className="project-modal-error" role="alert">
-                {banner}
-              </p>
-            )}
+            {banner && <p className="project-modal-error" role="alert">{banner}</p>}
             {(orgWorkspaces.length > 1 || options.length > 1) && (
               <div className="project-modal-field">
                 <label htmlFor={labelId('workspace')}>Workspace</label>
                 <select
                   id={labelId('workspace')}
                   value={workspaceId}
-                  disabled={busy}
-                  onChange={(e) => setWorkspace(e.target.value)}
+                  disabled={disabled}
+                  onChange={(event) => {
+                    setWorkspaceId(event.target.value)
+                    setLead(null)
+                    setCodeError('')
+                    setBanner('')
+                  }}
                 >
-                  {!options.some((w) => w.id === workspaceId) && (
-                    <option value={workspaceId}>
-                      {workspace.data?.name ?? 'Current workspace'}
-                    </option>
+                  {!options.some((workspace) => workspace.id === workspaceId) && (
+                    <option value={workspaceId}>{initial.data?.name ?? 'Current workspace'}</option>
                   )}
-                  {options.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name}
-                    </option>
-                  ))}
+                  {options.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
                 </select>
               </div>
             )}
             <div className="project-modal-field">
               <label htmlFor={labelId('name')}>Project name</label>
               <input
-                autoFocus
                 ref={nameRef}
                 id={labelId('name')}
                 required
                 placeholder="e.g. Northgate Flagship"
                 value={name}
-                disabled={busy}
+                disabled={disabled}
                 maxLength={120}
-                aria-invalid={Boolean(errors.name)}
-                aria-describedby={
-                  errors.name ? labelId('name-error') : undefined
-                }
-                onChange={(e) => {
-                  setName(e.target.value)
-                  clearError('name')
+                onChange={(event) => {
+                  setName(event.target.value)
+                  setCodeError('')
                 }}
               />
-              {errors.name && (
-                <p
-                  className="project-modal-error"
-                  id={labelId('name-error')}
-                  role="alert"
-                >
-                  {errors.name}
-                </p>
+              {name.trim() && (
+                <div className="project-code-line">
+                  {editingCode ? (
+                    <>
+                      <label htmlFor={labelId('code')}>Code</label>
+                      <input
+                        autoFocus
+                        id={labelId('code')}
+                        aria-label="Project code"
+                        value={customCode ?? base}
+                        maxLength={16}
+                        disabled={disabled}
+                        aria-invalid={Boolean(codeError)}
+                        aria-describedby={codeError ? labelId('code-error') : undefined}
+                        onChange={(event) => {
+                          setCustomCode(event.target.value.toUpperCase())
+                          setCodeError('')
+                        }}
+                        onBlur={() => {
+                          setProbe(base)
+                          if (CODE_RE.test(base)) setEditingCode(false)
+                        }}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <span>Code</span>
+                      <span className="project-code-pill" aria-live="polite">{code || '—'}</span>
+                      <button type="button" className="project-modal-text" disabled={disabled} onClick={() => setEditingCode(true)}>Edit</button>
+                    </>
+                  )}
+                  {code && code !== base && <small>{base} is taken</small>}
+                </div>
               )}
-              <div className="project-code-line">
-                <label htmlFor={editingCode ? labelId('code') : undefined}>
-                  Code
-                </label>
-                {editingCode ? (
-                  <input
-                    autoFocus
-                    ref={codeRef}
-                    id={labelId('code')}
-                    aria-label="Project code"
-                    value={customCode ?? base}
-                    maxLength={16}
-                    disabled={busy}
-                    aria-invalid={Boolean(errors.code)}
-                    aria-describedby={
-                      errors.code ? labelId('code-error') : undefined
-                    }
-                    onChange={(e) => {
-                      setCustomCode(e.target.value.toUpperCase())
-                      clearError('code')
-                    }}
-                    onBlur={() => {
-                      setProbe(base)
-                      if (CODE_RE.test(base)) setEditingCode(false)
-                    }}
-                  />
-                ) : (
-                  <>
-                    <span className="project-code-pill" aria-live="polite">
-                      {code || '—'}
-                    </span>
-                    <button
-                      type="button"
-                      className="project-modal-text"
-                      disabled={busy}
-                      onClick={() => {
-                        setEditingCode(true)
-                        window.setTimeout(() => codeRef.current?.focus(), 0)
-                      }}
-                    >
-                      Edit
-                    </button>
-                  </>
-                )}
-                {clash && <small>{clash}</small>}
-              </div>
-              {errors.code && (
-                <p
-                  id={labelId('code-error')}
-                  className="project-modal-error"
-                  role="alert"
-                >
-                  {errors.code}
-                </p>
-              )}
+              {codeError && <p id={labelId('code-error')} className="project-modal-error" role="alert">{codeError}</p>}
+            </div>
+            <div className="project-modal-field">
+              <label htmlFor={labelId('type')}>Project type</label>
+              <select
+                id={labelId('type')}
+                required
+                value={type}
+                disabled={disabled}
+                aria-describedby={labelId('type-help')}
+                onChange={(event) => setTypeChoice(event.target.value)}
+              >
+                <option value="" disabled>Select a project type</option>
+                {DESIGN_DISCIPLINES.map((discipline) => (
+                  <option key={discipline.id} value={discipline.id}>{discipline.label}</option>
+                ))}
+              </select>
+              <p className="project-modal-help" id={labelId('type-help')}>
+                Sets the starting questions in the brief. You can change them later.
+              </p>
             </div>
             <div className="project-modal-field">
               <label htmlFor={labelId('lead')}>Lead</label>
               <select
                 id={labelId('lead')}
                 value={effectiveLead}
-                disabled={busy || members.isLoading}
-                onChange={(e) => setLead(e.target.value || null)}
+                disabled={disabled || members.isLoading}
+                onChange={(event) => setLead(event.target.value || null)}
               >
-                {!me && (
-                  <option value="">
-                    {user?.user_metadata?.display_name ??
-                      user?.email ??
-                      'Current user'}{' '}
-                    (you)
-                  </option>
-                )}
-                {members.data?.map((m) => (
-                  <option value={m.memberId} key={m.memberId}>
-                    {m.name}
-                    {m.userId === user?.id ? ' (you)' : ''}
+                {!me && <option value="">{profileName ?? user?.email ?? 'Current user'} (you)</option>}
+                {members.data?.map((member) => (
+                  <option value={member.memberId} key={member.memberId}>
+                    {member.name}{member.userId === user?.id ? ' (you)' : ''}
                   </option>
                 ))}
               </select>
               {members.isError && (
                 <p className="project-modal-error" role="alert">
                   Could not load leads.{' '}
-                  <button
-                    type="button"
-                    className="project-modal-text"
-                    onClick={() => void members.refetch()}
-                  >
-                    Retry
-                  </button>
+                  <button type="button" className="project-modal-text" onClick={() => void members.refetch()}>Retry</button>
                 </p>
               )}
             </div>
-            <hr />
-            <div className="project-modal-field">
-              <div className="project-label-row">
-                <label htmlFor={labelId('emails')}>
-                  Invite client to approve
-                </label>
-                <span>Optional</span>
-              </div>
-              <div className="project-email-control">
-                {emails.map((email) => (
-                  <span className="project-email-chip" key={email}>
-                    <span>{email}</span>
-                    <button
-                      type="button"
-                      aria-label={'Remove ' + email}
-                      disabled={busy}
-                      onClick={() => {
-                        setEmails((old) => old.filter((v) => v !== email))
-                        clearError('email')
-                      }}
-                    >
-                      <X size={13} aria-hidden="true" />
-                    </button>
-                  </span>
-                ))}
-                <input
-                  ref={emailRef}
-                  id={labelId('emails')}
-                  type="text"
-                  inputMode="email"
-                  autoComplete="off"
-                  placeholder="name@client.com"
-                  value={emailDraft}
-                  disabled={busy}
-                  aria-invalid={Boolean(errors.email)}
-                  aria-describedby={
-                    errors.email
-                      ? labelId('emails-error')
-                      : labelId('emails-help')
-                  }
-                  onChange={(e) => {
-                    const value = e.target.value
-                    if (value.includes(',')) {
-                      if (!commitEmails(value)) setEmailDraft(value)
-                    } else {
-                      setEmailDraft(value)
-                      clearError('email')
-                    }
-                  }}
-                  onPaste={(e) => {
-                    const pasted = e.clipboardData.getData('text')
-                    if (/[,;\s]/.test(pasted.trim())) {
-                      e.preventDefault()
-                      if (!commitEmails(emailDraft + pasted))
-                        setEmailDraft(emailDraft + pasted)
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (
-                      (e.key === 'Enter' || e.key === ',') &&
-                      emailDraft.trim()
-                    ) {
-                      e.preventDefault()
-                      commitEmails(emailDraft)
-                    } else if (
-                      e.key === 'Backspace' &&
-                      !emailDraft &&
-                      emails.length
-                    )
-                      setEmails((old) => old.slice(0, -1))
-                  }}
-                />
-              </div>
-              {errors.email && (
-                <p
-                  id={labelId('emails-error')}
-                  role="alert"
-                  className="project-modal-error"
-                >
-                  {errors.email}
-                </p>
-              )}
-              <p className="project-modal-help" id={labelId('emails-help')}>
-                They'll be invited to review and approve releases. Sign-in is
-                required.
-              </p>
-            </div>
-            <div>
-              <button
-                type="button"
-                className="project-details-toggle"
-                aria-expanded={detailsOpen}
-                aria-controls={labelId('details')}
-                disabled={busy}
-                onClick={() => setDetailsOpen((v) => !v)}
-              >
-                <ChevronDown
-                  size={15}
-                  aria-hidden="true"
-                  style={{ rotate: detailsOpen ? '0deg' : '-90deg' }}
-                />
-                Client details
-              </button>
-              {detailsOpen && (
-                <div id={labelId('details')} className="project-client-grid">
-                  {(
-                    [
-                      ['clientCompany', 'Company', 'text', 200],
-                      ['clientContactName', 'Contact name', 'text', 200],
-                      ['clientPhone', 'Phone', 'tel', 40],
-                      ...(!emails.length
-                        ? ([['clientEmail', 'Email', 'email', 254]] as const)
-                        : []),
-                    ] as const
-                  ).map(([key, label, type, max]) => (
-                    <div className="project-modal-field" key={key}>
-                      <label htmlFor={labelId(key)}>{label}</label>
-                      <input
-                        id={labelId(key)}
-                        type={type}
-                        maxLength={max}
-                        value={details[key]}
-                        disabled={busy}
-                        aria-invalid={
-                          key === 'clientEmail' && Boolean(errors.contact)
-                        }
-                        onChange={(e) => {
-                          setDetails((v) => ({ ...v, [key]: e.target.value }))
-                          clearError('contact')
-                        }}
-                      />
-                    </div>
-                  ))}
-                  {errors.contact && (
-                    <p className="project-modal-error" role="alert">
-                      {errors.contact}
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
+            <p className="project-modal-note">
+              <UserRound size={16} aria-hidden="true" />
+              Next, choose whether to write the brief yourself or ask your client to fill it in.
+            </p>
           </DialogBody>
           <DialogFooter>
-            <button
-              type="button"
-              data-modal-cancel
-              onClick={close}
-              disabled={busy}
-            >
-              Cancel
+            <button type="button" data-modal-cancel onClick={close} disabled={busy}>
+              {createdProjectId ? 'Open brief' : 'Cancel'}
             </button>
-            <button
-              type="submit"
-              className="project-modal-primary"
-              disabled={!name.trim() || busy}
-              aria-busy={busy}
-            >
-              {busy ? 'Creating…' : 'Create and write brief'}
+            <button type="submit" disabled={!name.trim() || !type || busy || (!createdProjectId && members.isError)} aria-busy={busy}>
+              {busy ? (createdProjectId ? 'Setting up brief…' : 'Creating…') : createdProjectId ? 'Retry brief setup' : 'Create project'}
             </button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
   )
-}
-function surfaceInvites(invites: CreatedInvite[]) {
-  const external = invites.filter((i) => i.kind === 'stakeholder' && i.token)
-  if (!external.length) return
-  toast.info('Invitation links are also ready to share.', {
-    duration: 20000,
-    action: {
-      label: external.length === 1 ? 'Copy link' : 'Copy links',
-      onClick: () => {
-        void navigator.clipboard?.writeText(
-          external
-            .map(
-              (i) => `${i.email}: ${window.location.origin}/invite/${i.token}`,
-            )
-            .join('\n'),
-        )
-      },
-    },
-  })
 }

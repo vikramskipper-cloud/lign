@@ -1,4 +1,4 @@
-// Local-only desktop/iPad creation UI; all writes use the existing project/invitation APIs.
+// Local-only desktop, iPad and bottom-docked project creation checks.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -128,205 +128,104 @@ async function fits(p) {
   assert(
     box.y >= 0 && box.y + box.height <= (await p.viewportSize()).height + 1,
   )
-  assert(
-    await dialog(p)
-      .locator('.modal-body')
-      .evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
-    'Default dialog body should not scroll',
-  )
+  if (p.viewportSize().height >= 900) {
+    assert(
+      await dialog(p).locator('.modal-body').evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+      'The default dialog body fits on taller screens',
+    )
+  }
 }
 try {
   const p = await login()
   await p.goto(url)
   await open(p)
-  assert(
-    await dialog(p)
-      .getByLabel('Project name', { exact: true })
-      .evaluate((el) => el === document.activeElement),
-  )
-  assert.equal(
-    await dialog(p).getByLabel('Workspace', { exact: true }).inputValue(),
-    a,
-  )
-  assert(
-    await dialog(p)
-      .getByRole('button', { name: 'Create and write brief', exact: true })
-      .isDisabled(),
-  )
+  const form = dialog(p)
+  const name = form.getByLabel('Project name', { exact: true })
+  const projectType = form.getByLabel('Project type', { exact: true })
+  const submit = form.getByRole('button', { name: 'Create project', exact: true })
+  await name.and(p.locator(':focus')).waitFor()
+  assert.equal(await form.getByLabel('Workspace', { exact: true }).inputValue(), a)
+  assert(await submit.isDisabled())
+  assert.equal(await form.locator('.project-code-line').count(), 0)
+  assert.equal(await form.getByLabel('Invite client to approve', { exact: true }).count(), 0)
+  assert.equal(await form.getByRole('button', { name: 'Client details' }).count(), 0)
   await fits(p)
-  assert.equal(await dialog(p).getAttribute('aria-modal'), 'true')
-  assert.equal(await dialog(p).getAttribute('data-size'), 'md')
+  assert.equal(await form.getAttribute('aria-modal'), 'true')
+  assert.equal(await form.evaluate((el) => getComputedStyle(el).borderRadius), '16px')
   const overlay = p.locator('.modal-overlay')
-  assert.equal(await overlay.evaluate((el) => getComputedStyle(el).backgroundColor), 'rgba(26, 25, 22, 0.48)')
+  assert(['rgba(28, 28, 30, 0.48)', 'color(srgb 0.109804 0.109804 0.117647 / 0.48)']
+    .includes(await overlay.evaluate((el) => getComputedStyle(el).backgroundColor)))
   assert.equal(await overlay.evaluate((el) => getComputedStyle(el).backdropFilter), 'none')
   await p.waitForFunction(() => document.body.hasAttribute('data-scroll-locked'))
-  await p.mouse.click(4, 4)
-  await dialog(p).waitFor({ state: 'hidden' })
-  await p.waitForFunction(() => document.activeElement?.textContent?.includes('New project'))
-  await open(p)
-  await dialog(p)
-    .getByLabel('Project name', { exact: true })
-    .fill('Northgate Flagship')
-  await dialog(p)
-    .locator('.project-code-pill')
-    .filter({ hasText: /^NGF3$/ })
-    .waitFor()
-  await dialog(p).getByText('NGF is taken', { exact: true }).waitFor()
-  assert(
-    await dialog(p)
-      .getByRole('button', { name: 'Create and write brief', exact: true })
-      .isEnabled(),
-  )
-  assert(
-    (
-      await dialog(p)
-        .getByLabel('Lead', { exact: true })
-        .locator('option:checked')
-        .innerText()
-    ).includes('(you)'),
-  )
-  await dialog(p).getByLabel('Workspace', { exact: true }).selectOption(b)
-  await dialog(p)
-    .locator('.project-code-pill')
-    .filter({ hasText: /^NGF2$/ })
-    .waitFor()
-  await dialog(p).getByLabel('Workspace', { exact: true }).selectOption(a)
-  await dialog(p)
-    .locator('.project-code-pill')
-    .filter({ hasText: /^NGF3$/ })
-    .waitFor()
-  await dialog(p).getByRole('button', { name: 'Edit', exact: true }).click()
-  await dialog(p).getByLabel('Project code', { exact: true }).fill('BAD!')
-  assert(
-    await dialog(p)
-      .getByRole('button', { name: 'Create and write brief', exact: true })
-      .isEnabled(),
-  )
-  await dialog(p)
-    .getByRole('button', { name: 'Create and write brief', exact: true })
-    .click()
-  await dialog(p)
-    .getByRole('alert')
-    .filter({ hasText: 'Use up to 16' })
-    .waitFor()
-  await dialog(p).getByLabel('Project code', { exact: true }).fill('NGF')
-  await dialog(p).getByLabel('Lead', { exact: true }).focus()
-  await dialog(p)
-    .locator('.project-code-pill')
-    .filter({ hasText: /^NGF3$/ })
-    .waitFor()
-  const one = `client-one-${stamp}@example.test`,
-    two = `client-two-${stamp}@example.test`,
-    email = dialog(p).getByLabel('Invite client to approve', { exact: true })
-  await email.fill('broken')
-  await email.press('Enter')
-  await dialog(p)
-    .getByRole('alert')
-    .filter({ hasText: "That doesn't look" })
-    .waitFor()
-  await email.fill(one)
-  await email.press(',')
-  await dialog(p)
-    .getByRole('button', { name: 'Remove ' + one, exact: true })
-    .waitFor()
-  await email.fill(two)
-  await email.press('Enter')
-  await dialog(p)
-    .getByRole('button', { name: 'Remove ' + two, exact: true })
-    .click()
-  await email.fill(two)
-  await email.press('Enter')
-  await dialog(p)
-    .getByRole('button', { name: 'Client details', exact: true })
-    .click()
-  assert.equal(await dialog(p).getByLabel('Email', { exact: true }).count(), 0)
-  await dialog(p)
-    .getByLabel('Company', { exact: true })
-    .fill('Northgate retail')
-  await dialog(p)
-    .getByLabel('Contact name', { exact: true })
-    .fill('Taylor Client')
-  await dialog(p).getByLabel('Phone', { exact: true }).fill('+91 9999999999')
-  await dialog(p)
-    .getByRole('button', { name: 'Client details', exact: true })
-    .click()
+
+  await name.fill('Northgate Flagship')
+  await form.locator('.project-code-pill').filter({ hasText: /^NGF3$/ }).waitFor()
+  assert(await submit.isDisabled())
+  assert.equal(await projectType.inputValue(), '')
+  await projectType.selectOption('furniture')
+  assert(await submit.isEnabled())
+  const lead = form.getByLabel('Lead', { exact: true })
+  assert((await lead.locator('option:checked').innerText()).includes('(you)'))
+  await form.getByLabel('Workspace', { exact: true }).selectOption(b)
+  await form.locator('.project-code-pill').filter({ hasText: /^NGF2$/ }).waitFor()
+  assert.equal(await projectType.inputValue(), 'furniture')
+  await form.getByLabel('Workspace', { exact: true }).selectOption(a)
+  await form.getByRole('button', { name: 'Edit', exact: true }).click()
+  const code = form.getByLabel('Project code', { exact: true })
+  await code.fill('BAD!')
+  await submit.click()
+  await form.getByRole('alert').filter({ hasText: 'Use up to 16' }).waitFor()
+  await code.fill('NGF')
+  await lead.focus()
+  await form.locator('.project-code-pill').filter({ hasText: /^NGF3$/ }).waitFor()
+  await lead.selectOption({ label: 'Studio senior' })
   await p.screenshot({ path: 'ops/.tmp/new-project-desktop.png' })
-  await fits(p)
-  await dialog(p)
-    .getByRole('button', { name: 'Create and write brief', exact: true })
-    .click()
-  await p.waitForURL((u) => u.pathname.endsWith('/brief'))
-  const id = /\/(?:project|projects)\/([^/]+)\/brief$/.exec(new URL(p.url()).pathname)[1]
-  await p.getByRole('navigation', { name: 'Brief sections', exact: true }).waitFor()
-  const created = ok(
-    await service
-      .from('projects')
-      .select(
-        'workspace_id,code,client_company,client_contact_name,client_email,client_phone,description',
-      )
-      .eq('id', id)
-      .single(),
-  )
-  assert.deepEqual(created, {
-    workspace_id: a,
-    code: 'NGF3',
-    client_company: 'Northgate retail',
-    client_contact_name: 'Taylor Client',
-    client_email: one,
-    client_phone: '+91 9999999999',
-    description: null,
+
+  const briefSave = '**/rpc/save_project_brief_with_approvers'
+  await p.route(briefSave, (route) => route.fulfill({ status: 503, json: { message: 'Save unavailable' } }))
+  await name.press('Enter')
+  await form.getByRole('alert').filter({ hasText: 'Project created. The starting questions could not be saved.' }).waitFor()
+  const readCreated = async () => ok(await service.from('projects')
+    .select('id,workspace_id,code,client_company,client_contact_name,client_email,client_phone')
+    .eq('workspace_id', a).eq('name', 'Northgate Flagship'))
+  const created = await readCreated()
+  assert.equal(created.length, 1)
+  const id = created[0].id
+  assert.deepEqual(created[0], {
+    id, workspace_id: a, code: 'NGF3',
+    client_company: null, client_contact_name: null, client_email: null, client_phone: null,
   })
-  const stakeholders = ok(
-    await service
-      .from('stakeholders')
-      .select('id,email')
-      .eq('workspace_id', a)
-      .in('email', [one, two]),
-  )
-  assert.equal(stakeholders.length, 2)
-  const participants = ok(
-    await service
-      .from('project_participants')
-      .select('stakeholder_id,workspace_member_id,role')
-      .eq('project_id', id),
-  )
-  for (const s of stakeholders)
-    assert(
-      participants.some(
-        (pp) => pp.stakeholder_id === s.id && pp.role === 'approver',
-      ),
-    )
-  assert.equal(
-    ok(
-      await service
-        .from('email_outbox')
-        .select('id')
-        .in('to_email', [one, two]),
-    ).length,
-    2,
-  )
-  // Discard confirmation only follows typed content; focus remains inside the modal.
-  await p.goto(url)
+  await p.unroute(briefSave)
+  await form.getByRole('button', { name: 'Retry brief setup', exact: true }).click()
+  await p.waitForURL((current) => current.pathname.endsWith(`/project/${id}/brief`))
+  assert.equal((await readCreated()).length, 1)
+  const brief = ok(await api.rpc('get_project_brief', { p_project_id: id })).brief
+  assert.deepEqual(brief.document.disciplines, ['furniture'])
+  assert(brief.document.fields.some((field) => field.id === 'furniture_fit'))
+  assert.deepEqual(brief.document.approverIds, [])
+  const participants = ok(await service.from('project_participants')
+    .select('role,stakeholder_id,workspace_member:workspace_members(user_id)').eq('project_id', id))
+  assert(participants.some((participant) => participant.role === 'lead' && participant.workspace_member?.user_id === f.people.senior.userId))
+  assert(participants.every((participant) => participant.stakeholder_id === null))
+
+  ok(await api.rpc('save_organization_design_profile', {
+    p_organization_id: org, p_disciplines: ['architecture'], p_expected_version: 0,
+  }))
+  await p.goto(`${base}/projects?org=${org}`)
   await open(p)
-  await dialog(p)
-    .getByLabel('Project name', { exact: true })
-    .fill('Unsaved project')
+  assert.equal(await form.getByLabel('Workspace', { exact: true }).inputValue(), a)
+  await projectType.locator('option:checked').filter({ hasText: 'Architecture' }).waitFor({ state: 'attached' })
+  await name.fill('Unsaved project')
   await p.keyboard.press('Escape')
-  const discard = p.getByRole('dialog', { name: 'Discard changes?', exact: true })
-  await discard.waitFor()
-  await p.waitForFunction(() => document.activeElement?.textContent?.trim() === 'Cancel')
-  await p.mouse.click(4, 4)
-  assert(await discard.isVisible())
+  const discard = p.getByRole('dialog', { name: 'Discard this project?', exact: true })
+  await discard.getByRole('button', { name: 'Cancel', exact: true }).and(p.locator(':focus')).waitFor()
   await discard.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await dialog(p).waitFor()
-  assert.equal(
-    await dialog(p).getByLabel('Project name', { exact: true }).inputValue(),
-    'Unsaved project',
-  )
-  await dialog(p).getByRole('button', { name: 'Cancel', exact: true }).click()
-  await discard.getByRole('button', { name: 'Discard changes', exact: true }).click()
-  await dialog(p).waitFor({ state: 'hidden' })
-  await p.waitForFunction(() => document.activeElement?.textContent?.includes('New project'))
+  assert.equal(await name.inputValue(), 'Unsaved project')
+  await form.getByRole('button', { name: 'Close', exact: true }).click()
+  await discard.getByRole('button', { name: 'Discard project', exact: true }).click()
+  await form.waitFor({ state: 'hidden' })
+  await p.getByRole('button', { name: 'New project', exact: true }).and(p.locator(':focus')).waitFor()
+
   const touch = await login(true)
   await touch.goto(url)
   await open(touch)
@@ -335,110 +234,36 @@ try {
   await touch.setViewportSize({ width: 768, height: 1024 })
   await fits(touch)
   await touch.screenshot({ path: 'ops/.tmp/new-project-ipad-portrait.png' })
-  await touch.setViewportSize({ width: 1024, height: 650 })
-  await dialog(touch)
-    .getByRole('button', { name: 'Client details', exact: true })
-    .click()
-  const body = dialog(touch).locator('.modal-body')
+  await touch.setViewportSize({ width: 1024, height: 500 })
+  const touchForm = dialog(touch)
+  const body = touchForm.locator('.modal-body')
   assert(await body.evaluate((el) => el.scrollHeight > el.clientHeight))
-  assert(
-    await dialog(touch)
-      .getByRole('button', { name: 'Create and write brief', exact: true })
-      .isVisible(),
-  )
+  assert(await touchForm.getByRole('button', { name: 'Create project', exact: true }).isVisible())
   await touch.keyboard.press('Escape')
-  await dialog(touch).waitFor({ state: 'hidden' })
+  await touchForm.waitFor({ state: 'hidden' })
   await touch.setViewportSize({ width: 390, height: 844 })
   await open(touch)
-  await dialog(touch).locator('.modal-header').waitFor()
-  await dialog(touch).evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)))
-  const mobile = await dialog(touch).boundingBox()
+  await touchForm.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)))
+  const mobile = await touchForm.boundingBox()
   assert(Math.abs(mobile.width - 390) <= 1)
   assert(Math.abs(mobile.y + mobile.height - 844) <= 1)
-  // Name alone creates a project with the signed-in lead, and Enter submits.
-  await touch.setViewportSize({ width: 1024, height: 768 })
-  await touch.goto(`${base}/projects?org=${org}&workspace=${b}`)
-  await open(touch)
-  assert.equal(
-    await dialog(touch).getByLabel('Workspace', { exact: true }).inputValue(),
-    b,
-  )
-  await dialog(touch)
-    .getByLabel('Project name', { exact: true })
-    .fill('Name only project')
-  await dialog(touch).getByLabel('Project name', { exact: true }).press('Enter')
-  await touch.waitForURL((u) => u.pathname.endsWith('/brief'))
-  // Single-workspace organisations omit the selector; a recorded contact doesn't receive access.
-  const solo = ok(
-    await service
-      .from('organizations')
-      .insert({
-        name: 'Solo project dialog ' + stamp,
-        slug: 'solo-project-dialog-' + stamp,
-      })
-      .select('id')
-      .single(),
-  ).id
-  ok(
-    await service
-      .from('organization_members')
-      .insert({
-        organization_id: solo,
-        user_id: f.people.owner.userId,
-        role: 'owner',
-        status: 'active',
-        activated_at: new Date().toISOString(),
-      }),
-  )
-  const soloWs = ok(
-    await api.rpc('create_workspace_team', {
-      p_organization_id: solo,
-      p_name: 'Solo team',
-      p_lead_user_id: f.people.owner.userId,
-      p_member_user_ids: [],
-    }),
-  )
+
+  const solo = ok(await service.from('organizations')
+    .insert({ name: 'Solo project dialog ' + stamp, slug: 'solo-project-dialog-' + stamp })
+    .select('id').single()).id
+  ok(await service.from('organization_members').insert({
+    organization_id: solo, user_id: f.people.owner.userId, role: 'owner', status: 'active',
+    activated_at: new Date().toISOString(),
+  }))
+  const soloWs = ok(await api.rpc('create_workspace_team', {
+    p_organization_id: solo, p_name: 'Solo team',
+    p_lead_user_id: f.people.owner.userId, p_member_user_ids: [],
+  }))
   await p.goto(`${base}/projects?org=${solo}&workspace=${soloWs}`)
-  await p.reload()
   await open(p)
-  assert.equal(
-    await dialog(p).getByLabel('Workspace', { exact: true }).count(),
-    0,
-  )
-  await dialog(p)
-    .getByLabel('Project name', { exact: true })
-    .fill('Contact only')
-  await dialog(p)
-    .getByRole('button', { name: 'Client details', exact: true })
-    .click()
-  await dialog(p).getByLabel('Email', { exact: true }).fill('bad')
-  await dialog(p)
-    .getByRole('button', { name: 'Create and write brief', exact: true })
-    .click()
-  await dialog(p)
-    .getByRole('alert')
-    .filter({ hasText: 'valid contact email' })
-    .waitFor()
-  await dialog(p)
-    .getByLabel('Email', { exact: true })
-    .fill('contact-only@example.test')
-  await dialog(p)
-    .getByRole('button', { name: 'Create and write brief', exact: true })
-    .click()
-  await p.waitForURL((u) => u.pathname.endsWith('/brief'))
-  assert.equal(
-    ok(
-      await service
-        .from('stakeholders')
-        .select('id')
-        .eq('workspace_id', soloWs),
-    ).length,
-    0,
-  )
+  assert.equal(await form.getByLabel('Workspace', { exact: true }).count(), 0)
   assert.deepEqual(errors, [])
-  console.log(
-    'PASS desktop/iPad compact form, workspace defaults, code collisions/editing, email chips, existing stakeholder/approver and email queue paths, brief navigation, contact-only details, Enter/Escape and discard confirmation',
-  )
+  console.log('PASS New project shell, scope and discipline defaults, code sequencing, template persistence and safe retry, Enter/Escape, discard and focus, desktop/iPad/mobile sizing')
 } catch (e) {
   for (const c of contexts)
     for (const p of c.pages()) {

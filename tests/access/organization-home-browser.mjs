@@ -297,7 +297,7 @@ try {
   await scopedCreate.getByLabel('Project name').waitFor()
   const newProjectWorkspace = scopedCreate.getByRole('combobox', { name: 'Workspace', exact: true })
   assert.equal(await newProjectWorkspace.inputValue(), workspaces[0])
-  assert.equal(await newProjectWorkspace.getByRole('option').count(), 1)
+  assert.equal(await newProjectWorkspace.getByRole('option').count(), 2)
   await page.keyboard.press('Escape')
   await scopedCreate.waitFor({ state: 'hidden' })
   assert.equal(new URL(page.url()).pathname, new URL(home).pathname)

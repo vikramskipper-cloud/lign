@@ -189,7 +189,8 @@ try {
   const newProject = p.getByRole('dialog', { name: 'New project' })
   assert.equal(await newProject.getByLabel('Workspace', { exact: true }).inputValue(), createdWorkspace)
   await newProject.getByLabel('Project name', { exact: false }).fill('Workspace switch brief check')
-  await newProject.getByRole('button', { name: 'Create and write brief' }).click()
+  await newProject.getByLabel('Project type', { exact: true }).selectOption('architecture')
+  await newProject.getByRole('button', { name: 'Create project' }).click()
   await p.waitForURL((url) => url.pathname.startsWith('/workspace/' + createdWorkspace + '/project/') &&
     url.pathname.endsWith('/brief'))
   const createdProject = new URL(p.url()).pathname.split('/')[4]

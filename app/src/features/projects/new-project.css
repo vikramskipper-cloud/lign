@@ -1,181 +1,140 @@
+.project-modal .modal-header {
+  padding: 22px 64px 16px 24px;
+}
+
+.project-modal .modal-title {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -.025em;
+}
+
+.project-modal .modal-close {
+  border-radius: 50%;
+}
+
+.project-modal .modal-body {
+  gap: 20px;
+  padding: 4px 24px 24px;
+}
+
 .project-modal-field {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
   min-width: 0;
 }
+
+.project-modal .project-modal-field > label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.project-modal .project-modal-field :is(input, select) {
+  height: 44px;
+  padding: 0 12px;
+  font-size: 15px;
+}
+
 .project-modal input::placeholder {
   color: var(--muted);
 }
-.project-modal input[aria-invalid='true'] {
-  border-color: var(--violet-text);
+
+.project-modal :is(input, select):focus-visible {
+  border-color: var(--violet);
+  box-shadow: 0 0 0 3px var(--lilac);
+  outline-offset: 0;
 }
+
 .project-code-line {
   display: flex;
   align-items: center;
-  gap: 9px;
-  min-height: 32px;
   flex-wrap: wrap;
+  gap: 8px;
+  min-height: 32px;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 13px;
 }
-.project-code-line label {
+
+.project-modal .project-code-line label {
   font-size: 13px;
   font-weight: 400;
-  color: var(--muted);
 }
+
 .project-code-pill,
 .project-modal .project-code-line input {
   font-family: var(--font-mono);
   font-size: 12px;
-  letter-spacing: 0.03em;
 }
+
 .project-code-pill {
-  display: inline-flex;
-  align-items: center;
-  min-height: 26px;
-  padding: 3px 8px;
+  padding: 2px 8px;
   background: var(--paper-2);
-  border-radius: 5px;
+  color: var(--ink);
+  border-radius: 6px;
 }
+
 .project-modal .project-code-line input {
   width: 120px;
   height: 32px;
+  min-height: 32px;
   padding: 0 8px;
 }
-.project-code-line small {
-  font-size: 12px;
-  color: var(--muted);
-}
+
 .project-modal-text {
-  min-height: 40px;
-  display: inline-flex;
-  align-items: center;
-  border: 0;
-  padding: 4px 0;
-  background: transparent;
-  font: 400 13px var(--font-ui);
-  color: var(--violet-text);
-  cursor: pointer;
-}
-.project-code-line .project-modal-text {
-  min-height: 40px;
-}
-.project-modal .modal-body hr {
-  border: 0;
-  border-top: 1px solid var(--paper-2);
-  margin: 0;
-}
-.project-label-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-}
-.project-label-row > span {
-  font-size: 12px;
-  color: var(--muted);
-}
-.project-email-control {
-  min-height: 44px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
-  border: 1px solid var(--input-line);
-  border-radius: 8px;
-}
-.project-modal .project-email-control input {
-  border: 0;
-  border-radius: 0;
-  width: auto;
-  flex: 1 1 150px;
-  min-width: 120px;
-  height: 36px;
-  padding: 0 3px;
-  outline: none;
-  box-shadow: none;
-}
-.project-email-control:focus-within {
-  outline: 2px solid var(--violet);
-  outline-offset: 2px;
-}
-.project-email-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  border-radius: 6px;
-  background: var(--paper-2);
-  padding: 0 0 0 8px;
-  font-size: 12px;
-  color: var(--ink);
-}
-.project-email-chip > span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.project-email-chip > button {
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-.project-modal-help {
-  margin: 0;
-  color: var(--muted);
-  font: 400 13px/1.5 var(--font-ui);
-}
-.project-modal-error {
-  margin: 0;
-  color: var(--danger);
-  font: 400 13px/1.5 var(--font-ui);
-}
-.project-details-toggle {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 40px;
+  min-height: 32px;
   padding: 0;
   border: 0;
   background: transparent;
-  font: 500 13px var(--font-ui);
   color: var(--violet-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.project-modal-text:not(:disabled) {
   cursor: pointer;
 }
-.project-client-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
-  margin-top: 10px;
-}
-.project-client-grid > .project-modal-error {
-  grid-column: 1 / -1;
-}
-.project-modal button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.project-modal :is(input, select, button):focus-visible {
-  outline: 2px solid var(--violet);
-  outline-offset: 2px;
+
+.project-modal-help,
+.project-modal-error,
+.project-modal-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
-.project-modal .project-email-control input {
-  min-height: 36px;
+.project-modal-help {
+  color: var(--muted);
 }
 
-@media (min-width: 640px) and (max-height: 820px) {
-  .project-modal .modal-body {
-    gap: 8px;
-  }
+.project-modal-error {
+  color: var(--danger);
+}
 
-  .project-modal-field {
-    gap: 5px;
-  }
+.project-modal-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--text-2);
+}
+
+.project-modal-note svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--violet-text);
+}
+
+.project-modal .modal-footer {
+  border-top-color: var(--line);
+}
+
+.modal-surface.project-modal .modal-footer [type='submit']:disabled {
+  border-color: var(--line);
+  background: var(--line);
+  color: #8A8886;
+  opacity: 1;
+  cursor: not-allowed;
 }

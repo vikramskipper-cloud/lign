@@ -14,7 +14,7 @@ ok(await ownerApi.auth.signInWithPassword({email:f.people.owner.email,password:f
 const browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_PATH}),contexts=[],errors=[]
 const base='http://127.0.0.1:5179'
 async function login(email){const c=await browser.newContext({viewport:{width:1280,height:900}});contexts.push(c);const p=await c.newPage();p.setDefaultTimeout(20000);p.on('pageerror',e=>errors.push(e.message));await signInLocal(p,base,email,f.password);return p}
-async function save(page){const response=page.waitForResponse(r=>r.url().endsWith('/rpc/save_project_brief'));await page.getByRole('button',{name:'Save draft',exact:true}).click();assert.equal((await response).status(),200);await page.getByRole('button',{name:'Save draft',exact:true}).waitFor();await page.getByText('Unsaved changes',{exact:true}).waitFor({state:'hidden'})}
+async function save(page){const response=page.waitForResponse(r=>r.url().endsWith('/rpc/save_project_brief_with_approvers'));await page.getByRole('button',{name:'Save draft',exact:true}).click();assert.equal((await response).status(),200);await page.getByRole('button',{name:'Save draft',exact:true}).waitFor();await page.getByText('Unsaved changes',{exact:true}).waitFor({state:'hidden'})}
 try{
  const owner=await login(f.people.owner.email)
  const created=[]
@@ -29,8 +29,9 @@ try{
   await dialog.getByLabel('Project name',{exact:true}).fill(`${industry} brief ${Date.now()}`)
   await dialog.getByRole('button',{name:'Edit',exact:true}).click();await dialog.getByLabel('Project code').fill(`B${Date.now().toString(36).toUpperCase()}${created.length}`)
   await dialog.getByLabel('Lead',{exact:true}).selectOption({label:'Studio senior'})
+  await dialog.getByLabel('Project type',{exact:true}).selectOption({label:industry})
   const creation=owner.waitForResponse(r=>r.url().endsWith('/rpc/create_project_with_client'))
-  await dialog.getByRole('button',{name:'Create and write brief',exact:true}).click()
+  await dialog.getByRole('button',{name:'Create project',exact:true}).click()
   const creationResponse=await creation
   assert.equal(creationResponse.status(),200,await creationResponse.text())
   await owner.waitForURL(u=>/\/project\/[^/]+\/brief$/.test(u.pathname))

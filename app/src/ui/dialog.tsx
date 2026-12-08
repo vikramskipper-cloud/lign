@@ -90,6 +90,7 @@ type SurfaceProps = React.ComponentPropsWithoutRef<
   tone?: 'default' | 'danger'
   confirm?: boolean
   dirty?: boolean
+  discardConfirmation?: Confirmation
   dismissDisabled?: boolean
   portalContainer?: HTMLElement | null
   hideClose?: boolean
@@ -105,6 +106,7 @@ export const DialogContent = React.forwardRef<HTMLDivElement, SurfaceProps>(
       tone = 'default',
       confirm = false,
       dirty,
+      discardConfirmation = discard,
       dismissDisabled = false,
       portalContainer,
       hideClose,
@@ -178,7 +180,7 @@ export const DialogContent = React.forwardRef<HTMLDivElement, SurfaceProps>(
       if (!unsaved) return
       event.preventDefault()
       reviewing.current = true
-      void request(discard).then((accepted) => {
+      void request(discardConfirmation).then((accepted) => {
         reviewing.current = false
         if (accepted && button?.isConnected) {
           allowClose.current = true
