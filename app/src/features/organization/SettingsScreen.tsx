@@ -7,9 +7,19 @@ import {
 import { useNavigationContext } from '@/shell/navigationContext'
 import './navigation.css'
 const WorkspacesSettings = lazy(() => import('./WorkspacesSettings'))
+const GeneralSettings = lazy(() => import('./GeneralSettings'))
+const ApprovalSettings = lazy(() => import('./ApprovalSettings'))
 const OrganizationSettings = lazy(() =>
   import('./OrganizationSettings').then((m) => ({ default: m.Component })),
 )
+const pages = {
+  organisation: ['General', 'Manage your studio profile and regional defaults.'],
+  workspaces: ['Workspaces', 'Group projects by team or client and manage who leads each workspace.'],
+  billing: ['Billing', 'Manage your organisation’s billing.'],
+  disciplines: ['Disciplines & briefs', 'Choose project disciplines and set up starting brief questions.'],
+  approvals: ['Approvals & reviews', 'Set studio-wide defaults for sharing and approvals.'],
+} as const
+
 export function Component() {
   const context = useNavigationContext(),
     { settings_tab: tab = 'organisation' } = useParams()
@@ -27,40 +37,31 @@ export function Component() {
     )
   const org = context.organizationId
   if (tab === 'members') return <Navigate replace to={`/people?org=${org}`} />
-  if (!['organisation', 'workspaces', 'billing', 'disciplines'].includes(tab))
+  if (!Object.hasOwn(pages, tab))
     return <Navigate replace to={`/settings/organisation?org=${org}`} />
-  if (tab === 'workspaces' && !context.isAdmin)
-    return (
-      <div className="management-page">
-        <h1>Settings</h1>
-        <p role="alert">
-          Only organisation owners and administrators can manage workspaces.
-        </p>
-        <Link
-          className="management-text-button"
-          to={`/settings/organisation?org=${org}`}
-        >
-          Organisation settings
-        </Link>
-      </div>
-    )
+  const [title, description] = pages[tab as keyof typeof pages]
+  const forbidden = tab === 'workspaces' && !context.isAdmin || tab === 'billing' && !context.isOwner
   return (
-    <div className="management-page">
-      <header className="management-heading">
-        <div>
-          <h1>Settings</h1>
-          <p>{context.organizationName}</p>
-        </div>
+    <div className="management-page studio-settings-page">
+      <header className="studio-settings-heading">
+        <h1>{title}</h1>
+        <p>{description}</p>
       </header>
       <section className="settings-content">
         <Suspense fallback={<p role="status">Loading settings…</p>}>
-          {tab === 'workspaces' ? (
+          {forbidden ? <div className="studio-settings-card">
+            <p role="alert">{tab === 'billing' ? 'Only organisation owners can access Billing.' : 'Only organisation owners and administrators can manage workspaces.'}</p>
+            <Link className="management-text-button" to={`/settings/organisation?org=${org}`}>General settings</Link>
+          </div> : tab === 'workspaces' ? (
             <WorkspacesSettings key={org} orgId={org} />
-          ) : tab === 'organisation' || tab === 'disciplines' ? (
-            <OrganizationSettings organizationId={org} section={tab} />
+          ) : tab === 'disciplines' ? (
+            <OrganizationSettings organizationId={org} />
+          ) : tab === 'approvals' ? (
+            <ApprovalSettings org={org} />
+          ) : tab === 'organisation' ? (
+            <GeneralSettings org={org} />
           ) : (
-            <div className="management-card management-empty">
-              <h2>Billing</h2>
+            <div className="studio-settings-card">
               <p>Billing management is not available during the beta.</p>
             </div>
           )}

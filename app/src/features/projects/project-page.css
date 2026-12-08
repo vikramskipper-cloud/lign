@@ -626,3 +626,5 @@
 @media (max-width: 899.98px) {
   .project-sticky-nav > nav { padding-inline: 24px; mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%); }
 }
+
+.project-studio-logo { display: inline-block; object-fit: contain; border-radius: 8px; flex: none; }

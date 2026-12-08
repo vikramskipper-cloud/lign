@@ -111,6 +111,9 @@ export async function handleEmailRequest(request: Request): Promise<Response> {
             if (contextError || !context?.projects?.length) throw new Error('No active projects for this invitation')
             job.payload.context_name = context.studio
             job.payload.projects = context.projects
+            if (typeof context.logoPath === 'string') {
+              job.payload.logo_url = service.storage.from('studio-logos').getPublicUrl(context.logoPath).data.publicUrl
+            } else delete job.payload.logo_url
             const projectIds = [...new Set(context.projects.map((project: { id: string }) => project.id))]
             if (projectIds.length === 1) returnTo += '?project=' + encodeURIComponent(String(projectIds[0]))
           }

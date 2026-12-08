@@ -22,6 +22,7 @@ import type { ProjectPageContext, ProjectStatusAction } from './projectPageConte
 import { chatPath, useCanOpenInternalChat } from '@/features/messages/chatQueries'
 import { MobileProjectNavigation } from '@/shell/ShellNavigation'
 import { briefUrl } from '@/features/project-requirements/model'
+import { studioLogo, useProjectStudioBrand } from '@/features/organization/preferences'
 import { isProjectDelivered, stageState, projectStatusLabels } from './projectOverviewModel'
 export const projectNavGroups: {
   key: string
@@ -149,6 +150,8 @@ export function ProjectHeader({
     returnFocus = useRef<HTMLAnchorElement | null>(null),
     [locked, setLocked] = useState<'brief' | 'design' | 'checking' | null>(null)
   const mobile = useContext(MobileProjectNavigation)
+  const brand = useProjectStudioBrand(projectsPath === '/shared-projects' ? p.id : undefined)
+  const logo = studioLogo(brand.data?.logoPath)
   const chat = useCanOpenInternalChat(p.workspace_id, p.id)
   const groups = projectNavGroups
     .map((g) => ({ ...g, items: g.items.filter((i) => caps[i.cap]) }))
@@ -246,6 +249,7 @@ export function ProjectHeader({
         </nav>
         <div className="project-title-row">
           <div className="project-title">
+            {logo && <img className="project-studio-logo" src={logo} alt={brand.data?.name ?? ''} width={40} height={40} />}
             <h1>{p.name}</h1>
             {p.code && <span className="project-code">{p.code}</span>}
             <span className={'project-status status-' + p.status}>

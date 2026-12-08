@@ -49,6 +49,7 @@ import { BriefRequirementExamples } from './BriefRequirementExamples'
 import BriefRequirementList from './BriefRequirementList'
 import './brief-page.css'
 import { relative } from '@/lib/formatDate'
+import { useStudioPreferences } from '@/features/organization/preferences'
 import {
   useProjectBrief,
   useBriefProposalAccess,
@@ -159,6 +160,7 @@ export function ProjectBriefScreen() {
     proj_id: string
   }>()
   const projectContext = useProjectPage()
+  const studio = useStudioPreferences(projectContext.caps['project.manage_access'] ? projectContext.workspace?.organization_id : undefined)
   const workspaceId = routeWorkspaceId ?? projectContext.project.workspace_id
   const query = useProjectBrief(projectId)
   if (query.isLoading) return <FullPageLoader label="Loading project brief" />
@@ -194,6 +196,7 @@ export function ProjectBriefScreen() {
       data={query.data}
       workspaceId={workspaceId}
       projectId={projectId}
+      templates={studio.data?.questions}
     />
   )
 }
@@ -202,10 +205,12 @@ function BriefEditor({
   data,
   workspaceId,
   projectId,
+  templates,
 }: {
   data: ProjectBriefData
   workspaceId: string
   projectId: string
+  templates?: Record<string, Omit<BriefField, 'answer'>[]>
 }) {
   const confirmAction = useConfirm()
 
@@ -213,7 +218,7 @@ function BriefEditor({
   const qc = useQueryClient()
   const [document, setDocument] = React.useState<BriefDocument>(
     () =>
-      data.brief?.document ?? newBriefDocument(data.organizationDisciplines),
+      data.brief?.document ?? newBriefDocument(data.organizationDisciplines, templates),
   )
   const [respondent, setRespondent] = React.useState(
     data.brief?.respondent_participant_id ?? '',
@@ -329,12 +334,12 @@ function BriefEditor({
     if (!dirty && !saveInFlight.current) {
       versionRef.current = currentVersion
       setDocument(
-        data.brief?.document ?? newBriefDocument(data.organizationDisciplines),
+        data.brief?.document ?? newBriefDocument(data.organizationDisciplines, templates),
       )
       setRespondent(data.brief?.respondent_participant_id ?? '')
       setLoadedVersion(currentVersion)
     }
-  }, [currentVersion, dirty, data.brief, data.organizationDisciplines])
+  }, [currentVersion, dirty, data.brief, data.organizationDisciplines, templates])
   React.useEffect(() => {
     if (!dirty && !areaDraftDirty && !referenceDirty) return
     const warn = (event: BeforeUnloadEvent) => {
@@ -995,7 +1000,9 @@ function BriefEditor({
             <legend>Design scopes</legend>
             <p>Select the scopes that apply. Removing a scope keeps its questions and answers.</p>
             <div className="brief-template-options">
-              {BRIEF_TEMPLATES.map((template) => {
+              {BRIEF_TEMPLATES.map((base) => {
+                const fields = templates?.[base.id]?.map((field) => ({ ...field, answer: '' })) ?? base.fields
+                const template = { ...base, fields }
                 const selected = shownDocument.disciplines.includes(template.id)
                 const missingQuestions = template.fields.some(
                   (question) => !shownDocument.fields.some((field) => field.id === question.id),

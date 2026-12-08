@@ -65,6 +65,7 @@ export function BriefQuestion({
   drop,
   ask,
   save,
+  templateOnly = false,
 }: {
   field: BriefField
   editable: boolean
@@ -76,6 +77,7 @@ export function BriefQuestion({
   drop: (id: string) => void
   ask: () => void
   save: () => void
+  templateOnly?: boolean
 }) {
   const labels: Record<string, string> = {
     stakeholders: 'Who else should contribute?',
@@ -103,7 +105,7 @@ export function BriefQuestion({
           : undefined
       }
     >
-      <div className="brief-question-tools">
+      {!templateOnly && <div className="brief-question-tools">
         {isRequiredQuestion(field.id) && (
           <span className="brief-required">Required</span>
         )}
@@ -116,7 +118,7 @@ export function BriefQuestion({
           <MessageCircle size={14} />
           Ask{count ? ' · ' + count : ''}
         </button>
-      </div>
+      </div>}
       {customising ? (
         <div className="brief-question-edit">
           <div className="brief-reorder">
@@ -157,7 +159,7 @@ export function BriefQuestion({
             Question label
             <input
               value={field.label}
-              maxLength={200}
+              maxLength={templateOnly ? 160 : 200}
               onChange={(e) => change({ label: e.target.value })}
             />
           </label>
@@ -171,7 +173,7 @@ export function BriefQuestion({
           </label>
         </div>
       ) : null}
-      <GrowingAnswer
+      {!templateOnly && <GrowingAnswer
         id={'brief-' + field.id}
         label={label}
         hint={
@@ -183,7 +185,7 @@ export function BriefQuestion({
         disabled={!editable}
         onChange={(answer) => change({ answer })}
         onBlur={save}
-      />
+      />}
     </div>
   )
 }

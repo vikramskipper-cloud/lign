@@ -6,7 +6,6 @@ import { LoadingPage } from '@/ui/loading-page'
 import { AuthGate } from '@/auth/AuthGate'
 import { SignInScreen } from '@/auth/SignInScreen'
 import { SetPasswordScreen } from '@/auth/SetPasswordScreen'
-import { NoAccessScreen } from '@/auth/NoAccessScreen'
 import { CreateWorkspaceScreen } from '@/auth/CreateWorkspaceScreen'
 import { AccountHome } from '@/features/oversight/AccountHome'
 import { OrgPeopleScreen, OrgPeopleHandle } from '@/features/workspaces/OrgPeopleScreen'
@@ -20,7 +19,6 @@ import { DeepLinkResolver } from '@/auth/DeepLinkResolver'
 import { RootLayout } from '@/shell/RootLayout'
 import { useNavigationContext } from '@/shell/navigationContext'
 import { WorkspaceLayout } from '@/shell/WorkspaceLayout'
-import { NotFound } from '@/shell/NotFound'
 import {
 
 } from '@/routes/stubs'
@@ -184,7 +182,7 @@ const routes: RouteObject[] = [
     children: [
       // Signed in, but nothing to open. Deliberately OUTSIDE RootLayout: the
       // nav rail and workspace switcher would have nothing to show.
-      { path: '/no-access', element: <NoAccessScreen /> },
+      { path: '/no-access', lazy: () => import('@/auth/NoAccessScreen').then(({ NoAccessScreen }) => ({ Component: NoAccessScreen })) },
       // First run. Outside RootLayout for the same reason /no-access is:
       // there is no workspace yet, so the rail has nothing to show.
       { path: '/welcome', element: <CreateWorkspaceScreen /> },
@@ -289,7 +287,7 @@ const routes: RouteObject[] = [
                   },
                 ],
               },
-              { path: '*', element: <NotFound /> },
+              { path: '*', lazy: () => import('@/shell/NotFound').then(({ NotFound }) => ({ Component: NotFound })) },
             ],
           },
         ],

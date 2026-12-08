@@ -4,7 +4,7 @@ import { Check, Clock3, Minus } from 'lucide-react'
 import { useProjectBrief } from '@/features/briefs/queries'
 import { useProposal } from '@/features/planning/queries'
 import { useProjectAccess } from '@/features/access/queries'
-import { relative, absolute } from '@/lib/formatDate'
+import { relative, absolute, projectDate } from '@/lib/formatDate'
 import { useProjectPage } from './projectPageContext'
 import {
   uniqueProjectActions,
@@ -472,13 +472,13 @@ export function ProjectOverviewScreen() {
               </div>
               <div>
                 <dt>Created</dt>
-                <dd title={absolute(p.created_at)}>
-                  {shortDate(p.created_at)}
+                <dd title={absolute(p.created_at, p.regional_defaults)}>
+                  {p.regional_defaults ? projectDate(p.created_at, p.regional_defaults) : shortDate(p.created_at)}
                 </dd>
               </div>
               <div>
                 <dt>Last update</dt>
-                <dd title={absolute(p.updated_at)}>{relative(p.updated_at)}</dd>
+                <dd title={absolute(p.updated_at, p.regional_defaults)}>{relative(p.updated_at)}</dd>
               </div>
             </dl>
             {caps['project.edit'] && (

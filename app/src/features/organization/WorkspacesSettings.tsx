@@ -85,13 +85,6 @@ export default function WorkspacesSettings({ orgId }: { orgId: string }) {
   return (
     <>
       <div className="management-section-heading">
-        <div>
-          <h2>Workspaces</h2>
-          <p>
-            Group projects by studio, team or client. Each workspace has its own
-            lead and members.
-          </p>
-        </div>
         <button className="management-button" onClick={() => setCreating(true)}>
           <Plus size={16} aria-hidden="true" />
           New workspace

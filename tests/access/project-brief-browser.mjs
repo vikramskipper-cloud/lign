@@ -29,7 +29,7 @@ try{
   await dialog.getByLabel('Project name',{exact:true}).fill(`${industry} brief ${Date.now()}`)
   await dialog.getByRole('button',{name:'Edit',exact:true}).click();await dialog.getByLabel('Project code').fill(`B${Date.now().toString(36).toUpperCase()}${created.length}`)
   await dialog.getByLabel('Lead',{exact:true}).selectOption({label:'Studio senior'})
-  await dialog.getByLabel('Starting brief',{exact:true}).selectOption({label:industry})
+  await dialog.getByLabel('Project type',{exact:true}).selectOption({label:industry})
   const creation=owner.waitForResponse(r=>r.url().endsWith('/rpc/create_project_with_client'))
   await dialog.getByRole('button',{name:'Create project',exact:true}).click()
   const creationResponse=await creation

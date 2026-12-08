@@ -19,6 +19,7 @@ import type { Area } from '@/features/areas/queries'
 import type { SpaceRequirement } from './model'
 import { orderedChildren } from './model'
 import { supabase } from '@/lib/supabase'
+import { useProject } from '@/shell/queries'
 interface Props {
   projectId: string
   showArchived: boolean
@@ -47,6 +48,7 @@ export default function SpacesTree({
   setOrder,
   error,
 }: Props) {
+  const project = useProject(projectId)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set()),
     [draft, setDraft] = useState<{
       id?: string
@@ -266,7 +268,7 @@ export default function SpacesTree({
                     onSelect={() => {
                       setDetails(area)
                       setMeasurement(area.area_value?.toString() ?? '')
-                      setUnit(area.area_unit ?? 'm²')
+                      setUnit(area.area_unit ?? (project.data?.regional_defaults?.units === 'imperial' ? 'ft²' : 'm²'))
                       setDimensions(area.dimensions ?? '')
                       setNotes(area.description)
                     }}

@@ -422,7 +422,27 @@ reject(await lead.rpc('create_approval_draft', {
   p_policy: 'single', p_approver_wm_ids: [await memberId(fixture.people.junior)],
   p_approver_sh_ids: [], p_title: 'Contributor cannot sign off',
 }), '23514')
-const stalePackage = ok(await send())
+const organisation = ok(await service.from('workspaces').select('organization_id').eq('id', workspace).single()).organization_id
+const previous = ok(await owner.rpc('get_organization_preferences', { p_org: organisation }))
+const policy = (value, version) => owner.rpc('save_organization_preferences', {
+  p_org: organisation, p_section: 'approvals', p_value: value, p_expected: version,
+})
+let stalePackage
+let waivedRevision
+try {
+  ok(await policy({ internalReview: false, partialBrief: true, clientSenders: 'contributors', reminderDays: 3 }, previous.version))
+  assert.equal((await plan(designer)).canSend, true)
+  const extra = await design('Review waiver verification')
+  waivedRevision = await draft(extra)
+  await attachDrawingFile(waivedRevision, 'primary', 'Review waiver.txt', 'Review waiver ' + waivedRevision)
+  assert.equal(ok(await designer.rpc('get_design_version_access', { p_version_id: waivedRevision })).canPublish, true)
+  ok(await designer.rpc('publish_version', { p_asset_version_id: waivedRevision }))
+  stalePackage = ok(await send(designer))
+} finally {
+  ok(await policy({ internalReview: true, partialBrief: true, clientSenders: 'leads', reminderDays: 0, ...previous.approvals }, previous.version + 1))
+}
+assert.equal(ok(await service.from('asset_versions').select('studio_review_waived').eq('id', waivedRevision).single()).studio_review_waived, true)
+assert.equal((await plan(designer)).canSend, false)
 const packageRequests = ok(
   await service
     .from('design_signoff_package_requests')

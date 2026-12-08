@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { Check, ChevronsUpDown, Search, Settings } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/ui/dropdown-menu'
 import { profileInitials } from '@/lib/profileInitials'
+import { studioLogo } from '@/features/organization/preferences'
 import type { MyOrganization } from './orgQueries'
 
 export function SearchableSwitcher({ label, title, leading, badge, footer, options, current, searchable = true }: {
@@ -62,9 +63,13 @@ export function StudioSwitcher({ organizations, organization, name }: {
   organization?: string
   name: string
 }) {
-  const tile = (value: string) => <span className="shell-initial" aria-hidden="true">{profileInitials(value).slice(0, 1)}</span>
+  const tile = (value: string, logoPath?: string | null) => {
+    const url = studioLogo(logoPath)
+    return url ? <img className="shell-initial" src={url} alt="" /> :
+      <span className="shell-initial" aria-hidden="true">{profileInitials(value).slice(0, 1)}</span>
+  }
   if (!organizations.length) return <span className="shell-switcher"><span className="shell-switcher-name">{name}</span></span>
-  return <SearchableSwitcher label="Organisation switcher" title={name} leading={tile(name)} current={organization} searchable={organizations.length > 5}
-    options={organizations.map((studio) => ({ id: studio.id, name: studio.name, leading: tile(studio.name), to: '/overview?org=' + studio.id }))}
+  return <SearchableSwitcher label="Organisation switcher" title={name} leading={tile(name, organizations.find((studio) => studio.id === organization)?.logoPath)} current={organization} searchable={organizations.length > 5}
+    options={organizations.map((studio) => ({ id: studio.id, name: studio.name, leading: tile(studio.name, studio.logoPath), to: '/overview?org=' + studio.id }))}
     footer={organization && <DropdownMenuItem asChild className="shell-menu-secondary"><Link to={'/settings/organisation?org=' + organization}><Settings size={16} aria-hidden="true" /> Organisation settings</Link></DropdownMenuItem>} />
 }

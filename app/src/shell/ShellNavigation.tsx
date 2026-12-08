@@ -186,7 +186,7 @@ export function ShellRail({ entries, active, unread, settings, mobile, display, 
   )
 }
 
-export function SettingsNavigation({ org, admin, onNavigate }: { org: string; admin: boolean; onNavigate?: () => void }) {
+export function SettingsNavigation({ org, admin, owner, onNavigate }: { org: string; admin: boolean; owner: boolean; onNavigate?: () => void }) {
   const { settings_tab: tab = 'organisation' } = useParams()
   const item = (id: string, label: string) => (
     <Link onClick={onNavigate} to={`/settings/${id}?org=${org}`}
@@ -198,9 +198,10 @@ export function SettingsNavigation({ org, admin, onNavigate }: { org: string; ad
     {item('organisation', 'General')}
     {admin && item('workspaces', 'Workspaces')}
     <Link to={`/people?org=${org}`} onClick={onNavigate}>Members <span className="shell-settings-shortcut" aria-hidden="true">↗</span></Link>
-    {item('billing', 'Billing')}
-    <div className="shell-menu-label">Project defaults</div>
+    {owner && item('billing', 'Billing')}
+    <div className="shell-menu-label">Projects</div>
     {item('disciplines', 'Disciplines & briefs')}
+    {item('approvals', 'Approvals & reviews')}
   </nav>
 }
 

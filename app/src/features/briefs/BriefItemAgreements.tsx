@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSession } from '@/auth/SessionProvider'
+import { useProjectStudioBrand } from '@/features/organization/preferences'
 import { planningRpc, panel, help } from '@/features/planning/queries'
 import { Button } from '@/ui/button'
 import { humanizeError } from '@/features/shared/errors'
@@ -73,6 +74,7 @@ export default function BriefItemAgreements({
   savedReady: boolean
   onChanged: () => void
 }) {
+  const policy = useProjectStudioBrand(projectId)
   const { user } = useSession(),
     qc = useQueryClient(),
     [busy, setBusy] = useState(false),
@@ -132,7 +134,7 @@ export default function BriefItemAgreements({
         </button>
       </p>
     )
-  const d = query.data
+  const d = { ...query.data, canDecide: query.data.canDecide && policy.data?.partialBrief !== false }
   if (!d.rows.length) return null
   const disabled = !savedReady || busy || query.isFetching
   return (

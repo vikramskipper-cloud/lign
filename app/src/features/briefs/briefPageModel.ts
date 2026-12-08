@@ -15,6 +15,7 @@ export const questionSections = [
 export const isRequiredQuestion = (id: string) =>
   ['objective', 'deliverables'].includes(id)
 export function sectionForQuestion(id: string) {
+  if (id.startsWith('studio_')) return 'design-details'
   return (
     questionSections.find(
       (s) => s.ids.includes(id) || id.startsWith(s.id + '-'),

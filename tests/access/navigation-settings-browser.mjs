@@ -335,7 +335,7 @@ try {
   const newProject = p.getByRole('dialog', { name: 'New project' })
   assert.equal(await newProject.getByLabel('Workspace', { exact: true }).inputValue(), createdWorkspace)
   await newProject.getByLabel('Project name', { exact: false }).fill('Workspace switch brief check')
-  await newProject.getByLabel('Starting brief', { exact: true }).selectOption('architecture')
+  await newProject.getByLabel('Project type', { exact: true }).selectOption('architecture')
   await newProject.getByRole('button', { name: 'Create project' }).click()
   await p.waitForURL((url) => url.pathname.startsWith('/workspace/' + createdWorkspace + '/project/') &&
     url.pathname.endsWith('/brief'))
@@ -497,7 +497,7 @@ try {
     .waitFor()
   await p.goto(`${base}/workspaces?org=${org}`)
   await p.waitForURL((u) => u.pathname === '/settings/workspaces')
-  await p.getByRole('heading', { name: 'Settings', exact: true }).waitFor()
+  await p.getByRole('heading', { name: 'Workspaces', exact: true }).waitFor()
   const settingsNav = p.getByRole('navigation', { name: 'Settings', exact: true })
   assert.equal(await settingsNav.getByRole('link', { name: 'Workspaces', exact: true }).getAttribute('aria-current'), 'page')
   assert.equal(await settingsNav.getByRole('link', { name: 'Members & access' }).count(), 0)
@@ -598,7 +598,7 @@ try {
   })
   await p.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link', { name: 'General', exact: true }).click()
   await p
-    .getByRole('heading', { name: 'Organisation settings', exact: true })
+    .getByRole('heading', { name: 'General', exact: true })
     .waitFor()
   assert.equal(await p.getByRole('heading', { level: 1 }).count(), 1)
   assert.equal(await settingsNav.getByRole('link', { name: 'Members & access' }).count(), 0)

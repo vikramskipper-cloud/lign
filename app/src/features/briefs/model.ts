@@ -71,10 +71,18 @@ export const BRIEF_TEMPLATES = DESIGN_DISCIPLINES.map(({ id, label, description 
   id, label, description, fields: disciplineQuestions[id],
 }))
 
-export function newBriefDocument(disciplines: string[] = []): BriefDocument {
+export function newBriefDocument(
+  disciplines: string[] = [],
+  questions?: Record<string, Omit<BriefField, 'answer'>[]>,
+  currency?: string,
+): BriefDocument {
   const selected = currentDisciplines(disciplines)
-  const fields = [...CORE_FIELDS, ...selected.flatMap((id) => disciplineQuestions[id])]
-  return { disciplines: selected, fields: fields.map((question) => ({ ...question })), items: [], references: [] }
+  const fields = [...CORE_FIELDS, ...selected.flatMap((id) =>
+    questions?.[id]?.map((question) => ({ ...question, answer: '' })) ?? disciplineQuestions[id],
+  )]
+  return { disciplines: selected, fields: fields.map((question) => currency && question.id === 'budget'
+    ? { ...question, help: `Budget currency: ${currency}. Include what the budget covers and anything still to agree.` }
+    : { ...question }), items: [], references: [] }
 }
 
 export function setBriefTemplate(

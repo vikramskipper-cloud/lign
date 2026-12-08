@@ -141,7 +141,7 @@ try {
   await open(p)
   const form = dialog(p)
   const name = form.getByLabel('Project name', { exact: true })
-  const projectType = form.getByLabel('Starting brief', { exact: true })
+  const projectType = form.getByLabel('Project type', { exact: true })
   const submit = form.getByRole('button', { name: 'Create project', exact: true })
   await name.and(p.locator(':focus')).waitFor()
   assert.equal(await form.getByLabel('Workspace', { exact: true }).inputValue(), a)
@@ -163,7 +163,7 @@ try {
   assert(await submit.isDisabled())
   assert.equal(await projectType.inputValue(), '')
   assert.deepEqual(await projectType.locator('option').allTextContents(), [
-    'Select a starting brief', 'Interior design', 'Architecture', 'Landscape design',
+    'Select a project type', 'Interior design', 'Architecture', 'Landscape design',
   ])
   await projectType.selectOption('architecture')
   await form.getByText(/Site, building design, access and performance/).waitFor()

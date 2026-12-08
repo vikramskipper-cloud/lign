@@ -50,6 +50,7 @@ export function notificationSentence(row: DrawerNotification): SentencePart[] {
   const versions = row.versions.length ? row.versions : row.version_number ? [row.version_number] : []
   const versionText = versions.map((version) => 'V' + version).join(', ')
   const version = versionText ? [' ', bold(versionText)] : []
+  if (row.notification_type === 'approval.reminder') return ['Reminder to approve ', name, ...version]
   const type = row.event_type.startsWith('brief.') ? 'brief'
     : row.event_type.startsWith('proposal.') ? 'proposal' : 'design'
   const past = row.outcome?.toLowerCase().replaceAll('_', ' ') ?? ''

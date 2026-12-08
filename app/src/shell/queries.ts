@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { qk } from '@/lib/queryKeys'
+import type { RegionalDefaults } from '@/features/organization/preferences'
 
 export interface WorkspaceRow {
   id: string
@@ -26,10 +27,11 @@ export interface ProjectRow {
   archived_at: string | null
   created_at: string
   updated_at: string
+  regional_defaults?: RegionalDefaults | null
 }
 
 const PROJECT_COLS =
-  'id, workspace_id, name, slug, status, description, code, client_company, client_contact_name, client_email, client_phone, archived_at, created_at, updated_at'
+  'id, workspace_id, name, slug, status, description, code, client_company, client_contact_name, client_email, client_phone, archived_at, created_at, updated_at, regional_defaults'
 
 /** All workspaces the caller can see (via workspace_members RLS). */
 export function useWorkspaces() {

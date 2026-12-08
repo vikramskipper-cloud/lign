@@ -17,7 +17,8 @@ import { useProfileName } from '@/auth/useProfileName'
 import { useWorkspace, useWorkspaces, type WorkspaceRow } from '@/shell/queries'
 import { useManageableWorkspaces } from '@/features/oversight/homeQueries'
 import { persistLastWorkspace } from '@/shell/WorkspaceSwitcher'
-import { STARTING_BRIEFS } from '@/features/organization/disciplines'
+import { DESIGN_DISCIPLINES, STARTING_BRIEFS } from '@/features/organization/disciplines'
+import { useStudioPreferences } from '@/features/organization/preferences'
 import { useOrganizationDesignProfile } from '@/features/organization/designProfile'
 import {
   CODE_RE,
@@ -70,6 +71,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
   const manageable = useManageableWorkspaces(provided ? undefined : organizationId, orgWorkspaces)
   const options = provided ?? orgWorkspaces.filter((workspace) => manageable.data?.includes(workspace.id))
   const profile = useOrganizationDesignProfile(organizationId)
+  const studio = useStudioPreferences(organizationId)
   const [workspaceId, setWorkspaceId] = useState(initialWorkspace)
   const members = useWorkspaceMemberOptions(workspaceId)
   const create = useCreateProject(workspaceId)
@@ -103,9 +105,10 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
   }, [base])
   const suggested = useSuggestedProjectCode(workspaceId, probe)
   const code = probe === base ? suggested.data?.code ?? base : base
-  const type = typeChoice ?? profile.data?.defaultStartingBrief ??
-    STARTING_BRIEFS.find(({ id }) => profile.data?.disciplines.includes(id))?.id ?? ''
-  const discipline = STARTING_BRIEFS.find((entry) => entry.id === type)
+  const selected = DESIGN_DISCIPLINES.filter(({ id }) => profile.data?.disciplines.includes(id))
+  const optionsForBrief = selected.length ? selected : STARTING_BRIEFS
+  const type = typeChoice ?? profile.data?.defaultStartingBrief ?? selected[0]?.id ?? ''
+  const discipline = optionsForBrief.find((entry) => entry.id === type)
   const me = members.data?.find((member) => member.userId === user?.id)
   const effectiveLead = lead ?? me?.memberId ?? ''
   const disabled = busy || Boolean(createdProjectId)
@@ -125,7 +128,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (flight.current || !name.trim() || !type) return
+    if (flight.current || !name.trim() || !discipline || studio.isLoading) return
     if (!CODE_RE.test(base)) {
       setCodeError('Use up to 16 letters, digits or dashes, starting with a letter or digit.')
       setEditingCode(true)
@@ -143,7 +146,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
         for (let attempt = 0; attempt < 3; attempt++) {
           try {
             if (enquiry || clientId) {
-              const document = newBriefDocument([type])
+              const document = newBriefDocument([type], studio.data?.questions, studio.data?.regional.currency)
               const answers: Record<string, string> = { scope: briefScope.trim(), schedule: briefTimeline.trim(), budget: briefBudget.trim() }
               document.fields = document.fields.map((field) => ({ ...field, answer: answers[field.id] ?? field.answer }))
               const id = await crmRpc<string>('crm_create_project', {
@@ -184,7 +187,8 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
         }
       }
       if (!projectId) return
-      const initialized = await initializeProjectBrief(projectId, type)
+      const initialized = await initializeProjectBrief(projectId, type,
+        newBriefDocument([type], studio.data?.questions, studio.data?.regional.currency))
       toast.success('Project created.')
       if (!initialized) toast.info('The Brief already has a saved draft.')
       openBrief(projectId)
@@ -297,7 +301,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
               {codeError && <p id={labelId('code-error')} className="project-modal-error" role="alert">{codeError}</p>}
             </div>
             <div className="project-modal-field">
-              <label htmlFor={labelId('type')}>Starting brief</label>
+              <label htmlFor={labelId('type')}>Project type</label>
               <select
                 id={labelId('type')}
                 required
@@ -306,8 +310,8 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
                 aria-describedby={labelId('type-help')}
                 onChange={(event) => setTypeChoice(event.target.value)}
               >
-                <option value="" disabled>Select a starting brief</option>
-                {STARTING_BRIEFS.map((discipline) => (
+                <option value="" disabled>Select a project type</option>
+                {optionsForBrief.map((discipline) => (
                   <option key={discipline.id} value={discipline.id}>{discipline.label}</option>
                 ))}
               </select>
@@ -379,7 +383,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
             <button type="button" data-modal-cancel onClick={close} disabled={busy}>
               {createdProjectId ? 'Open brief' : 'Cancel'}
             </button>
-            <button type="submit" disabled={!name.trim() || !type || busy || (!createdProjectId && members.isError)} aria-busy={busy}>
+            <button type="submit" disabled={!name.trim() || !discipline || busy || studio.isLoading || (!createdProjectId && members.isError)} aria-busy={busy}>
               {busy ? (createdProjectId ? 'Setting up brief…' : 'Creating…') : createdProjectId ? 'Retry brief setup' : 'Create project'}
             </button>
           </DialogFooter>

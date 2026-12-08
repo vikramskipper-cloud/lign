@@ -19,6 +19,7 @@ export interface MyOrganization {
   id: string
   name: string
   slug: string
+  logoPath?: string | null
   role: OrgRole
 }
 
@@ -37,14 +38,14 @@ export function useMyOrganizations() {
       // workspace_members.
       const { data, error } = await supabase
         .from('organization_members')
-        .select('role, organization:organizations!organization_members_organization_id_fkey(id, name, slug)')
+        .select('role, organization:organizations!organization_members_organization_id_fkey(id, name, slug, logo_path)')
         .eq('user_id', uid as string)
         .eq('status', 'active')
       if (error) throw error
 
       type Raw = {
         role: OrgRole
-        organization: { id: string; name: string; slug: string } | null
+        organization: { id: string; name: string; slug: string; logo_path: string | null } | null
       }
       return ((data ?? []) as unknown as Raw[])
         .filter((r) => r.organization)
@@ -52,6 +53,7 @@ export function useMyOrganizations() {
           id: r.organization!.id,
           name: r.organization!.name,
           slug: r.organization!.slug,
+          logoPath: r.organization!.logo_path,
           role: r.role,
         }))
         .sort((a, b) => a.name.localeCompare(b.name))

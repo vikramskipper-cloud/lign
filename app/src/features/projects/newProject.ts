@@ -125,10 +125,10 @@ export function useCreateProject(workspaceId: string) {
 }
 
 /** Initialize a new draft using the same document and version guard as the Brief editor. */
-export async function initializeProjectBrief(projectId: string, discipline: string) {
+export async function initializeProjectBrief(projectId: string, discipline: string, document = newBriefDocument([discipline])) {
   const { error } = await supabase.rpc('save_project_brief_with_approvers', {
     p_project_id: projectId,
-    p_document: newBriefDocument([discipline]),
+    p_document: document,
     p_expected_version: 0,
     p_approver_ids: [],
   })
