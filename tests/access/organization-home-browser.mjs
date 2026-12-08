@@ -258,22 +258,13 @@ try {
     expected.map((p) => p.name),
   )
   assert.equal(await page.getByRole('tablist', { name: 'What needs attention' }).getByRole('tab').count(), 1)
-  const projectTabs = page.getByRole('tablist', { name: 'Project status' })
-  const inProgress = projectTabs.getByRole('tab', { name: 'In progress 5', exact: true })
-  const completed = projectTabs.getByRole('tab', { name: 'Completed 1', exact: true })
-  assert.equal(await inProgress.getAttribute('aria-selected'), 'true')
-  assert.equal(await page.getByRole('link', { name: closedName }).count(), 0)
-  await inProgress.focus()
-  await page.keyboard.press('ArrowRight')
-  await page.getByRole('link', { name: closedName }).waitFor()
-  assert.equal(await completed.getAttribute('aria-selected'), 'true')
-  const selectedProjectsLink = page.getByRole('link', { name: 'All projects', exact: true })
-  assert.equal(new URL(await selectedProjectsLink.getAttribute('href'), base).searchParams.get('status'), 'closed')
-  await page.reload()
-  await page.getByRole('link', { name: closedName }).waitFor()
-  assert.equal(await completed.getAttribute('aria-selected'), 'true')
-  await inProgress.click()
-  await page.getByRole('link', { name: closedName }).waitFor({ state: 'hidden' })
+  const overviewProjects = page.getByRole('region', { name: 'Active projects', exact: true })
+  const selectedProjectsLink = overviewProjects.getByRole('link', { name: 'All projects', exact: true })
+  assert.equal(await overviewProjects.getByRole('tablist').count(), 0)
+  assert.equal(await overviewProjects.getByRole('checkbox').count(), 0)
+  assert.equal(await overviewProjects.getByRole('link', { name: closedName }).count(), 0)
+  assert.equal(await overviewProjects.getByRole('link', { name: '1 completed' }).count(), 0)
+  assert.equal(new URL(await selectedProjectsLink.getAttribute('href'), base).pathname, '/projects')
   await page.getByRole('button', { name: 'See all', exact: true }).click()
   const activity = page.getByRole('dialog', { name: 'Recent activity' })
   await activity.waitFor()
@@ -437,26 +428,15 @@ try {
   assert.equal(await page.locator('.home-count').count(), 0)
 
   const projectsRpc = '**/rest/v1/rpc/list_studio_projects'
-  const detailsRpc = '**/rest/v1/rpc/get_studio_project_list_details'
-  const completionTimestamp = '2026-12-06T06:26:42.265435+00:00'
-  const closedId = hub.projects.find((project) => project.name === closedName).id
-  const completedRows = Array.from({ length: 7 }, (_, index) => ({
-    id: index === 0 ? closedId : crypto.randomUUID(),
-    name: index === 0 ? closedName : 'Completed project ' + (index + 1),
-    workspace_id: workspaces[1], workspace_name: 'Interiors', status: 'closed',
-    updated_at: index === 0 ? completionTimestamp : `2026-12-0${7 - index}T05:00:00Z`,
-  }))
+  const overviewPortfolioRequests = []
   await page.route(projectsRpc, (r) => {
-    const isClosed = r.request().postDataJSON().p_status === 'closed'
+    overviewPortfolioRequests.push(r.request().postDataJSON().p_status)
     return r.fulfill({ json: {
-      rows: isClosed ? completedRows : [], workspaces: [],
+      rows: [], workspaces: [],
       counts: { active: 0, on_hold: 0, closed: 7, all: 7, archived: 0 },
-      total: isClosed ? 7 : 0, pages: 1, page: 1,
+      total: 0, pages: 1, page: 1,
     } })
   })
-  await page.route(detailsRpc, (r) => r.fulfill({ json: {
-    [closedId]: { phase: 'Delivered', lead: 'Studio owner', actions: [] },
-  } }))
   const activityEvents = [
     { id: 'update-one', eventType: 'project.updated', subject: 'Arrival and welcome desk', at: '2026-12-06T10:00:00Z' },
     { id: 'update-two', eventType: 'project.updated', subject: 'Arrival and welcome desk', at: '2026-12-06T09:00:00Z' },
@@ -477,27 +457,19 @@ try {
     }],
   } }))
   await page.reload()
-  const overviewProjects = page.getByRole('region', { name: 'Projects', exact: true })
-  const emptyCard = overviewProjects.getByText('No projects in progress.', { exact: true })
-  // The previous All-workspaces choice remains selected even if it is now empty.
-  await emptyCard.waitFor()
+  const completedLink = overviewProjects.getByRole('link', { name: '7 completed', exact: true })
+  await completedLink.waitFor()
+  assert.equal(await overviewProjects.locator('.studio-projects-empty').innerText(), 'No projects in progress. · 7 completed')
   assert.equal(await overviewProjects.getByRole('table').count(), 0)
   assert.equal(await overviewProjects.getByRole('button').count(), 0)
-  await page.evaluate(() => {
-    for (const key of Object.keys(sessionStorage)) {
-      if (key.startsWith('lign.overview.projects.')) sessionStorage.removeItem(key)
-    }
-  })
-  await page.reload()
-  const finishedTable = overviewProjects.getByRole('table')
-  const deliveredRow = finishedTable.getByRole('row', { name: new RegExp(closedName) })
-  await deliveredRow.getByText('Delivered', { exact: true }).waitFor()
-  assert.equal(await overviewProjects.getByRole('tab', { name: 'Completed 7' }).getAttribute('aria-selected'), 'true')
-  assert.deepEqual(await finishedTable.locator('tbody tr td:first-child a').allTextContents(),
-    completedRows.slice(0, 5).map((row) => row.name))
-  assert.equal(await deliveredRow.locator('time').getAttribute('datetime'), completionTimestamp)
-  await deliveredRow.getByText('Studio owner', { exact: true }).waitFor()
-  assert.equal(new URL(await overviewProjects.getByRole('link', { name: 'View all completed' }).getAttribute('href'), base).searchParams.get('status'), 'closed')
+  assert.equal(await overviewProjects.getByRole('tablist').count(), 0)
+  await selectedProjectsLink.waitFor()
+  const completedUrl = new URL(await completedLink.getAttribute('href'), base)
+  assert.equal(completedUrl.pathname, '/projects')
+  assert.equal(completedUrl.searchParams.get('status'), 'completed')
+  assert.equal(completedUrl.searchParams.has('workspace'), false)
+  assert.equal(new Set(overviewPortfolioRequests).size, 1)
+  assert.equal(overviewPortfolioRequests[0], 'active')
   assert.equal(await page.getByRole('heading', { name: 'Recently completed' }).count(), 0)
   const activityFeed = page.getByRole('region', { name: 'Recent activity', exact: true })
   await activityFeed.getByText('· 2×', { exact: true }).waitFor()
@@ -507,7 +479,6 @@ try {
   assert.equal(await activityFeed.locator('.studio-activity-avatar').first().textContent(),
     await page.getByRole('button', { name: 'Account menu' }).textContent())
   await page.screenshot({ path: 'ops/.tmp/home-completed-only.png', fullPage: true })
-  await page.unroute(detailsRpc)
   await page.route(projectsRpc, (r) => r.fulfill({
     json: {
       rows: [], workspaces: [], counts: { active: 0, on_hold: 0, closed: 0, all: 0, archived: 0 },
@@ -592,17 +563,17 @@ try {
   ok(await service.from('projects').update({ status: 'closed' }).eq('id', projectId))
   await page.reload()
   await page.getByText("You're all caught up in Furniture.", { exact: true }).waitFor()
-  await page.getByRole('link', { name: 'Chair concept', exact: true }).waitFor()
-  assert.equal(await projectTabs.getByRole('tab', { name: 'Completed 1' }).getAttribute('aria-selected'), 'true')
-  assert.equal(await page.getByRole('columnheader', { name: 'Workspace' }).count(), 0)
-  const scopedFilters = new URL(await selectedProjectsLink.getAttribute('href'), base).searchParams
-  assert.equal(scopedFilters.get('status'), 'closed')
+  const scopedCompletedLink = overviewProjects.getByRole('link', { name: '1 completed', exact: true })
+  await scopedCompletedLink.waitFor()
+  const scopedFilters = new URL(await scopedCompletedLink.getAttribute('href'), base).searchParams
+  assert.equal(scopedFilters.get('status'), 'completed')
   assert.equal(scopedFilters.get('workspace'), workspace)
-  await projectTabs.getByRole('tab', { name: 'In progress 0' }).click()
-  await page.getByText('No projects in progress.', { exact: true }).waitFor()
-  assert.equal(await page.getByRole('table').count(), 0)
-  await projectTabs.getByRole('tab', { name: 'Completed 1' }).click()
-  await page.getByRole('link', { name: 'Chair concept', exact: true }).click()
+  assert.equal(await overviewProjects.getByRole('table').count(), 0)
+  assert.equal(await overviewProjects.getByRole('button').count(), 0)
+  assert.equal(await overviewProjects.getByRole('tablist').count(), 0)
+  await scopedCompletedLink.click()
+  await page.waitForURL((url) => url.pathname === '/projects' && url.searchParams.get('status') === 'completed')
+  await page.getByRole('table').getByRole('link', { name: /^Chair concept\b/ }).click()
   await page.getByRole('button', { name: 'Project actions', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Reopen project', exact: true }).click()
   const reopen = page.getByRole('dialog', { name: 'Reopen this project?' })
@@ -619,7 +590,6 @@ try {
     payload: { reason: 'Client requested a dimension change' },
   })
   await page.goto(furnitureHome)
-  await projectTabs.getByRole('tab', { name: 'In progress 1' }).click()
   await page.getByRole('link', { name: 'Chair concept', exact: true }).waitFor()
   await page.getByText('Studio owner reopened project Chair concept', { exact: true }).waitFor()
   assert(!/sh:[a-f0-9-]+/i.test(await page.locator('.studio-activity-list').innerText()))
@@ -665,7 +635,7 @@ try {
   await page.screenshot({ path: 'ops/.tmp/workspace-create-polish.png', fullPage: true })
   assert.deepEqual(errors, [])
   console.log(
-    'PASS real-data home, project ordering, status segments and session selection, activity, keyboard tabs, first-run invite, empty states, iPad overflow, independent queue failure, completed-only Overview, grouped activity, workspace setup, scoped invitations, closed and reopened workspace projects, workspace counts, search, guide focus and team selection',
+    'PASS real-data home, active project ordering and completed Projects links, activity, keyboard tabs, first-run invite, empty states, iPad overflow, independent queue failure, completed-only Overview, grouped activity, workspace setup, scoped invitations, closed and reopened workspace projects, workspace counts, search, guide focus and team selection',
   )
 } catch (e) {
   console.log((await page.locator('body').innerText()).slice(-4500))

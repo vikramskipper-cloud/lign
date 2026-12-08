@@ -90,9 +90,8 @@ export function OverviewProjectsSkeleton({ scoped }: { scoped: boolean }) {
   return (
     <div aria-hidden="true">
       <div className="home-project-heading overview-skeleton-heading studio-section-heading">
-        <Line w={90} h={20} />
-        <SkeletonPill w={186} h={32} />
-        <Skeleton shimmer className="studio-all-projects" style={{ width: 90, height: 14 }} />
+        <Line w={148} h={20} />
+        <Line w={90} />
       </div>
       <div className="home-card">
         <div className="home-table-scroll">

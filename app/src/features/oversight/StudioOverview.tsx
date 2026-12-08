@@ -1,7 +1,5 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import * as Tabs from '@radix-ui/react-tabs'
-import { useSession } from '@/auth/SessionProvider'
 import { ArrowRight, CheckCircle2, Eye, FileText, Library, PenLine, Users } from 'lucide-react'
 import { Skeleton } from '@/ui/skeleton'
 import { useMainLoading } from '@/shell/mainLoading'
@@ -10,10 +8,7 @@ import { Modal } from '@/ui/dialog'
 import { absolute, relative } from '@/lib/formatDate'
 import { profileInitials } from '@/lib/profileInitials'
 import { groupStudioActivity, type StudioEvent } from './studioActivity'
-import {
-  usePortfolioProjectDetails,
-  usePortfolioProjects,
-} from '@/features/projects/portfolio'
+import { usePortfolioProjectDetails, type usePortfolioProjects } from '@/features/projects/portfolio'
 import { orderAttention, type AttentionItem, type OverviewHub } from './hub'
 import { greeting, waitingAge, type homeQueues, type HomeTask } from './homeModel'
 import type { WorkspaceRow } from '@/shell/queries'
@@ -195,21 +190,6 @@ function Stage({ phase }: { phase?: string }) {
   )
 }
 
-const projectSegments = [
-  { status: 'active', label: 'In progress', empty: 'No projects in progress.' },
-  { status: 'closed', label: 'Completed', empty: 'No completed projects yet.' },
-] as const
-type OverviewProjectStatus = (typeof projectSegments)[number]['status']
-
-function readProjectSegment(key: string): OverviewProjectStatus | undefined {
-  try {
-    const stored = sessionStorage.getItem(key)
-    if (stored === 'active' || stored === 'closed') return stored
-  } catch {
-    // The tabs still work when session storage is unavailable.
-  }
-}
-
 function OverviewProjects({
   orgId, workspaceId, query, actionsByProject, now,
 }: {
@@ -219,127 +199,82 @@ function OverviewProjects({
   actionsByProject: Map<string, AttentionItem[]>
   now: Date
 }) {
-  const { user } = useSession()
-  const storageKey = `lign.overview.projects.${user?.id}.${orgId}.${workspaceId ?? 'all'}`
-  const [choice, setChoice] = useState(() => readProjectSegment(storageKey))
-  const activeCount = query.data?.counts.active ?? 0
+  const rows = query.data?.rows ?? []
   const completedCount = query.data?.counts.closed ?? 0
-  const hasTabs = activeCount > 0 || completedCount > 0
-  const status = hasTabs ? choice ?? (activeCount === 0 ? 'closed' : 'active') : 'active'
-  const select = (value: string) => {
-    if (value !== 'active' && value !== 'closed') return
-    setChoice(value)
-    try {
-      sessionStorage.setItem(storageKey, value)
-    } catch {
-      // Selection still works for this view.
-    }
-  }
-  const showingCompleted = status === 'closed'
-  const completed = usePortfolioProjects(showingCompleted && completedCount ? orgId : undefined, workspaceId ?? '', 'closed', '', 1)
-  // The portfolio already orders rows newest first by the project timestamp.
-  const rows = showingCompleted ? completed.data?.rows.slice(0, 5) ?? [] : query.data?.rows ?? []
   const details = usePortfolioProjectDetails(orgId, rows.map((project) => project.id))
-  const filters = new URLSearchParams({ org: orgId, status })
+  const filters = new URLSearchParams({ org: orgId })
   if (workspaceId) filters.set('workspace', workspaceId)
-  const projectsPath = '/projects?' + filters
-  const segment = showingCompleted ? projectSegments[1] : projectSegments[0]
-  const hasResults = showingCompleted ? completedCount > 0 : activeCount > 0
-  const panel = !hasResults ? <p className="home-card studio-projects-empty">{segment.empty}</p>
-    : showingCompleted && completed.isError && !completed.data ? (
-      <OverviewRetry section="completed projects" retry={() => void completed.refetch()} />
-    ) : showingCompleted && !completed.data ? (
-      <p className="home-card studio-projects-empty" role="status">Loading completed projects…</p>
-    ) : rows.length === 0 ? <p className="home-card studio-projects-empty">{segment.empty}</p> : (
-      <div className="home-card">
-        {details.isError && !details.data && (
-          <div className="home-project-notice" role="alert">
-            Some project details are unavailable.{' '}
-            <button className="home-retry" onClick={() => void details.refetch()}>Try again</button>
-          </div>
-        )}
-        <div className="home-table-scroll" role="region" aria-label={showingCompleted ? 'Completed projects table' : 'In progress projects table'} tabIndex={0}>
-          <table className="home-project-table studio-project-table" data-scoped={Boolean(workspaceId)}>
-            <thead>
-              <tr>
-                <th scope="col">Project</th>
-                {!workspaceId && <th scope="col">Workspace</th>}
-                <th scope="col">{showingCompleted ? 'Delivered' : 'Stage'}</th>
-                <th scope="col">{showingCompleted ? 'Lead' : 'Waiting on'}</th>
-                <th scope="col" className="home-updated">{showingCompleted ? 'Completed on' : 'Updated'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((project) => {
-                const detail = details.data?.[project.id]
-                const actions = actionsByProject.get(project.id) ?? detail?.actions
-                const next = showingCompleted ? undefined : orderAttention(actions ?? [])[0]
-                const party = next?.canAct ? 'You' : next && waitingParty(next) === 'client' ? 'Client' : next?.responsible || 'Team'
-                return (
-                  <tr key={project.id}>
-                    <td><Link to={`/workspace/${project.workspace_id}/project/${project.id}/overview`}>{project.name}</Link></td>
-                    {!workspaceId && <td>{project.workspace_name}</td>}
-                    <td>
-                      {showingCompleted
-                        ? detail?.phase === 'Delivered'
-                          ? <Badge variant="success">Delivered</Badge>
-                          : <span className="studio-meta" aria-label={detail ? 'Delivery not recorded' : 'Delivery status unavailable'}>—</span>
-                        : <Stage phase={detail?.phase} />}
-                    </td>
-                    <td>
-                      {showingCompleted ? detail?.lead || '—'
-                        : next ? (
+  const completedFilters = new URLSearchParams(filters)
+  completedFilters.set('status', 'completed')
+
+  return (
+    <section aria-labelledby="home-projects">
+      <div className="home-project-heading studio-section-heading">
+        <h2 id="home-projects">Active projects</h2>
+        <Link className="home-all-projects" to={`/projects?${filters}`}>
+          All projects <ArrowRight size={14} aria-hidden="true" />
+        </Link>
+      </div>
+      {rows.length === 0 ? (
+        <p className="home-card studio-projects-empty">
+          No projects in progress.
+          {completedCount > 0 && (
+            <> · <Link to={`/projects?${completedFilters}`}>{completedCount} completed</Link></>
+          )}
+        </p>
+      ) : (
+        <div className="home-card">
+          {details.isError && !details.data && (
+            <div className="home-project-notice" role="alert">
+              Some project details are unavailable.{' '}
+              <button className="home-retry" onClick={() => void details.refetch()}>Try again</button>
+            </div>
+          )}
+          <div className="home-table-scroll" role="region" aria-label="In progress projects table" tabIndex={0}>
+            <table className="home-project-table studio-project-table" data-scoped={Boolean(workspaceId)}>
+              <thead>
+                <tr>
+                  <th scope="col">Project</th>
+                  {!workspaceId && <th scope="col">Workspace</th>}
+                  <th scope="col">Stage</th>
+                  <th scope="col">Waiting on</th>
+                  <th scope="col" className="home-updated">Updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((project) => {
+                  const detail = details.data?.[project.id]
+                  const actions = actionsByProject.get(project.id) ?? detail?.actions
+                  const next = orderAttention(actions ?? [])[0]
+                  const party = next?.canAct ? 'You' : next && waitingParty(next) === 'client' ? 'Client' : next?.responsible || 'Team'
+                  return (
+                    <tr key={project.id}>
+                      <td><Link to={`/workspace/${project.workspace_id}/project/${project.id}/overview`}>{project.name}</Link></td>
+                      {!workspaceId && <td>{project.workspace_name}</td>}
+                      <td><Stage phase={detail?.phase} /></td>
+                      <td>
+                        {next ? (
                           <div className="studio-waiting">
                             <Badge variant={next.canAct ? 'brand' : 'neutral'}>{party}</Badge>
                             <WaitTime since={next.since} now={now} />
                           </div>
                         ) : <span className="studio-meta" aria-label="No pending action shown">—</span>}
-                    </td>
-                    <td className="home-updated">
-                      <time dateTime={project.updated_at} title={showingCompleted ? 'Project last updated: ' + absolute(project.updated_at) : absolute(project.updated_at)}>
-                        {showingCompleted
-                          ? new Date(project.updated_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
-                          : relative(project.updated_at)}
-                      </time>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-        {showingCompleted ? (
-          <div className="studio-project-footer">
-            <Link className="home-all-projects" to={projectsPath}>
-              View all completed <ArrowRight size={14} aria-hidden="true" />
-            </Link>
+                      </td>
+                      <td className="home-updated">
+                        <time dateTime={project.updated_at} title={absolute(project.updated_at)}>{relative(project.updated_at)}</time>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
           </div>
-        ) : (query.data?.total ?? 0) > rows.length && (
-          <p className="studio-truncated">Showing {rows.length} of {query.data?.total} projects</p>
-        )}
-      </div>
-    )
-  return (
-    <Tabs.Root asChild value={status} onValueChange={select}>
-      <section aria-labelledby="home-projects">
-        <div className="home-project-heading studio-section-heading">
-          <h2 id="home-projects">Projects</h2>
-          {hasTabs && (
-            <Tabs.List className="studio-project-tabs" aria-label="Project status">
-              {projectSegments.map(({ status: value, label }) => (
-                <Tabs.Trigger key={value} value={value}>
-                  {label} <span>{value === 'active' ? activeCount : completedCount}</span>
-                </Tabs.Trigger>
-              ))}
-            </Tabs.List>
+          {(query.data?.total ?? 0) > rows.length && (
+            <p className="studio-truncated">Showing {rows.length} of {query.data?.total} projects</p>
           )}
-          <Link className="home-all-projects studio-all-projects" to={projectsPath}>
-            All projects <ArrowRight size={14} aria-hidden="true" />
-          </Link>
         </div>
-        {hasTabs ? <Tabs.Content key={status} value={status}>{panel}</Tabs.Content> : panel}
-      </section>
-    </Tabs.Root>
+      )}
+    </section>
   )
 }
 
@@ -537,7 +472,6 @@ export function StudioOverview({
           ) : orgId && counts ? (
             <div className="workspace-overview-main">
               <OverviewProjects
-                key={workspace?.id ?? orgId}
                 orgId={orgId}
                 workspaceId={workspace?.id}
                 query={projects}
