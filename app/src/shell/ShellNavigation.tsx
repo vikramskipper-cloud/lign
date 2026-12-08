@@ -187,7 +187,8 @@ export function ShellRail({ entries, active, unread, settings, mobile, display, 
 }
 
 export function SettingsNavigation({ org, admin, owner, onNavigate }: { org: string; admin: boolean; owner: boolean; onNavigate?: () => void }) {
-  const { settings_tab: tab = 'organisation' } = useParams()
+  const { settings_tab, disciplineId } = useParams()
+  const tab = disciplineId ? 'disciplines' : settings_tab ?? 'organisation'
   const item = (id: string, label: string) => (
     <Link onClick={onNavigate} to={`/settings/${id}?org=${org}`}
       aria-current={tab === id ? 'page' : undefined}>{label}</Link>

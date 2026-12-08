@@ -106,7 +106,7 @@ export function BriefQuestion({
       }
     >
       {!templateOnly && <div className="brief-question-tools">
-        {isRequiredQuestion(field.id) && (
+        {isRequiredQuestion(field.id, field.required) && (
           <span className="brief-required">Required</span>
         )}
         <button
@@ -147,7 +147,7 @@ export function BriefQuestion({
               <ArrowDown size={15} />
             </button>
             <span>
-              {isRequiredQuestion(field.id) ? 'Required' : 'Optional'}
+              {isRequiredQuestion(field.id, field.required) ? 'Required' : 'Optional'}
             </span>
             {!isRequiredQuestion(field.id) && (
               <button type="button" className="brief-link" onClick={remove}>

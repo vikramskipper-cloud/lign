@@ -18,14 +18,15 @@ const pages = {
   organisation: ['General', 'Manage your studio profile and regional defaults.'],
   workspaces: ['Workspaces', 'Group projects by team or client, each with its own lead.'],
   billing: ['Billing', 'Manage your organisation’s billing.'],
-  disciplines: ['Disciplines & briefs', 'Choose project disciplines and set up starting brief questions.'],
+  disciplines: ['Disciplines & briefs', ''],
   approvals: ['Approvals & reviews', 'Set studio-wide defaults for sharing and approvals.'],
 } as const
 
 export function Component() {
   const [creatingWorkspaceIn, setCreatingWorkspaceIn] = useState<string>()
   const context = useNavigationContext(),
-    { settings_tab: tab = 'organisation' } = useParams()
+    { settings_tab, disciplineId } = useParams(),
+    tab = disciplineId ? 'disciplines' : settings_tab ?? 'organisation'
   if (context.isLoading)
     return (
       <p role="status" className="management-page">
@@ -42,6 +43,13 @@ export function Component() {
   if (tab === 'members') return <Navigate replace to={`/people?org=${org}`} />
   if (!Object.hasOwn(pages, tab))
     return <Navigate replace to={`/settings/organisation?org=${org}`} />
+  if (tab === 'disciplines') {
+    return <div className="management-page studio-settings-page">
+      <Suspense fallback={<p role="status">Loading disciplines…</p>}>
+        <OrganizationSettings organizationId={org} disciplineId={disciplineId} />
+      </Suspense>
+    </div>
+  }
   const [title, description] = pages[tab as keyof typeof pages]
   const forbidden = tab === 'workspaces' && !context.isAdmin || tab === 'billing' && !context.isOwner
   return (
@@ -70,8 +78,6 @@ export function Component() {
               creating={creatingWorkspaceIn === org}
               onCreatingChange={(open) => setCreatingWorkspaceIn(open ? org : undefined)}
             />
-          ) : tab === 'disciplines' ? (
-            <OrganizationSettings organizationId={org} />
           ) : tab === 'approvals' ? (
             <ApprovalSettings org={org} />
           ) : tab === 'organisation' ? (

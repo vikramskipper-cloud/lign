@@ -49,6 +49,7 @@ import { BriefRequirementExamples } from './BriefRequirementExamples'
 import BriefRequirementList from './BriefRequirementList'
 import './brief-page.css'
 import { relative } from '@/lib/formatDate'
+import { useOrganizationDesignProfile } from '@/features/organization/designProfile'
 import { useStudioPreferences } from '@/features/organization/preferences'
 import {
   useProjectBrief,
@@ -160,7 +161,9 @@ export function ProjectBriefScreen() {
     proj_id: string
   }>()
   const projectContext = useProjectPage()
-  const studio = useStudioPreferences(projectContext.caps['project.manage_access'] ? projectContext.workspace?.organization_id : undefined)
+  const org = projectContext.caps['project.manage_access'] ? projectContext.workspace?.organization_id : undefined
+  const studio = useStudioPreferences(org)
+  const design = useOrganizationDesignProfile(org)
   const workspaceId = routeWorkspaceId ?? projectContext.project.workspace_id
   const query = useProjectBrief(projectId)
   if (query.isLoading) return <FullPageLoader label="Loading project brief" />
@@ -197,6 +200,7 @@ export function ProjectBriefScreen() {
       workspaceId={workspaceId}
       projectId={projectId}
       templates={studio.data?.questions}
+      customDisciplines={design.data?.customDisciplines}
     />
   )
 }
@@ -206,11 +210,13 @@ function BriefEditor({
   workspaceId,
   projectId,
   templates,
+  customDisciplines = [],
 }: {
   data: ProjectBriefData
   workspaceId: string
   projectId: string
   templates?: Record<string, Omit<BriefField, 'answer'>[]>
+  customDisciplines?: { id: string; label: string; description: string }[]
 }) {
   const confirmAction = useConfirm()
 
@@ -802,7 +808,7 @@ function BriefEditor({
       if (
         from < 0 ||
         to < 0 ||
-        sectionForQuestion(id) !== sectionForQuestion(targetId)
+        sectionForQuestion(id, fields[from].section) !== sectionForQuestion(targetId, fields[to].section)
       )
         return d
       const [field] = fields.splice(from, 1)
@@ -907,7 +913,7 @@ function BriefEditor({
       .filter(
         (s) =>
           !['design-details', 'other-details'].includes(s.id) ||
-          shownDocument.fields.some((field) => sectionForQuestion(field.id) === s.id),
+          shownDocument.fields.some((field) => sectionForQuestion(field.id, field.section) === s.id),
       ),
     { id: 'spaces', label: 'Spaces', ids: [] },
     { id: 'references', label: 'References', ids: [] },
@@ -990,8 +996,7 @@ function BriefEditor({
               Done
             </button>
             <p>
-              Goals and deliverables stay required. All other questions are
-              optional.
+              Goals and deliverables stay required. Your starting brief may require other answers.
             </p>
           </div>
         )}
@@ -1000,7 +1005,7 @@ function BriefEditor({
             <legend>Design scopes</legend>
             <p>Select the scopes that apply. Removing a scope keeps its questions and answers.</p>
             <div className="brief-template-options">
-              {BRIEF_TEMPLATES.map((base) => {
+              {[...BRIEF_TEMPLATES, ...customDisciplines.map((discipline) => ({ ...discipline, fields: [] }))].map((base) => {
                 const fields = templates?.[base.id]?.map((field) => ({ ...field, answer: '' })) ?? base.fields
                 const template = { ...base, fields }
                 const selected = shownDocument.disciplines.includes(template.id)
@@ -1016,6 +1021,7 @@ function BriefEditor({
                         aria-label={template.label}
                         aria-describedby={descriptionId}
                         checked={selected}
+                        disabled={!selected && shownDocument.disciplines.length >= 6}
                         onChange={(event) => mutateDocument((document) => setBriefTemplate(document, template, event.target.checked))}
                       />
                       <span>
@@ -1287,7 +1293,7 @@ function BriefEditor({
                 </div>
               ) : (
                 shownDocument.fields
-                  .filter((f) => sectionForQuestion(f.id) === s.id)
+                  .filter((f) => sectionForQuestion(f.id, f.section) === s.id)
                   .map((field) => (
                     <BriefQuestion
                       key={field.id}
@@ -1306,7 +1312,7 @@ function BriefEditor({
                       }
                       move={(delta) => {
                         const local = shownDocument.fields.filter(
-                            (f) => sectionForQuestion(f.id) === s.id,
+                            (f) => sectionForQuestion(f.id, f.section) === s.id,
                           ),
                           target =
                             local[

@@ -17,9 +17,8 @@ import { useProfileName } from '@/auth/useProfileName'
 import { useWorkspace, useWorkspaces, type WorkspaceRow } from '@/shell/queries'
 import { useManageableWorkspaces } from '@/features/oversight/homeQueries'
 import { persistLastWorkspace } from '@/shell/WorkspaceSwitcher'
-import { DESIGN_DISCIPLINES, STARTING_BRIEFS } from '@/features/organization/disciplines'
 import { useStudioPreferences } from '@/features/organization/preferences'
-import { useOrganizationDesignProfile } from '@/features/organization/designProfile'
+import { studioDisciplines, useOrganizationDesignProfile } from '@/features/organization/designProfile'
 import {
   CODE_RE,
   CodeTakenError,
@@ -105,9 +104,8 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
   }, [base])
   const suggested = useSuggestedProjectCode(workspaceId, probe)
   const code = probe === base ? suggested.data?.code ?? base : base
-  const selected = DESIGN_DISCIPLINES.filter(({ id }) => profile.data?.disciplines.includes(id))
-  const optionsForBrief = selected.length ? selected : STARTING_BRIEFS
-  const type = typeChoice ?? profile.data?.defaultStartingBrief ?? selected[0]?.id ?? ''
+  const { active: optionsForBrief, defaultId } = studioDisciplines(profile.data)
+  const type = optionsForBrief.some(({ id }) => id === typeChoice) ? typeChoice! : defaultId
   const discipline = optionsForBrief.find((entry) => entry.id === type)
   const me = members.data?.find((member) => member.userId === user?.id)
   const effectiveLead = lead ?? me?.memberId ?? ''
@@ -128,7 +126,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (flight.current || !name.trim() || !discipline || studio.isLoading) return
+    if (flight.current || !name.trim() || !discipline || profile.isPending || studio.isPending || profile.isError || studio.isError) return
     if (!CODE_RE.test(base)) {
       setCodeError('Use up to 16 letters, digits or dashes, starting with a letter or digit.')
       setEditingCode(true)
@@ -383,7 +381,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
             <button type="button" data-modal-cancel onClick={close} disabled={busy}>
               {createdProjectId ? 'Open brief' : 'Cancel'}
             </button>
-            <button type="submit" disabled={!name.trim() || !discipline || busy || studio.isLoading || (!createdProjectId && members.isError)} aria-busy={busy}>
+            <button type="submit" disabled={!name.trim() || !discipline || busy || profile.isPending || studio.isPending || profile.isError || studio.isError || (!createdProjectId && members.isError)} aria-busy={busy}>
               {busy ? (createdProjectId ? 'Setting up brief…' : 'Creating…') : createdProjectId ? 'Retry brief setup' : 'Create project'}
             </button>
           </DialogFooter>

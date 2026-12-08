@@ -179,6 +179,24 @@ export function briefReadiness({
         : undefined,
     })
   }
+  const required = document.fields.filter((f) =>
+    f.required && f.id !== 'objective' && f.id !== 'deliverables' && !f.answer.trim(),
+  )
+  if (required.length) {
+    checks.push({
+      id: 'required-answers',
+      title: 'Answer the required brief questions',
+      detail: 'These answers are required before the brief can be sent.',
+      state: 'block',
+      blocksTeam: true,
+      responsible: 'Project team',
+      actions: required.map((f) => ({
+        label: f.label,
+        target: { kind: 'field', id: f.id },
+        permission: 'edit',
+      })),
+    })
+  }
   const untitled = document.items.filter((i) => !i.title.trim())
   if (untitled.length)
     checks.push({

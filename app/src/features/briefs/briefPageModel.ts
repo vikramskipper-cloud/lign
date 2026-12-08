@@ -12,9 +12,10 @@ export const questionSections = [
   { id: 'design-details', label: 'Design details', ids: BRIEF_TEMPLATES.flatMap((template) => template.fields.map((field) => field.id)) },
   { id: 'other-details', label: 'Other details', ids: [] },
 ]
-export const isRequiredQuestion = (id: string) =>
-  ['objective', 'deliverables'].includes(id)
-export function sectionForQuestion(id: string) {
+export const isRequiredQuestion = (id: string, required?: boolean) =>
+  required === true || ['objective', 'deliverables'].includes(id)
+export function sectionForQuestion(id: string, section?: BriefField['section']) {
+  if (section) return section
   if (id.startsWith('studio_')) return 'design-details'
   return (
     questionSections.find(
@@ -22,8 +23,12 @@ export function sectionForQuestion(id: string) {
     )?.id ?? 'other-details'
   )
 }
+export function studioTemplateSection(field: Pick<BriefField, 'id' | 'section'>): NonNullable<BriefField['section']> {
+  const section = sectionForQuestion(field.id, field.section)
+  return section === 'design-details' ? 'other-details' : section as NonNullable<BriefField['section']>
+}
 export function questionProgress(fields: BriefField[], section: string) {
-  const questions = fields.filter((f) => sectionForQuestion(f.id) === section)
+  const questions = fields.filter((f) => sectionForQuestion(f.id, f.section) === section)
   return {
     answered: questions.filter((f) => f.answer.trim()).length,
     total: questions.length,

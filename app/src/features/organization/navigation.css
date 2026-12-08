@@ -679,24 +679,9 @@ button.studio-logo-preview { cursor: pointer; }
   background: var(--white); color: #B42318; font: 600 14px var(--font-ui); cursor: pointer;
 }
 .studio-delete-button:hover { background: #FDF2F1; }
-.studio-discipline-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.studio-discipline { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-.studio-discipline[data-selected='true'] { border-color: var(--violet); background: #F7F6FE; }
-.studio-discipline-choice { position: relative; display: grid; gap: 5px; padding: 14px; cursor: pointer; }
-.studio-discipline-choice input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.studio-discipline-choice svg { position: absolute; top: 14px; right: 12px; color: var(--violet); }
-.studio-discipline-choice strong { font-size: 14px; font-weight: 600; padding-right: 18px; }
-.studio-discipline-choice > span { font-size: 13px; color: var(--muted); }
-.studio-discipline-choice small { justify-self: start; color: var(--violet-text); background: var(--lilac); border-radius: 999px; padding: 2px 7px; }
-.studio-discipline-choice:has(input:focus-visible) { outline: 2px solid var(--violet); outline-offset: -2px; }
-.studio-discipline-default { display: flex; align-items: center; min-height: 40px; gap: 6px; border-top: 1px solid var(--line); padding: 0 14px; font-size: 13px; }
-.studio-discipline-default input, .studio-radio-group input { accent-color: var(--violet); }
-.studio-template-row { display: flex; justify-content: space-between; align-items: center; min-height: 40px; gap: 12px; }
-.studio-template-editor .brief-question { margin: 12px 0; }
-.studio-template-editor .brief-question-edit input { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.studio-radio-group input { accent-color: var(--violet); }
 .studio-radio-group { display: grid; gap: 8px; }
 .studio-radio-group label { display: flex; align-items: center; gap: 8px; min-height: 36px; }
-@media (max-width: 600px) { .studio-discipline-grid { grid-template-columns: 1fr; } }
 .project-studio-name { display: flex; align-items: center; gap: 8px; }
 .studio-search-menu { width: var(--radix-dropdown-menu-trigger-width); }
 .studio-search-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

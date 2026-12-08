@@ -1,7 +1,8 @@
 import { currentDisciplines, DESIGN_DISCIPLINES, type DesignDiscipline } from '@/features/organization/disciplines'
 
 export type BriefKind = 'mandatory' | 'preference' | 'assumption' | 'question'
-export interface BriefField { id: string; label: string; help: string; answer: string }
+export type BriefTemplateSection = 'goals' | 'scope' | 'decision-makers' | 'budget-timing' | 'other-details'
+export interface BriefField { id: string; label: string; help: string; answer: string; section?: BriefTemplateSection; required?: boolean }
 export interface BriefItem {
   id: string; title: string; detail: string; kind: BriefKind
   priority: 'critical' | 'high' | 'medium' | 'low' | 'informational'
@@ -76,21 +77,26 @@ export function newBriefDocument(
   questions?: Record<string, Omit<BriefField, 'answer'>[]>,
   currency?: string,
 ): BriefDocument {
-  const selected = currentDisciplines(disciplines)
+  const selected = [...currentDisciplines(disciplines), ...new Set(disciplines.filter((id) =>
+    isCustomDiscipline(id) && Object.hasOwn(questions ?? {}, id),
+  ))]
   const fields = [...CORE_FIELDS, ...selected.flatMap((id) =>
-    questions?.[id]?.map((question) => ({ ...question, answer: '' })) ?? disciplineQuestions[id],
-  )]
+    questions?.[id]?.map((question) => ({ ...question, answer: '' })) ??
+      disciplineQuestions[id as DesignDiscipline] ?? [],
+  )].filter((question, index, all) => all.findIndex(({ id }) => id === question.id) === index)
   return { disciplines: selected, fields: fields.map((question) => currency && question.id === 'budget'
     ? { ...question, help: `Budget currency: ${currency}. Include what the budget covers and anything still to agree.` }
     : { ...question }), items: [], references: [] }
 }
 
+const isCustomDiscipline = (id: string) => /^custom_[0-9a-f]{32}$/.test(id)
+
 export function setBriefTemplate(
   document: BriefDocument,
-  template: (typeof BRIEF_TEMPLATES)[number],
+  template: { id: string; fields: BriefField[] },
   selected: boolean,
 ): BriefDocument {
-  const ids = currentDisciplines(document.disciplines)
+  const ids = [...currentDisciplines(document.disciplines), ...document.disciplines.filter(isCustomDiscipline)]
   return {
     ...document,
     disciplines: selected ? [...new Set([...ids, template.id])] : ids.filter((id) => id !== template.id),

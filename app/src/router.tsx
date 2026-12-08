@@ -200,6 +200,7 @@ const routes: RouteObject[] = [
                   {path:'/projects',lazy:()=>import('@/shell/WorkspaceDirectory')},
                   {path:'/crm',lazy:()=>import('@/features/crm/CrmScreen')},
                   {path:'/settings',element:<Alias to="/settings/organisation"/>},
+                  {path:'/settings/disciplines/:disciplineId/brief',lazy:()=>import('@/features/organization/SettingsScreen')},
                   {path:'/settings/:settings_tab',lazy:()=>import('@/features/organization/SettingsScreen')},
                   { path: '/messages', lazy: () => import('@/features/messages/MessagesScreen') },
                   { path: '/org/:org_id/overview', lazy: () => import('@/features/oversight/overview.route'), handle: { crumb: 'Studio overview' } },

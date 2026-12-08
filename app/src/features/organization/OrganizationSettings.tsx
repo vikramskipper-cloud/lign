@@ -1,132 +1,178 @@
-import { useId, useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useMutation } from '@tanstack/react-query'
+import { Link } from 'react-router'
+import { Pencil, Plus } from 'lucide-react'
 import { toast } from 'sonner'
-import { Check } from 'lucide-react'
+import { Modal, DialogClose } from '@/ui/dialog'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip'
 import { planningRpc } from '@/features/planning/queries'
-import { BriefQuestion } from '@/features/briefs/BriefQuestion'
+import { studioTemplateSection } from '@/features/briefs/briefPageModel'
 import { BRIEF_TEMPLATES, type BriefField } from '@/features/briefs/model'
-import { currentDisciplines, DESIGN_DISCIPLINES } from './disciplines'
-import { useOrganizationDesignProfile, type DesignProfile } from './designProfile'
+import { studioDisciplines, useOrganizationDesignProfile, type DesignProfile, type StudioDiscipline } from './designProfile'
 import { useStudioPreferences, type StudioPreferences } from './preferences'
-import { SettingsCard, SettingsRow, settingsError, useSettingsGuard } from './SettingsCard'
-import '@/features/briefs/brief-page.css'
+import { settingsError } from './SettingsCard'
+import { BriefTemplateEditor } from './BriefTemplateEditor'
+import './disciplines-settings.css'
 
-function Editor({ org, design, studio, refreshDesign, refreshStudio }: {
+export type TemplateQuestion = Omit<BriefField, 'answer'>
+type Changes = {
+  p_enabled?: string[]
+  p_default?: string
+  p_new?: StudioDiscipline
+  p_template?: { discipline: string; questions: TemplateQuestion[] }
+}
+
+function savedQuestions(studio: StudioPreferences, id: string): TemplateQuestion[] {
+  return studio.questions[id] ?? BRIEF_TEMPLATES.find((template) => template.id === id)?.fields.map(({ id, label, help }) => ({ id, label, help })) ?? []
+}
+
+function List({ org, profile, studio, save }: {
   org: string
-  design: DesignProfile
+  profile: DesignProfile
   studio: StudioPreferences
-  refreshDesign: () => Promise<unknown>
-  refreshStudio: () => Promise<unknown>
+  save: (changes: Changes) => Promise<unknown>
 }) {
-  const group = useId()
-  const [draft, setDraft] = useState<{ ids: string[]; starting: string | null; version: number }>()
-  const [editing, setEditing] = useState<string>()
-  const [questions, setQuestions] = useState<BriefField[]>()
-  const savedIds = currentDisciplines(design.disciplines)
-  const ids = draft?.ids ?? savedIds
-  const starting = draft ? draft.starting : design.defaultStartingBrief
-  const selected = starting ?? ids[0]
-  const dirty = ids.join(',') !== savedIds.join(',') || starting !== design.defaultStartingBrief
-  const template = BRIEF_TEMPLATES.find(({ id }) => id === editing)
-  const baseline = template ? studio.questions[template.id] ?? template.fields : []
-  const fields = questions ?? baseline.map((question) => ({ ...question, answer: '' }))
-  const templateDirty = Boolean(questions && JSON.stringify(fields) !== JSON.stringify(baseline.map((question) => ({ ...question, answer: '' }))))
-  useSettingsGuard(dirty || templateDirty)
-
-  const saveDisciplines = useMutation({
-    mutationFn: () => planningRpc('save_organization_brief_defaults', {
-      p_organization_id: org, p_disciplines: ids, p_expected_version: draft?.version, p_starting_brief: starting,
-    }),
-    onSuccess: async () => { await refreshDesign(); setDraft(undefined); toast.success('Saved') },
+  const { catalog, active, defaultId } = studioDisciplines(profile)
+  const ids = active.map(({ id }) => id)
+  const [adding, setAdding] = useState(false)
+  const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
+  const [source, setSource] = useState('')
+  const update = useMutation({ mutationFn: (changes: Changes) => save(changes) })
+  const create = useMutation({
+    mutationFn: () => {
+      const id = 'custom_' + crypto.randomUUID().replaceAll('-', '')
+      return save({
+        p_new: { id, label: name.trim(), description: description.trim() },
+        p_enabled: [...ids, id],
+        p_default: defaultId,
+        p_template: { discipline: id, questions: source ? savedQuestions(studio, source).map((question) => ({
+          ...question, id: 'studio_' + crypto.randomUUID(), section: studioTemplateSection(question),
+        })) : [] },
+      })
+    },
+    onSuccess: () => setAdding(false),
   })
-  const saveTemplate = useMutation({
-    mutationFn: () => planningRpc('save_organization_preferences', {
-      p_org: org, p_section: 'questions', p_expected: studio.version,
-      p_value: { discipline: editing, questions: fields.map(({ id, help, label }) => ({ id, help, label })) },
-    }),
-    onSuccess: async () => { await refreshStudio(); setQuestions(undefined); setEditing(undefined); toast.success('Saved') },
-  })
-  const busy = saveDisciplines.isPending || saveTemplate.isPending
-
-  function edit(next: string[], defaultId: string | null) {
-    saveDisciplines.reset()
-    setDraft({ ids: currentDisciplines(next), starting: next.includes(defaultId ?? '') ? defaultId : null,
-      version: draft?.version ?? design.version })
+  function openAdd() {
+    setName('')
+    setDescription('')
+    setSource('')
+    create.reset()
+    setAdding(true)
   }
 
-  function reorder(source: string, target?: string) {
-    if (!target || source === target) return
-    const from = fields.findIndex(({ id }) => id === source)
-    const to = fields.findIndex(({ id }) => id === target)
-    if (from < 0 || to < 0) return
-    const next = [...fields]
-    next.splice(to, 0, ...next.splice(from, 1))
-    setQuestions(next)
-  }
-
+  const busy = update.isPending || create.isPending
   return <>
-    <SettingsCard title="Disciplines" description="Choose which disciplines are available when creating a project."
-      dirty={dirty} busy={busy} save={design.canManage ? () => { if (ids.length) saveDisciplines.mutate() } : undefined}
-      cancel={() => { setDraft(undefined); saveDisciplines.reset() }}>
-      <div className="studio-discipline-grid">
-        {DESIGN_DISCIPLINES.map(({ id, label, description }) => {
-          const checked = ids.includes(id)
-          return <div className="studio-discipline" data-selected={checked} key={id}>
-            <label className="studio-discipline-choice">
-              <input type="checkbox" checked={checked} disabled={!design.canManage || busy} aria-label={label}
-                onChange={() => edit(checked ? ids.filter((entry) => entry !== id) : [...ids, id], starting)} />
-              <strong>{label}</strong>
-              <span>{description}</span>
-              <small>Template</small>
-              {checked && <Check size={16} aria-hidden="true" />}
-            </label>
-            {checked && <label className="studio-discipline-default">
-              <input type="radio" name={group} checked={selected === id} disabled={!design.canManage || busy}
-                aria-label={`Default for new projects: ${label}`} onChange={() => edit(ids, id)} />
-              Default for new projects
-            </label>}
-          </div>
-        })}
+    <header className="studio-settings-heading">
+      <div className="workspace-settings-heading-row">
+        <h1>Disciplines &amp; briefs</h1>
+        {profile.canManage && <button type="button" className="management-button workspace-settings-new" onClick={openAdd} disabled={busy}>
+          <Plus size={16} aria-hidden="true" /> Add discipline
+        </button>}
       </div>
-      {dirty && !ids.length && <p role="alert" className="studio-settings-error">Select at least one discipline.</p>}
-      {saveDisciplines.isError && <p role="alert" className="studio-settings-error">{settingsError(saveDisciplines.error)}</p>}
-    </SettingsCard>
-
-    <SettingsCard title="Brief templates" description="Set the questions new briefs start with for each discipline."
-      dirty={templateDirty} busy={busy} save={editing ? () => { if (fields.every((field) => field.label.trim())) saveTemplate.mutate() } : undefined}
-      cancel={() => { setEditing(undefined); setQuestions(undefined); saveTemplate.reset() }}>
-      {template ? <div className="studio-template-editor">
-        <div className="studio-template-row">
-          <strong>{template.label}</strong>
-          <button type="button" className="management-text-button" disabled={templateDirty || busy} onClick={() => setEditing(undefined)}>Close editor</button>
+      <p>Pick the disciplines your studio works in. Each one has a starting brief you can edit.</p>
+    </header>
+    <section className="studio-discipline-list" aria-label="Disciplines">
+      <div className="studio-discipline-list-header">
+        <strong>{ids.length} of {catalog.length} in use</strong>
+        <span>Only disciplines in use appear in New project</span>
+      </div>
+      {catalog.map(({ id, label, description }) => {
+        const enabled = ids.includes(id)
+        const last = enabled && ids.length === 1
+        const switchButton = <button
+          type="button"
+          className="studio-discipline-switch"
+          role="switch"
+          aria-label={`Use ${label}`}
+          aria-checked={enabled}
+          aria-disabled={last || undefined}
+          disabled={!profile.canManage || busy}
+          onClick={() => {
+            if (last) return
+            const next = catalog.map((discipline) => discipline.id)
+              .filter((entry) => entry === id ? !enabled : ids.includes(entry))
+            update.mutate({ p_enabled: next, p_default: next.includes(defaultId) ? defaultId : next[0] })
+          }}
+        ><span /></button>
+        return <div className="studio-discipline-list-row" key={id} data-enabled={enabled}>
+          {last && profile.canManage ? <Tooltip>
+            <TooltipTrigger asChild>{switchButton}</TooltipTrigger>
+            <TooltipContent>Keep at least one discipline</TooltipContent>
+          </Tooltip> : switchButton}
+          <div className="studio-discipline-label">
+            <div><strong>{label}</strong>{id === defaultId && <span className="studio-discipline-default-pill">Default</span>}</div>
+            {description && <p>{description}</p>}
+          </div>
+          {enabled && profile.canManage && <div className="studio-discipline-actions">
+            {id !== defaultId && <button type="button" className="studio-discipline-default-action" disabled={busy}
+              onClick={() => update.mutate({ p_enabled: ids, p_default: id })}>Set as default</button>}
+            <Link className="management-button studio-edit-brief"
+              to={`/settings/disciplines/${id}/brief?org=${org}`} aria-label={`Edit brief for ${label}`}
+              aria-disabled={busy || undefined} onClick={(event) => { if (busy) event.preventDefault() }}>
+              <Pencil size={14} aria-hidden="true" /> Edit brief
+            </Link>
+          </div>}
         </div>
-        <fieldset disabled={busy}>
-          {fields.map((field, index) => <BriefQuestion key={field.id}
-            field={field} editable customising templateOnly count={0}
-            change={(patch) => setQuestions(fields.map((item) => item.id === field.id ? { ...item, ...patch } : item))}
-            remove={() => setQuestions(fields.filter((item) => item.id !== field.id))}
-            move={(direction) => reorder(field.id, fields[index + direction]?.id)}
-            drop={(source) => reorder(source, field.id)} ask={() => {}} save={() => {}} />)}
-        </fieldset>
-        <button type="button" className="management-text-button" disabled={busy || fields.length >= 20}
-          onClick={() => setQuestions([...fields, { id: 'studio_' + crypto.randomUUID(), label: '', help: '', answer: '' }])}>Add question</button>
-        {fields.some((field) => !field.label.trim()) && <p className="studio-settings-error" role="alert">Enter a label for each question.</p>}
-        {saveTemplate.isError && <p role="alert" className="studio-settings-error">{settingsError(saveTemplate.error)}</p>}
-      </div> : savedIds.length ? BRIEF_TEMPLATES.filter(({ id }) => savedIds.includes(id)).map(({ id, label, description }) =>
-        <SettingsRow key={id} label={label} hint={description} actions>
-          {design.canManage && <button type="button" className="management-text-button"
-            aria-label={`Edit questions for ${label}`} onClick={() => { saveTemplate.reset(); setEditing(id) }}>Edit questions</button>}
-        </SettingsRow>,
-      ) : <p>Select a discipline to edit its template.</p>}
-    </SettingsCard>
+      })}
+    </section>
+    {update.isError && <p role="alert" className="studio-settings-error">{settingsError(update.error)}</p>}
+    <p className="studio-discipline-note">The default discipline is preselected in New project. Changing a starting brief only affects new projects; existing briefs keep their questions.</p>
+    {adding && <Modal title="Add discipline" size="md" onClose={() => setAdding(false)} dismissDisabled={create.isPending}
+      footer={<><DialogClose type="button" disabled={create.isPending}>Cancel</DialogClose>
+        <button className="management-button management-primary" data-modal-primary form="add-discipline" type="submit"
+          disabled={!name.trim() || create.isPending}>{create.isPending ? 'Adding…' : 'Add discipline'}</button></>}>
+      <form id="add-discipline" className="studio-discipline-form" onSubmit={(event: FormEvent) => { event.preventDefault(); if (!busy && name.trim()) create.mutate() }}>
+        <label>Name<input autoFocus required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label>Short description<input maxLength={200} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+        <label>Start from<select aria-label="Start from" value={source} onChange={(e) => setSource(e.target.value)}>
+          <option value="">Blank</option>
+          {catalog.map(({ id, label }) => <option key={id} value={id}>Copy of {label}</option>)}
+        </select></label>
+        {create.isError && <p role="alert" className="studio-settings-error">{settingsError(create.error)}</p>}
+      </form>
+    </Modal>}
   </>
 }
 
-export function Component({ organizationId: org }: { organizationId: string }) {
+export function Component({ organizationId: org, disciplineId }: { organizationId: string; disciplineId?: string }) {
   const design = useOrganizationDesignProfile(org)
   const studio = useStudioPreferences(org)
-  if (design.isPending || studio.isPending) return <p role="status">Loading brief defaults…</p>
-  if (!design.data || !studio.data) return <p role="alert">Brief defaults unavailable. <button onClick={() => { void design.refetch(); void studio.refetch() }}>Retry</button></p>
-  return <Editor key={org} org={org} design={design.data} studio={studio.data}
-    refreshDesign={design.refetch} refreshStudio={studio.refetch} />
+  if (design.isPending || studio.isPending) return <p role="status">Loading disciplines…</p>
+  if (!design.data || !studio.data) return <p role="alert">Disciplines unavailable. <button onClick={() => { void design.refetch(); void studio.refetch() }}>Retry</button></p>
+  const profile = design.data
+  const preferences = studio.data
+  const back = `/settings/disciplines?org=${org}`
+  const { active, defaultId } = studioDisciplines(profile)
+  const current = active.find(({ id }) => id === disciplineId)
+  const refresh = () => Promise.all([design.refetch(), studio.refetch()])
+
+  async function save(changes: Changes, versions = { design: profile.version, preferences: preferences.version }) {
+    try {
+      await planningRpc('save_studio_disciplines', {
+        p_org: org, p_expected_design: versions.design, p_expected_preferences: versions.preferences, ...changes,
+      })
+      await refresh()
+      toast.success('Saved')
+    } catch (error) {
+      if ((error as { code?: string }).code === 'PT409') await refresh()
+      throw error
+    }
+  }
+
+  if (disciplineId) {
+    if (!current || !profile.canManage) return <>
+      <header className="studio-settings-heading"><h1>Brief template unavailable</h1></header>
+      <Link className="management-text-button" to={back}>Disciplines &amp; briefs</Link>
+    </>
+    return <BriefTemplateEditor key={`${org}:${current.id}`}
+      discipline={current} back={back} questions={savedQuestions(preferences, current.id)}
+      versions={{ design: profile.version, preferences: preferences.version }}
+      save={(questions, versions) => save({
+        ...(!profile.disciplines.length ? { p_enabled: active.map(({ id }) => id), p_default: defaultId } : {}),
+        p_template: { discipline: current.id, questions },
+      }, versions)} />
+  }
+
+  return <List key={org} org={org} profile={profile} studio={preferences} save={save} />
 }
