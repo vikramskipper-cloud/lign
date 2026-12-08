@@ -110,6 +110,7 @@ export async function handleEmailRequest(request: Request): Promise<Response> {
             const { data: context, error: contextError } = await service.rpc('get_project_invitation_context', { p_invitation_id: job.payload.invitation_id })
             if (contextError || !context?.projects?.length) throw new Error('No active projects for this invitation')
             job.payload.context_name = context.studio
+            job.payload.studio_website = typeof context.website === 'string' ? context.website : null
             job.payload.projects = context.projects
             if (typeof context.logoPath === 'string') {
               job.payload.logo_url = service.storage.from('studio-logos').getPublicUrl(context.logoPath).data.publicUrl

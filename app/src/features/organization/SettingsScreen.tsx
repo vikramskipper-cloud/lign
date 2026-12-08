@@ -5,6 +5,7 @@ import {
   useParams,
 } from 'react-router'
 import { useNavigationContext } from '@/shell/navigationContext'
+import { SettingsCard } from './SettingsCard'
 import './navigation.css'
 const WorkspacesSettings = lazy(() => import('./WorkspacesSettings'))
 const GeneralSettings = lazy(() => import('./GeneralSettings'))
@@ -49,10 +50,10 @@ export function Component() {
       </header>
       <section className="settings-content">
         <Suspense fallback={<p role="status">Loading settings…</p>}>
-          {forbidden ? <div className="studio-settings-card">
+          {forbidden ? <SettingsCard title="Access restricted" description="These settings require a different studio role.">
             <p role="alert">{tab === 'billing' ? 'Only organisation owners can access Billing.' : 'Only organisation owners and administrators can manage workspaces.'}</p>
             <Link className="management-text-button" to={`/settings/organisation?org=${org}`}>General settings</Link>
-          </div> : tab === 'workspaces' ? (
+          </SettingsCard> : tab === 'workspaces' ? (
             <WorkspacesSettings key={org} orgId={org} />
           ) : tab === 'disciplines' ? (
             <OrganizationSettings organizationId={org} />
@@ -61,9 +62,7 @@ export function Component() {
           ) : tab === 'organisation' ? (
             <GeneralSettings org={org} />
           ) : (
-            <div className="studio-settings-card">
-              <p>Billing management is not available during the beta.</p>
-            </div>
+            <SettingsCard title="Billing details" description="Billing management is not available during the beta."><></></SettingsCard>
           )}
         </Suspense>
       </section>

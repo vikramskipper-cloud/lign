@@ -5,8 +5,6 @@ import { StartupLoader } from '@/ui/full-page-loader'
 import { LoadingPage } from '@/ui/loading-page'
 import { AuthGate } from '@/auth/AuthGate'
 import { SignInScreen } from '@/auth/SignInScreen'
-import { SetPasswordScreen } from '@/auth/SetPasswordScreen'
-import { CreateWorkspaceScreen } from '@/auth/CreateWorkspaceScreen'
 import { AccountHome } from '@/features/oversight/AccountHome'
 import { OrgPeopleScreen, OrgPeopleHandle } from '@/features/workspaces/OrgPeopleScreen'
 import { WorkspacePeopleScreen } from '@/features/access/WorkspacePeopleScreen'
@@ -164,7 +162,7 @@ const routes: RouteObject[] = [
   { path: '/signin', element: <Alias to="/sign-in" /> },
   { path: '/sign-up', element: <Navigate to="/request-access" replace /> },
   { path: '/signup', element: <Navigate to="/request-access" replace /> },
-  { path: '/set-password', element: <SetPasswordScreen /> },
+  { path: '/set-password', lazy: () => import('@/auth/SetPasswordScreen').then(({ SetPasswordScreen }) => ({ Component: SetPasswordScreen })) },
   { path: '/reset-password', lazy: () => import('@/auth/ResetPasswordScreen').then(({ ResetPasswordScreen }) => ({ Component: ResetPasswordScreen })) },
   // Public and ungated: an applicant has no account yet. Not a sign-up
   // form — it creates no session, only a row an admin triages.
@@ -185,7 +183,7 @@ const routes: RouteObject[] = [
       { path: '/no-access', lazy: () => import('@/auth/NoAccessScreen').then(({ NoAccessScreen }) => ({ Component: NoAccessScreen })) },
       // First run. Outside RootLayout for the same reason /no-access is:
       // there is no workspace yet, so the rail has nothing to show.
-      { path: '/welcome', element: <CreateWorkspaceScreen /> },
+      { path: '/welcome', lazy: () => import('@/auth/CreateWorkspaceScreen').then(({ CreateWorkspaceScreen }) => ({ Component: CreateWorkspaceScreen })) },
       {
         element: <RequireWorkspace />,
         children: [

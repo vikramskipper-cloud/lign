@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { Link, useNavigate } from 'react-router'
 import { supabase } from '@/lib/supabase'
+import { browserRegionalDefaults } from '@/lib/browserRegionalDefaults'
 import { DisciplineChoices } from '@/features/organization/DisciplineChoices'
 import { queryClient } from '@/lib/queryClient'
 import { AuthShell, Wordmark } from '@/auth/AuthShell'
@@ -62,7 +63,11 @@ export function SetPasswordScreen() {
       const { error: passwordError } = await supabase.auth.updateUser({ password })
       // Retrying activation after a network failure may submit the same password.
       if (passwordError && passwordError.code !== 'same_password') throw passwordError
-      const { error: activationError } = await supabase.rpc('complete_approved_access_profile',{p_disciplines:profile.needsProfile?disciplines:null})
+      const defaults = browserRegionalDefaults()
+      const { error: activationError } = await supabase.rpc('complete_approved_access_profile', {
+        p_disciplines: profile.needsProfile ? disciplines : null,
+        p_time_zone: defaults.timeZone, p_currency: defaults.currency,
+      })
       if (activationError) throw activationError
       // Require the normal sign-in step after setting the password.
       await supabase.auth.signOut()

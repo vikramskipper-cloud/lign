@@ -22,6 +22,7 @@ import { useWorkspacePeople } from '@/features/access/queries'
 import { WORKSPACE_ROLE_LABELS } from '@/features/access/roleLabels'
 import { planningRpc } from '@/features/planning/queries'
 import { humanizeError } from '@/features/shared/errors'
+import { SettingsCard } from './SettingsCard'
 import {
   useWorkspaceSettings,
   useRefreshWorkspaceSettings,
@@ -102,7 +103,7 @@ export default function WorkspacesSettings({ orgId }: { orgId: string }) {
           />
         </label>
       )}
-      <div className="management-card">
+      <SettingsCard title="Workspace directory" description="Set the default workspace and manage workspace leads.">
         <div
           className="management-table-scroll"
           role="region"
@@ -206,7 +207,7 @@ export default function WorkspacesSettings({ orgId }: { orgId: string }) {
               : 'No workspaces yet. Add your first workspace to group projects.'}
           </p>
         )}
-      </div>
+      </SettingsCard>
       {selected && (
         <WorkspaceEditor
           key={selected.id}

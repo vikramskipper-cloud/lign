@@ -34,12 +34,13 @@ describe('welcome email activation links', () => {
 })
 
 describe('welcome email delivery', () => {
-  it('uses the studio logo on client invitations', () => {
+  it('uses the studio logo and website on client invitations', () => {
     const logo = 'https://storage.example/studio-logo.png'
     const email = renderEmail({ ...job, template: 'stakeholder_invitation',
-      payload: { logo_url: logo, context_name: 'Studio A & B', claim_url: 'https://lign.example/invite/test' } })
+      payload: { logo_url: logo, context_name: 'Studio A & B', claim_url: 'https://lign.example/invite/test', studio_website: 'https://studio.example' } })
     expect(email.html).toContain(`src="${logo}"`)
     expect(email.html).toContain('alt="Studio A &amp; B"')
+    expect(email.html).toContain('<a href="https://studio.example">Studio A &amp; B</a>')
   })
   it('describes owner access and includes password setup, escaping applicant content', () => {
     const email = renderEmail({ ...job, payload: { name: '<script>bad()</script>', company: 'A & B' } }, 'https://lign.example/set-password#token')

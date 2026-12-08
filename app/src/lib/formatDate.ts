@@ -26,23 +26,21 @@ export function relative(ts: string | Date | number | null | undefined): string 
 /** Absolute time like "Aug 6, 2026, 2:14 PM" — used as a tooltip title. */
 export function absolute(ts: string | Date | number | null | undefined, regional?: {
   timeZone: string
-  dateFormat: 'day-first' | 'month-first' | 'numeric'
 } | null): string {
   if (ts == null) return ''
   const date = typeof ts === 'string' || typeof ts === 'number' ? new Date(ts) : ts
-  return date.toLocaleString(regional ? (regional.dateFormat === 'month-first' ? 'en-US' : 'en-GB') : undefined, {
+  return date.toLocaleString(undefined, {
     year: 'numeric',
-    month: regional?.dateFormat === 'numeric' ? '2-digit' : 'short',
-    day: regional?.dateFormat === 'numeric' ? '2-digit' : 'numeric',
+    month: 'short',
+    day: 'numeric',
     timeZone: regional?.timeZone,
     hour: 'numeric',
     minute: '2-digit',
   })
 }
 
-export function projectDate(ts: string, regional: { timeZone: string; dateFormat: 'day-first' | 'month-first' | 'numeric' }) {
-  return new Intl.DateTimeFormat(regional.dateFormat === 'month-first' ? 'en-US' : 'en-GB', {
-    year: 'numeric', month: regional.dateFormat === 'numeric' ? '2-digit' : 'short',
-    day: regional.dateFormat === 'numeric' ? '2-digit' : 'numeric', timeZone: regional.timeZone,
+export function projectDate(ts: string, regional: { timeZone: string }) {
+  return new Intl.DateTimeFormat(undefined, {
+    year: 'numeric', month: 'short', day: 'numeric', timeZone: regional.timeZone,
   }).format(new Date(ts))
 }

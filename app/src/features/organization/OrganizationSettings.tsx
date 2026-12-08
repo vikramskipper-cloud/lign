@@ -8,7 +8,7 @@ import { BRIEF_TEMPLATES, type BriefField } from '@/features/briefs/model'
 import { currentDisciplines, DESIGN_DISCIPLINES } from './disciplines'
 import { useOrganizationDesignProfile, type DesignProfile } from './designProfile'
 import { useStudioPreferences, type StudioPreferences } from './preferences'
-import { SettingsCard, settingsError, useSettingsGuard } from './SettingsCard'
+import { SettingsCard, SettingsRow, settingsError, useSettingsGuard } from './SettingsCard'
 import '@/features/briefs/brief-page.css'
 
 function Editor({ org, design, studio, refreshDesign, refreshStudio }: {
@@ -112,12 +112,12 @@ function Editor({ org, design, studio, refreshDesign, refreshStudio }: {
           onClick={() => setQuestions([...fields, { id: 'studio_' + crypto.randomUUID(), label: '', help: '', answer: '' }])}>Add question</button>
         {fields.some((field) => !field.label.trim()) && <p className="studio-settings-error" role="alert">Enter a label for each question.</p>}
         {saveTemplate.isError && <p role="alert" className="studio-settings-error">{settingsError(saveTemplate.error)}</p>}
-      </div> : savedIds.length ? <ul className="studio-template-list">
-        {BRIEF_TEMPLATES.filter(({ id }) => savedIds.includes(id)).map(({ id, label }) => <li className="studio-template-row" key={id}>
-          <span>{label}</span>{design.canManage && <button type="button" className="management-text-button"
+      </div> : savedIds.length ? BRIEF_TEMPLATES.filter(({ id }) => savedIds.includes(id)).map(({ id, label, description }) =>
+        <SettingsRow key={id} label={label} hint={description} actions>
+          {design.canManage && <button type="button" className="management-text-button"
             aria-label={`Edit questions for ${label}`} onClick={() => { saveTemplate.reset(); setEditing(id) }}>Edit questions</button>}
-        </li>)}
-      </ul> : <p>Select a discipline to edit its template.</p>}
+        </SettingsRow>,
+      ) : <p>Select a discipline to edit its template.</p>}
     </SettingsCard>
   </>
 }

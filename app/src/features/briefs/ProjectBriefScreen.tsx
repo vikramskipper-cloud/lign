@@ -1291,7 +1291,9 @@ function BriefEditor({
                   .map((field) => (
                     <BriefQuestion
                       key={field.id}
-                      field={field}
+                      field={field.id === 'budget' && !history && projectContext.project.regional_defaults?.currency
+                        ? { ...field, help: `Budget currency: ${projectContext.project.regional_defaults.currency}. Include what the budget covers and anything still to agree.` }
+                        : field}
                       editable={editable}
                       customising={customising}
                       count={questionCount(field.id)}

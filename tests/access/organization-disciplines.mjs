@@ -48,6 +48,12 @@ const general=await founder('general'),generalWs=ok(await general.c.rpc('create_
 assert.deepEqual(ok(await general.c.rpc('get_organization_design_profile',{p_organization_id:generalOrg})).disciplines,[])
 // Prepare the isolated owner UI fixture with its new default and an untouched project.
 const newProject=await createProject('New inherited brief '+stamp)
+ok(await owner.rpc('update_project_details',{
+  p_project_id:newProject,p_name:'New inherited brief '+stamp,p_code:null,p_description:null,
+  p_client_company:null,p_client_contact_name:null,p_client_email:null,p_client_phone:null,
+  p_time_zone:'Asia/Dubai',p_currency:'AED',
+}))
+assert.deepEqual(ok(await service.from('projects').select('regional_defaults').eq('id',newProject).single()).regional_defaults,{timeZone:'Asia/Dubai',currency:'AED'})
 const file=new URL('../../ops/.tmp/org-profile-fixture.json',import.meta.url);writeFileSync(file,JSON.stringify({email:person.email,password,org,ws,project,newProject,member:f.people.reserve.email,memberPassword:f.password}));chmodSync(file,0o600)
 console.log('PASS account creation captures multi-discipline defaults atomically; retries preserve configuration; invalid activation rolls back; general design and first-run workspace creation supported')
 console.log('PASS owner/admin-only updates, stale version checks, tenant/member/guest isolation, new-brief defaults and saved brief preservation')

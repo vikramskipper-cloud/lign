@@ -2,6 +2,7 @@ import * as React from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { browserRegionalDefaults } from '@/lib/browserRegionalDefaults'
 import { qk } from '@/lib/queryKeys'
 import { useSession } from '@/auth/SessionProvider'
 import { useAccessCheck } from '@/auth/useAccessCheck'
@@ -70,10 +71,12 @@ export function CreateWorkspaceScreen() {
 
   const create = useMutation({
     mutationFn: async (workspaceName: string): Promise<string> => {
+      const defaults = browserRegionalDefaults()
       const { data, error: rpcError } = await supabase.rpc(targetOrgId?'create_workspace':'create_workspace_with_design_profile', {
         p_name: workspaceName,
         p_slug: slugify(workspaceName) || 'workspace',
-        ...(targetOrgId?{p_organization_id:targetOrgId}:{p_disciplines:disciplines}),
+        ...(targetOrgId ? { p_organization_id: targetOrgId }
+          : { p_disciplines: disciplines, p_time_zone: defaults.timeZone, p_currency: defaults.currency }),
       })
       if (rpcError) throw rpcError
       return data as string

@@ -17,6 +17,10 @@ import { supabase } from '@/lib/supabase'
 import { qk } from '@/lib/queryKeys'
 import { humanizeError, validateName } from '@/features/shared/errors'
 import type { ProjectRow } from '@/shell/queries'
+import { SettingsPicker } from '@/features/organization/SettingsPicker'
+import { currencyChoices, zoneChoices } from '@/features/organization/regionalChoices'
+import { defaultRegional } from '@/features/organization/preferences'
+import '@/features/organization/navigation.css'
 
 import type { ClientDetails } from './ClientDetailsFields'
 const ClientDetailsFields = React.lazy(() => import('./ClientDetailsFields'))
@@ -34,6 +38,9 @@ export function EditProjectDialog({ project, open, onOpenChange }: Props) {
   const [code, setCode] = React.useState(project.code ?? '')
   const [description, setDescription] = React.useState(project.description ?? '')
   const [clientDetails,setClientDetails] = React.useState(()=>detailsFrom(project))
+  const [timeZone, setTimeZone] = React.useState(project.regional_defaults?.timeZone ?? defaultRegional.timeZone)
+  const [currency, setCurrency] = React.useState(project.regional_defaults?.currency ?? defaultRegional.currency)
+  const timezones = React.useMemo(() => zoneChoices(project.regional_defaults?.timeZone ?? defaultRegional.timeZone), [project.regional_defaults?.timeZone])
   const [error, setError] = React.useState<string | undefined>()
 
   React.useEffect(() => {
@@ -42,16 +49,21 @@ export function EditProjectDialog({ project, open, onOpenChange }: Props) {
       setName(project.name)
       setCode(project.code ?? '')
       setDescription(project.description ?? '')
+      setTimeZone(project.regional_defaults?.timeZone ?? defaultRegional.timeZone)
+      setCurrency(project.regional_defaults?.currency ?? defaultRegional.currency)
       setError(undefined)
     }
   }, [open, project])
 
   const mutation = useMutation({
     mutationFn: async () => {
+      const changeRegion = timeZone !== (project.regional_defaults?.timeZone ?? defaultRegional.timeZone)
+        || currency !== (project.regional_defaults?.currency ?? defaultRegional.currency)
       const { error } = await supabase.rpc('update_project_details',{
         p_project_id:project.id,p_name:name.trim(),p_code:code.trim()||null,p_description:description.trim()||null,
         p_client_company:clientDetails.clientCompany,p_client_contact_name:clientDetails.clientContactName,
         p_client_email:clientDetails.clientEmail,p_client_phone:clientDetails.clientPhone,
+        ...(changeRegion ? { p_time_zone: timeZone, p_currency: currency } : {}),
       })
       if (error) throw error
     },
@@ -128,6 +140,19 @@ export function EditProjectDialog({ project, open, onOpenChange }: Props) {
                 disabled={mutation.isPending}
               />
             </React.Suspense>
+            <details>
+              <summary className="management-text-button">Regional defaults</summary>
+              <div className="mt-3 space-y-3">
+                <FormRow htmlFor="ep-time-zone" label="Time zone">
+                  <SettingsPicker id="ep-time-zone" label="Time zone" value={timeZone} choices={timezones}
+                    disabled={mutation.isPending} onChange={setTimeZone} />
+                </FormRow>
+                <FormRow htmlFor="ep-currency" label="Currency">
+                  <SettingsPicker id="ep-currency" label="Currency" value={currency} choices={currencyChoices(currency)}
+                    disabled={mutation.isPending} onChange={setCurrency} />
+                </FormRow>
+              </div>
+            </details>
           </DialogBody>
           <DialogFooter>
             <Button

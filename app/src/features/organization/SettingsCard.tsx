@@ -24,10 +24,13 @@ export function SettingsCard({ title, description, children, dirty, busy, cancel
 }) {
   const titleId = useId()
   const contents = <>
-    {children}
+    <div className="studio-settings-body">{children}</div>
     {dirty && <div className="studio-settings-footer">
-      <Button variant="secondary" type="button" disabled={busy} onClick={cancel}>Cancel</Button>
-      <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
+      <p>Unsaved changes</p>
+      <div>
+        <Button variant="secondary" type="button" disabled={busy} onClick={cancel}>Cancel</Button>
+        <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
+      </div>
     </div>}
   </>
   const submit = (event: FormEvent) => {
@@ -38,6 +41,23 @@ export function SettingsCard({ title, description, children, dirty, busy, cancel
     <header><h2 id={titleId}>{title}</h2><p>{description}</p></header>
     {save ? <form onSubmit={submit}>{contents}</form> : contents}
   </section>
+}
+
+export function SettingsRow({ label, hint, htmlFor, children, actions }: {
+  label: string
+  hint: string
+  htmlFor?: string
+  children: ReactNode
+  actions?: boolean
+}) {
+  return <div className="studio-settings-row">
+    <div>
+      {htmlFor ? <label htmlFor={htmlFor} className="studio-row-label">{label}</label>
+        : <span className="studio-row-label">{label}</span>}
+      <p>{hint}</p>
+    </div>
+    <div className={'studio-row-control' + (actions ? ' studio-row-actions' : '')}>{children}</div>
+  </div>
 }
 
 export function settingsError(error: unknown) {

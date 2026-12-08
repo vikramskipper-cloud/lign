@@ -60,7 +60,9 @@ export function renderEmail(job: EmailJob, passwordUrl?: string): { subject: str
     const claim = `<p><a href="${escapeHtml(job.payload.claim_url)}">${action}</a></p>`
     const logo = typeof job.payload.logo_url === 'string' && job.payload.logo_url.startsWith('https://')
       ? `<img src="${escapeHtml(job.payload.logo_url)}" alt="${escapeHtml(context)}" width="48" height="48" />` : ''
-    return { subject: `You are invited to ${context}`, html: `${logo}<p>You have been invited to ${escapeHtml(context)}.</p>${assignments}${button}${claim}` }
+    const website = job.template === 'stakeholder_invitation' && typeof job.payload.studio_website === 'string' && /^https?:\/\//i.test(job.payload.studio_website)
+      ? `<a href="${escapeHtml(job.payload.studio_website)}">${escapeHtml(context)}</a>` : escapeHtml(context)
+    return { subject: `You are invited to ${context}`, html: `${logo}<p>You have been invited to ${website}.</p>${assignments}${button}${claim}` }
   }
   throw new Error('Unknown email template')
 }

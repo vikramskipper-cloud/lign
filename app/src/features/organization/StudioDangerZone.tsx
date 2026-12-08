@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { planningRpc } from '@/features/planning/queries'
 import { Button } from '@/features/planning/PlanningButton'
 import { Modal, useConfirm } from '@/ui/dialog'
-import { SettingsCard, settingsError } from './SettingsCard'
+import { SettingsCard, SettingsRow, settingsError } from './SettingsCard'
 
 export function StudioDangerZone({ org, name, requested, onChange }: {
   org: string
@@ -61,17 +61,20 @@ export function StudioDangerZone({ org, name, requested, onChange }: {
   }
 
   return <SettingsCard title="Danger zone" description="Manage the ownership or removal of this organisation." danger>
-    <div className="studio-danger-actions">
-      <Button variant="secondary" onClick={() => open('transfer')}>Transfer ownership</Button>
+    <SettingsRow label="Transfer ownership" hint="Make another member the owner. You’ll become an admin." actions>
+      <Button variant="secondary" onClick={() => open('transfer')}>Transfer…</Button>
+    </SettingsRow>
+    <SettingsRow label="Delete organisation" hint={`Request permanent deletion of ${name}, its workspaces and projects.`} actions>
       {requested ? <p role="status">Organisation deletion requested.</p> :
-        <Button variant="secondary" onClick={() => open('delete')}>Delete organisation</Button>}
-    </div>
-    {action && <Modal title={transfer ? 'Transfer ownership' : 'Delete organisation?'}
+        <button type="button" className="studio-delete-button" onClick={() => open('delete')}>Delete organisation…</button>}
+    </SettingsRow>
+    {action && <Modal title={transfer ? 'Transfer ownership' : 'Delete organisation?'} className="lign-warm"
       subtitle={transfer ? 'Choose an active studio member.' : 'Request removal by LIGN. The organisation remains available while the request is reviewed.'}
       onClose={() => { if (!mutation.isPending) open(undefined) }}
       footer={<>
         <Button variant="secondary" disabled={mutation.isPending} onClick={() => open(undefined)}>Cancel</Button>
-        <Button disabled={mutation.isPending || (transfer ? !selected : value !== name)} onClick={() => void submit()}>
+        <Button style={transfer ? undefined : { background: '#B42318', borderColor: '#B42318' }}
+          disabled={mutation.isPending || (transfer ? !selected : value !== name)} onClick={() => void submit()}>
           {transfer ? 'Continue' : 'Request deletion'}
         </Button>
       </>}>

@@ -182,7 +182,6 @@ body:has([data-state='open']:is([role='menu'],[role='dialog'])) .rail-tooltip { 
 .shell-settings-nav .shell-menu-label { padding: 16px 4px 6px; }
 .shell-settings-nav a { min-height: 36px; padding: 0 12px; display: flex; align-items: center; border-radius: 8px; color: var(--text-2); font-size: 14px; text-decoration: none; }
 .shell-settings-nav a:hover { background: var(--paper); }
-.shell-settings-shortcut { margin-left: auto; color: var(--muted); }
 .shell-settings-nav a[aria-current='page'] { background: var(--paper-2); color: var(--ink); font-weight: 600; }
 
 .lign-warm.shell-menu {

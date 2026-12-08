@@ -1,37 +1,38 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { planningRpc } from '@/features/planning/queries'
-import { supabase } from '@/lib/supabase'
 import { defaultRegional, studioLogo, useStudioPreferences, type RegionalDefaults, type StudioPreferences } from './preferences'
-import { SettingsCard, settingsError, useSettingsGuard } from './SettingsCard'
+import { SettingsCard, SettingsRow, settingsError, useSettingsGuard } from './SettingsCard'
+import { SettingsPicker } from './SettingsPicker'
 import { StudioDangerZone } from './StudioDangerZone'
+import { StudioLogoPicker, uploadStudioLogo } from './StudioLogoPicker'
 
-const currencies = ['USD', 'INR', 'AED', 'GBP', 'SGD', 'EUR', 'AUD', 'CAD', 'CHF', 'HKD', 'JPY', 'NZD', 'SAR', 'ZAR']
-const zones = ['UTC', ...Intl.supportedValuesOf('timeZone')]
-const dateFormats = [
-  ['day-first', '8 Dec 2026'], ['month-first', 'Dec 8, 2026'], ['numeric', '08/12/2026'],
-] as const
+import { currencyChoices, zoneChoices } from './regionalChoices'
+
+function websiteUrl(value: string) {
+  const clean = value.trim()
+  return !clean || /^[a-z][a-z0-9+.-]*:\/\//i.test(clean) ? clean : 'https://' + clean
+}
 
 type ProfileDraft = { name: string; website: string; logoPath: string | null; logo?: File }
 
 function Editor({ org, data, refresh }: { org: string; data: StudioPreferences; refresh: () => Promise<unknown> }) {
   const cache = useQueryClient()
   const [profileDraft, setProfile] = useState<ProfileDraft>()
-  const [regionalDraft, setRegional] = useState<RegionalDefaults>()
-  const [logoError, setLogoError] = useState('')
+  const [regionalDraft, setRegional] = useState<Pick<RegionalDefaults, 'timeZone' | 'currency'>>()
   const [preview, setPreview] = useState<string>()
-  const unitsId = useId()
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null)
+  const id = useId()
   const savedProfile: ProfileDraft = { name: data.name, website: data.website ?? '', logoPath: data.logoPath }
   const profile = profileDraft ?? savedProfile
   const savedRegion = { ...defaultRegional, ...data.regional }
   const region = regionalDraft ?? savedRegion
-  const profileDirty = Boolean(profile.logo || profile.name !== savedProfile.name || profile.website !== savedProfile.website || profile.logoPath !== savedProfile.logoPath)
-  const regionDirty = Object.keys(savedRegion).some((key) => {
-    const field = key as keyof RegionalDefaults
-    return savedRegion[field] !== region[field]
-  })
+  const profileDirty = Boolean(profile.logo || profile.name !== savedProfile.name || websiteUrl(profile.website) !== savedProfile.website || profile.logoPath !== savedProfile.logoPath)
+  const regionDirty = savedRegion.currency !== region.currency || savedRegion.timeZone !== region.timeZone
   useSettingsGuard(profileDirty || regionDirty)
+  const timezones = useMemo(() => zoneChoices(savedRegion.timeZone), [savedRegion.timeZone])
+  const availableCurrencies = currencyChoices(region.currency)
 
   useEffect(() => {
     if (!profile.logo) { setPreview(undefined); return }
@@ -44,15 +45,13 @@ function Editor({ org, data, refresh }: { org: string; data: StudioPreferences; 
     mutationFn: async () => {
       let path = profile.logoPath
       if (profile.logo) {
-        const suffix = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[profile.logo.type]
-        if (!suffix) throw new Error('Choose a PNG, JPEG or WebP logo.')
-        path = org + '/' + crypto.randomUUID() + '.' + suffix
-        const { error } = await supabase.storage.from('studio-logos').upload(path, profile.logo)
-        if (error) throw error
+        setUploadProgress(0)
+        path = await uploadStudioLogo(org, profile.logo, setUploadProgress)
+        setUploadProgress(100)
       }
       await planningRpc('save_organization_preferences', {
         p_org: org, p_section: 'profile', p_expected: data.version,
-        p_value: { name: profile.name, website: profile.website, logoPath: path },
+        p_value: { name: profile.name, website: websiteUrl(profile.website), logoPath: path },
       })
     },
     onSuccess: async () => {
@@ -65,10 +64,12 @@ function Editor({ org, data, refresh }: { org: string; data: StudioPreferences; 
       setProfile(undefined)
       toast.success('Saved')
     },
+    onSettled: () => setUploadProgress(null),
   })
   const saveRegion = useMutation({
     mutationFn: () => planningRpc('save_organization_preferences', {
-      p_org: org, p_section: 'regional', p_expected: data.version, p_value: region,
+      p_org: org, p_section: 'regional', p_expected: data.version,
+      p_value: { timeZone: region.timeZone, currency: region.currency },
     }),
     onSuccess: async () => {
       await refresh()
@@ -76,86 +77,42 @@ function Editor({ org, data, refresh }: { org: string; data: StudioPreferences; 
       toast.success('Saved')
     },
   })
+
   const busy = saveProfile.isPending || saveRegion.isPending
   const logo = preview ?? studioLogo(profile.logoPath)
   const editProfile = (values: Partial<ProfileDraft>) => { saveProfile.reset(); setProfile({ ...profile, ...values }) }
-  const editRegion = (values: Partial<RegionalDefaults>) => { saveRegion.reset(); setRegional({ ...region, ...values }) }
-
-  async function chooseLogo(file?: File) {
-    if (!file) return
-    setLogoError('')
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 3 * 1024 * 1024) {
-      setLogoError('Choose a PNG, JPEG or WebP up to 3 MB.')
-      return
-    }
-    try {
-      const bitmap = await createImageBitmap(file)
-      const valid = bitmap.width === bitmap.height && bitmap.width >= 256
-      bitmap.close()
-      if (!valid) { setLogoError('Choose a square logo of at least 256 × 256 px.'); return }
-      editProfile({ logo: file })
-    } catch {
-      setLogoError('This image could not be opened.')
-    }
-  }
+  const editRegion = (values: Partial<typeof region>) => { saveRegion.reset(); setRegional({ ...region, ...values }) }
 
   return <>
-    <SettingsCard title="Studio profile" description="Choose how your studio appears in LIGN and on client invitations."
+    <SettingsCard title="Studio profile" description="How your studio appears in LIGN and on client invitations."
       dirty={profileDirty} busy={busy} save={data.canManage ? () => saveProfile.mutate() : undefined}
-      cancel={() => { setProfile(undefined); setLogoError(''); saveProfile.reset() }}>
-      <label className="studio-settings-field">Studio name
-        <input className="auth-field" required maxLength={120} value={profile.name} disabled={!data.canManage || busy}
-          onChange={(event) => editProfile({ name: event.target.value })} />
-      </label>
-      <div className="studio-logo-field">
-        {logo ? <img src={logo} width={48} height={48} alt="Studio logo preview" /> : <span aria-hidden="true">{data.name.slice(0, 1).toUpperCase()}</span>}
-        <div>
-          <label className="studio-settings-field">Logo
-            {data.canManage && <input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy}
-              onChange={(event) => { void chooseLogo(event.target.files?.[0]); event.target.value = '' }} />}
-          </label>
-          {data.canManage && <p>Square image, at least 256 × 256 px.</p>}
-          {data.canManage && logo && <button type="button" className="management-text-button" disabled={busy}
-            onClick={() => { setLogoError(''); editProfile({ logo: undefined, logoPath: null }) }}>Remove logo</button>}
-          {logoError && <p className="studio-settings-error" role="alert">{logoError}</p>}
-        </div>
-      </div>
-      <label className="studio-settings-field">Website (optional)
-        <input className="auth-field" type="url" maxLength={300} value={profile.website} disabled={!data.canManage || busy}
-          placeholder="https://yourstudio.com" onChange={(event) => editProfile({ website: event.target.value })} />
-      </label>
-      {saveProfile.isError && <p className="studio-settings-error" role="alert">{settingsError(saveProfile.error)}</p>}
+      cancel={() => { setProfile(undefined); saveProfile.reset() }}>
+      <SettingsRow label="Logo" hint="Square, at least 256 × 256 px. Shown to clients.">
+        <StudioLogoPicker logo={logo} name={profile.name} editable={data.canManage} disabled={busy} progress={uploadProgress}
+          choose={(file) => editProfile({ logo: file })} remove={() => editProfile({ logo: undefined, logoPath: null })} />
+      </SettingsRow>
+      <SettingsRow label="Studio name" htmlFor={id + '-name'} hint="Visible to your team and clients.">
+        <input id={id + '-name'} className="auth-field" required maxLength={120} value={profile.name}
+          disabled={!data.canManage || busy} onChange={(event) => editProfile({ name: event.target.value })} />
+      </SettingsRow>
+      <SettingsRow label="Website" htmlFor={id + '-website'} hint="Optional. Linked from client emails.">
+        <input id={id + '-website'} className="auth-field" inputMode="url" maxLength={300} value={profile.website}
+          disabled={!data.canManage || busy} placeholder="yourstudio.com" onChange={(event) => editProfile({ website: event.target.value })} />
+        {saveProfile.isError && <p className="studio-settings-error" role="alert">{settingsError(saveProfile.error)}</p>}
+      </SettingsRow>
     </SettingsCard>
-    <SettingsCard title="Regional" description="Set the currency, measurements and date defaults for new projects."
+    <SettingsCard title="Defaults" description="Used for new projects. You can change them per project."
       dirty={regionDirty} busy={busy} save={data.canManage ? () => saveRegion.mutate() : undefined}
       cancel={() => { setRegional(undefined); saveRegion.reset() }}>
-      <label className="studio-settings-field">Currency
-        <select className="auth-field" value={region.currency} disabled={!data.canManage || busy}
-          onChange={(event) => editRegion({ currency: event.target.value })}>
-          {currencies.map((currency) => <option key={currency}>{currency}</option>)}
-        </select>
-      </label>
-      <fieldset className="studio-units" disabled={!data.canManage || busy}>
-        <legend>Units</legend>
-        <div>{(['metric', 'imperial'] as const).map((unit) => <label key={unit}>
-          <input type="radio" name={unitsId} checked={region.units === unit}
-            onChange={() => editRegion({ units: unit })} />
-          <span>{unit === 'metric' ? 'Metric' : 'Imperial'}</span>
-        </label>)}</div>
-      </fieldset>
-      <label className="studio-settings-field">Time zone
-        <select className="auth-field" value={region.timeZone} disabled={!data.canManage || busy}
-          onChange={(event) => editRegion({ timeZone: event.target.value })}>
-          {[...new Set([...zones, region.timeZone])].map((zone) => <option key={zone}>{zone}</option>)}
-        </select>
-      </label>
-      <label className="studio-settings-field">Date format
-        <select className="auth-field" value={region.dateFormat} disabled={!data.canManage || busy}
-          onChange={(event) => editRegion({ dateFormat: event.target.value as RegionalDefaults['dateFormat'] })}>
-          {dateFormats.map(([id, example]) => <option key={id} value={id}>{example}</option>)}
-        </select>
-      </label>
-      {saveRegion.isError && <p className="studio-settings-error" role="alert">{settingsError(saveRegion.error)}</p>}
+      <SettingsRow label="Time zone" htmlFor={id + '-zone'} hint="For deadlines, reminders and email times.">
+        <SettingsPicker id={id + '-zone'} label="Time zone" value={region.timeZone} disabled={!data.canManage || busy}
+          choices={timezones} onChange={(timeZone) => editRegion({ timeZone })} />
+      </SettingsRow>
+      <SettingsRow label="Currency" htmlFor={id + '-currency'} hint="For budgets in briefs.">
+        <SettingsPicker id={id + '-currency'} label="Currency" value={region.currency} disabled={!data.canManage || busy}
+          choices={availableCurrencies} onChange={(currency) => editRegion({ currency })} />
+        {saveRegion.isError && <p className="studio-settings-error" role="alert">{settingsError(saveRegion.error)}</p>}
+      </SettingsRow>
     </SettingsCard>
     {data.isOwner && <StudioDangerZone org={org} name={data.name} requested={data.deletionRequested} onChange={refresh} />}
   </>
