@@ -127,3 +127,44 @@ export function sortTeam(a: Person, b: Person) {
       (b.studioRole ? rank[b.studioRole] : 2) || a.name.localeCompare(b.name)
   )
 }
+
+export function studioRoleAccess(person: Person, data: PeopleData, admin: boolean, owner: boolean, userId: string) {
+  const self = person.userId === userId
+  const lastOwner = person.studioRole === 'owner' &&
+    data.people.filter((p) => p.studioRole === 'owner').length <= 1
+  const canEdit = admin && !self && !lastOwner && (person.studioRole !== 'owner' || owner)
+  return { self, lastOwner, canEdit }
+}
+
+export function assignableProjects(person: Person, data: PeopleData, permissions: { projects: Record<string, boolean>; workspaces: Record<string, boolean> }) {
+  const external = !person.orgMemberId && !person.workspaces.length
+  return data.projects.filter((project) =>
+    permissions.projects[project.id] &&
+    !person.projects.some((assignment) => assignment.projectId === project.id) &&
+    (external ||
+      person.workspaces.some((membership) => membership.workspaceId === project.workspaceId) ||
+      (person.orgMemberId && permissions.workspaces[project.workspaceId])),
+  )
+}
+
+export function hasPersonName(person: Pick<Person, 'name' | 'email'>) {
+  return Boolean(person.name.trim() && person.name.trim().toLowerCase() !== person.email.toLowerCase())
+}
+
+export function personRemovalAccess(person: Person, data: PeopleData, admin: boolean, owner: boolean, userId: string, workspacePermissions: Record<string, boolean>) {
+  const { self, lastOwner } = studioRoleAccess(person, data, admin, owner, userId)
+  const lastWorkspaceOwner = !person.orgMemberId && person.workspaces.some((workspace) =>
+    workspace.role === 'owner' && !data.people.some((other) =>
+      other.id !== person.id && other.workspaces.some((membership) =>
+        membership.workspaceId === workspace.workspaceId && membership.role === 'owner',
+      ),
+    ),
+  )
+  const scopes = [...person.workspaces, ...person.externalIds]
+  const removable = !self && !lastOwner && !lastWorkspaceOwner && (
+    person.orgMemberId
+      ? admin && (person.studioRole !== 'owner' || owner)
+      : scopes.length > 0 && scopes.every(({ workspaceId }) => workspacePermissions[workspaceId])
+  )
+  return { lastWorkspaceOwner, removable }
+}

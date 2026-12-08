@@ -76,13 +76,14 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const switchWorkspace = (id: string | null) => {
     const onProjects = pathname === '/projects'
-    const staysOnPage = onOverview || onProjects || pathname === '/crm'
+    const staysOnPage = onOverview || onProjects || pathname === '/crm' || pathname === '/people'
     if (!org || (staysOnPage && selectedWorkspace === id)) return
     const next = staysOnPage ? new URLSearchParams(search) : new URLSearchParams()
     next.set('org', org)
     next.delete('ws')
     next.delete('page')
     if (pathname === '/crm') next.delete('record')
+    if (pathname === '/people') next.delete('person')
     if (id) next.set('workspace', id)
     else next.delete('workspace')
     const destination = (staysOnPage ? pathname : '/projects') + '?' + next

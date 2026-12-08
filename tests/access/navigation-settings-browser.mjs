@@ -639,11 +639,10 @@ try {
       u.pathname === '/people' &&
       u.searchParams.get('workspace') === first,
   )
-  await p.getByLabel('Workspace', { exact: true }).waitFor()
-  assert.equal(
-    await p.getByLabel('Workspace', { exact: true }).inputValue(),
-    first,
-  )
+  await p.getByRole('heading', { name: 'People', exact: true }).waitFor()
+  assert.equal(await p.getByLabel('Workspace', { exact: true }).count(), 0)
+  await p.getByRole('banner').getByRole('button', { name: 'Switch workspace' })
+    .and(p.locator('[aria-description="Default studio"]')).waitFor()
   for (const viewport of [
     { width: 1024, height: 768 },
     { width: 768, height: 1024 },

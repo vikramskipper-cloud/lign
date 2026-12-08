@@ -145,8 +145,8 @@ const base = 'http://127.0.0.1:5179',
   url = `${base}/people?org=${org}`,
   row = (p, name) =>
     p
-      .locator('.people-table tbody tr')
-      .filter({ has: p.getByRole('button', { name: new RegExp(name, 'i'), includeHidden: true }) }),
+      .locator('.people-list-row')
+      .filter({ has: p.locator('.people-name').filter({ hasText: name }) }),
   modal = (p, name) => p.getByRole('dialog', { name, exact: true })
 async function login(person, touch = false) {
   const c = await browser.newContext({
@@ -169,10 +169,11 @@ async function login(person, touch = false) {
 }
 try {
   const owner = await login(f.people.owner)
+  await owner.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   await owner.goto(url)
   await owner.getByRole('heading', { name: 'People', exact: true }).waitFor()
   await owner
-    .getByRole('button', { name: '+ Invite people', exact: true })
+    .getByRole('button', { name: 'Invite people', exact: true })
     .waitFor()
   assert.equal(
     await owner.getByRole('tab', { name: 'Team 4', exact: true }).count(),
@@ -188,8 +189,21 @@ try {
     await owner.getByRole('tab', { name: 'Invited 2', exact: true }).count(),
     1,
   )
-  assert.equal(await owner.locator('.people-table tbody tr').count(), 4)
-  await row(owner, 'Studio owner').getByRole('button').click()
+  assert.equal(await owner.locator('.people-list-row').count(), 4)
+  assert.equal(await owner.getByLabel('Workspace', { exact: true }).count(), 0)
+  const switcher = owner.getByRole('banner').getByRole('button', { name: 'Switch workspace' })
+  await switcher.click()
+  await owner.getByRole('menuitem', { name: 'Commercial', exact: true }).click()
+  await owner.waitForURL((u) => u.pathname === '/people' && u.searchParams.get('workspace') === b)
+  await row(owner, 'Studio junior').waitFor({ state: 'hidden' })
+  await switcher.click()
+  await owner.getByRole('menuitem', { name: 'All workspaces', exact: true }).click()
+  await owner.waitForURL((u) => u.pathname === '/people' && !u.searchParams.has('workspace'))
+  await row(owner, 'Studio junior').waitFor()
+  await row(owner, 'Studio owner').getByRole('button', { name: '3 projects', exact: true }).click()
+  await owner.waitForFunction(() => document.activeElement?.id === 'people-project-access-heading')
+  await owner.locator('.people-panel').getByRole('button', { name: 'Close', exact: true }).click()
+  await row(owner, 'Studio owner').locator('.people-name').click()
   await owner.locator('.people-panel').waitFor()
   assert.equal(await owner.locator('.people-panel').getAttribute('aria-modal'), 'true')
   assert.equal(await owner.locator('.people-panel').evaluate((el) => getComputedStyle(el).width), '420px')
@@ -225,14 +239,13 @@ try {
     .locator('.people-panel')
     .getByRole('button', { name: 'Close', exact: true })
     .click()
-  await row(owner, 'Studio reserve').getByRole('button').click()
-  await owner
-    .locator('.people-panel')
-    .getByLabel('Studio role', { exact: true })
-    .selectOption('admin')
+  await row(owner, 'Studio reserve').getByRole('button', { name: 'Change studio role for Studio reserve', exact: true }).click()
+  await owner.getByRole('menuitem', { name: 'Admin', exact: true }).click()
   await row(owner, 'Studio reserve')
     .getByText('Admin', { exact: true })
     .waitFor()
+  await row(owner, 'Studio reserve').getByRole('button', { name: 'Actions for Studio reserve', exact: true }).click()
+  await owner.getByRole('menuitem', { name: 'Change role', exact: true }).click()
   await owner
     .locator('.people-panel')
     .getByLabel('Studio role', { exact: true })
@@ -291,7 +304,7 @@ try {
   await owner
     .getByLabel('Search name, email or project', { exact: true })
     .fill('Private Store')
-  assert.equal(await owner.locator('.people-table tbody tr').count(), 1)
+  assert.equal(await owner.locator('.people-list-row').count(), 1)
   await owner
     .getByLabel('Search name, email or project', { exact: true })
     .fill('')
@@ -303,7 +316,7 @@ try {
   await row(owner, 'Taylor Client')
     .getByText('Northgate retail', { exact: true })
     .waitFor()
-  await row(owner, 'Taylor Client').getByRole('button').click()
+  await row(owner, 'Taylor Client').locator('.people-name').click()
   assert.equal(
     await owner
       .locator('.people-panel')
@@ -316,8 +329,10 @@ try {
     .getByRole('button', { name: 'Close', exact: true })
     .click()
   await owner.getByRole('tab', { name: /Invited/ }).click()
-  const oldRow = row(owner, 'Taylor Client')
-  await oldRow.getByRole('button', { name: 'Resend', exact: true }).click()
+  const oldRow = row(owner, clientEmail)
+  await oldRow.getByRole('button', { name: 'Actions for ' + clientEmail, exact: true }).click()
+  assert.equal(await owner.getByRole('menuitem', { name: /^Copy invite link/ }).getAttribute('aria-disabled'), 'true')
+  await owner.getByRole('menuitem', { name: 'Resend', exact: true }).click()
   await modal(owner, 'Resend invitation?')
     .getByRole('button', { name: 'Resend', exact: true })
     .click()
@@ -346,7 +361,13 @@ try {
   )
   assert.notEqual(replacement.id, firstInvite.out_invitation_id)
   const teamRow = row(owner, teamEmail)
-  await teamRow.getByRole('button', { name: 'Revoke', exact: true }).click()
+  await oldRow.getByRole('button', { name: 'Actions for ' + clientEmail, exact: true }).click()
+  assert.notEqual(await owner.getByRole('menuitem', { name: 'Copy invite link', exact: true }).getAttribute('aria-disabled'), 'true')
+  await owner.getByRole('menuitem', { name: 'Copy invite link', exact: true }).click()
+  await owner.getByText('Invite link copied.', { exact: true }).waitFor()
+  assert(await owner.evaluate(async () => new URL(await navigator.clipboard.readText()).pathname.startsWith('/invite/')))
+  await teamRow.getByRole('button', { name: 'Actions for ' + teamEmail, exact: true }).click()
+  await owner.getByRole('menuitem', { name: 'Revoke', exact: true }).click()
   await modal(owner, 'Revoke invitation?')
     .getByRole('button', { name: 'Revoke', exact: true })
     .click()
@@ -362,7 +383,7 @@ try {
     'revoked',
   )
   await owner
-    .getByRole('button', { name: '+ Invite people', exact: true })
+    .getByRole('button', { name: 'Invite people', exact: true })
     .click()
   const invite = modal(owner, 'Invite people'),
     newTeam = `new-team-${stamp}@example.test`
@@ -381,7 +402,7 @@ try {
     1,
   )
   await owner
-    .getByRole('button', { name: '+ Invite people', exact: true })
+    .getByRole('button', { name: 'Invite people', exact: true })
     .click()
   const externalModal = modal(owner, 'Invite people'),
     newExternal = `consultant-${stamp}@example.test`
@@ -412,12 +433,22 @@ try {
     ),
     true,
   )
+  await owner.getByRole('tab', { name: /Clients & external/ }).click()
+  const externalActions = row(owner, newExternal).getByRole('button', { name: /^Actions for / })
+  await externalActions.click()
+  await owner.getByRole('menuitem', { name: 'Remove from project', exact: true }).click()
+  await owner.locator('.people-panel').getByRole('button', { name: 'Remove from project', exact: true }).click()
+  const removeExternal = owner.getByRole('dialog', { name: 'Remove this person’s access to Courtyard House?' })
+  await removeExternal.getByRole('button', { name: 'Remove project role', exact: true }).click()
+  await owner.locator('.people-panel').getByText('No project assignments.', { exact: true }).waitFor()
+  await owner.locator('.people-panel').getByRole('button', { name: 'Close', exact: true }).click()
   await owner.goto(`${base}/settings/members?org=${org}`)
   await owner.waitForURL((u) => u.pathname === '/people')
   await owner.goto(`${base}/settings/organisation?org=${org}`)
   assert.equal(
     await owner
-      .getByRole('tab', { name: 'Members & access', exact: true })
+      .getByRole('navigation', { name: 'Settings', exact: true })
+      .getByRole('link', { name: 'Members', exact: true })
       .count(),
     0,
   )
@@ -426,7 +457,7 @@ try {
   const lead = await login(f.people.junior)
   await lead.goto(url)
   await lead
-    .getByRole('button', { name: '+ Invite people', exact: true })
+    .getByRole('button', { name: 'Invite people', exact: true })
     .click()
   const leadInvite = modal(lead, 'Invite people')
   assert(
@@ -471,11 +502,11 @@ try {
   await viewer.getByRole('heading', { name: 'People', exact: true }).waitFor()
   assert.equal(
     await viewer
-      .getByRole('button', { name: '+ Invite people', exact: true })
+      .getByRole('button', { name: 'Invite people', exact: true })
       .count(),
     0,
   )
-  await row(viewer, 'Studio owner').getByRole('button').click()
+  await row(viewer, 'Studio owner').locator('.people-name').click()
   await viewer.locator('.people-panel').waitFor()
   assert.equal(
     await viewer
@@ -513,6 +544,9 @@ try {
       () => document.documentElement.scrollWidth <= innerWidth + 1,
     ),
   )
+  await viewer.setViewportSize({ width: 700, height: 1024 })
+  assert.equal(await viewer.getByRole('columnheader', { name: 'Studio role', exact: true }).isVisible(), false)
+  assert(await viewer.locator('.people-list-card').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
   assert.deepEqual(errors, [])
   console.log(
     'PASS People tables, inherited roles, last-owner protection, role/access edits, team/external invitations, reissue/revoke, project-lead limits, member read-only access, settings redirect and desktop/iPad panels',

@@ -39,7 +39,7 @@ export function PeopleInviteModal({
   permissions: PeoplePermissions
   admin: boolean
   onClose: () => void
-  onInvited?: () => void
+  onInvited?: (invites: PreparedInvite[]) => void
   preset?: { projectId: string; role?: ProjectRole }
   externalOnly?: boolean
   teamOnly?: boolean
@@ -197,7 +197,7 @@ export function PeopleInviteModal({
     setEmails(activeEmails)
     setDraft('')
     if (done.length) {
-      onInvited?.()
+      onInvited?.(sent)
       const queued = sent.filter((s) => s.queued).length
       toast.success(
         queued

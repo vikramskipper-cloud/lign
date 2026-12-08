@@ -6,11 +6,9 @@ import { relative, absolute } from '@/lib/formatDate'
 export function PeopleActivity({
   userId,
   workspaces,
-  external,
 }: {
   userId: string | null
   workspaces: string[]
-  external: boolean
 }) {
   const { user } = useSession(),
     ids = [...workspaces].sort()
@@ -46,7 +44,7 @@ export function PeopleActivity({
     </time>
   ) : (
     <span title="No recorded activity on the projects visible here">
-      {external ? 'Not yet' : '—'}
+      Never
     </span>
   )
 }

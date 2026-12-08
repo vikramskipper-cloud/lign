@@ -197,7 +197,6 @@ export function SettingsNavigation({ org, admin, owner, onNavigate }: { org: str
     <div className="shell-menu-label">Organisation</div>
     {item('organisation', 'General')}
     {admin && item('workspaces', 'Workspaces')}
-    <Link to={`/people?org=${org}`} onClick={onNavigate}>Members</Link>
     {owner && item('billing', 'Billing')}
     <div className="shell-menu-label">Projects</div>
     {item('disciplines', 'Disciplines & briefs')}

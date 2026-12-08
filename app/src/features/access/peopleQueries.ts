@@ -189,12 +189,13 @@ export function usePeopleDirectory(
         const existing = people.get(id) ?? byEmail.get(email.toLowerCase())
         if (existing) {
           if (userId && !existing.userId) existing.userId = userId
+          if (name?.trim() && existing.name.toLowerCase() === existing.email) existing.name = name.trim()
           return existing
         }
         const p: Person = {
           id,
           userId,
-          name: name || email,
+          name: name?.trim() || email,
           email: email.toLowerCase(),
           orgMemberId: null,
           studioRole: null,

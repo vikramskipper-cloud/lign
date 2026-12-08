@@ -1,7 +1,7 @@
 import { profileInitials } from '@/lib/profileInitials'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
-import { Search } from 'lucide-react'
+import { ChevronDown, MoreHorizontal, Plus, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   Dialog,
@@ -13,21 +13,33 @@ import {
   DialogHeader,
   DialogCloseFooter,
 } from '@/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/ui/dropdown-menu'
 import { useSession } from '@/auth/SessionProvider'
 import { useNavigationContext } from '@/shell/navigationContext'
 import { humanizeError } from '@/features/shared/errors'
-import { absolute } from '@/lib/formatDate'
+import { absolute, relative } from '@/lib/formatDate'
 import {
   usePeopleDirectory,
   usePeoplePermissions,
   usePeopleAction,
+  peopleRpc,
 } from './peopleQueries'
 import {
+  assignableProjects,
+  hasPersonName,
   isTeam,
   matchesPerson,
   personProjects,
+  personRemovalAccess,
   projectLabels,
   studioLabels,
+  studioRoleAccess,
   sortTeam,
   type PeopleTab,
   type Person,
@@ -39,14 +51,14 @@ import {
   invitationLink,
   type PreparedInvite,
 } from './peopleInvites'
-import { PeoplePanel } from './PeoplePanel'
+import { PeoplePanel, type PeoplePanelIntent } from './PeoplePanel'
 import { PeopleActivity } from './PeopleActivity'
 import { PeopleInviteModal } from './PeopleInviteModal'
 import './people.css'
 const empty = {
   team: 'No team members.',
   external: 'No clients or external reviewers yet.',
-  invited: 'No pending invites. Use Invite people to add someone.',
+  invited: 'No pending invites.',
 }
 export function Component() {
   const scope = useNavigationContext()
@@ -64,7 +76,8 @@ function PeoplePage() {
     ),
     permissions = usePeoplePermissions(directory.data, org),
     action = usePeopleAction()
-  const [chosen, setChosen] = useState(''),
+  const [chosen, setChosen] = useState<{ id: string; intent: PeoplePanelIntent; workspace: string } | null>(null),
+    [copyable, setCopyable] = useState<Record<string, PreparedInvite>>({}),
     [inviting, setInviting] = useState(false),
     [confirm, setConfirm] = useState<{
       invite: PeopleInvite
@@ -75,9 +88,13 @@ function PeoplePage() {
     [replacement, setReplacement] = useState<PreparedInvite | null>(null),
     tabs = useRef<(HTMLButtonElement | null)[]>([])
   const linkedPerson = params.get('person') ?? ''
-  const selected = chosen || linkedPerson
-  const setSelected = (id: string) => {
-    setChosen(id)
+  const workspace = scope.workspaces.some((w) =>
+    w.id === params.get('workspace') && w.organization_id === org && w.status === 'active',
+  ) ? params.get('workspace')! : ''
+  const selection = chosen?.workspace === workspace ? chosen : null
+  const selected = selection?.id || linkedPerson
+  const setSelected = (id: string, intent: PeoplePanelIntent = 'profile') => {
+    setChosen(id ? { id, intent, workspace } : null)
     if (linkedPerson) setParams((previous) => {
       const next = new URLSearchParams(previous)
       next.delete('person')
@@ -90,8 +107,7 @@ function PeoplePage() {
         : params.get('tab') === 'invited'
           ? 'invited'
           : 'team',
-    search = params.get('q') ?? '',
-    workspace = params.get('workspace') ?? ''
+    search = params.get('q') ?? ''
   const setParam = (key: string, value: string) =>
     setParams(
       (old) => {
@@ -145,20 +161,19 @@ function PeoplePage() {
         </button>
       </div>
     )
-  const scoped = data.people.filter((p) =>
-      matchesPerson(p, '', workspace, data),
-    ),
-    team = scoped.filter(isTeam).sort(sortTeam),
-    external = scoped
+  const team = data.people
+      .filter((p) => isTeam(p) && (!workspace || p.workspaces.some((m) => m.workspaceId === workspace)))
+      .sort(sortTeam),
+    external = data.people
       .filter(
         (p) =>
-          p.externalIds.length > 0 ||
-          p.projects.some((a) => a.source === 'external'),
+          p.externalIds.some((s) => !workspace || s.workspaceId === workspace) ||
+          p.projects.some((a) => a.source === 'external' && (!workspace || a.workspaceId === workspace)),
       )
       .sort((a, b) => a.name.localeCompare(b.name))
   const invited = data.invitations.filter(
     (i) =>
-      !workspace || i.workspaceId === workspace || i.scope === 'organization',
+      !workspace || i.workspaceId === workspace,
   )
   const rows = (tab === 'team' ? team : external).filter((p) =>
       matchesPerson(p, search, workspace, data),
@@ -183,13 +198,15 @@ function PeoplePage() {
           .includes(search.trim().toLowerCase()),
       )
       .sort((a, b) => a.email.localeCompare(b.email))
+  const visibleCount = tab === 'invited' ? invitations.length : rows.length
   const counts = {
       team: team.length,
       external: external.length,
       invited: invited.length,
     },
-    person = data.people.find((p) => p.id === selected),
-    pending = data.invitations.find((i) => 'invite:' + i.id === selected),
+    person = data.people.find((p) => p.id === selected &&
+      (!workspace || team.includes(p) || external.includes(p))),
+    pending = invited.find((i) => 'invite:' + i.id === selected),
     panelPerson: Person | undefined =
       person ??
       (pending
@@ -215,6 +232,36 @@ function PeoplePage() {
     ['external', 'Clients & external'],
     ['invited', 'Invited'],
   ]
+  const rememberLinks = (invites: PreparedInvite[]) => {
+    setCopyable((current) => {
+      const next = { ...current }
+      for (const invite of invites) {
+        if (invite.invitationId && invite.token) next[invite.invitationId] = invite
+      }
+      return next
+    })
+  }
+  const copyInvite = async (invite: PreparedInvite) => {
+    try {
+      const link = invitationLink(invite)
+      if (!link) return
+      await navigator.clipboard.writeText(link)
+      toast.success('Invite link copied.')
+    } catch {
+      toast.error('Could not copy the invite link.')
+    }
+  }
+  const changeStudioRole = async (person: Person, role: string) => {
+    try {
+      await action.mutateAsync(() => peopleRpc('change_org_member_role', {
+        p_organization_member_id: person.orgMemberId,
+        p_role: role,
+      }))
+      toast.success('Studio role updated.')
+    } catch (e) {
+      toast.error(humanizeError(e))
+    }
+  }
   const confirmAction = async () => {
     if (!confirm || action.isPending) return
     setError('')
@@ -225,8 +272,11 @@ function PeoplePage() {
           if (confirm.action === 'resend')
             setConfirm((old) => (old ? { ...old, revoked: true } : old))
         }
-        if (confirm.action === 'resend')
-          setReplacement(await reissuePeopleInvite(confirm.invite, org, data))
+        if (confirm.action === 'resend') {
+          const next = await reissuePeopleInvite(confirm.invite, org, data)
+          rememberLinks([next])
+          setReplacement(next)
+        }
       })
       toast.success(
         confirm.action === 'resend'
@@ -251,7 +301,8 @@ function PeoplePage() {
             className="people-primary"
             onClick={() => setInviting(true)}
           >
-            + Invite people
+            <Plus size={16} aria-hidden="true" />
+            Invite people
           </button>
         )}
       </header>
@@ -290,36 +341,20 @@ function PeoplePage() {
               }}
             >
               {label}
-              <span>{counts[id]}</span>
+              {counts[id] > 0 && <span>{counts[id]}</span>}
             </button>
           ))}
         </div>
-        <div className="people-search-controls">
-          <label className="people-search">
-            <Search size={16} aria-hidden="true" />
-            <input
-              aria-label="Search name, email or project"
-              type="search"
-              placeholder="Search name, email or project"
-              value={search}
-              onChange={(e) => setParam('q', e.target.value)}
-            />
-          </label>
-          {data.workspaces.length > 1 && (
-            <select
-              aria-label="Workspace"
-              value={workspace}
-              onChange={(e) => setParam('workspace', e.target.value)}
-            >
-              <option value="">All workspaces</option>
-              {data.workspaces.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
+        <label className="people-search">
+          <Search size={16} aria-hidden="true" />
+          <input
+            aria-label="Search name, email or project"
+            type="search"
+            placeholder="Search name, email or project"
+            value={search}
+            onChange={(e) => setParam('q', e.target.value)}
+          />
+        </label>
       </div>
       {permissions.isError && (
         <p role="alert" className="people-error">
@@ -333,235 +368,162 @@ function PeoplePage() {
         </p>
       )}
       <div className="people-content">
-        <section
-          className="people-table-card"
-          aria-label={viewTabs.find((t) => t[0] === tab)?.[1]}
-        >
-          <div className="people-table-scroll">
-            <table className="people-table">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>
-                    {tab === 'team'
-                      ? 'Studio role'
-                      : tab === 'external'
-                        ? 'Project role'
-                        : 'Role invited as'}
-                  </th>
-                  <th>{tab === 'invited' ? 'Invited by' : 'Projects'}</th>
-                  <th className="people-time">
-                    {tab === 'invited' ? 'Invited' : 'Last active'}
-                  </th>
-                  {tab === 'invited' && (
-                    <th>
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {tab === 'invited'
-                  ? invitations.map((i) => {
-                      const related = data.people.find(
-                          (p) => p.email === i.email,
-                        ),
-                        label =
-                          i.scope === 'external'
-                            ? (projectLabels[
-                                i.role as keyof typeof projectLabels
-                              ] ?? 'Project participant')
-                            : (studioLabels[
-                                i.role as keyof typeof studioLabels
-                              ] ?? 'Member')
-                      return (
-                        <tr
-                          key={i.id}
-                          className={
-                            selected === (related?.id ?? 'invite:' + i.id)
-                              ? 'selected'
-                              : ''
-                          }
-                          onClick={() =>
-                            setSelected(related?.id ?? 'invite:' + i.id)
-                          }
-                        >
-                          <td>
-                            <button
-                              className="people-name"
-                              id={
-                                'people-person-' +
-                                (related?.id ?? 'invite:' + i.id)
-                              }
-                              onClick={() =>
-                                setSelected(related?.id ?? 'invite:' + i.id)
-                              }
-                            >
-                              <span className="people-avatar">
-                                {profileInitials(related?.name ?? i.email)}
-                              </span>
-                              <span>
-                                <strong>{related?.name ?? i.email}</strong>
-                                {related?.name && <small>{i.email}</small>}
-                              </span>
-                            </button>
-                          </td>
-                          <td>
-                            <span className="people-pill">{label}</span>
-                            <small className="people-scope-label">
-                              {i.scope === 'organization'
-                                ? 'Studio'
-                                : (data.workspaces.find(
-                                    (w) => w.id === i.workspaceId,
-                                  )?.name ?? 'Workspace')}
-                            </small>
-                          </td>
-                          <td>{i.invitedBy ?? '—'}</td>
-                          <td
-                            className="people-time"
-                            title={absolute(i.createdAt)}
-                          >
-                            {new Date(i.createdAt).toLocaleDateString(
-                              undefined,
-                              {
-                                day: 'numeric',
-                                month: 'short',
-                                year: 'numeric',
-                              },
-                            )}
-                          </td>
-                          <td>
-                            {canManageInvite(i) && (
-                              <div
-                                className="people-invite-actions"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <button
-                                  className="people-text"
-                                  disabled={
-                                    action.isPending ||
-                                    (i.role === 'owner' &&
-                                      i.scope === 'organization' &&
-                                      !owner)
-                                  }
-                                  onClick={() => {
-                                    setError('')
-                                    setConfirm({
-                                      invite: i,
-                                      action: 'resend',
-                                      revoked: false,
-                                    })
-                                  }}
-                                >
-                                  Resend
-                                </button>
-                                <button
-                                  className="people-text"
-                                  disabled={action.isPending}
-                                  onClick={() => {
-                                    setError('')
-                                    setConfirm({
-                                      invite: i,
-                                      action: 'revoke',
-                                      revoked: false,
-                                    })
-                                  }}
-                                >
-                                  Revoke
-                                </button>
-                              </div>
-                            )}
-                          </td>
-                        </tr>
-                      )
-                    })
-                  : rows.map((p) => {
-                      const projects = personProjects(p, data.projects).filter(
-                          (a) => !workspace || a.workspaceId === workspace,
-                        ),
-                        roles = [
-                          ...new Set(
-                            p.projects
-                              .filter(
-                                (a) =>
-                                  a.source === 'external' &&
-                                  (!workspace || a.workspaceId === workspace),
-                              )
-                              .map((a) => a.role),
-                          ),
-                        ]
-                      return (
-                        <tr
-                          key={p.id}
-                          className={selected === p.id ? 'selected' : ''}
-                          onClick={() => setSelected(p.id)}
-                        >
-                          <td>
-                            <button
-                              className="people-name"
-                              id={'people-person-' + p.id}
-                              onClick={() => setSelected(p.id)}
-                            >
-                              <span className="people-avatar">
-                                {profileInitials(p.name)}
-                              </span>
-                              <span>
-                                <strong>{p.name}</strong>
-                                <small>{p.email}</small>
-                                {tab === 'external' && p.company && (
-                                  <small>{p.company}</small>
-                                )}
-                              </span>
-                            </button>
-                          </td>
-                          <td>
-                            <div className="people-role-pills">
-                              {tab === 'team' ? (
-                                <span className="people-pill">
-                                  {p.studioRole
-                                    ? studioLabels[p.studioRole]
-                                    : 'Workspace only'}
-                                </span>
-                              ) : roles.length ? (
-                                roles.map((role) => (
-                                  <span className="people-pill" key={role}>
-                                    {projectLabels[role]}
-                                  </span>
-                                ))
-                              ) : (
-                                <span className="people-pill">External</span>
-                              )}
-                            </div>
-                          </td>
-                          <td>
-                            {projects.length === 1
-                              ? projects[0].name
-                              : `${projects.length} projects`}
-                          </td>
-                          <td className="people-time">
-                            <PeopleActivity
-                              userId={p.userId}
-                              workspaces={data.workspaces
-                                .filter((w) => !workspace || w.id === workspace)
-                                .map((w) => w.id)}
-                              external={tab === 'external'}
-                            />
-                          </td>
-                        </tr>
-                      )
-                    })}
-              </tbody>
-            </table>
+        <section className="people-list-card" aria-label={viewTabs.find((t) => t[0] === tab)?.[1]}>
+          <div className="people-list-count">
+            {visibleCount} {visibleCount === 1 ? 'person' : 'people'}
           </div>
-          {!(tab === 'invited' ? invitations.length : rows.length) && (
-            <p className="people-empty">
-              {search ? 'No people match this search.' : empty[tab]}
-            </p>
+          <div role="table" aria-label={viewTabs.find((t) => t[0] === tab)?.[1]}>
+            <div role="row" className="people-list-grid people-list-columns">
+              <span role="columnheader">{tab === 'invited' ? 'Email' : 'Name'}</span>
+              <span role="columnheader">{tab === 'team' ? 'Studio role' : tab === 'external' ? 'Project role' : 'Invited as'}</span>
+              <span role="columnheader">{tab === 'invited' ? 'Invited by' : 'Projects'}</span>
+              <span role="columnheader" className="people-time">{tab === 'invited' ? 'Sent' : 'Last active'}</span>
+              <span role="columnheader" className="sr-only">Actions</span>
+            </div>
+            {tab === 'invited' ? invitations.map((invite) => {
+              const related = data.people.find((p) => p.email === invite.email)
+              const id = related?.id ?? 'invite:' + invite.id
+              const label = invite.scope === 'external'
+                ? projectLabels[invite.role as keyof typeof projectLabels] ?? 'Project participant'
+                : studioLabels[invite.role as keyof typeof studioLabels] ?? 'Member'
+              const link = copyable[invite.id]
+              const open = () => setSelected(id)
+              const manage = canManageInvite(invite)
+              const prompt = (kind: 'resend' | 'revoke') => {
+                setError('')
+                setConfirm({ invite, action: kind, revoked: false })
+              }
+
+              return (
+                <div role="row" className="people-list-grid people-list-row" key={invite.id} onClick={open}>
+                  <div role="cell" className="people-list-identity">
+                    <button id={'people-person-' + id} type="button" className="people-name people-truncate" title={invite.email} onClick={(e) => { e.stopPropagation(); open() }}>
+                      {invite.email}
+                    </button>
+                  </div>
+                  <div className="people-list-details" role="presentation">
+                    <div role="cell"><span className={invite.role === 'owner' ? 'people-pill people-pill-owner' : 'people-pill'}>{label}</span></div>
+                    <div role="cell" className="people-truncate" title={invite.invitedBy ?? undefined}>{invite.invitedBy ?? '—'}</div>
+                    <div role="cell" className="people-time">
+                      <time dateTime={invite.createdAt} title={absolute(invite.createdAt)}>{relative(invite.createdAt)}</time>
+                    </div>
+                  </div>
+                  <div role="cell" className="people-list-actions">
+                    {manage && (
+                      <PeopleActions name={invite.email}>
+                        <DropdownMenuItem
+                          disabled={action.isPending || (invite.role === 'owner' && invite.scope === 'organization' && !owner)}
+                          onSelect={() => prompt('resend')}
+                        >
+                          Resend
+                        </DropdownMenuItem>
+                        <DropdownMenuItem disabled={!link} onSelect={() => { if (link) void copyInvite(link) }}>
+                          Copy invite link
+                          {!link && <small>Resend for a fresh link</small>}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem className="people-danger" disabled={action.isPending} onSelect={() => prompt('revoke')}>Revoke</DropdownMenuItem>
+                      </PeopleActions>
+                    )}
+                  </div>
+                </div>
+              )
+            }) : rows.map((p) => {
+              const projects = personProjects(p, data.projects).filter((project) =>
+                (!workspace || project.workspaceId === workspace) &&
+                (tab === 'team' || p.projects.some((a) => a.projectId === project.id && a.source === 'external')),
+              )
+              const externalAccess = p.projects.filter((a) => a.source === 'external' && (!workspace || a.workspaceId === workspace))
+              const roles = [...new Set(externalAccess.map((a) => a.role))]
+              const canEditProjects = admin && externalAccess.some((a) => access.workspaces[a.workspaceId])
+              const { self, canEdit } = studioRoleAccess(p, data, admin, owner, user?.id ?? '')
+              const role = p.studioRole ? studioLabels[p.studioRole] : 'Workspace only'
+              const roleClass = p.studioRole === 'owner' ? 'people-pill people-pill-owner' : 'people-pill'
+              const canChange = canEdit && Boolean(p.orgMemberId && p.studioRole)
+              const canAssign = assignableProjects(p, data, access).length > 0
+              const { removable } = personRemovalAccess(p, data, admin, owner, user?.id ?? '', access.workspaces)
+              const open = (intent?: PeoplePanelIntent) => setSelected(p.id, intent)
+
+              return (
+                <div role="row" className="people-list-grid people-list-row" key={p.id} onClick={() => open()}>
+                  <div role="cell" className="people-list-identity">
+                    <PersonName person={p} self={self} external={tab === 'external'} onOpen={() => open()} />
+                  </div>
+                  <div className="people-list-details" role="presentation">
+                    <div role="cell" className="people-list-role">
+                      {tab === 'team' ? canChange ? (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button type="button" className={roleClass + ' people-inline-role'} id={'people-studio-role-' + p.id} aria-label={'Change studio role for ' + p.name} disabled={action.isPending} onClick={(e) => e.stopPropagation()}>
+                              {role}<ChevronDown size={12} aria-hidden="true" />
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start" className="lign-warm shell-menu people-row-menu" onClick={(e) => e.stopPropagation()}>
+                            {Object.entries(studioLabels).map(([id, label]) => (
+                              <DropdownMenuItem key={id} aria-current={p.studioRole === id} disabled={id === 'owner' && !owner} onSelect={() => {
+                                if (p.studioRole !== id) void changeStudioRole(p, id)
+                              }}>{label}</DropdownMenuItem>
+                            ))}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      ) : <span className={roleClass}>{role}</span> : roles.length ? (
+                        <span className="people-pill" title={roles.map((r) => projectLabels[r]).join(', ')}>
+                          {roles.length === 1 ? projectLabels[roles[0]] : 'Multiple roles'}
+                        </span>
+                      ) : <span className="people-pill">External</span>}
+                    </div>
+                    <div role="cell" className="people-list-projects people-truncate">
+                      {projects.length === 1 ? <span title={projects[0].name}>{projects[0].name}</span> : projects.length > 1 ? (
+                        <button type="button" className="people-project-count" onClick={(e) => { e.stopPropagation(); open(tab === 'team' ? 'projects' : 'external-projects') }}>{projects.length} projects</button>
+                      ) : <span className="people-meta">No projects</span>}
+                    </div>
+                    <div role="cell" className="people-time">
+                      <PeopleActivity userId={p.userId} workspaces={workspace ? [workspace] : data.workspaces.map((w) => w.id)} />
+                    </div>
+                  </div>
+                  <div role="cell" className="people-list-actions">
+                    <PeopleActions name={p.name}>
+                      <DropdownMenuItem onSelect={() => open()}>{tab === 'team' ? 'View profile' : 'View'}</DropdownMenuItem>
+                      {tab === 'team' ? (
+                        <>
+                          {admin && (
+                            <DropdownMenuItem disabled={!canChange} onSelect={() => open('studio-role')}>Change role</DropdownMenuItem>
+                          )}
+                          {(admin || canAssign) && <DropdownMenuItem disabled={!canAssign} onSelect={() => open('assign')}>Add to project</DropdownMenuItem>}
+                          {admin && (
+                            <>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem className="people-danger" disabled={!removable} onSelect={() => open('remove')}>Remove from studio</DropdownMenuItem>
+                            </>
+                          )}
+                        </>
+                      ) : admin && (
+                        <>
+                          <DropdownMenuItem disabled={!canEditProjects} onSelect={() => open('external-role')}>Change role</DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem className="people-danger" disabled={!canEditProjects || self} onSelect={() => open('external-remove')}>Remove from project</DropdownMenuItem>
+                        </>
+                      )}
+                    </PeopleActions>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+          {visibleCount === 0 && (
+            <div className="people-empty">
+              <p>{search ? 'No people match this search.' : empty[tab]}</p>
+              {!search && tab === 'invited' && canInvite && (
+                <button type="button" className="people-text" onClick={() => setInviting(true)}>Invite people</button>
+              )}
+            </div>
           )}
         </section>
         {panelPerson && (
           <PeoplePanel
-            key={panelPerson.id}
+            key={panelPerson.id + ':' + (selection?.intent ?? 'profile')}
+            intent={selection?.intent}
+            workspace={workspace}
             person={panelPerson}
             data={data}
             org={org}
@@ -569,6 +531,7 @@ function PeoplePage() {
             owner={owner}
             userId={user?.id ?? ''}
             permissions={access}
+            onInvitePrepared={(invite) => rememberLinks([invite])}
             onClose={() => setSelected('')}
           />
         )}
@@ -580,7 +543,10 @@ function PeoplePage() {
           permissions={access}
           admin={admin}
           onClose={() => setInviting(false)}
-          onInvited={() => setParam('tab', 'invited')}
+          onInvited={(sent) => {
+            rememberLinks(sent)
+            setParam('tab', 'invited')
+          }}
         />
       )}
       <Dialog
@@ -659,10 +625,7 @@ function PeoplePage() {
             {replacement && invitationLink(replacement) && (
               <button
                 className="people-primary"
-                onClick={() => {
-                  const link = invitationLink(replacement)
-                  if (link) void navigator.clipboard?.writeText(link)
-                }}
+                onClick={() => void copyInvite(replacement)}
               >
                 Copy link
               </button>
@@ -672,5 +635,42 @@ function PeoplePage() {
         </DialogContent>
       </Dialog>
     </div>
+  )
+}
+
+function PeopleActions({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="people-actions-button" aria-label={'Actions for ' + name} onClick={(e) => e.stopPropagation()}>
+          <MoreHorizontal size={18} aria-hidden="true" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="lign-warm shell-menu people-row-menu" onClick={(e) => e.stopPropagation()}>
+        {children}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function PersonName({ person, self, external, onOpen }: { person: Person; self: boolean; external: boolean; onOpen: () => void }) {
+  const named = hasPersonName(person)
+  const colors = ['sage', 'sand', 'blue', 'rose']
+  let hash = 0
+  for (const letter of person.email) hash = (hash * 31 + letter.charCodeAt(0)) >>> 0
+  return (
+    <button type="button" className="people-name" id={'people-person-' + person.id} onClick={(e) => { e.stopPropagation(); onOpen() }}>
+      <span className="people-avatar" data-color={self ? 'lilac' : colors[hash % colors.length]} aria-hidden="true">
+        {named ? profileInitials(person.name) : profileInitials(person.email).slice(0, 1)}
+      </span>
+      <span className="people-identity-text">
+        <span className="people-name-line">
+          <strong className="people-truncate" title={named ? person.name : person.email}>{named ? person.name : person.email}</strong>
+          {self && <span className="people-you">You</span>}
+        </span>
+        <small className="people-truncate" title={named ? person.email : undefined}>{named ? person.email : 'Name not set'}</small>
+        {external && person.company && <small className="people-truncate" title={person.company}>{person.company}</small>}
+      </span>
+    </button>
   )
 }

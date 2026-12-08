@@ -34,6 +34,10 @@ import {
 } from './peopleInvites'
 import {
   personProjects,
+  personRemovalAccess,
+  assignableProjects,
+  studioRoleAccess,
+  hasPersonName,
   projectLabels,
   studioLabels,
   workspaceLabels,
@@ -41,6 +45,8 @@ import {
   type PeopleData,
 } from './peopleModel'
 import type { ProjectRole } from './queries'
+export type PeoplePanelIntent = 'profile' | 'studio-role' | 'projects' | 'external-projects' | 'assign' | 'remove' | 'external-role' | 'external-remove'
+
 export function PeoplePanel({
   person,
   data,
@@ -49,6 +55,9 @@ export function PeoplePanel({
   owner,
   userId,
   permissions,
+  intent = 'profile',
+  workspace = '',
+  onInvitePrepared,
   onClose,
 }: {
   person: Person
@@ -58,49 +67,25 @@ export function PeoplePanel({
   owner: boolean
   userId: string
   permissions: PeoplePermissions
+  intent?: PeoplePanelIntent
+  workspace?: string
+  onInvitePrepared?: (invite: PreparedInvite) => void
   onClose: () => void
 }) {
   const confirmAction = useConfirm()
 
   const [roles, setRoles] = useState(false),
-    [assign, setAssign] = useState(false),
-    [remove, setRemove] = useState(false),
+    [assign, setAssign] = useState(intent === 'assign'),
+    [remove, setRemove] = useState(intent === 'remove'),
     [keepAssignments, setKeepAssignments] = useState(false),
     [error, setError] = useState(''),
     action = usePeopleAction()
-  const lastOwner =
-      person.studioRole === 'owner' &&
-      data.people.filter((p) => p.studioRole === 'owner').length <= 1,
-    self = person.userId === userId
-  const editable =
-    admin && !self && !lastOwner && (person.studioRole !== 'owner' || owner)
+  const { lastOwner, self, canEdit: editable } = studioRoleAccess(person, data, admin, owner, userId)
   const canRemoveStudioAuthority =
     editable && Boolean(person.orgMemberId) && person.studioRole !== 'member'
-  const lastWorkspaceOwner =
-    !person.orgMemberId &&
-    person.workspaces.some(
-      (w) =>
-        w.role === 'owner' &&
-        data.people.filter((p) =>
-          p.workspaces.some(
-            (m) => m.workspaceId === w.workspaceId && m.role === 'owner',
-          ),
-        ).length <= 1,
-    )
-  const removable =
-    !self &&
-    !lastOwner &&
-    !lastWorkspaceOwner &&
-    (person.orgMemberId
-      ? admin && (person.studioRole !== 'owner' || owner)
-      : [
-          ...person.workspaces.map((w) => w.workspaceId),
-          ...person.externalIds.map((w) => w.workspaceId),
-        ].length > 0 &&
-        [
-          ...person.workspaces.map((w) => w.workspaceId),
-          ...person.externalIds.map((w) => w.workspaceId),
-        ].every((id) => permissions.workspaces[id]))
+  const { lastWorkspaceOwner, removable } = personRemovalAccess(
+    person, data, admin, owner, userId, permissions.workspaces,
+  )
   const run = async (operation: () => Promise<unknown>) => {
     setError('')
     try {
@@ -111,25 +96,59 @@ export function PeoplePanel({
       return false
     }
   }
-  const projects = personProjects(person, data.projects).sort((a, b) =>
-    a.name.localeCompare(b.name),
-  )
+  const externalAction = intent === 'external-role' || intent === 'external-remove' || intent === 'external-projects'
+  const projectPerson = externalAction
+    ? { ...person, projects: person.projects.filter((assignment) => assignment.source === 'external') }
+    : person
+  const projects = personProjects(projectPerson, data.projects)
+    .filter((project) =>
+      (!externalAction || project.access?.source === 'external') &&
+      (!(externalAction || intent === 'projects') || !workspace || project.workspaceId === workspace),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name))
+  const removeProjectRole = async (project: typeof projects[number]) => {
+    if (!project.access) return
+    if (await confirmAction({
+      title: project.inherited
+        ? 'Remove the project role?'
+        : 'Remove this person’s access to ' + project.name + '?',
+      description: project.inherited
+        ? 'Inherited administration remains.'
+        : 'Their access to this project will be removed.',
+      confirmLabel: 'Remove project role',
+      tone: 'danger',
+    })) {
+      void run(() => peopleRpc('remove_project_participant', {
+        p_participant_id: project.access!.id,
+      }))
+    }
+  }
   const content = (
     <DialogContent
       placement="drawer"
       className="lign-warm people-panel"
       dirty={false}
       dismissDisabled={action.isPending || roles || assign || remove}
-      onCloseAutoFocus={(e) => {
-        e.preventDefault()
-        document.getElementById('people-person-' + person.id)?.focus()
+      onCloseAutoFocus={(event) => {
+        const opener = document.getElementById('people-person-' + person.id)
+        if (!opener) return
+        event.preventDefault()
+        opener.focus()
+      }}
+      onOpenAutoFocus={(event) => {
+        const target = intent === 'studio-role' ? 'people-panel-studio-role'
+          : intent === 'projects' || externalAction ? 'people-project-access-heading' : ''
+        const field = document.getElementById(target)
+        if (!field) return
+        event.preventDefault()
+        field.focus()
       }}
     >
       <DialogHeader className="people-panel-heading">
-        <span className="people-avatar large">{profileInitials(person.name)}</span>
+        <span className="people-avatar large">{hasPersonName(person) ? profileInitials(person.name) : profileInitials(person.email).slice(0, 1)}</span>
         <div>
           <DialogTitle>{person.name}</DialogTitle>
-          <DialogDescription>{person.email}</DialogDescription>
+          <DialogDescription>{hasPersonName(person) ? person.email : 'Name not set'}</DialogDescription>
           {person.company && <p>{person.company}</p>}
         </div>
       </DialogHeader>
@@ -142,6 +161,7 @@ export function PeoplePanel({
                 <label className="people-sr-only-label">
                   Studio role
                   <select
+                    id="people-panel-studio-role"
                     aria-label="Studio role"
                     value={person.studioRole}
                     disabled={action.isPending}
@@ -212,14 +232,14 @@ export function PeoplePanel({
           </section>
         )}
         <section>
-          <h3>Project access</h3>
+          <h3 id="people-project-access-heading" tabIndex={-1}>Project access</h3>
           {!projects.length && (
             <p className="people-muted">No project assignments.</p>
           )}
           <ul className="people-access-list">
             {projects.map((p) => {
               const edit = Boolean(
-                  permissions.workspaces[p.workspaceId] && p.access,
+                  admin && permissions.workspaces[p.workspaceId] && p.access,
                 ),
                 role = p.access
                   ? projectLabels[p.access.role]
@@ -232,7 +252,11 @@ export function PeoplePanel({
                   >
                     {p.name}
                   </Link>
-                  {edit ? (
+                  {edit && intent === 'external-remove' ? (
+                    <button type="button" className="people-text people-danger" disabled={self || action.isPending} onClick={() => void removeProjectRole(p)}>
+                      Remove from project
+                    </button>
+                  ) : edit ? (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <button
@@ -266,27 +290,7 @@ export function PeoplePanel({
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                           disabled={self}
-                          onSelect={async () => {
-                            if (
-                              await confirmAction({
-                                title: p.inherited
-                                  ? 'Remove the project role?'
-                                  : 'Remove this person’s access to ' +
-                                    p.name +
-                                    '?',
-                                description: p.inherited
-                                  ? 'Inherited administration remains.'
-                                  : 'Their access to this project will be removed.',
-                                confirmLabel: 'Remove project role',
-                                tone: 'danger',
-                              })
-                            )
-                              void run(() =>
-                                peopleRpc('remove_project_participant', {
-                                  p_participant_id: p.access!.id,
-                                }),
-                              )
-                          }}
+                          onSelect={() => void removeProjectRole(p)}
                         >
                           {p.inherited ? 'Remove assignment' : 'Remove access'}
                         </DropdownMenuItem>
@@ -299,11 +303,7 @@ export function PeoplePanel({
               )
             })}
           </ul>
-          {data.projects.some(
-            (p) =>
-              permissions.projects[p.id] &&
-              !person.projects.some((a) => a.projectId === p.id),
-          ) && (
+          {!externalAction && assignableProjects(person, data, permissions).length > 0 && (
             <button
               className="people-text"
               id={'people-add-project-' + person.id}
@@ -373,6 +373,7 @@ export function PeoplePanel({
           person={person}
           data={data}
           permissions={permissions}
+          onInvitePrepared={onInvitePrepared}
           close={() => setAssign(false)}
         />
       )}
@@ -475,11 +476,13 @@ function ProjectAssignment({
   person,
   data,
   permissions,
+  onInvitePrepared,
   close,
 }: {
   person: Person
   data: PeopleData
   permissions: PeoplePermissions
+  onInvitePrepared?: (invite: PreparedInvite) => void
   close: () => void
 }) {
   const [project, setProject] = useState(''),
@@ -487,14 +490,7 @@ function ProjectAssignment({
     [error, setError] = useState(''),
     action = usePeopleAction()
   const external = !person.orgMemberId && !person.workspaces.length,
-    projects = data.projects.filter(
-      (p) =>
-        permissions.projects[p.id] &&
-        !person.projects.some((a) => a.projectId === p.id) &&
-        (external ||
-          person.workspaces.some((w) => w.workspaceId === p.workspaceId) ||
-          (person.orgMemberId && permissions.workspaces[p.workspaceId])),
-    )
+    projects = assignableProjects(person, data, permissions)
   const selected = projects.find((p) => p.id === project),
     roles: ProjectRole[] = external
       ? selected && permissions.workspaces[selected.workspaceId]
@@ -537,7 +533,8 @@ function ProjectAssignment({
               const result = (await action.mutateAsync(() =>
                 addPersonToProject(person, project, effective, data),
               )) as PreparedInvite | null
-              if (result?.token)
+              if (result?.token) {
+                onInvitePrepared?.(result)
                 toast.info('Invitation link ready to share.', {
                   duration: 20000,
                   action: {
@@ -548,6 +545,7 @@ function ProjectAssignment({
                     },
                   },
                 })
+              }
               close()
             } catch (e) {
               setError(humanizeError(e))

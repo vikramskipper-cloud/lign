@@ -6,7 +6,7 @@
   padding: 40px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
   min-width: 0;
   background: var(--paper);
   color: var(--ink);
@@ -17,7 +17,7 @@
 }
 .people-heading {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   justify-content: space-between;
   gap: 20px;
 }
@@ -28,10 +28,10 @@
   letter-spacing: var(--title-tracking);
 }
 .people-heading p {
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.6;
   color: var(--muted);
-  margin: 10px 0 0;
+  margin: 8px 0 0;
 }
 .people-primary {
   display: inline-flex;
@@ -47,6 +47,7 @@
   cursor: pointer;
   white-space: nowrap;
 }
+.people-heading .people-primary { gap: 8px; }
 .people-primary:hover {
   background: var(--primary-hover);
 }
@@ -75,127 +76,107 @@
 .people-tabs {
   display: flex;
   gap: 2px;
-  border-radius: 10px;
+  border-radius: 999px;
   background: var(--paper-2);
-  padding: 4px;
-  flex-shrink: 0;
+  padding: 3px;
+  max-width: 100%;
 }
 .people-tabs button {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 8px 12px;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 10px;
   background: transparent;
   border: 0;
-  border-radius: 7px;
-  color: var(--muted);
-  font: 400 13px var(--font-ui);
+  border-radius: 999px;
+  color: var(--text-2);
+  font: 500 13px var(--font-ui);
   cursor: pointer;
 }
 .people-tabs button[aria-selected='true'] {
   background: var(--white);
-  box-shadow: inset 0 -2px var(--violet);
-  font-weight: var(--heading-weight);
+  box-shadow: 0 1px 3px rgba(28,28,30,.12);
+  font-weight: 600;
   color: var(--ink);
 }
-.people-tabs button > span {
-  font-size: 11px;
-}
-.people-search-controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
+.people-tabs button > span { color: var(--muted); font-size: 12px; }
 .people-search {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 280px;
+  width: 260px;
+  max-width: 100%;
   box-sizing: border-box;
-  min-height: 40px;
+  height: 36px;
   padding: 0 10px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--white);
   color: var(--muted);
 }
 .people-search input {
   font: 400 13px var(--font-ui);
   border: 0;
-  padding: 8px 0;
+  padding: 0;
   background: transparent;
   outline: none;
   min-width: 0;
   width: 100%;
-  min-height: 38px;
+  height: 100%;
   color: var(--ink);
 }
 .people-search:focus-within {
   outline: 2px solid var(--violet);
   outline-offset: 2px;
 }
-.people-search-controls select {
-  max-width: 200px;
-  min-height: 40px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--white);
-  padding: 8px 10px;
-  font: 400 13px var(--font-ui);
-  color: var(--ink);
-}
-.people-content {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: 24px;
-  min-width: 0;
-}
-.people-table-card {
+.people-content { min-width: 0; }
+.people-list-card {
   min-width: 0;
   background: var(--white);
   border: 1px solid var(--line);
-  border-radius: var(--radius-card);
+  border-radius: 16px;
   overflow: hidden;
+  container: people-list / inline-size;
 }
-.people-table-scroll {
-  overflow-x: auto;
-}
-.people-table {
-  width: 100%;
-  border-collapse: collapse;
-  min-width: 620px;
-  text-align: left;
+.people-list-count {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-2);
   font-size: 13px;
+  font-weight: 600;
 }
-.people-table th {
-  padding: 14px 18px;
+.people-list-grid {
+  display: grid;
+  grid-template-columns: minmax(0,2.2fr) 130px minmax(0,1.2fr) 110px 40px;
+  align-items: center;
+  gap: 16px;
+  padding-inline: 20px;
+}
+.people-list-columns {
+  min-height: 40px;
+  background: #FBFAF8;
   color: var(--muted);
   font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-  border-bottom: 1px solid var(--paper-2);
+  font-weight: 600;
 }
-.people-table td {
-  padding: 12px 18px;
-  border-bottom: 1px solid var(--paper-2);
-  vertical-align: middle;
+.people-list-row {
+  min-height: 64px;
+  font-size: 14px;
+  cursor: pointer;
 }
-.people-table tr:last-child td {
-  border-bottom: 0;
-}
-.people-table tbody tr:hover {
-  background: var(--paper);
-}
-.people-table tbody tr.selected {
-  background: var(--lilac);
+.people-list-row + .people-list-row { border-top: 1px solid var(--paper-2); }
+.people-list-row:hover { background: var(--paper); }
+.people-list-details { display: contents; }
+.people-list-identity, .people-list-projects, .people-identity-text, .people-name-line {
+  min-width: 0;
 }
 .people-name {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  width: 100%;
   min-height: 40px;
   text-align: left;
   background: transparent;
@@ -203,35 +184,114 @@
   padding: 0;
   color: var(--ink);
   cursor: pointer;
-  font-family: var(--font-ui);
+  font: 600 14px var(--font-ui);
 }
-.people-name > span:last-child {
+.people-name.people-truncate { display: block; }
+.people-identity-text {
+  display: grid;
+  gap: 3px;
+}
+.people-name-line {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
+  align-items: center;
+  gap: 6px;
 }
-.people-name strong {
-  font-size: 14px;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
+.people-name strong { font-weight: 600; }
 .people-name small {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--muted);
   font-weight: 400;
-  overflow-wrap: anywhere;
+}
+.people-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.people-you {
+  flex: none;
+  border-radius: 999px;
+  background: var(--paper-2);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 6px;
 }
 .people-avatar {
   display: inline-grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   flex-shrink: 0;
   border-radius: 50%;
   background: var(--paper-2);
-  color: var(--muted);
-  font: 500 12px var(--font-ui);
+  color: var(--text-2);
+  font: 600 12px var(--font-ui);
+}
+.people-avatar[data-color='lilac'], .people-pill.people-pill-owner { background: var(--lilac); color: var(--violet-text); }
+.people-avatar[data-color='sage'] { background: var(--success-soft, #E4F1E8); color: #2C6B43; }
+.people-avatar[data-color='sand'] { background: #FBF0DC; color: #854F10; }
+.people-avatar[data-color='blue'] { background: #E7EEF8; color: #3C5875; }
+.people-avatar[data-color='rose'] { background: #F5E8EE; color: #79465F; }
+.people-inline-role {
+  gap: 4px;
+  border: 0;
+  cursor: pointer;
+}
+.people-inline-role:is(:hover, [data-state='open']) { box-shadow: inset 0 0 0 1px var(--line); }
+.people-project-count {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--violet-text);
+  font: 600 14px var(--font-ui);
+  cursor: pointer;
+}
+.people-project-count:hover { text-decoration: underline; }
+.people-meta { color: var(--muted); }
+.people-list-actions { justify-self: end; }
+.people-actions-button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.people-actions-button:is(:hover, [data-state='open']) { background: var(--paper-2); }
+.people-row-menu [role='menuitem'].people-danger, .people-text.people-danger { color: var(--danger); }
+.people-row-menu [role='menuitem'] small { color: var(--muted); font-size: 11px; }
+
+@container people-list (width < 674px) {
+  .people-list-columns { display: none; }
+  .people-list-row {
+    grid-template-columns: minmax(0, 1fr) 32px;
+    grid-template-rows: auto auto;
+    gap: 0 12px;
+    padding-block: 8px;
+  }
+  .people-list-details {
+    grid-area: 2 / 1;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 6px;
+    padding-left: 42px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .people-list-details > [role='cell'] { max-width: 100%; }
+  .people-list-details > [role='cell'] + [role='cell']::before { content: '·'; margin-right: 6px; color: var(--muted); }
+  .people-list-details .people-project-count { min-height: 24px; font-size: 12px; }
+  .people-list-actions { grid-area: 1 / 2 / span 2; }
+  .people-list-identity:has(.people-name.people-truncate) + .people-list-details { padding-left: 0; }
+}
+@media (width < 420px) {
+  .people-heading { flex-wrap: wrap; gap: 8px; }
+  .people-tabs button { padding-inline: 7px; }
 }
 .people-avatar.large {
   width: 44px;
@@ -249,35 +309,21 @@
   font: 600 12px/1.4 var(--font-sans);
   white-space: nowrap;
 }
-.people-role-pills {
-  display: flex;
-  gap: 5px;
-  flex-wrap: wrap;
-}
 .people-time {
   text-align: right;
   white-space: nowrap;
   color: var(--muted);
 }
+.people-list-row .people-time { font-size: 13px; }
 .people-empty {
   margin: 0;
-  padding: 50px 24px;
+  padding: 40px 20px;
   text-align: center;
   font-size: 14px;
   color: var(--muted);
   line-height: 1.6;
 }
-.people-invite-actions {
-  display: flex;
-  gap: 12px;
-  justify-content: flex-end;
-}
-.people-scope-label {
-  display: block;
-  color: var(--muted);
-  font-size: 11px;
-  margin-top: 5px;
-}
+.people-empty p { margin: 0; }
 .people-muted {
   color: var(--muted);
   font: 400 13px/1.6 var(--font-ui);
@@ -288,18 +334,6 @@
   color: var(--danger);
   white-space: pre-wrap;
   margin: 0;
-}
-.people-icon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  background: transparent;
-  border: 0;
-  border-radius: 8px;
-  color: var(--muted);
-  cursor: pointer;
 }
 .people-panel h3 {
   font: 500 13px/1.5 var(--font-ui);
@@ -567,9 +601,6 @@
   .people-page {
     padding: 40px 24px;
   }
-  .people-search-controls {
-    margin-left: auto;
-  }
 }
 .people-search input:focus-visible,
 .people-email-input input:focus-visible {
@@ -589,22 +620,4 @@
   align-items: flex-start;
   gap: 10px;
   overflow-wrap: anywhere;
-}
-
-.people-tabs button > span {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  min-height: 22px;
-  padding-inline: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--paper-2);
-  color: var(--text-2);
-  font-size: 12px;
-  font-weight: 600;
-}
-.people-tabs button[aria-selected='true'] > span {
-  background: var(--violet);
-  color: var(--white);
 }
