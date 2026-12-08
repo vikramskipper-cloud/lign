@@ -366,9 +366,39 @@
   gap: 24px;
   min-width: 0;
 }
-.settings-organisation-panel > form {
+.studio-settings-card {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: 24px;
   background: var(--white);
   border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.studio-settings-card h3 { margin: 0 0 4px; font-size: 16px; font-weight: 650; }
+.studio-settings-card p { margin: 0; font-size: 13px; color: var(--muted); }
+.studio-settings-card form, .studio-settings-summary {
+  display: grid;
+  gap: 12px;
+}
+.studio-settings-field {
+  display: grid;
+  gap: 6px;
+  width: min(100%, 420px);
+  font-size: 14px;
+  font-weight: 600;
+}
+.studio-settings-field .auth-field { font-weight: 400; }
+.studio-settings-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.studio-settings-footer .studio-settings-error {
+  color: var(--danger);
+  margin-right: auto;
 }
 .settings-content > div {
   min-width: 0;

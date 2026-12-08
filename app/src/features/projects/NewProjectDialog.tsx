@@ -103,7 +103,8 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
   }, [base])
   const suggested = useSuggestedProjectCode(workspaceId, probe)
   const code = probe === base ? suggested.data?.code ?? base : base
-  const type = typeChoice ?? STARTING_BRIEFS.find(({ id }) => profile.data?.disciplines.includes(id))?.id ?? ''
+  const type = typeChoice ?? profile.data?.defaultStartingBrief ??
+    STARTING_BRIEFS.find(({ id }) => profile.data?.disciplines.includes(id))?.id ?? ''
   const discipline = STARTING_BRIEFS.find((entry) => entry.id === type)
   const me = members.data?.find((member) => member.userId === user?.id)
   const effectiveLead = lead ?? me?.memberId ?? ''

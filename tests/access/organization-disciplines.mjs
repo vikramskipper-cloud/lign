@@ -29,6 +29,20 @@ const member=createClient(config.API_URL,config.ANON_KEY,opts);ok(await member.a
 ok(await owner.rpc('add_org_member',{p_organization_id:org,p_user_id:f.people.reserve.userId,p_role:'member'}))
 assert.equal(ok(await member.rpc('get_organization_design_profile',{p_organization_id:org})).canManage,false)
 deny(await member.rpc('save_organization_design_profile',{p_organization_id:org,p_disciplines:['construction'],p_expected_version:2}));assert((await anon.rpc('get_activation_design_profile')).error)
+const beforeRename=ok(await owner.from('organizations').select('name,slug').eq('id',org).single())
+const rename={p_organization_id:org,p_name:'  Pilot Studio '+stamp+'  ',p_expected_name:beforeRename.name}
+deny(await member.rpc('rename_organization',rename))
+ok(await owner.rpc('rename_organization',rename))
+assert.deepEqual(ok(await owner.from('organizations').select('name,slug').eq('id',org).single()),{name:rename.p_name.trim(),slug:beforeRename.slug})
+deny(await owner.rpc('rename_organization',{...rename,p_name:'Stale draft'}),'PT409')
+const defaults={p_organization_id:org,p_disciplines:['architecture','landscaping'],p_expected_version:2,p_starting_brief:'landscaping'}
+deny(await member.rpc('save_organization_brief_defaults',defaults))
+deny(await owner.rpc('save_organization_brief_defaults',{...defaults,p_starting_brief:'interiors'}),'22023')
+ok(await owner.rpc('save_organization_brief_defaults',defaults))
+assert.equal(ok(await owner.rpc('get_organization_design_profile',{p_organization_id:org})).defaultStartingBrief,'landscaping')
+deny(await owner.rpc('save_organization_brief_defaults',defaults),'PT409')
+ok(await owner.rpc('save_organization_brief_defaults',{...defaults,p_disciplines:['structures'],p_expected_version:3,p_starting_brief:null}))
+assert.equal(ok(await owner.rpc('get_organization_design_profile',{p_organization_id:org})).defaultStartingBrief,null)
 const member2=createClient(config.API_URL,config.ANON_KEY,opts);ok(await member2.auth.signInWithPassword({email:f.people.client.email,password:f.password}));assert.equal(ok(await member2.rpc('get_activation_design_profile')).needsProfile,false);assert.equal(ok(await member2.rpc('complete_approved_access_profile',{p_disciplines:['construction']})),null)
 const general=await founder('general'),generalWs=ok(await general.c.rpc('create_workspace_with_design_profile',{p_name:'General Studio',p_slug:'general-studio',p_disciplines:[]})),generalOrg=ok(await general.c.from('workspaces').select('organization_id').eq('id',generalWs).single()).organization_id
 assert.deepEqual(ok(await general.c.rpc('get_organization_design_profile',{p_organization_id:generalOrg})).disciplines,[])

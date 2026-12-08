@@ -8,6 +8,7 @@ export interface DesignProfile {
   configured: boolean
   version: number
   canManage: boolean
+  defaultStartingBrief: string | null
 }
 
 export function useOrganizationDesignProfile(orgId: string | undefined) {
