@@ -191,7 +191,6 @@ export function SettingsNavigation({ org, admin, mobile, onNavigate }: { org: st
   const items = [
     { id: 'organisation', label: 'General' },
     ...(admin ? [{ id: 'workspaces', label: 'Workspaces' }] : []),
-    { id: 'members', label: 'Members & access' },
     { id: 'billing', label: 'Billing' },
   ]
   return <nav aria-label="Settings" className={'shell-settings-nav' + (mobile ? ' is-mobile' : '')}>
