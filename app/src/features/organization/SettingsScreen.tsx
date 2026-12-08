@@ -27,7 +27,7 @@ export function Component() {
     )
   const org = context.organizationId
   if (tab === 'members') return <Navigate replace to={`/people?org=${org}`} />
-  if (!['organisation', 'workspaces', 'billing'].includes(tab))
+  if (!['organisation', 'workspaces', 'billing', 'disciplines'].includes(tab))
     return <Navigate replace to={`/settings/organisation?org=${org}`} />
   if (tab === 'workspaces' && !context.isAdmin)
     return (
@@ -56,8 +56,8 @@ export function Component() {
         <Suspense fallback={<p role="status">Loading settings…</p>}>
           {tab === 'workspaces' ? (
             <WorkspacesSettings key={org} orgId={org} />
-          ) : tab === 'organisation' ? (
-            <OrganizationSettings organizationId={org} embedded />
+          ) : tab === 'organisation' || tab === 'disciplines' ? (
+            <OrganizationSettings organizationId={org} section={tab} />
           ) : (
             <div className="management-card management-empty">
               <h2>Billing</h2>

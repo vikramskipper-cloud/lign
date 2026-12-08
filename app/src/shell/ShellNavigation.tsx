@@ -186,18 +186,21 @@ export function ShellRail({ entries, active, unread, settings, mobile, display, 
   )
 }
 
-export function SettingsNavigation({ org, admin, mobile, onNavigate }: { org: string; admin: boolean; mobile?: boolean; onNavigate?: () => void }) {
-  const { settings_tab: tab } = useParams()
-  const items = [
-    { id: 'organisation', label: 'General' },
-    ...(admin ? [{ id: 'workspaces', label: 'Workspaces' }] : []),
-    { id: 'billing', label: 'Billing' },
-  ]
-  return <nav aria-label="Settings" className={'shell-settings-nav' + (mobile ? ' is-mobile' : '')}>
+export function SettingsNavigation({ org, admin, onNavigate }: { org: string; admin: boolean; onNavigate?: () => void }) {
+  const { settings_tab: tab = 'organisation' } = useParams()
+  const item = (id: string, label: string) => (
+    <Link onClick={onNavigate} to={`/settings/${id}?org=${org}`}
+      aria-current={tab === id ? 'page' : undefined}>{label}</Link>
+  )
+  return <nav aria-label="Settings" className="shell-settings-nav">
     <div className="shell-settings-title">Settings</div>
     <div className="shell-menu-label">Organisation</div>
-    {items.map((item) => <Link key={item.id} onClick={onNavigate} to={`/settings/${item.id}?org=${org}`}
-      aria-current={(tab === item.id || (!tab && item.id === 'organisation')) ? 'page' : undefined}>{item.label}</Link>)}
+    {item('organisation', 'General')}
+    {admin && item('workspaces', 'Workspaces')}
+    <Link to={`/people?org=${org}`} onClick={onNavigate}>Members <span className="shell-settings-shortcut" aria-hidden="true">↗</span></Link>
+    {item('billing', 'Billing')}
+    <div className="shell-menu-label">Project defaults</div>
+    {item('disciplines', 'Disciplines & briefs')}
   </nav>
 }
 
@@ -208,8 +211,8 @@ export const accountNavigation = [
   { path: '/account/security', label: 'Security' },
 ] as const
 
-export function AccountNavigation({ mobile, onNavigate }: { mobile?: boolean; onNavigate?: () => void }) {
-  return <nav aria-label="Account" className={'shell-settings-nav' + (mobile ? ' is-mobile' : '')}>
+export function AccountNavigation({ onNavigate }: { onNavigate?: () => void }) {
+  return <nav aria-label="Account" className="shell-settings-nav">
     <div className="shell-settings-title">Account</div>
     <div className="shell-menu-label">Personal</div>
     {accountNavigation.map(({ path, label }) => <NavLink key={path} to={path} end onClick={onNavigate}>{label}</NavLink>)}

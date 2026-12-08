@@ -1,5 +1,4 @@
 import { useId, useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { planningRpc } from '@/features/planning/queries'
 import { Button } from '@/features/planning/PlanningButton'
@@ -137,9 +136,7 @@ function BriefDefaults({ org, profile, refresh }: { org: string; profile: Design
   </SettingsCard>
 }
 
-export function Component({ organizationId, embedded = false }: { organizationId?: string; embedded?: boolean } = {}) {
-  const { org_id } = useParams()
-  const org = organizationId ?? org_id ?? ''
+export function Component({ organizationId: org, section }: { organizationId: string; section: 'organisation' | 'disciplines' }) {
   const profile = useOrganizationDesignProfile(org)
   if (profile.isLoading) return <p className="p-6" role="status">Loading organisation settings…</p>
   if (!profile.data) return <div className="p-6">
@@ -147,10 +144,13 @@ export function Component({ organizationId, embedded = false }: { organizationId
     <button className="auth-link" onClick={() => void profile.refetch()}>Retry</button>
   </div>
 
-  return <div className={embedded ? 'settings-organisation-panel' : 'lign-warm settings-organisation-panel mx-auto max-w-3xl p-5 md:p-7'}>
-    {!embedded && <Link className="auth-link text-sm" to={`/org/${org}/overview`}>← Back to organisation</Link>}
-    {embedded ? <h2>Organisation settings</h2> : <h1 className="auth-display text-3xl">Organisation settings</h1>}
-    <StudioProfile key={org + '-profile'} org={org} profile={profile.data} refresh={profile.refetch} />
-    <BriefDefaults key={org + '-brief'} org={org} profile={profile.data} refresh={profile.refetch} />
+  return <div className="settings-organisation-panel">
+    {section === 'disciplines' ? <>
+      <h2>Disciplines &amp; briefs</h2>
+      <BriefDefaults key={org} org={org} profile={profile.data} refresh={profile.refetch} />
+    </> : <>
+      <h2>Organisation settings</h2>
+      <StudioProfile key={org} org={org} profile={profile.data} refresh={profile.refetch} />
+    </>}
   </div>
 }

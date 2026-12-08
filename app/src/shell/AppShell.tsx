@@ -163,8 +163,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             onCloseAutoFocus={(event) => { event.preventDefault(); toggle.current?.focus() }}>
             <DialogHeader><DialogTitle>Navigation</DialogTitle></DialogHeader>
             <ShellRail {...railProps} mobile onNavigate={closeMenu}>
-              {onSettings && org && context.isMember && <SettingsNavigation org={org} admin={context.isAdmin} mobile onNavigate={closeMenu} />}
-              {onAccount && <AccountNavigation mobile onNavigate={closeMenu} />}
+              {onSettings && org && context.isMember && <SettingsNavigation org={org} admin={context.isAdmin} onNavigate={closeMenu} />}
+              {onAccount && <AccountNavigation onNavigate={closeMenu} />}
               {projectId && <div className="shell-mobile-project" ref={setMobileNavTarget} />}
               <a className="shell-mobile-feedback" href={feedbackAddress}>Feedback</a>
             </ShellRail>
