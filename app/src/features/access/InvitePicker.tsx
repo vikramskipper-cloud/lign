@@ -2,6 +2,7 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'rea
 import * as Popover from '@radix-ui/react-popover'
 import { Check, ChevronDown } from 'lucide-react'
 import { useDialogPortalContainer } from '@/ui/dialog'
+import './invite-picker.css'
 
 export function InvitePicker({ label, value, choices, disabled, onChange, onSearchChange, placeholder, searchLabel, hideLabel }: {
   label: string

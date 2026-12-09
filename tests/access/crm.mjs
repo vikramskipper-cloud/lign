@@ -511,6 +511,7 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await page.waitForURL((address) => address.pathname === '/crm/enquiries/form')
     const websitePage = page.locator('.crm-form-page')
     await websitePage.getByRole('heading', { name: 'Website form', exact: true }).waitFor()
+    assert(await websitePage.evaluate((node) => node.getBoundingClientRect().width <= 760))
     const backToEnquiries = websitePage.getByRole('link', { name: 'Enquiries', exact: true })
     await page.setViewportSize({ width: 820, height: 640 })
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
@@ -527,8 +528,10 @@ if (process.env.PLAYWRIGHT_MODULE) {
     assert.equal(await websitePage.getByRole('textbox', { name: 'Form link', exact: true }).inputValue(), publishedForm)
     const thanks = websitePage.getByRole('textbox', { name: 'Thank-you message', exact: true })
     await thanks.fill('Thanks for getting in touch.')
-    await websitePage.getByRole('button', { name: 'Save', exact: true }).click()
-    await websitePage.getByRole('button', { name: 'Save', exact: true }).waitFor({ state: 'hidden' })
+    await Promise.all([
+      page.waitForResponse((response) => response.url().includes('crm_save_website_form_settings') && response.ok()),
+      websitePage.getByRole('button', { name: 'Save', exact: true }).click(),
+    ])
     const publishedSettings = ok(await anon.rpc('crm_public_website_form', { p_token: new URL(publishedForm).pathname.split('/').pop() }))
     assert.equal(publishedSettings.fields.phone, false)
     assert.equal(publishedSettings.thanks, 'Thanks for getting in touch.')
