@@ -25,15 +25,15 @@ export function Segments<V extends string>({ label, value, options, select }: {
   </div>
 }
 
-export function CrmSelect<V extends string>({ label, value, options, onChange, name, disabled, className }: {
+export function CrmSelect<V extends string>({ label, value, options, onChange, name, disabled, className, id, describedBy }: {
   label: string; value: V; options: readonly { value: V; label: string; disabled?: boolean }[]; onChange: (value: V) => void
-  name?: string; disabled?: boolean; className?: string
+  name?: string; disabled?: boolean; className?: string; id?: string; describedBy?: string
 }) {
   return <>
     {name && <input type="hidden" name={name} value={value} />}
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" className={className ?? 'crm-select'} aria-label={label} disabled={disabled}>
+        <button type="button" id={id} aria-describedby={describedBy} className={className ?? 'crm-select'} aria-label={label} disabled={disabled}>
           <span>{options.find((option) => option.value === value)?.label ?? label}</span><ChevronDown size={14} aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>

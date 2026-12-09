@@ -10,6 +10,7 @@ export interface WorkspaceRow {
   status: string
   /** APP 015: the owning organisation. */
   organization_id: string
+  created_at?: string
 }
 
 export interface ProjectRow {
@@ -40,7 +41,7 @@ export function useWorkspaces() {
     queryFn: async (): Promise<WorkspaceRow[]> => {
       const { data, error } = await supabase
         .from('workspaces')
-        .select('id, name, slug, status, organization_id')
+        .select('id, name, slug, status, organization_id, created_at')
         .order('name')
       if (error) throw error
       return data ?? []
@@ -55,7 +56,7 @@ export function useWorkspace(id: string | undefined) {
     queryFn: async (): Promise<WorkspaceRow | null> => {
       const { data, error } = await supabase
         .from('workspaces')
-        .select('id, name, slug, status, organization_id')
+        .select('id, name, slug, status, organization_id, created_at')
         .eq('id', id as string)
         .maybeSingle()
       if (error) throw error

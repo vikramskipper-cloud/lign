@@ -156,32 +156,34 @@
 .project-status-track {
   display: flex;
   gap: 2px;
-  padding: 4px;
-  border-radius: 10px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
   background: var(--paper-2);
   flex-wrap: wrap;
 }
 .project-status-track button {
-  min-height: 40px;
-  padding: 8px 10px;
+  min-height: 32px;
+  padding: 0 12px;
   display: flex;
   align-items: center;
   gap: 6px;
   border: 0;
-  border-radius: 7px;
-  background: none;
-  color: var(--muted);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-2);
   cursor: pointer;
-  font: 400 13px var(--font-ui);
+  font: 500 13px var(--font-ui);
 }
 .project-status-track button[aria-selected='true'] {
   background: var(--white);
-  box-shadow: inset 0 -2px var(--violet);
+  box-shadow: 0 1px 3px rgba(28, 28, 30, .12);
   color: var(--ink);
-  font-weight: var(--heading-weight);
+  font-weight: 600;
 }
 .project-status-track span {
+  color: var(--muted);
   font-size: 12px;
+  font-weight: 400;
 }
 .project-search-controls {
   display: flex;
@@ -625,24 +627,6 @@
 }
 .settings-organisation-panel .text-xs {
   color: var(--muted);
-}
-
-.project-status-track button > span {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  min-height: 22px;
-  padding-inline: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--paper-2);
-  color: var(--text-2);
-  font-size: 12px;
-  font-weight: 600;
-}
-.project-status-track button[aria-selected='true'] > span {
-  background: var(--violet);
-  color: var(--white);
 }
 
 .studio-settings-page {

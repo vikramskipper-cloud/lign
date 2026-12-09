@@ -1,5 +1,5 @@
 .project-modal .modal-header {
-  padding: 22px 64px 16px 24px;
+  padding: 18px 64px 12px 24px;
 }
 
 .project-modal .modal-title {
@@ -14,7 +14,7 @@
 
 .project-modal .modal-body {
   gap: 20px;
-  padding: 4px 24px 24px;
+  padding: 4px 24px 16px;
 }
 
 .project-modal-field {
@@ -29,7 +29,7 @@
   font-weight: 600;
 }
 
-.project-modal .project-modal-field :is(input, select) {
+.project-modal .project-modal-field input {
   height: 44px;
   padding: 0 12px;
   font-size: 15px;
@@ -39,7 +39,7 @@
   color: var(--muted);
 }
 
-.project-modal :is(input, select):focus-visible {
+.project-modal :is(input, .project-modal-select):focus-visible {
   border-color: var(--violet);
   box-shadow: 0 0 0 3px var(--lilac);
   outline-offset: 0;
@@ -50,7 +50,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  min-height: 32px;
+  min-height: 28px;
   margin-top: 2px;
   color: var(--muted);
   font-size: 13px;
@@ -121,14 +121,9 @@
   color: var(--text-2);
 }
 
-.project-modal-note svg {
-  flex: none;
-  margin-top: 2px;
-  color: var(--violet-text);
-}
-
 .project-modal .modal-footer {
   border-top-color: var(--line);
+  padding-block: 12px;
 }
 
 .modal-surface.project-modal .modal-footer [type='submit']:disabled {
@@ -144,3 +139,75 @@
   color: var(--violet-text);
   font-size: 13px;
 }
+
+.project-modal-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--input-line);
+  border-radius: var(--radius-field);
+  background: var(--white);
+  color: var(--ink);
+  font-size: 15px;
+  text-align: left;
+}
+
+.project-modal-select:not(:disabled) { cursor: pointer; }
+.project-modal-select:disabled { opacity: .55; }
+.project-modal-select span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-modal-select svg { flex: none; color: var(--muted); }
+
+.project-link-client,
+.project-client-chip {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.project-link-client span { color: var(--muted); font-weight: 400; }
+
+.project-client-chip {
+  max-width: 100%;
+  min-height: 36px;
+  padding: 3px 4px 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.project-client-chip > span:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-client-tile {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--lilac);
+  color: var(--violet-text);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.project-client-chip button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  color: var(--text-2);
+}
+.project-client-chip button:hover { background: var(--paper-2); }

@@ -317,7 +317,9 @@ try {
   await p.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Projects', exact: true }).click()
   await p.waitForURL((url) => url.pathname === '/projects' && url.searchParams.get('q') === 'Courtyard' && url.searchParams.get('workspace') === first)
   await p.getByRole('link', { name: /Courtyard House/ }).waitFor()
-  await p.getByRole('button', { name: 'New workspace', exact: true }).click()
+  assert.equal(await p.locator('.management-heading').getByRole('button', { name: 'New workspace', exact: true }).count(), 0)
+  await p.getByRole('button', { name: 'Switch workspace' }).click()
+  await p.getByRole('menuitem', { name: 'New workspace', exact: true }).click()
   const createWorkspace = p.getByRole('dialog', { name: 'New workspace' })
   await createWorkspace.getByLabel('Workspace name', { exact: true }).fill('Switching test workspace')
   await createWorkspace.getByRole('button', { name: 'Create workspace', exact: true }).click()
@@ -334,9 +336,10 @@ try {
 
   await p.getByRole('button', { name: 'New project', exact: true }).click()
   const newProject = p.getByRole('dialog', { name: 'New project' })
-  assert.equal(await newProject.getByLabel('Workspace', { exact: true }).inputValue(), createdWorkspace)
+  assert.equal(await newProject.getByRole('button', { name: 'Workspace', exact: true }).innerText(), 'Switching test workspace')
   await newProject.getByLabel('Project name', { exact: false }).fill('Workspace switch brief check')
-  await newProject.getByLabel('Project type', { exact: true }).selectOption('architecture')
+  await newProject.getByRole('button', { name: 'Project type', exact: true }).click()
+  await newProject.getByRole('menuitemradio', { name: 'Architecture', exact: true }).click()
   await newProject.getByRole('button', { name: 'Create project' }).click()
   await p.waitForURL((url) => url.pathname.startsWith('/workspace/' + createdWorkspace + '/project/') &&
     url.pathname.endsWith('/brief'))

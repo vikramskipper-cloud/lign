@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import {
   Dialog,
   DialogContent,
@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogCloseFooter,
 } from '@/ui/dialog'
-import { useActiveWorkspaceId } from '@/shell/useActiveWorkspace'
+import { useProjectWorkspace } from './projectWorkspace'
 import type { WorkspaceRow } from '@/shell/queries'
 const NewProjectDialog = lazy(() =>
   import('./NewProjectDialog').then((m) => ({ default: m.NewProjectDialog })),
@@ -25,10 +25,8 @@ export default function OrganizationNewProject({
   open: boolean
   onOpenChange: (v: boolean) => void
 }) {
-  const active = useActiveWorkspaceId(),
-    selected =
-      workspaces.find((w) => w.id === active.workspaceId)?.id ??
-      workspaces[0]?.id
+  const [params] = useSearchParams()
+  const selected = useProjectWorkspace(orgId, workspaces, params.get('workspace') ?? params.get('ws'))
   if (selected)
     return (
       <Suspense fallback={null}>

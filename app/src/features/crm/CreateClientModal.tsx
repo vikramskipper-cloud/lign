@@ -9,6 +9,7 @@ import { EMAIL_RE } from '@/features/projects/newProject'
 import { supabase } from '@/lib/supabase'
 import { DialogClose, Modal } from '@/ui/dialog'
 import { Avatar } from './controls'
+import './crm.css'
 import { crmError, crmRpc, type ClientKind, type Enquiry } from './queries'
 
 type Origin =

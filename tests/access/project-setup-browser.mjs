@@ -17,7 +17,8 @@ try{
  await owner.goto(`${base}/workspace/${f.wsA}/projects`);await owner.getByRole('button',{name:'New project',exact:true}).first().click()
  const dialog=owner.getByRole('dialog');await dialog.getByLabel('Project name',{exact:true}).fill(name)
  await dialog.getByRole('button',{name:'Edit',exact:true}).click();await dialog.getByLabel('Project code',{exact:true}).fill('B'+String(stamp).slice(-10))
- await dialog.getByLabel('Project type',{exact:true}).selectOption('architecture')
+ await dialog.getByRole('button', { name: 'Project type', exact: true }).click()
+  await dialog.getByRole('menuitemradio', { name: 'Architecture', exact: true }).click()
  await dialog.getByRole('button',{name:'Create project',exact:true}).click();await owner.waitForURL(u=>u.pathname.endsWith('/brief'))
  const id=new URL(owner.url()).pathname.split('/project/')[1].split('/')[0],project=`${base}/workspace/${f.wsA}/project/${id}`
  await owner.getByRole('heading',{name:'Project brief',exact:true}).waitFor()

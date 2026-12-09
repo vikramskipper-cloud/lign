@@ -4,7 +4,7 @@ import { Check, ChevronDown } from 'lucide-react'
 import { useDialogPortalContainer } from '@/ui/dialog'
 import './invite-picker.css'
 
-export function InvitePicker({ label, value, choices, disabled, onChange, onSearchChange, placeholder, searchLabel, hideLabel }: {
+export function InvitePicker({ label, value, choices, disabled, onChange, onSearchChange, placeholder, searchLabel, hideLabel, initiallyOpen = false }: {
   label: string
   value: string
   choices: { id: string; name: string; context?: string; icon?: ReactNode; disabled?: boolean }[]
@@ -12,12 +12,13 @@ export function InvitePicker({ label, value, choices, disabled, onChange, onSear
   placeholder?: string
   searchLabel?: string
   hideLabel?: boolean
+  initiallyOpen?: boolean
   onChange: (id: string) => void
   onSearchChange?: (query: string) => void
 }) {
   const container = useDialogPortalContainer()
   const id = useId()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(initiallyOpen)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(-1)
   const input = useRef<HTMLInputElement>(null)

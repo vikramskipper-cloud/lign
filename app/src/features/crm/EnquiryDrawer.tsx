@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase'
 import { relative } from '@/lib/formatDate'
 import { studioDisciplines, useOrganizationDesignProfile } from '@/features/organization/designProfile'
 import { useWorkspaceMemberOptions } from '@/features/projects/newProject'
-import { readLastWorkspace } from '@/shell/WorkspaceSwitcher'
+import { useProjectWorkspace } from '@/features/projects/projectWorkspace'
 import type { WorkspaceRow } from '@/shell/queries'
 import { Avatar, CrmSelect, MoreActions } from './controls'
 import { References } from './CrmEditor'
@@ -68,7 +68,8 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
   })
   const design = useOrganizationDesignProfile(enquiry.project_type ? org : undefined)
   const discipline = studioDisciplines(design.data).catalog.find(({ id }) => id === enquiry.project_type)?.label ?? enquiry.intake_project_type
-  const destination = [enquiry.workspace_id, workspace, readLastWorkspace(), ...managed].find((id) => id && managed.includes(id))
+  const preferred = enquiry.workspace_id && managed.includes(enquiry.workspace_id) ? enquiry.workspace_id : workspace
+  const destination = useProjectWorkspace(org, workspaces.filter(({ id }) => managed.includes(id)), preferred)
   const projectLink = enquiry.project_id && enquiry.project_workspace_id
     ? '/workspace/' + enquiry.project_workspace_id + '/project/' + enquiry.project_id + '/overview' : ''
   const dirty = (title !== undefined && title !== enquiry.title) || (notes !== undefined && notes !== enquiry.notes)

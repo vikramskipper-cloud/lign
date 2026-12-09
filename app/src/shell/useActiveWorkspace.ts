@@ -31,16 +31,16 @@ export function useActiveWorkspaceId(): {
 
   const wsParam = params.get('workspace')??params.get('ws')
   const stored = readLastWorkspace()
+  const explicitWorkspace = ws_id ?? (known(wsParam) ? wsParam : null)
 
   const workspaceId =
-    ws_id ??
-    (known(wsParam) ? (wsParam as string) : undefined) ??
+    explicitWorkspace ??
     (known(stored) ? (stored as string) : undefined) ??
     all[0]?.id
 
   React.useEffect(() => {
-    if (workspaceId) persistLastWorkspace(workspaceId)
-  }, [workspaceId])
+    if (explicitWorkspace) persistLastWorkspace(explicitWorkspace)
+  }, [explicitWorkspace])
 
   return {
     workspaceId,

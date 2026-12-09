@@ -24,7 +24,8 @@ async function create(page,email,label){
  await page.getByRole('button',{name:'New project',exact:true}).click()
  const d=page.getByRole('dialog')
  await d.getByLabel('Project name',{exact:true}).fill(label+' '+Date.now())
- await d.getByLabel('Project type',{exact:true}).selectOption('architecture')
+ await d.getByRole('button', { name: 'Project type', exact: true }).click()
+  await d.getByRole('menuitemradio', { name: 'Architecture', exact: true }).click()
  await d.getByRole('button',{name:'Create project',exact:true}).click()
  await page.waitForURL(u=>u.pathname.endsWith('/brief'))
  const projectId=new URL(page.url()).pathname.split('/')[4]

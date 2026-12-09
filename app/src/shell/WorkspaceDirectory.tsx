@@ -28,12 +28,6 @@ import '@/features/organization/navigation.css'
 const OrganizationNewProject = lazy(
   () => import('@/features/projects/OrganizationNewProject'),
 )
-const NewWorkspaceDialog = lazy(() =>
-  import('@/features/workspaces/NewWorkspaceDialog').then((m) => ({
-    default: m.NewWorkspaceDialog,
-  })),
-)
-
 export function Component() {
   const context = useNavigationContext()
   const orgId = context.organizationId
@@ -41,7 +35,7 @@ export function Component() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const confirm = useConfirm()
-  const [creating, setCreating] = useState<'project' | 'workspace' | null>(null)
+  const [creating, setCreating] = useState(false)
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
   const scope = params.get('workspace') ?? params.get('ws') ?? ''
   const search = params.get('q') ?? ''
@@ -159,12 +153,6 @@ export function Component() {
       </div>
     )
 
-  const selectedWorkspace = context.workspaces.find(
-    (workspace) =>
-      workspace.id === scope &&
-      workspace.status === 'active' &&
-      workspace.organization_id === orgId,
-  )
   const counts = portfolio.data?.counts
   const allowedWorkspaces = context.workspaces.filter((workspace) =>
     manageable.data?.includes(workspace.id),
@@ -191,25 +179,16 @@ export function Component() {
           <h1>Projects</h1>
           {counts && (
             <p>
-              {active} active {active === 1 ? 'project' : 'projects'}
-              {selectedWorkspace ? ' in ' + selectedWorkspace.name : ''}
+              {active > 0 ? `${active} active ${active === 1 ? 'project' : 'projects'}` : 'No active projects'}
             </p>
           )}
         </div>
         <div className="flex flex-wrap justify-end gap-2">
-          {context.isAdmin && (
-            <button
-              className="management-button"
-              onClick={() => setCreating('workspace')}
-            >
-              New workspace
-            </button>
-          )}
           {canCreateProject && (
             <button
               className="management-button management-primary"
               disabled={manageable.isLoading || manageable.isError}
-              onClick={() => setCreating('project')}
+              onClick={() => setCreating(true)}
             >
               <Plus size={17} aria-hidden="true" /> New project
             </button>
@@ -253,7 +232,7 @@ export function Component() {
               }}
             >
               {tab.label}
-              {counts && <span>{counts[tab.id]}</span>}
+              {Boolean(counts?.[tab.id]) && <span>{counts?.[tab.id]}</span>}
             </button>
           ))}
         </div>
@@ -537,31 +516,13 @@ export function Component() {
         )}
       </section>
       {creating && (
-        <Suspense fallback={creating === 'workspace' ? <p role="status">Loading form…</p> : null}>
-          {creating === 'project' ? (
-            <OrganizationNewProject
-              orgId={orgId}
-              workspaces={allowedWorkspaces}
-              open
-              onOpenChange={(open) => {
-                if (!open) setCreating(null)
-              }}
-            />
-          ) : (
-            <NewWorkspaceDialog
-              organizationId={orgId}
-              open
-              onOpenChange={(open) => {
-                if (!open) setCreating(null)
-              }}
-              onSwitch={(id) => {
-                navigate(
-                  '/projects?' +
-                    new URLSearchParams({ org: orgId, workspace: id }),
-                )
-              }}
-            />
-          )}
+        <Suspense fallback={null}>
+          <OrganizationNewProject
+            orgId={orgId}
+            workspaces={allowedWorkspaces}
+            open={creating}
+            onOpenChange={setCreating}
+          />
         </Suspense>
       )}
     </div>

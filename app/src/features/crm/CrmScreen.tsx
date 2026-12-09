@@ -6,7 +6,7 @@ import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
 import { useManageableWorkspaces } from '@/features/oversight/homeQueries'
 import { useNavigationContext } from '@/shell/navigationContext'
-import { readLastWorkspace } from '@/shell/WorkspaceSwitcher'
+import { useProjectWorkspace } from '@/features/projects/projectWorkspace'
 import { DropdownMenuItem } from '@/ui/dropdown-menu'
 import { Drawer, useCopyLinkDialog } from '@/ui/dialog'
 import { toast } from 'sonner'
@@ -70,6 +70,7 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
   const showCopy = useCopyLinkDialog()
   const requestedWorkspace = params.get('workspace') ?? params.get('ws') ?? ''
   const workspace = workspaces.some((item) => item.id === requestedWorkspace) ? requestedWorkspace : ''
+  const projectWorkspace = useProjectWorkspace(org, workspaces.filter(({ id }) => managed.includes(id)), workspace)
   const [creatingClient, setCreatingClient] = useState(false)
   const [editor, setEditor] = useState<Client>()
   const [newEnquiry, setNewEnquiry] = useState<{ client?: Client }>()
@@ -135,7 +136,6 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
   </Suspense>
   const client = record.data && 'kind' in record.data ? record.data : undefined
   const enquiry = record.data && 'status' in record.data ? record.data : undefined
-  const projectWorkspace = [workspace, readLastWorkspace(), ...managed].find((id) => id && managed.includes(id))
 
   return <div className="management-page crm-page">
     {client ? <ClientRelationships key={client.id} client={client} options={workspaces} openRecord={openRecord}
@@ -169,6 +169,6 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
     {newEnquiry && <Suspense fallback={null}>
       <NewEnquiryModal org={org} workspaces={workspaces} forClient={newEnquiry.client} close={() => setNewEnquiry(undefined)} saved={enquirySaved} />
     </Suspense>}
-    {client && project && projectWorkspace && <Suspense fallback={null}><NewProject open workspaceId={projectWorkspace} initialClient={client.id} onOpenChange={setProject} /></Suspense>}
+    {client && project && projectWorkspace && <Suspense fallback={null}><NewProject open workspaceId={projectWorkspace} initialClient={client.id} originClientName={client.name} onOpenChange={setProject} /></Suspense>}
   </div>
 }

@@ -70,6 +70,8 @@ async function ws(name) {
 }
 const a = await ws('Residential'),
   b = await ws('Commercial')
+ok(await service.from('organizations').update({ settings: { default_workspace_id: a } }).eq('id', org))
+ok(await api.rpc('crm_set_module', { p_org: org, p_enabled: true, p_access: 'owners_admins' }))
 for (const [workspace, code] of [
   [a, 'NGF'],
   [a, 'NGF2'],
@@ -98,7 +100,7 @@ async function login(touch = false) {
   const c = await browser.newContext({
     viewport: touch
       ? { width: 1024, height: 768 }
-      : { width: 1440, height: 900 },
+      : { width: 1440, height: 800 },
     hasTouch: touch,
   })
   contexts.push(c)
@@ -128,10 +130,10 @@ async function fits(p) {
   assert(
     box.y >= 0 && box.y + box.height <= (await p.viewportSize()).height + 1,
   )
-  if (p.viewportSize().height >= 900) {
+  if (p.viewportSize().height >= 800) {
     assert(
       await dialog(p).locator('.modal-body').evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
-      'The default dialog body fits on taller screens',
+      'The project dialog body fits at 800px',
     )
   }
 }
@@ -144,7 +146,7 @@ try {
   const projectType = form.getByLabel('Project type', { exact: true })
   const submit = form.getByRole('button', { name: 'Create project', exact: true })
   await name.and(p.locator(':focus')).waitFor()
-  assert.equal(await form.getByLabel('Workspace', { exact: true }).inputValue(), a)
+  assert.equal(await form.getByRole('button', { name: 'Workspace', exact: true }).innerText(), 'Residential')
   assert(await submit.isDisabled())
   assert.equal(await form.locator('.project-code-line').count(), 0)
   assert.equal(await form.getByLabel('Invite client to approve', { exact: true }).count(), 0)
@@ -160,20 +162,37 @@ try {
 
   await name.fill('Northgate Flagship')
   await form.locator('.project-code-pill').filter({ hasText: /^NGF3$/ }).waitFor()
-  assert(await submit.isDisabled())
-  assert.equal(await projectType.inputValue(), '')
-  assert.deepEqual(await projectType.locator('option').allTextContents(), [
-    'Select a project type', 'Interior design', 'Architecture', 'Landscape design',
+  assert.equal(await projectType.innerText(), 'Interior design')
+  await projectType.click()
+  assert.deepEqual(await form.getByRole('menuitemradio').allTextContents(), [
+    'Interior design', 'Architecture', 'Landscape design',
   ])
-  await projectType.selectOption('architecture')
-  await form.getByText(/Site, building design, access and performance/).waitFor()
+  await form.getByRole('menuitemradio', { name: 'Architecture', exact: true }).click()
+  await form.getByText("Sets the brief's starting questions.", { exact: true }).waitFor()
   assert(await submit.isEnabled())
-  const lead = form.getByLabel('Lead', { exact: true })
-  assert((await lead.locator('option:checked').innerText()).includes('(you)'))
-  await form.getByLabel('Workspace', { exact: true }).selectOption(b)
+  const lead = form.getByRole('button', { name: 'Lead', exact: true })
+  assert((await lead.innerText()).includes('(you)'))
+  const workspacePicker = form.getByRole('button', { name: 'Workspace', exact: true })
+  await workspacePicker.click()
+  await form.getByRole('menuitemradio', { name: 'Commercial', exact: true }).click()
   await form.locator('.project-code-pill').filter({ hasText: /^NGF2$/ }).waitFor()
-  assert.equal(await projectType.inputValue(), 'architecture')
-  await form.getByLabel('Workspace', { exact: true }).selectOption(a)
+  assert.equal(await projectType.innerText(), 'Architecture')
+  await workspacePicker.click()
+  await form.getByRole('menuitemradio', { name: 'Residential', exact: true }).click()
+  await form.getByRole('button', { name: /Link an existing client/ }).click()
+  await form.getByRole('combobox', { name: 'Search clients' }).waitFor()
+  await form.getByRole('option', { name: 'New client', exact: true }).click()
+  const newClient = p.getByRole('dialog', { name: 'New client', exact: true })
+  await newClient.getByLabel('Company name').fill('Linked client test')
+  await newClient.getByRole('button', { name: 'Create client', exact: true }).click()
+  await form.getByRole('button', { name: 'Unlink Linked client test' }).waitFor()
+  assert.equal(await name.inputValue(), 'Northgate Flagship')
+  await fits(p)
+  await form.getByRole('button', { name: 'Unlink Linked client test' }).click()
+  await form.getByRole('button', { name: /Link an existing client/ }).click()
+  await form.getByRole('combobox', { name: 'Search clients' }).fill('Linked client test')
+  await form.getByRole('option', { name: 'Linked client test', exact: true }).click()
+  await form.getByRole('button', { name: 'Unlink Linked client test' }).click()
   await form.getByRole('button', { name: 'Edit', exact: true }).click()
   const code = form.getByLabel('Project code', { exact: true })
   await code.fill('BAD!')
@@ -182,7 +201,8 @@ try {
   await code.fill('NGF')
   await lead.focus()
   await form.locator('.project-code-pill').filter({ hasText: /^NGF3$/ }).waitFor()
-  await lead.selectOption({ label: 'Studio senior' })
+  await lead.click()
+  await form.getByRole('menuitemradio', { name: 'Studio senior', exact: true }).click()
   await p.screenshot({ path: 'ops/.tmp/new-project-desktop.png' })
 
   const briefSave = '**/rpc/save_project_brief_with_approvers'
@@ -248,8 +268,8 @@ try {
   }))
   await p.goto(`${base}/projects?org=${org}`)
   await open(p)
-  assert.equal(await form.getByLabel('Workspace', { exact: true }).inputValue(), a)
-  await projectType.locator('option:checked').filter({ hasText: 'Architecture' }).waitFor({ state: 'attached' })
+  assert.equal(await form.getByRole('button', { name: 'Workspace', exact: true }).innerText(), 'Residential')
+  await projectType.getByText('Architecture', { exact: true }).waitFor()
   await name.fill('Unsaved project')
   await p.keyboard.press('Escape')
   const discard = p.getByRole('dialog', { name: 'Discard this project?', exact: true })
@@ -262,8 +282,9 @@ try {
   await p.getByRole('button', { name: 'New project', exact: true }).and(p.locator(':focus')).waitFor()
 
   const touch = await login(true)
-  await touch.goto(url)
+  await touch.goto(`${base}/projects?org=${org}`)
   await open(touch)
+  assert.equal(await dialog(touch).getByRole('button', { name: 'Workspace', exact: true }).innerText(), 'Residential')
   await fits(touch)
   await touch.screenshot({ path: 'ops/.tmp/new-project-ipad-landscape.png' })
   await touch.setViewportSize({ width: 768, height: 1024 })
