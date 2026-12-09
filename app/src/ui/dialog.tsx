@@ -381,6 +381,7 @@ export function DialogCloseFooter() {
 type ModalProps = Omit<SurfaceProps, 'title'> & {
   title: React.ReactNode
   subtitle?: React.ReactNode
+  headerActions?: React.ReactNode
   footer?: React.ReactNode
   onClose: () => void
   open?: boolean
@@ -389,6 +390,7 @@ type ModalProps = Omit<SurfaceProps, 'title'> & {
 export function Modal({
   title,
   subtitle,
+  headerActions,
   footer,
   onClose,
   open = true,
@@ -406,6 +408,7 @@ export function Modal({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {subtitle && <DialogDescription>{subtitle}</DialogDescription>}
+          {headerActions}
         </DialogHeader>
         {children != null && <DialogBody>{children}</DialogBody>}
         {footer ? <DialogFooter>{footer}</DialogFooter> : <DialogCloseFooter />}

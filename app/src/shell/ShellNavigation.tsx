@@ -51,10 +51,11 @@ export function useRailMode(userId?: string) {
   }
 }
 
-export function ShellRail({ entries, active, unread, settings, mobile, display, mode, setMode, onNavigate, children }: {
+export function ShellRail({ entries, active, unread, dueEnquiries, settings, mobile, display, mode, setMode, onNavigate, children }: {
   entries: ShellEntry[]
   active: string
   unread: number
+  dueEnquiries: number
   settings?: ShellEntry
   mobile?: boolean
   display: RailMode
@@ -122,11 +123,14 @@ export function ShellRail({ entries, active, unread, settings, mobile, display, 
     }
   }, [hoverMode])
   const link = (entry: ShellEntry) => (
-    <Link key={entry.key} to={entry.to} onClick={() => { if (hoverMode) collapse(); onNavigate?.() }} aria-label={entry.label} aria-description={entry.key === 'messages' && unread > 0 ? unread + ' unread conversations' : undefined} aria-current={active === entry.key ? 'page' : undefined}>
+    <Link key={entry.key} to={entry.to} onClick={() => { if (hoverMode) collapse(); onNavigate?.() }} aria-label={entry.label} aria-description={entry.key === 'messages' && unread > 0 ? unread + ' unread conversations' : entry.key === 'enquiries' && dueEnquiries > 0 ? dueEnquiries + ' follow-ups due' : undefined} aria-current={active === entry.key ? 'page' : undefined}>
       <span className="rail-icon" aria-hidden="true">{entry.icon}</span>
       <span className="rail-label">{entry.label}</span>
       {entry.key === 'messages' && unread > 0 && (
         <span className="app-global-count" aria-label={unread + ' unread conversations'}>{unread > 99 ? '99+' : unread}</span>
+      )}
+      {entry.key === 'enquiries' && dueEnquiries > 0 && (
+        <span className="app-global-count" aria-hidden="true">{dueEnquiries > 99 ? '99+' : dueEnquiries}</span>
       )}
       {!mobile && display === 'collapsed' && <span className="rail-tooltip" role="tooltip" aria-hidden="true">{entry.label}</span>}
     </Link>
@@ -154,8 +158,7 @@ export function ShellRail({ entries, active, unread, settings, mobile, display, 
         {entries.map((entry, index) => (
           <Fragment key={entry.key}>
             {entry.group && entry.group !== entries[index - 1]?.group && <>
-              <div className="rail-divider" role="separator" />
-              {(expanded || mobile) && <div className="shell-menu-label">{entry.group}</div>}
+              {expanded || mobile ? <div className="shell-menu-label rail-group-label">{entry.group}</div> : <div className="rail-divider" role="separator" />}
             </>}
             {link(entry)}
           </Fragment>

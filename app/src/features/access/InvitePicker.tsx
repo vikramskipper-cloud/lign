@@ -3,12 +3,13 @@ import * as Popover from '@radix-ui/react-popover'
 import { Check, ChevronDown } from 'lucide-react'
 import { useDialogPortalContainer } from '@/ui/dialog'
 
-export function InvitePicker({ label, value, choices, disabled, onChange }: {
+export function InvitePicker({ label, value, choices, disabled, onChange, onSearchChange }: {
   label: string
   value: string
   choices: { id: string; name: string; context?: string }[]
   disabled: boolean
   onChange: (id: string) => void
+  onSearchChange?: (query: string) => void
 }) {
   const container = useDialogPortalContainer()
   const id = useId()
@@ -18,7 +19,7 @@ export function InvitePicker({ label, value, choices, disabled, onChange }: {
   const input = useRef<HTMLInputElement>(null)
   const selected = choices.find((choice) => choice.id === value)
   const matches = choices.filter((choice) =>
-    [choice.name, choice.context].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
+    onSearchChange || [choice.name, choice.context].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
   )
 
   function select(id: string) {
@@ -45,7 +46,7 @@ export function InvitePicker({ label, value, choices, disabled, onChange }: {
     <label htmlFor={id}>{label}</label>
     <Popover.Root open={open} onOpenChange={(next) => {
       setOpen(next)
-      if (next) { setQuery(''); setActive(-1) }
+      if (next) { setQuery(''); setActive(-1); onSearchChange?.('') }
     }}>
       <Popover.Trigger asChild>
         <button id={id} type="button" className="invite-picker-trigger" aria-label={label}
@@ -61,7 +62,7 @@ export function InvitePicker({ label, value, choices, disabled, onChange }: {
             aria-expanded="true" aria-controls={id + '-options'} aria-autocomplete="list"
             aria-activedescendant={matches[active] ? id + '-' + active : undefined}
             placeholder={`Search ${label.toLowerCase()}s`} value={query}
-            onChange={(event) => { setQuery(event.target.value); setActive(-1) }} onKeyDown={onSearchKey} />
+            onChange={(event) => { setQuery(event.target.value); setActive(-1); onSearchChange?.(event.target.value) }} onKeyDown={onSearchKey} />
           <div role="listbox" aria-label={`${label} options`} id={id + '-options'}>
             {matches.map((choice, index) =>
               <button key={choice.id} id={id + '-' + index} type="button" role="option"

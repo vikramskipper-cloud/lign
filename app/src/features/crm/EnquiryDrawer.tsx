@@ -1,0 +1,222 @@
+import { lazy, Suspense, useDeferredValue, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router'
+import { Pencil } from 'lucide-react'
+import { Drawer, useConfirm } from '@/ui/dialog'
+import { DropdownMenuItem } from '@/ui/dropdown-menu'
+import { useSession } from '@/auth/SessionProvider'
+import { supabase } from '@/lib/supabase'
+import { relative } from '@/lib/formatDate'
+import { useWorkspaceMemberOptions } from '@/features/projects/newProject'
+import { readLastWorkspace } from '@/shell/WorkspaceSwitcher'
+import type { WorkspaceRow } from '@/shell/queries'
+import { Avatar, CrmSelect, MoreActions } from './controls'
+import { References } from './CrmEditor'
+import { EnquiryFields } from './EnquiryFields'
+import { InvitePicker } from '@/features/access/InvitePicker'
+import { LostReason } from './LostReason'
+import { dateKey, isOpen, saveEnquiryChanges } from './enquiryPresentation'
+import { crmError, crmRpc, emptyCrmFilters, stages, useCrmList, type Client, type Enquiry, type Stage } from './queries'
+
+const NewProject = lazy(() => import('@/features/projects/NewProjectDialog').then((module) => ({ default: module.NewProjectDialog })))
+const optionsFor = <Value extends string,>(values: readonly (readonly [Value, string])[]) => values.map(([value, label]) => ({ value, label }))
+const sources = optionsFor([['form', 'Form'], ['manual', 'Manual'], ['referral', 'Referral'], ['other', 'Other']])
+const stageNames = Object.fromEntries(stages)
+
+export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, admin, close }: {
+  enquiry: Enquiry; org: string; workspace: string; workspaces: WorkspaceRow[]; managed: string[]; admin: boolean; close: () => void
+}) {
+  const cache = useQueryClient()
+  const confirm = useConfirm()
+  const { user } = useSession()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [lost, showLost] = useState(false)
+  const [convert, showConvert] = useState(false)
+  const [clientSearch, setClientSearch] = useState('')
+  const [contactOpen, setContactOpen] = useState(false)
+  const [editingTitle, setEditingTitle] = useState(false)
+  const [title, setTitle] = useState<string>()
+  const [notes, setNotes] = useState<string>()
+  const [amount, setAmount] = useState<string>()
+  const [currency, setCurrency] = useState<string>()
+  const running = useRef(false)
+  const newClient = useRef<string>()
+  const open = isOpen(enquiry.status)
+  const members = useWorkspaceMemberOptions(enquiry.workspace_id ?? undefined)
+  const clients = useCrmList(org, 'clients', { ...emptyCrmFilters, search: useDeferredValue(clientSearch.trim()), enabled: !enquiry.client_id && !enquiry.converted_at })
+  const history = useQuery({
+    queryKey: ['crm', 'enquiry-activity', enquiry.id, enquiry.client_id, enquiry.project_id, enquiry.converted_by],
+    queryFn: async () => {
+      const [events, linkedClient, project, author] = await Promise.all([
+        supabase.from('crm_history').select('id,event,detail,created_at,actor_id').eq('enquiry_id', enquiry.id).order('id', { ascending: false }),
+        enquiry.client_id ? supabase.from('crm_clients').select('name').eq('id', enquiry.client_id).maybeSingle() : null,
+        enquiry.project_id ? supabase.from('projects').select('name').eq('id', enquiry.project_id).maybeSingle() : null,
+        enquiry.converted_by ? supabase.from('profiles').select('display_name').eq('id', enquiry.converted_by).maybeSingle() : null,
+      ])
+      if (events.error) throw events.error
+      const actors = [...new Set(events.data.flatMap((entry) => entry.actor_id ? [entry.actor_id] : []))]
+      const people = actors.length ? (await supabase.from('profiles').select('id,display_name').in('id', actors)).data : []
+      return { events: events.data, clientName: linkedClient?.data?.name, projectName: project?.data?.name, author: author?.data?.display_name,
+        people: new Map(people?.map((person) => [person.id, person.display_name])) }
+    },
+  })
+  const destination = [enquiry.workspace_id, workspace, readLastWorkspace(), ...managed].find((id) => id && managed.includes(id))
+  const projectLink = enquiry.project_id && enquiry.project_workspace_id
+    ? '/workspace/' + enquiry.project_workspace_id + '/project/' + enquiry.project_id + '/overview' : ''
+  const dirty = (title !== undefined && title !== enquiry.title) || (notes !== undefined && notes !== enquiry.notes)
+    || (amount !== undefined && amount !== String(enquiry.estimated_value ?? '')) || (currency !== undefined && currency !== (enquiry.currency ?? ''))
+
+  async function update(changes: Record<string, unknown>, target = enquiry.workspace_id, createClient = false) {
+    if (running.current) return false
+    running.current = true
+    setBusy(true)
+    setError('')
+    try {
+      if (createClient) {
+        newClient.current ??= await crmRpc<string>('crm_save_client', {
+          p_workspace: target, p_id: null, p_expected: null,
+          p_data: { organization_id: org, name: enquiry.company || enquiry.name, kind: enquiry.company ? 'company' : 'individual',
+            contact_name: enquiry.name, email: enquiry.email, phone: enquiry.phone },
+        })
+        changes.client_id = newClient.current
+      }
+      await saveEnquiryChanges(enquiry, changes, target)
+      await cache.invalidateQueries({ queryKey: ['crm'] })
+      return true
+    } catch (failure) { setError(crmError(failure, 'Could not save this enquiry.')) }
+    finally { running.current = false; setBusy(false) }
+    return false
+  }
+
+  function stageTo(next: Stage) {
+    if (next === enquiry.status) return
+    if (next === 'lost') showLost(true)
+    else void update({ status: next, lost_reason: '' })
+  }
+  function quickDate(days: number) {
+    const next = new Date()
+    next.setDate(next.getDate() + days)
+    void update({ follow_up_on: dateKey(next) })
+  }
+  async function saveValue(nextAmount: string, nextCurrency: string) {
+    if (nextAmount && (!Number.isFinite(Number(nextAmount)) || Number(nextAmount) < 0) || nextCurrency && !/^[A-Z]{3}$/.test(nextCurrency)) {
+      setError('Enter a non-negative value and a three-letter currency code.')
+      return
+    }
+    if (nextAmount === String(enquiry.estimated_value ?? '') && nextCurrency === (enquiry.currency ?? '')) return
+    if (await update({ estimated_value: nextAmount, currency: nextCurrency })) { setAmount(undefined); setCurrency(undefined) }
+  }
+
+  return <>
+    <Drawer open={!convert} width={460} title={enquiry.title} onClose={close} dirty={dirty} dismissDisabled={busy} className="lign-warm crm-modal"
+      headerActions={<>
+        <div className="crm-drawer-tools">
+          <button type="button" className="crm-icon-button" aria-label="Edit enquiry title" disabled={busy} onClick={() => {
+            setTitle(enquiry.title); setEditingTitle(true)
+          }}><Pencil size={14} aria-hidden="true" /></button>
+          <CrmSelect label="Stage" value={enquiry.status} options={optionsFor(stages)} onChange={stageTo} disabled={busy || Boolean(enquiry.converted_at)} />
+          {(admin || enquiry.created_by === user?.id) && <MoreActions label="Enquiry actions"><DropdownMenuItem disabled={busy} onSelect={async () => {
+            if (!await confirm({ title: 'Delete enquiry?', description: 'This permanently removes the enquiry.', confirmLabel: 'Delete enquiry', tone: 'danger' })) return
+            setBusy(true)
+            try {
+              await crmRpc('crm_manage_record', { p_org: org, p_kind: 'enquiry', p_id: enquiry.id, p_action: 'delete', p_target: null })
+              close()
+              await cache.invalidateQueries({ queryKey: ['crm'] })
+            } catch (failure) { setError(crmError(failure, 'Could not delete this enquiry.')) }
+            finally { setBusy(false) }
+          }}>Delete enquiry</DropdownMenuItem></MoreActions>}
+        </div>
+        {editingTitle && <form className="crm-inline-title" onSubmit={async (event) => {
+          event.preventDefault()
+          if (!title?.trim()) return
+          if (title.trim() === enquiry.title || await update({ title: title.trim() })) { setTitle(undefined); setEditingTitle(false) }
+        }}>
+          <label className="crm-field"><span className="sr-only">Enquiry title</span><input autoFocus required maxLength={120}
+            value={title ?? enquiry.title} onChange={(event) => setTitle(event.target.value)} /></label>
+          <button type="submit" className="management-button" disabled={busy}>Save</button>
+          <button type="button" className="management-button" onClick={() => { setTitle(undefined); setEditingTitle(false) }}>Cancel</button>
+        </form>}
+      </>}
+      footer={open || enquiry.status === 'won' || enquiry.status === 'lost' ? <>
+        {open && <><button type="button" disabled={busy || dirty} onClick={() => showLost(true)}>Mark as lost</button>
+          <button type="button" data-modal-primary disabled={!destination || busy || dirty} onClick={() => showConvert(true)}>Convert to project</button></>}
+        {enquiry.status === 'won' && enquiry.converted_at && <span className="crm-converted">Converted {new Date(enquiry.converted_at).toLocaleDateString()}{history.data?.author ? ' by ' + history.data.author : ''}</span>}
+        {enquiry.status === 'won' && projectLink && <Link className="management-button management-primary" to={projectLink}>Open project →</Link>}
+        {enquiry.status === 'lost' && <button type="button" disabled={busy || dirty} onClick={() => stageTo('contacted')}>Reopen</button>}
+        {enquiry.status === 'won' && !enquiry.converted_at && <button type="button" data-modal-primary disabled={!destination || busy || dirty} onClick={() => showConvert(true)}>Convert to project</button>}
+      </> : undefined}>
+      {error && <p className="crm-error" role="alert">{error}</p>}
+      {enquiry.status === 'lost' && enquiry.lost_reason && <p className="crm-lost-reason">Lost · {enquiry.lost_reason}</p>}
+      <section className="management-card crm-contact-card">
+        <h3>Contact</h3><strong>{enquiry.name}</strong>{enquiry.company && <span>{enquiry.company}</span>}
+        {enquiry.email && <a className="auth-link" href={'mailto:' + enquiry.email}>{enquiry.email}</a>}
+        {enquiry.phone && <a className="auth-link" href={'tel:' + enquiry.phone}>{enquiry.phone}</a>}
+        {enquiry.client_id ? <Link className="auth-link" to={'/crm/clients/' + enquiry.client_id + '?org=' + org}>Client{history.data?.clientName ? ': ' + history.data.clientName : ''} →</Link>
+          : !enquiry.converted_at && <details><summary>Link to client</summary>
+            <InvitePicker label="Existing client" value="" choices={((clients.data?.rows ?? []) as Client[]).map((client) => ({ id: client.id, name: client.name, context: client.email ?? undefined }))}
+              onChange={(client_id) => void update({ client_id })} onSearchChange={setClientSearch} disabled={busy} />
+            <button className="auth-link" type="button" disabled={busy} onClick={() => void update({}, enquiry.workspace_id, true)}>Create client from this contact</button>
+          </details>}
+      </section>
+      <section className="management-card crm-drawer-fields" aria-label="Enquiry details">
+        <div><span>Source</span><CrmSelect label="Source" value={enquiry.source} options={sources} disabled={busy || enquiry.intake_channel === 'form'} onChange={(source) => void update({ source })} /></div>
+        <div><span>Workspace</span><CrmSelect label="Workspace" value={enquiry.workspace_id ?? ''} disabled={busy || Boolean(enquiry.converted_at)}
+          options={[{ value: '', label: 'Unassigned' }, ...workspaces.map((item) => ({ value: item.id, label: item.name }))]}
+          onChange={(id) => { if (id !== (enquiry.workspace_id ?? '')) void update({ assigned_member_id: '' }, id || null) }} /></div>
+        <div><span>Assignee</span><CrmSelect label="Assignee" value={enquiry.assigned_member_id ?? ''} disabled={busy || Boolean(enquiry.converted_at) || !enquiry.workspace_id}
+          options={[{ value: '', label: 'Unassigned' }, ...(members.data ?? []).map((item) => ({ value: item.memberId, label: item.name }))]}
+          onChange={(assigned_member_id) => void update({ assigned_member_id })} /></div>
+        <div><label htmlFor="crm-follow-up-date">Follow-up date</label><div className="crm-date-actions">
+          <input id="crm-follow-up-date" type="date" value={enquiry.follow_up_on ?? ''} disabled={busy || Boolean(enquiry.converted_at)}
+            onChange={(event) => void update({ follow_up_on: event.target.value })} />
+          {!enquiry.converted_at && <span><button className="auth-link" type="button" disabled={busy} onClick={() => quickDate(1)}>Tomorrow</button>
+            <button className="auth-link" type="button" disabled={busy} onClick={() => quickDate(7)}>Next week</button></span>}
+        </div></div>
+        <div><label htmlFor="crm-estimate">Estimated value</label><div className="crm-value-input">
+          <input id="crm-estimate" type="number" min="0" step="0.01" placeholder="Amount" value={amount ?? enquiry.estimated_value ?? ''} readOnly={busy}
+            onChange={(event) => setAmount(event.target.value)} onBlur={(event) => {
+              if (event.relatedTarget instanceof HTMLElement && event.relatedTarget.id === 'crm-currency') return
+              void saveValue(event.target.value, currency ?? enquiry.currency ?? '')
+            }} />
+          <input id="crm-currency" aria-label="Currency" placeholder="USD" maxLength={3} value={currency ?? enquiry.currency ?? ''} readOnly={busy}
+            onChange={(event) => setCurrency(event.target.value.toUpperCase())} onBlur={(event) => {
+              if (event.relatedTarget instanceof HTMLElement && event.relatedTarget.id === 'crm-estimate') return
+              void saveValue(amount ?? String(enquiry.estimated_value ?? ''), event.target.value)
+            }} />
+        </div></div>
+      </section>
+      <details className="crm-drawer-section" open={contactOpen} onToggle={(event) => setContactOpen(event.currentTarget.open)}>
+        <summary>Contact and project requirements</summary>
+        <form className="crm-fields" onSubmit={async (event) => {
+          event.preventDefault()
+          const form = new FormData(event.currentTarget)
+          if (await update(Object.fromEntries(form))) setContactOpen(false)
+        }}>
+          <EnquiryFields enquiry={enquiry} />
+          <button type="submit" className="management-button" disabled={busy}>Save details</button>
+        </form>
+      </details>
+      <label className="crm-field">Notes<textarea rows={4} maxLength={10000} value={notes ?? enquiry.notes} readOnly={busy}
+        onChange={(event) => setNotes(event.target.value)} onBlur={async () => {
+          if (notes !== undefined && notes !== enquiry.notes && await update({ notes })) setNotes(undefined)
+        }} /></label>
+      {enquiry.workspace_id && <References enquiry={enquiry} admin={managed.includes(enquiry.workspace_id)} />}
+      <section className="crm-drawer-section">
+        <h3>Activity</h3>
+        {history.isError && <p role="alert">Could not load activity. <button type="button" className="auth-link" onClick={() => void history.refetch()}>Retry</button></p>}
+        {history.data?.events.length === 0 && <p>No activity yet.</p>}
+        {history.data?.events.map((entry) => {
+          const actor = entry.actor_id ? history.data.people.get(entry.actor_id) : null
+          const message = entry.event === 'stage_changed' ? 'changed the stage to ' + (stageNames[entry.detail.to] ?? entry.detail.to)
+            : entry.event === 'converted' ? 'converted the enquiry to ' + entry.detail.projectName : 'removed the converted project'
+          return <div className="crm-activity" key={entry.id}><Avatar name={actor} /><p>{actor || 'LIGN'} {message}. <small>{relative(entry.created_at)}</small></p></div>
+        })}
+      </section>
+    </Drawer>
+    {lost && <LostReason busy={busy} onClose={() => showLost(false)} onSubmit={async (reason) => {
+      if (await update({ status: 'lost', lost_reason: reason })) showLost(false)
+    }} />}
+    {convert && destination && <Suspense fallback={null}><NewProject open workspaceId={destination} enquiry={enquiry} originClientName={history.data?.clientName} onOpenChange={showConvert} /></Suspense>}
+  </>
+}

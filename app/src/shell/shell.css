@@ -291,3 +291,6 @@ body:has([data-state='open']:is([role='menu'],[role='dialog'])) .rail-tooltip { 
   .shell-menu[data-state],
   .modal-surface.shell-mobile-menu[data-placement='drawer'] { animation: none; }
 }
+
+.app-global-rail .rail-group-label { padding: 16px 12px 6px; }
+.app-global-rail .rail-divider { width: 24px; margin: 8px auto; flex: none; }

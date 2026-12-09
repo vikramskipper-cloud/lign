@@ -4,6 +4,7 @@ import { useSession } from '@/auth/SessionProvider'
 import { env } from '@/env'
 import { Modal, useConfirm, useCopyLinkDialog } from '@/ui/dialog'
 import { toast } from 'sonner'
+import { CrmSelect } from './controls'
 import { crmError, crmRpc } from './queries'
 import type { WorkspaceRow } from '@/shell/queries'
 
@@ -18,9 +19,8 @@ export default function ConnectIntake({ options, selectedWorkspace, close }: {
   const [workspace, setWorkspace] = useState(initial)
   return <Modal title="Connect enquiry form" subtitle="New submissions go to this workspace." size="lg"
     className="lign-warm crm-modal" onClose={close} dirty={false}>
-    <label className="crm-field">Workspace<select value={workspace} onChange={(event) => setWorkspace(event.target.value)}>
-      {options.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-    </select></label>
+    <div className="crm-field"><span>Workspace</span><CrmSelect label="Workspace" value={workspace} onChange={setWorkspace}
+      options={options.map((item) => ({ value: item.id, label: item.name }))} /></div>
     {workspace && <IntakeSettings key={workspace} workspace={workspace} />}
   </Modal>
 }

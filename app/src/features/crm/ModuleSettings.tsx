@@ -1,9 +1,11 @@
-import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { SettingsCard, SettingsRow, useSettingsGuard } from '@/features/organization/SettingsCard'
+import { SettingsRow } from '@/features/organization/SettingsCard'
+import { useConfirm } from '@/ui/dialog'
+import { Segments } from './controls'
 import { crmError, crmRpc } from './queries'
 import { useCrmModule, type CrmModule } from './module'
+import './crm.css'
 
 export function useSaveCrmModule(org: string) {
   const cache = useQueryClient()
@@ -19,28 +21,29 @@ export function useSaveCrmModule(org: string) {
 
 export default function ModuleSettings({ org }: { org: string }) {
   const query = useCrmModule(org)
-  const [draft, setDraft] = useState<Pick<CrmModule, 'enabled' | 'access'>>()
-  const value = draft ?? query.data
-  const dirty = Boolean(draft && (draft.enabled !== query.data?.enabled || draft.access !== query.data?.access))
   const save = useSaveCrmModule(org)
-  useSettingsGuard(dirty)
+  const confirm = useConfirm()
+  const value = query.data
   if (query.isPending) return <p role="status">Loading modules…</p>
-  if (!value || query.isError) return <p role="alert">Could not load modules. <button onClick={() => void query.refetch()}>Retry</button></p>
-  if (!query.data?.canManage) return <p>Studio owners and admins manage modules.</p>
-  return <SettingsCard title="CRM" description="Manage access to enquiries and client records." busy={save.isPending} dirty={dirty}
-    cancel={() => { setDraft(undefined); save.reset() }} save={() => {
-      if (draft) save.mutate(draft, { onSuccess: () => setDraft(undefined) })
-    }}>
-    <SettingsRow label="Enable CRM" hint="Turning CRM off pauses enquiry intake and retains your records." htmlFor="crm-enabled">
-      <input id="crm-enabled" type="checkbox" role="switch" checked={value.enabled} disabled={save.isPending}
-        onChange={(event) => setDraft({ access: value.access, enabled: event.target.checked })} />
+  if (!value || query.isError) return <p role="alert">Could not load modules. <button type="button" onClick={() => void query.refetch()}>Retry</button></p>
+  if (!value.canManage) return <p>Studio owners and admins manage modules.</p>
+  return <section className="studio-settings-card crm-module" aria-label="CRM module">
+    <SettingsRow label="CRM" hint="Enquiries and client records." htmlFor="crm-enabled" actions>
+      <button type="button" id="crm-enabled" className="crm-switch" role="switch" aria-checked={value.enabled} aria-label="CRM"
+        disabled={save.isPending} onClick={async () => {
+          if (value.enabled && !await confirm({
+            title: 'Turn off CRM?', description: 'Enquiries and clients are hidden but not deleted. You can turn it back on anytime.',
+            confirmLabel: 'Turn off', tone: 'default',
+          })) return
+          save.mutate({ enabled: !value.enabled, access: value.access })
+        }}><span /></button>
     </SettingsRow>
-    <SettingsRow label="Who can use CRM" hint="Choose which studio members can view and edit CRM records." htmlFor="crm-access">
-      <select id="crm-access" className="auth-field" value={value.access} disabled={save.isPending}
-        onChange={(event) => setDraft({ enabled: value.enabled, access: event.target.value as CrmModule['access'] })}>
-        <option value="owners_admins">Owners and admins</option><option value="all_members">All studio members</option>
-      </select>
-    </SettingsRow>
-    {save.isError && <p role="alert">{crmError(save.error, 'Could not save module settings.')}</p>}
-  </SettingsCard>
+    {value.enabled && <SettingsRow label="Who can see CRM" hint="Choose who can view and edit CRM records.">
+      <fieldset disabled={save.isPending}><legend className="sr-only">Who can see CRM</legend>
+        <Segments label="Who can see CRM" value={value.access} options={[{ value: 'owners_admins', label: 'Owners & admins' }, { value: 'all_members', label: 'Everyone' }]}
+          select={(access) => save.mutate({ enabled: true, access })} />
+      </fieldset>
+    </SettingsRow>}
+    {save.isError && <p className="crm-detail-body crm-error" role="alert">{crmError(save.error, 'Could not save module settings.')}</p>}
+  </section>
 }

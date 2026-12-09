@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase'
 
 export const stages = [
   ['new', 'New'], ['contacted', 'Contacted'],
-  ['proposal_sent', 'Proposal Sent'], ['won', 'Won'], ['lost', 'Lost'],
+  ['proposal_sent', 'Proposal sent'], ['won', 'Won'], ['lost', 'Lost'],
 ] as const
 
 export type Stage = typeof stages[number][0]
@@ -33,6 +33,8 @@ export interface Enquiry {
   lost_reason: string | null
   estimated_value: number | null
   currency: string | null
+  created_at: string
+  converted_by: string | null
   converted_at: string | null
   created_by: string | null
   status: Stage
@@ -44,6 +46,7 @@ export interface Enquiry {
   budget: string | null
   timeline: string | null
   source: string
+  intake_channel?: string | null
   notes: string
   follow_up_on: string | null
   assigned_member_id: string | null
@@ -69,17 +72,24 @@ export function crmError(error: unknown, fallback: string) {
   return fallback
 }
 
-export function useCrmList(org: string, tab: CrmTab, filters: {
+export type CrmFilters = {
   workspace: string; search: string; status: string; assignee: string; due: string | null; page: number; enabled?: boolean
-}) {
+}
+export const emptyCrmFilters: CrmFilters = { workspace: '', search: '', status: '', assignee: '', due: null, page: 0 }
+
+export function fetchCrmList(org: string, tab: CrmTab, filters: CrmFilters) {
+  return crmRpc<{ rows: (Enquiry | Client)[]; total: number }>('crm_list', {
+    p_org: org, p_workspace: filters.workspace || null, p_tab: tab, p_search: filters.search,
+    p_status: filters.status, p_assignee: filters.assignee, p_due: filters.due, p_page: filters.page,
+  })
+}
+
+export function useCrmList(org: string, tab: CrmTab, filters: CrmFilters) {
   const { user } = useSession()
   return useQuery({
     queryKey: ['crm', user?.id, org, tab, filters],
     enabled: Boolean(user && org && filters.enabled !== false),
-    queryFn: () => crmRpc<{ rows: (Enquiry | Client)[]; total: number }>('crm_list', {
-      p_org: org, p_workspace: filters.workspace || null, p_tab: tab, p_search: filters.search,
-      p_status: filters.status, p_assignee: filters.assignee, p_due: filters.due, p_page: filters.page,
-    }),
+    queryFn: () => fetchCrmList(org, tab, filters),
   })
 }
 

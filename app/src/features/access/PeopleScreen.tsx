@@ -280,7 +280,7 @@ function PeoplePage() {
       <header className="people-heading">
         <div>
           <h1>People</h1>
-          <p>Your team and the clients you work with.</p>
+          <p>Your studio team.</p>
         </div>
         {canInvite && (
           <button

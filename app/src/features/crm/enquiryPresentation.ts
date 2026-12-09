@@ -1,0 +1,33 @@
+import { useQuery } from '@tanstack/react-query'
+import { supabase } from '@/lib/supabase'
+import { useSession } from '@/auth/SessionProvider'
+import { crmRpc, type Enquiry, type Stage } from './queries'
+
+export function useFollowUps(org: string | undefined, day: string) {
+  const { user } = useSession()
+  return useQuery({
+    queryKey: ['crm', user?.id, org, 'follow-up-count', day],
+    enabled: Boolean(org && user),
+    queryFn: async () => {
+      const { count, error } = await supabase.from('crm_enquiries').select('id', { head: true, count: 'exact' })
+        .eq('organization_id', org!).in('status', openStages).lte('follow_up_on', day)
+      if (error) throw error
+      return count ?? 0
+    },
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+  })
+}
+
+export function saveEnquiryChanges(enquiry: Enquiry, changes: Record<string, unknown>, workspace = enquiry.workspace_id) {
+  return crmRpc<string>('crm_save_enquiry', {
+    p_workspace: workspace, p_id: enquiry.id, p_expected: enquiry.updated_at, p_data: { ...enquiry, ...changes },
+  })
+}
+
+export const openStages: Stage[] = ['new', 'contacted', 'proposal_sent']
+export function dateKey(date = new Date()) {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
+}
+
+export const isOpen = (stage: Stage) => openStages.includes(stage)

@@ -138,3 +138,9 @@
   opacity: 1;
   cursor: not-allowed;
 }
+
+.project-modal-note.crm-origin {
+  background: var(--lilac);
+  color: var(--violet-text);
+  font-size: 13px;
+}

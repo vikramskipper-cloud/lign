@@ -41,6 +41,8 @@ interface Props {
   workspaceId: string
   workspaces?: WorkspaceRow[]
   enquiry?: Enquiry
+  originClientName?: string
+  initialClient?: string
   open: boolean
   onOpenChange: (open: boolean) => void
 }
@@ -56,7 +58,7 @@ export function NewProjectDialog(props: Props) {
   return props.open ? <ProjectForm {...props} /> : null
 }
 
-function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enquiry, onOpenChange }: Props) {
+function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enquiry, originClientName, initialClient, onOpenChange }: Props) {
   const { user } = useSession()
   const profileName = useProfileName()
   const navigate = useNavigate()
@@ -81,8 +83,8 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
 
   const initialName = enquiry ? (enquiry.title || enquiry.name).slice(0, 120) : ''
   const [name, setName] = useState(initialName)
-  const [showClient, setShowClient] = useState(Boolean(enquiry))
-  const [clientId, setClientId] = useState(enquiry?.client_id ?? '')
+  const [showClient, setShowClient] = useState(Boolean(enquiry || initialClient))
+  const [clientId, setClientId] = useState(enquiry?.client_id ?? initialClient ?? '')
   const [clientSearch, setClientSearch] = useState(enquiry?.email ?? '')
   const [briefScope, setBriefScope] = useState(enquiry?.requirements ?? '')
   const [briefTimeline, setBriefTimeline] = useState(enquiry?.timeline ?? '')
@@ -167,7 +169,11 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
               })
               void Promise.all(['crm', 'workspace', 'project-portfolio', 'home', 'overview-hub', 'studio-overview']
                 .map((key) => cache.invalidateQueries({ queryKey: [key] })))
-              toast.success(enquiry ? 'Enquiry converted.' : 'Project created.')
+              if (enquiry) {
+                toast.success('Project created from enquiry', { action: {
+                  label: 'Open project', onClick: () => navigate('/workspace/' + workspaceId + '/project/' + id + '/overview'),
+                } })
+              } else toast.success('Project created.')
               openBrief(id)
               return
             }
@@ -231,6 +237,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
         </DialogHeader>
         <form className="modal-form" onSubmit={submit}>
           <DialogBody>
+          {enquiry && <p className="project-modal-note crm-origin">From enquiry · {originClientName || enquiry.company || enquiry.name}</p>}
             {banner && <p className="project-modal-error" role="alert">{banner}</p>}
             {(orgWorkspaces.length > 1 || options.length > 1) && (
               <div className="project-modal-field">

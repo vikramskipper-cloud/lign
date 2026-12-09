@@ -20,7 +20,7 @@ const pages = {
   workspaces: ['Workspaces', 'Group projects by team or client, each with its own lead.'],
   billing: ['Billing', 'Manage your organisation’s billing.'],
   disciplines: ['Disciplines & briefs', ''],
-  modules: ['Modules', 'Choose the modules your studio uses.'],
+  modules: ['Modules', 'Turn optional parts of LIGN on or off for your studio.'],
   approvals: ['Approvals & reviews', 'Set studio-wide defaults for sharing and approvals.'],
 } as const
 

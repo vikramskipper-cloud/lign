@@ -210,12 +210,13 @@ export function PeopleInviteModal({
             {activeEmails.filter((email) => alreadyMembers.has(email)).map((email) =>
               <p className="people-muted" key={email}>{email} is already in the studio</p>)}
           </div>
-          <InviteChoices label="Invite as" cards value={kind} disabled={fieldsLocked} onChange={setKind}
-            choices={invitationTypes.map((choice) => ({ ...choice, disabled: choice.id === 'team' ? !canTeam : !canExternal }))} />
+          {!teamOnly && !externalOnly && <InviteChoices label="Invite as" cards value={kind} disabled={fieldsLocked} onChange={setKind}
+            choices={invitationTypes.map((choice) => ({ ...choice, disabled: choice.id === 'team' ? !canTeam : !canExternal }))} />}
           {kind === 'team' ? <>
             {!admin && <InvitePicker label="Workspace" value={workspace} choices={workspaces} disabled={fieldsLocked} onChange={setWorkspace} />}
             <InviteChoices label={admin ? 'Studio role' : 'Workspace role'} value={role} disabled={fieldsLocked}
               choices={admin ? studioRoles : studioRoles.slice(0, 1)} onChange={setRole} />
+            {teamOnly && <p className="people-muted">Inviting a client? Do it from a project or the client’s page.</p>}
             <p className="people-muted">You can add them to projects once they join.</p>
           </> : <>
             <InvitePicker label="Project" value={project} disabled={fieldsLocked}

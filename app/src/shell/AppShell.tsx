@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { ContactRound, FolderOpen, House, Library, Menu, MessageCircle, Search, Settings, Users } from 'lucide-react'
+import { BriefcaseBusiness, FolderOpen, Inbox, House, Library, Menu, MessageCircle, Search, Settings, Users } from 'lucide-react'
 import { useSession } from '@/auth/SessionProvider'
 import { isModuleEnabled, useCrmModule } from '@/features/crm/module'
+import { dateKey, useFollowUps } from '@/features/crm/enquiryPresentation'
 import { useInternalChats } from '@/features/messages/chatQueries'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useSharedProjects } from '@/features/shared-projects/queries'
@@ -28,8 +29,8 @@ const navigation = [
   { key: 'messages', label: 'Messages', route: '/messages', icon: MessageCircle },
   { key: 'projects', label: 'Projects', route: '/projects', icon: FolderOpen, group: 'Design' },
   { key: 'library', label: 'Library', route: '/library', icon: Library, group: 'Design' },
-  { key: 'enquiries', label: 'Enquiries', route: '/crm/enquiries', icon: ContactRound, group: 'CRM', visibility: 'crm' },
-  { key: 'clients', label: 'Clients', route: '/crm/clients', icon: ContactRound, group: 'CRM', visibility: 'crm' },
+  { key: 'enquiries', label: 'Enquiries', route: '/crm/enquiries', icon: Inbox, group: 'CRM', visibility: 'crm' },
+  { key: 'clients', label: 'Clients', route: '/crm/clients', icon: BriefcaseBusiness, group: 'CRM', visibility: 'crm' },
   { key: 'people', label: 'People', route: '/people', icon: Users, group: 'Studio' },
   { key: 'settings', label: 'Settings', route: '/settings', icon: Settings, pinned: true },
   { key: 'shared-projects', label: 'Shared projects', route: '/shared-projects', icon: FolderOpen, visibility: 'shared' },
@@ -77,6 +78,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const org = context.organizationId
   const crm = useCrmModule(context.isMember ? org : undefined)
   const canCrm = isModuleEnabled(crm.data, 'crm') && crm.data?.allowed === true
+  const dueEnquiries = useFollowUps(canCrm ? org : undefined, dateKey()).data ?? 0
   const onCrm = pathname === '/crm' || pathname.startsWith('/crm/')
   const overview = context.isMember ? `/overview${org ? '?org=' + org : ''}` : '/shared-projects'
   const directory = projectId || pathname.startsWith('/workspace/')
@@ -124,7 +126,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     : entries.find((item) => pathname === item.route || pathname.startsWith(item.route + '/'))?.key ?? ''
   const closeMenu = () => setNavOpen(false)
   const display = viewer ? 'collapsed' : rail.display
-  const railProps = { entries, active, unread: unreadChats, settings, display, mode: rail.mode, setMode: rail.setMode }
+  const railProps = { entries, active, unread: unreadChats, dueEnquiries, settings, display, mode: rail.mode, setMode: rail.setMode }
   return (
     <div className="lign-warm app-frame" data-viewer={viewer}>
       <header className="app-topbar app-global-topbar">
