@@ -10,7 +10,7 @@ export const sidebarModes = [
   { value: 'collapsed', label: 'Collapsed', icon: PanelLeftClose },
   { value: 'hover', label: 'Expand on hover', icon: MousePointer },
 ] as const
-const openLayer = '[role="menu"][data-state="open"], [role="dialog"][data-state="open"]'
+const openLayer = '[role="menu"][data-state="open"], [role="dialog"][data-state="open"], .select-popup[data-state="open"]'
 export const MobileProjectNavigation = createContext<{ target: HTMLDivElement | null; close: () => void } | null>(null)
 export const SidebarDisplay = createContext<ReturnType<typeof useRailMode> | null>(null)
 

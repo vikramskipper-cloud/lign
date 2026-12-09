@@ -39,7 +39,7 @@
   color: var(--muted);
 }
 
-.project-modal :is(input, .project-modal-select):focus-visible {
+.project-modal input:focus-visible {
   border-color: var(--violet);
   box-shadow: 0 0 0 3px var(--lilac);
   outline-offset: 0;
@@ -140,26 +140,7 @@
   font-size: 13px;
 }
 
-.project-modal-select {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--input-line);
-  border-radius: var(--radius-field);
-  background: var(--white);
-  color: var(--ink);
-  font-size: 15px;
-  text-align: left;
-}
-
-.project-modal-select:not(:disabled) { cursor: pointer; }
-.project-modal-select:disabled { opacity: .55; }
-.project-modal-select span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.project-modal-select svg { flex: none; color: var(--muted); }
+.project-modal-select { font-size: 15px; }
 
 .project-link-client,
 .project-client-chip {
@@ -211,3 +192,14 @@
   color: var(--text-2);
 }
 .project-client-chip button:hover { background: var(--paper-2); }
+
+.project-lead-avatar { width: 24px; height: 24px; font-size: 11px; font-weight: 650; }
+.project-lead-avatar > span { background: var(--lilac); color: var(--violet-text); }
+.project-default-workspace {
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--lilac);
+  color: var(--violet-text);
+  font-size: 11px;
+  font-weight: 600;
+}

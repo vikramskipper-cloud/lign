@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import * as Popover from '@radix-ui/react-popover'
+import { SelectPopup, SelectOptionRow } from '@/ui/select'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, Plus } from 'lucide-react'
 import { useSession } from '@/auth/SessionProvider'
@@ -59,29 +61,37 @@ function FromPicker({ org, search, setSearch, inputRef, disabled, onClient, onCo
       const next = event.key === 'ArrowDown' ? (active + 1) % entries.length : active <= 0 ? entries.length - 1 : active - 1
       setActive(next)
       document.getElementById(id + '-' + next)?.scrollIntoView({ block: 'nearest' })
+    } else if (open && (event.key === 'Home' || event.key === 'End') && active >= 0) {
+      event.preventDefault()
+      const index = event.key === 'Home' ? 0 : entries.length - 1
+      setActive(index)
+      document.getElementById(id + '-' + index)?.scrollIntoView({ block: 'nearest' })
     } else if (event.key === 'Enter' && open) {
       event.preventDefault()
       pick(active >= 0 ? active : entries.length - 1)
     }
   }
-  return <div className="crm-enquiry-from" onBlur={(event) => {
-    if (!event.currentTarget.contains(event.relatedTarget)) { setOpen(false); setActive(-1) }
-  }}>
+  return <Popover.Root open={open} onOpenChange={(next) => { setOpen(next); if (!next) setActive(-1) }}>
     <label className="crm-field">From
-      <input ref={inputRef} role="combobox" aria-expanded={open} aria-controls={id} aria-autocomplete="list"
-        aria-activedescendant={open && entries[active] ? id + '-' + active : undefined} disabled={disabled} autoComplete="off"
-        value={search} maxLength={120} placeholder="Search clients or type a new name"
-        onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onKeyDown={shortcuts}
-        onChange={(event) => { setSearch(event.target.value); setActive(-1); setOpen(true) }} />
+      <Popover.Anchor asChild>
+        <input ref={inputRef} role="combobox" aria-expanded={open} aria-controls={id} aria-autocomplete="list"
+          aria-activedescendant={open && entries[active] ? id + '-' + active : undefined}
+          className="select-text-field" data-state={open ? 'open' : 'closed'} disabled={disabled} autoComplete="off"
+          value={search} maxLength={120} placeholder="Search clients or type a new name"
+          onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onKeyDown={shortcuts}
+          onChange={(event) => { setSearch(event.target.value); setActive(-1); setOpen(true) }} />
+      </Popover.Anchor>
     </label>
-    {open && <div id={id} role="listbox" aria-label="Clients and contacts" className="crm-enquiry-from-options">
-      {people.isError && <small role="status">Could not search clients. You can still add a new person.</small>}
-      {entries.map((entry, index) => <button key={entry.id} id={id + '-' + index} type="button" role="option" tabIndex={-1}
-        aria-selected={active === index} data-active={active === index} onMouseDown={(event) => event.preventDefault()} onClick={() => pick(index)}>
-        {entry.avatar}<span><strong>{entry.name}</strong>{entry.detail && <small>{entry.detail}</small>}</span>
-      </button>)}
-    </div>}
-  </div>
+    <SelectPopup onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}
+      onInteractOutside={(event) => { if (event.target === inputRef.current) event.preventDefault() }}>
+      {people.isError && <small role="status" className="select-empty">Could not search clients. You can still add a new person.</small>}
+      <div id={id} role="listbox" aria-label="Clients and contacts" className="select-options">
+        {entries.map((entry, index) => <SelectOptionRow key={entry.id} id={id + '-' + index}
+          option={{ value: entry.id, label: entry.name, description: entry.detail, icon: entry.avatar }}
+          highlighted={active === index} onMouseDown={(event) => event.preventDefault()} onClick={() => pick(index)} />)}
+      </div>
+    </SelectPopup>
+  </Popover.Root>
 }
 
 export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {

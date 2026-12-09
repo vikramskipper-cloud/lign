@@ -66,7 +66,7 @@ const discard = {
 } as const
 
 const fieldSelector =
-  'input:not([type="hidden"]):not([type="submit"]):not([type="button"]), textarea, select'
+  'input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([data-dialog-transient]), textarea, select'
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
 
 function fieldValue(field: Field) {

@@ -66,13 +66,7 @@
 .crm-filter[data-filtered='true'] { border-color: var(--violet); color: var(--violet-text); }
 .lign-warm.shell-menu.crm-filter-panel { display: grid; gap: 10px; width: 245px; padding: 12px; }
 .lign-warm.shell-menu.crm-menu { min-width: max(150px, var(--radix-dropdown-menu-trigger-width, 150px)); }
-.crm-select {
-  display: flex; gap: 6px; align-items: center; justify-content: space-between; min-height: 36px; min-width: 0; width: 100%;
-  padding: 4px 10px; border: 1px solid var(--line); border-radius: 10px; text-align: left; background: var(--white); color: var(--ink);
-}
-.crm-select svg { flex: none; color: var(--muted); }
-.crm-select span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.crm-select:disabled, .crm-module button:disabled { opacity: .55; cursor: default; }
+.crm-module button:disabled { opacity: .55; cursor: default; }
 .crm-icon-button {
   display: inline-grid; width: 34px; height: 34px; place-items: center; border-radius: 8px; color: var(--text-2);
 }
@@ -524,15 +518,6 @@
 .crm-new-enquiry-fields { gap: 20px; }
 .crm-new-enquiry-fields .crm-field :is(input,textarea), .crm-new-enquiry-fields .crm-select { min-height: 44px; border-radius: 10px; }
 .crm-new-enquiry-fields .crm-field small { color: var(--muted); font-weight: 400; }
-.crm-enquiry-from { position: relative; }
-.crm-enquiry-from-options {
-  position: absolute; top: calc(100% + 4px); inset-inline: 0; z-index: 2; max-height: 240px; overflow: auto;
-  background: var(--white); border: 1px solid var(--line); border-radius: 12px; padding: 6px;
-  box-shadow: 0 12px 32px rgba(28,28,30,0.14);
-}
-.crm-enquiry-from-options > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 8px; border-radius: 8px; text-align: left; }
-.crm-enquiry-from-options button:is(:hover,[data-active='true']) { background: var(--lilac); }
-.crm-enquiry-from-options small { display: block; color: var(--muted); }
 .crm-enquiry-client-chip { display: flex; align-items: center; gap: 8px; background: var(--paper); padding: 6px 8px; border-radius: 10px; }
 .crm-enquiry-client-chip button { margin-left: auto; }
 .crm-enquiry-person-heading { display: flex; justify-content: space-between; }

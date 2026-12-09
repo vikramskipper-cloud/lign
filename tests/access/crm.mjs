@@ -630,10 +630,10 @@ if (process.env.PLAYWRIGHT_MODULE) {
     assert.equal(await title.inputValue(), 'First client enquiry')
     await title.fill('First manual enquiry')
     await newEnquiry.getByRole('button', { name: 'Project type', exact: true }).click()
-    await newEnquiry.getByRole('menuitemradio', { name: 'Architecture', exact: true }).click()
+    await newEnquiry.getByRole('option', { name: 'Architecture', exact: true }).click()
     assert.equal(await title.inputValue(), 'First manual enquiry')
     await newEnquiry.getByRole('button', { name: 'Source', exact: true }).click()
-    await newEnquiry.getByRole('menuitemradio', { name: 'Referral', exact: true }).click()
+    await newEnquiry.getByRole('option', { name: 'Referral', exact: true }).click()
     await newEnquiry.getByRole('button', { name: 'In 3 days', exact: true }).click()
     await Promise.all([
       page.waitForResponse((response) => response.url().includes('crm_create_enquiry') && response.ok()),
@@ -695,7 +695,7 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await page.setViewportSize({ width: 1440, height: 1000 })
     await page.getByRole('button', { name: 'Board', exact: true }).click()
     await page.getByRole('button', { name: 'Stage for Embedded prospect' }).click()
-    await page.getByRole('menuitemradio', { name: 'Contacted', exact: true }).press('Enter')
+    await page.getByRole('option', { name: 'Contacted', exact: true }).click()
     await page.getByRole('heading', { name: /Contacted/ }).locator('..').getByRole('button', { name: 'Embedded prospect', exact: true }).waitFor()
     const prospectCard = page.locator('article[draggable="true"]').filter({ has: page.getByRole('button', { name: 'Embedded prospect', exact: true }) })
     await prospectCard.dragTo(page.getByRole('heading', { name: /^Lost/ }).locator('..'), { sourcePosition: { x: 5, y: 5 }, targetPosition: { x: 28, y: 44 } })
@@ -715,7 +715,7 @@ if (process.env.PLAYWRIGHT_MODULE) {
     assert.equal(await conversion.getByLabel('Project name').inputValue(), 'Embedded prospect')
     await conversion.getByLabel('Project name').fill('Landscape MVP')
     await conversion.getByRole('button', { name: 'Project type', exact: true }).click()
-    await conversion.getByRole('menuitemradio', { name: 'Landscape design', exact: true }).click()
+    await conversion.getByRole('option', { name: 'Landscape design', exact: true }).click()
     assert.equal(await conversion.getByLabel('Scope in draft Brief').inputValue(), 'A landscape plan')
     await conversion.getByRole('button', { name: 'Create project', exact: true }).click()
     await page.waitForURL((address) => address.pathname.endsWith('/brief'), { timeout: 60_000 })
@@ -867,7 +867,7 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await page.getByRole('button', { name: 'Edit', exact: true }).click()
     const editDetails = page.getByRole('dialog', { name: 'Edit details', exact: true })
     await editDetails.getByRole('button', { name: 'Industry', exact: true }).click()
-    await editDetails.getByRole('menuitemradio', { name: 'Retail', exact: true }).click()
+    await editDetails.getByRole('option', { name: 'Retail', exact: true }).click()
     await Promise.all([
       page.waitForResponse((response) => response.url().includes('crm_update_client_profile') && response.ok()),
       editDetails.getByRole('button', { name: 'Save', exact: true }).click(),

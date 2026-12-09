@@ -41,9 +41,9 @@ const createProject=async(page,name,leadName)=>{
  const dialog=page.getByRole('dialog').filter({has:page.getByRole('heading',{name:'New project',exact:true})})
  await dialog.getByLabel('Project name',{exact:true}).fill(name)
  await dialog.getByRole('button', { name: 'Lead', exact: true }).click()
-  await dialog.getByRole('menuitemradio', { name: leadName, exact: true }).click()
+  await dialog.getByRole('option', { name: leadName, exact: true }).click()
  await dialog.getByRole('button', { name: 'Project type', exact: true }).click()
-  await dialog.getByRole('menuitemradio', { name: 'Architecture', exact: true }).click()
+  await dialog.getByRole('option', { name: 'Architecture', exact: true }).click()
  await dialog.getByRole('button',{name:'Create project',exact:true}).click()
  await page.waitForURL((u)=>/\/project\/[^/]+\/brief$/.test(u.pathname))
  return new URL(page.url()).pathname.split('/')[4]

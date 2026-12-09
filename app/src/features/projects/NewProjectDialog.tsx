@@ -1,6 +1,6 @@
 import { lazy, Suspense, useDeferredValue, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueries, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Plus, X } from 'lucide-react'
 import {
@@ -32,7 +32,10 @@ import {
   useWorkspaceMemberOptions,
 } from './newProject'
 import { newBriefDocument } from '@/features/briefs/model'
-import { CrmSelect } from '@/features/crm/controls'
+import { Avatar, AvatarFallback, AvatarImage } from '@/ui/avatar'
+import { Select, type SelectOption } from '@/ui/select'
+import { useMyOrganizations } from '@/shell/orgQueries'
+import { workspaceProjectCount } from './workspaceProjectCount'
 import { InvitePicker } from '@/features/access/InvitePicker'
 import { profileInitials } from '@/lib/profileInitials'
 import { useCrmModule } from '@/features/crm/module'
@@ -85,6 +88,12 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
   const module = useCrmModule(organizationId)
   const canCrm = module.data?.allowed === true
   const [workspaceId, setWorkspaceId] = useState(initialWorkspace)
+  const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false)
+  const org = useMyOrganizations().data?.find(({ id }) => id === organizationId)
+  const defaultWorkspace = org?.defaultWorkspaceId ?? [...orgWorkspaces]
+    .sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? '') || a.id.localeCompare(b.id))[0]?.id
+  const workspaceCounts = useQueries({ queries: options.map(({ id }) =>
+    workspaceProjectCount(user?.id, organizationId, id, workspaceMenuOpen)) })
   const members = useWorkspaceMemberOptions(workspaceId)
   const originMembers = useWorkspaceMemberOptions(enquiry?.assigned_member_id ? enquiry.workspace_id ?? undefined : undefined)
   const create = useCreateProject(workspaceId)
@@ -136,10 +145,16 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
   const clientLabel = selectedClient?.name ?? (clientName || (clientId === (enquiry?.client_id ?? initialClient) ? originClientName : undefined)) ?? 'Linked client'
   const workspaceOptions = options.some(({ id }) => id === workspaceId)
     ? options : [{ id: workspaceId, name: initial.data?.name ?? 'Current workspace' }, ...options]
-  const leadOptions = [
+  const leadOptions: SelectOption[] = [
     ...(!me ? [{ value: '', label: `${profileName ?? user?.email ?? 'Current user'} (you)` }] : []),
     ...(members.data ?? []).map((member) => ({
-      value: member.memberId, label: member.name + (member.userId === user?.id ? ' (you)' : ''),
+      value: member.memberId,
+      label: member.name + (member.userId === user?.id ? ' (you)' : ''),
+      description: member.role === 'owner' ? 'Owner' : member.role === 'admin' ? 'Admin' : 'Member',
+      icon: <Avatar className="project-lead-avatar" aria-hidden="true">
+        {member.avatarUrl && <AvatarImage src={member.avatarUrl} alt="" />}
+        <AvatarFallback>{profileInitials(member.name)}</AvatarFallback>
+      </Avatar>,
     })),
   ]
 
@@ -277,9 +292,20 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
             {(orgWorkspaces.length > 1 || options.length > 1) && (
               <div className="project-modal-field">
                 <label htmlFor={labelId('workspace')}>Workspace</label>
-                <CrmSelect id={labelId('workspace')} label="Workspace" className="project-modal-select"
+                <Select id={labelId('workspace')} label="Workspace" className="project-modal-select"
                   value={workspaceId} disabled={disabled}
-                  options={workspaceOptions.map(({ id, name }) => ({ value: id, label: name }))}
+                  onOpenChange={setWorkspaceMenuOpen}
+                  options={workspaceOptions.map(({ id, name }) => {
+                    const count = workspaceCounts[options.findIndex((option) => option.id === id)]?.data
+                    return {
+                      value: id, label: name,
+                      icon: <span className="project-client-tile" aria-hidden="true">{profileInitials(name).slice(0, 1)}</span>,
+                      detail: <>
+                        {id === defaultWorkspace && <span className="project-default-workspace">Default</span>}
+                        {count != null && <span>{count} {count === 1 ? 'project' : 'projects'}</span>}
+                      </>,
+                    }
+                  })}
                   onChange={(id) => {
                     setWorkspaceId(id)
                     setLead(null)
@@ -342,16 +368,16 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
             </div>
             <div className="project-modal-field">
               <label htmlFor={labelId('type')}>Project type</label>
-              <CrmSelect id={labelId('type')} label="Project type" className="project-modal-select"
+              <Select id={labelId('type')} label="Project type" className="project-modal-select"
                 value={type} disabled={disabled} describedBy={labelId('type-help')}
-                options={optionsForBrief.map(({ id, label }) => ({ value: id, label }))}
+                options={optionsForBrief.map(({ id, label, description }) => ({ value: id, label, description }))}
                 onChange={setTypeChoice}
               />
               <p className="project-modal-help" id={labelId('type-help')}>Sets the brief's starting questions.</p>
             </div>
             <div className="project-modal-field">
               <label htmlFor={labelId('lead')}>Lead</label>
-              <CrmSelect id={labelId('lead')} label="Lead" className="project-modal-select"
+              <Select id={labelId('lead')} label="Lead" className="project-modal-select"
                 value={effectiveLead} disabled={disabled || members.isLoading} options={leadOptions}
                 onChange={(id) => setLead(id || null)}
               />

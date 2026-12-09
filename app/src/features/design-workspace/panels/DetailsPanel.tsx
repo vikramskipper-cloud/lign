@@ -1,10 +1,10 @@
-import { useDialogPortalContainer } from '@/ui/dialog'
+import { Select } from '@/ui/select'
 import { useConfirm } from '@/ui/dialog'
 import * as React from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Pencil, Archive, FolderInput, MoreVertical } from 'lucide-react'
+import { Pencil, Archive, MoreVertical } from 'lucide-react'
 import { Button } from '@/ui/button'
 import {
   DropdownMenu,
@@ -12,7 +12,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/ui/dropdown-menu'
-import * as Popover from '@radix-ui/react-popover'
 import { supabase } from '@/lib/supabase'
 import { qk } from '@/lib/queryKeys'
 import { invalidateAssetsForProject, invalidateNeighborsForAsset } from '@/features/shared/invalidate'
@@ -24,7 +23,6 @@ import { StatusBadge } from '@/features/shared/StatusBadge'
 import type { AssetRow } from '@/features/designs/queries'
 import type { CollectionRow } from '@/features/collections/queries'
 import type { DisciplineRow } from '@/features/disciplines/queries'
-import { cn } from '@/lib/cn'
 
 interface Props {
   asset: AssetRow
@@ -216,51 +214,6 @@ function CollectionPicker({
   onChange: (id: string | null) => void
   disabled?: boolean
 }) {
-  const modal = useDialogPortalContainer()
-  const [open, setOpen] = React.useState(false)
-  const selected = collections.find((c) => c.id === value)
-  return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild>
-        <Button variant="secondary" size="sm" disabled={disabled} className="w-full justify-between font-normal">
-          <span className={cn(!selected && 'text-[var(--color-text-muted)]')}>
-            {selected?.name ?? 'Unfiled'}
-          </span>
-          <FolderInput className="ml-1 h-3.5 w-3.5 shrink-0" />
-        </Button>
-      </Popover.Trigger>
-      <Popover.Portal container={modal ?? document.fullscreenElement}>
-        <Popover.Content
-          sideOffset={4}
-          align="start"
-          className="z-50 w-[var(--radix-popover-trigger-width)] min-w-[12rem] rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-[var(--shadow-md)]"
-        >
-          <button
-            type="button"
-            onClick={() => {
-              onChange(null)
-              setOpen(false)
-            }}
-            className="flex w-full items-center rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-sm hover:bg-[var(--color-surface-2)]"
-          >
-            <span className="text-[var(--color-text-muted)]">Unfiled</span>
-          </button>
-          {collections.length > 0 && <div className="my-1 h-px bg-[var(--color-border)]" />}
-          {collections.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => {
-                onChange(c.id)
-                setOpen(false)
-              }}
-              className="flex w-full items-center rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-sm hover:bg-[var(--color-surface-2)]"
-            >
-              {c.name}
-            </button>
-          ))}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
-  )
+  return <Select label="Collection" value={value ?? ''} onChange={(id) => onChange(id || null)} disabled={disabled}
+    options={[{ value: '', label: 'Unfiled' }, ...collections.map(({ id, name }) => ({ value: id, label: name }))]} />
 }

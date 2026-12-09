@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { Check, ChevronDown, Lock, Search } from 'lucide-react'
+import { Lock, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAdminOrganizations, useCreateWorkspace, useOrgMembers, type OrgRole } from '@/shell/orgQueries'
 import { useWorkspaces } from '@/shell/queries'
@@ -11,7 +11,7 @@ import { profileInitials } from '@/lib/profileInitials'
 import { hasPersonName, personAvatarTone, studioLabels } from '@/features/access/peopleModel'
 import type { PreparedInvite } from '@/features/access/peopleInvites'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogBody } from '@/ui/dialog'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/ui/dropdown-menu'
+import { Select } from '@/ui/select'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip'
 import { Badge } from '@/ui/badge'
 import { Button } from '@/ui/button'
@@ -206,26 +206,11 @@ export function NewWorkspaceDialog({ open, onOpenChange, organizationId, onSwitc
             )}
             <div className="workspace-create-field">
               <Label htmlFor="nw-lead" id="nw-lead-label">Lead</Label>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button type="button" id="nw-lead" className="workspace-lead-trigger" aria-labelledby="nw-lead-label nw-lead-value"
-                    aria-describedby="nw-lead-help" disabled={create.isPending || members.isLoading || !active.length}>
-                    {leadPerson && <TeamAvatar person={leadPerson} />}
-                    <span id="nw-lead-value">{leadPerson ? recipientName(leadPerson) : 'You'}</span>
-                    <ChevronDown size={16} aria-hidden="true" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="lign-warm shell-menu workspace-lead-menu">
-                  <DropdownMenuRadioGroup value={leadId} onValueChange={(id) => setLead(id === user?.id ? '' : id)}>
-                    {[...(self ? [self] : []), ...active.filter((member) => member.id !== user?.id)].map((person) =>
-                      <DropdownMenuRadioItem key={person.id} value={person.id}>
-                        <TeamAvatar person={person} /><span className="workspace-lead-option-name">{recipientName(person)}</span>
-                        {person.id === leadId && <Check size={16} className="shell-menu-check" aria-hidden="true" />}
-                      </DropdownMenuRadioItem>
-                    )}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <Select id="nw-lead" label={'Lead '+ (leadPerson ? recipientName(leadPerson) : 'You')} searchLabel="Search team members" describedBy="nw-lead-help" value={leadId ?? ''}
+                placeholder="You" disabled={create.isPending || members.isLoading || !active.length} showSelectedIcon
+                options={[...(self ? [self] : []), ...active.filter((person) => person.id !== user?.id)]
+                  .map((person) => ({ value: person.id, label: recipientName(person), icon: <TeamAvatar person={person} /> }))}
+                onChange={(id) => setLead(id === user?.id ? '' : id)} />
               <p id="nw-lead-help" className="workspace-create-help">Oversees every project here and assigns project leads.</p>
             </div>
             <div className="workspace-create-field" role="group" aria-labelledby="nw-team">

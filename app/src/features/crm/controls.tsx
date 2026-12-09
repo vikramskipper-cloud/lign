@@ -1,6 +1,7 @@
-import { Check, ChevronDown, Ellipsis } from 'lucide-react'
+import { Ellipsis } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/ui/dropdown-menu'
+import { Select } from '@/ui/select'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/ui/dropdown-menu'
 import { profileInitials } from '@/lib/profileInitials'
 import { dateKey } from './enquiryPresentation'
 import { stages, type Stage } from './queries'
@@ -25,27 +26,8 @@ export function Segments<V extends string>({ label, value, options, select }: {
   </div>
 }
 
-export function CrmSelect<V extends string>({ label, value, options, onChange, name, disabled, className, id, describedBy }: {
-  label: string; value: V; options: readonly { value: V; label: string; disabled?: boolean }[]; onChange: (value: V) => void
-  name?: string; disabled?: boolean; className?: string; id?: string; describedBy?: string
-}) {
-  return <>
-    {name && <input type="hidden" name={name} value={value} />}
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button type="button" id={id} aria-describedby={describedBy} className={className ?? 'crm-select'} aria-label={label} disabled={disabled}>
-          <span>{options.find((option) => option.value === value)?.label ?? label}</span><ChevronDown size={14} aria-hidden="true" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className="lign-warm shell-menu crm-menu" sideOffset={6} align="start">
-        <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(next as V)}>
-          {options.map((option) => <DropdownMenuRadioItem key={option.value} value={option.value} disabled={option.disabled}>
-            {option.label}{option.value === value && <Check size={14} className="shell-menu-check" aria-hidden="true" />}
-          </DropdownMenuRadioItem>)}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  </>
+export function CrmSelect<V extends string>(props: React.ComponentProps<typeof Select<V>>) {
+  return <Select {...props} className={props.className ?? 'crm-select'} />
 }
 
 export function MoreActions({ label, children, menuClassName = '' }: { label: string; children: ReactNode; menuClassName?: string }) {

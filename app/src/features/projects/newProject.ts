@@ -181,7 +181,7 @@ export function useWorkspaceMemberOptions(workspaceId: string | undefined) {
       const { data, error } = await supabase
         .from('workspace_members')
         .select(
-          'id, user_id, role, profile:profiles!workspace_members_user_id_fkey(display_name, email)',
+          'id, user_id, role, profile:profiles!workspace_members_user_id_fkey(display_name, email, avatar_url)',
         )
         .eq('workspace_id', workspaceId as string)
         .eq('status', 'active')
@@ -190,14 +190,16 @@ export function useWorkspaceMemberOptions(workspaceId: string | undefined) {
         id: string
         user_id: string
         role: string
-        profile: { display_name: string | null; email: string } | null
+        profile: { display_name: string | null; email: string; avatar_url: string | null } | null
       }
       return ((data ?? []) as unknown as Raw[])
         .map((m) => ({
           memberId: m.id,
           userId: m.user_id,
-          name: m.profile?.display_name ?? m.profile?.email ?? 'Unknown',
+          name: m.profile?.display_name?.trim() || m.profile?.email || 'Unknown',
           email: (m.profile?.email ?? '').toLowerCase(),
+          role: m.role,
+          avatarUrl: m.profile?.avatar_url,
         }))
         .sort((a, b) => a.name.localeCompare(b.name))
     },

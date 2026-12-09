@@ -42,7 +42,7 @@ try {
   await dialog.getByRole('button', { name: 'Clear', exact: true }).click()
   assert.equal(await dialog.getByRole('checkbox', { name: 'Studio senior', exact: true }).isChecked(), false)
   await lead.click()
-  await page.getByRole('menuitemradio', { name: 'Studio senior', exact: true }).click()
+  await page.getByRole('option', { name: 'Studio senior', exact: true }).click()
   const leadRow = dialog.locator('.workspace-team-row').filter({ hasText: 'Studio senior' })
   await leadRow.getByText('Lead', { exact: true }).waitFor()
   assert.equal(await leadRow.getByRole('checkbox').count(), 0)

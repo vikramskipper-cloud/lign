@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router'
 import { Check, ChevronDown, ChevronsUpDown, CircleHelp, LayoutGrid, Plus, Search } from 'lucide-react'
 import { useSession } from '@/auth/SessionProvider'
 import { profileInitials } from '@/lib/profileInitials'
-import { supabase } from '@/lib/supabase'
+import { workspaceProjectCount } from '@/features/projects/workspaceProjectCount'
 import { Button } from '@/ui/button'
 import { WorkspaceGuide } from '@/features/workspaces/WorkspaceGuide'
 import {
@@ -130,22 +130,8 @@ export function StudioWorkspaceSwitcher({
     workspace.name.toLowerCase().includes(search.trim().toLowerCase()),
   )
   const counts = useQueries({
-    queries: (menuOpen ? visibleWorkspaces : []).map((workspace) => ({
-      queryKey: ['project-portfolio', user?.id, organizationId, 'workspace-count', workspace.id],
-      enabled: Boolean(user) && workspace.id !== selectedId,
-      staleTime: 30_000,
-      queryFn: async ({ signal }) => {
-        const { count, error } = await supabase
-          .from('project_directory')
-          .select('id', { count: 'exact', head: true })
-          .eq('workspace_id', workspace.id)
-          .is('archived_at', null)
-          .neq('status', 'archived')
-          .abortSignal(signal)
-        if (error) throw error
-        return count
-      },
-    })),
+    queries: (menuOpen ? visibleWorkspaces : []).map((workspace) =>
+      workspaceProjectCount(user?.id, organizationId, workspace.id, workspace.id !== selectedId)),
   })
 
   return (

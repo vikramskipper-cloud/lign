@@ -11,7 +11,9 @@ import { DisciplineFilter } from '@/features/disciplines/DisciplineFilter'
 import { useDisciplines } from '@/features/disciplines/queries'
 import { useAssets } from './queries'
 import { AssetGrid } from './AssetGrid'
-import { CreateAssetDialog } from './CreateAssetDialog'
+const CreateAssetDialog = React.lazy(() =>
+  import('./CreateAssetDialog').then((module) => ({ default: module.CreateAssetDialog })),
+)
 
 const InternalReviewQueue=React.lazy(()=>import('@/features/version-access/InternalReviewQueue'))
 
@@ -147,14 +149,18 @@ export function DesignsScreen() {
         </div>
       </div>
 
-      <CreateAssetDialog
-        workspaceId={ws_id}
-        projectId={proj_id}
-        presetCollectionId={collection === 'unfiled' ? null : collection}
-        canCreateDiscipline={canEditProject}
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-      />
+      {createOpen && (
+        <React.Suspense fallback={null}>
+          <CreateAssetDialog
+            workspaceId={ws_id}
+            projectId={proj_id}
+            presetCollectionId={collection === 'unfiled' ? null : collection}
+            canCreateDiscipline={canEditProject}
+            open
+            onOpenChange={setCreateOpen}
+          />
+        </React.Suspense>
+      )}
     </div>
   )
 }

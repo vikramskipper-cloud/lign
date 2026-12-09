@@ -339,7 +339,7 @@ try {
   assert.equal(await newProject.getByRole('button', { name: 'Workspace', exact: true }).innerText(), 'Switching test workspace')
   await newProject.getByLabel('Project name', { exact: false }).fill('Workspace switch brief check')
   await newProject.getByRole('button', { name: 'Project type', exact: true }).click()
-  await newProject.getByRole('menuitemradio', { name: 'Architecture', exact: true }).click()
+  await newProject.getByRole('option', { name: 'Architecture', exact: true }).click()
   await newProject.getByRole('button', { name: 'Create project' }).click()
   await p.waitForURL((url) => url.pathname.startsWith('/workspace/' + createdWorkspace + '/project/') &&
     url.pathname.endsWith('/brief'))
