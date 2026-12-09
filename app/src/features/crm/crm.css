@@ -533,10 +533,17 @@
 .crm-new-enquiry-fields .crm-field small { margin-top: 2px; color: var(--muted); font-weight: 400; }
 .crm-enquiry-client-chip { display: flex; align-items: center; gap: 8px; background: var(--paper); padding: 6px 8px; border-radius: 10px; }
 .crm-enquiry-client-chip button { margin-left: auto; }
-.crm-enquiry-from { display: grid; gap: 8px; }
-.crm-enquiry-from-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.crm-enquiry-from-heading h3 { margin: 0; font-size: 14px; font-weight: 600; }
-.crm-enquiry-from-heading button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-size: 13px; font-weight: 600; }
+.crm-enquiry-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.crm-enquiry-label-row button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  color: var(--violet-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
 .crm-enquiry-person { display: grid; gap: 20px; }
 .crm-enquiry-field-group { display: grid; gap: 8px; min-width: 0; }
 .crm-enquiry-field-error { margin: 0; }

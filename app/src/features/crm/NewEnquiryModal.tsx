@@ -37,8 +37,8 @@ function useDebounced<T>(value: T) {
   return current
 }
 
-function FromPicker({ org, search, setSearch, inputRef, disabled, onClient, onContact }: {
-  org: string; search: string; setSearch: (value: string) => void; inputRef: React.RefObject<HTMLInputElement>;
+function FromPicker({ inputId, org, search, setSearch, inputRef, disabled, onClient, onContact }: {
+  inputId: string; org: string; search: string; setSearch: (value: string) => void; inputRef: React.RefObject<HTMLInputElement>;
   disabled: boolean; onClient: (client: EnquiryClient) => void; onContact: (contact: EnquiryContact) => void
 }) {
   const id = useId()
@@ -77,16 +77,14 @@ function FromPicker({ org, search, setSearch, inputRef, disabled, onClient, onCo
     }
   }
   return <Popover.Root open={open} onOpenChange={(next) => { setOpen(next); if (!next) setActive(-1) }}>
-    <div className="crm-field">
-      <Popover.Anchor asChild>
-        <input ref={inputRef} role="combobox" aria-label="Search clients or contacts" aria-expanded={open} aria-controls={id} aria-autocomplete="list"
-          aria-activedescendant={open && entries[active] ? id + '-' + active : undefined}
-          className="select-text-field" data-state={open ? 'open' : 'closed'} disabled={disabled} autoComplete="off"
-          value={search} maxLength={120} placeholder="Search clients or contacts"
-          onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onKeyDown={shortcuts}
-          onChange={(event) => { setSearch(event.target.value); setActive(-1); setOpen(true) }} />
-      </Popover.Anchor>
-    </div>
+    <Popover.Anchor asChild>
+      <input id={inputId} ref={inputRef} role="combobox" aria-expanded={open} aria-controls={id} aria-autocomplete="list"
+        aria-activedescendant={open && entries[active] ? id + '-' + active : undefined}
+        className="select-text-field" data-state={open ? 'open' : 'closed'} disabled={disabled} autoComplete="off"
+        value={search} maxLength={120} placeholder="Search clients or contacts"
+        onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onKeyDown={shortcuts}
+        onChange={(event) => { setSearch(event.target.value); setActive(-1); setOpen(true) }} />
+    </Popover.Anchor>
     <SelectPopup onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}
       onInteractOutside={(event) => { if (event.target === inputRef.current) event.preventDefault() }}>
       {!entries.length && <p role="status" className="select-empty">{people.isError ? 'Could not search clients.' : people.isFetching || needle !== search.trim() ? 'Searching…' : 'No matching clients or contacts.'}</p>}
@@ -108,6 +106,8 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
   const from = useRef<HTMLInputElement>(null)
   const name = useRef<HTMLInputElement>(null)
   const fromPanel = useRef<HTMLDivElement>(null)
+  const clientChange = useRef<HTMLButtonElement>(null)
+  const identityId = formId + '-identity'
   const fromHeight = useRef<number>()
   const running = useRef(false)
   const confirm = useConfirm()
@@ -203,7 +203,7 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
     setContactId(nextContact?.id ?? '')
     setContactName(nextContact?.name ?? '')
     setSearch('')
-    requestAnimationFrame(() => fromPanel.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true }))
+    requestAnimationFrame(() => clientChange.current?.focus({ preventScroll: true }))
   }
   function clearClient() {
     setClient(undefined)
@@ -304,61 +304,62 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
     </>}>
     <form ref={form} id={formId} className="crm-fields crm-new-enquiry-fields" onSubmit={submit}>
       <button type="submit" hidden disabled={!canSave} />
-      <section className="crm-enquiry-from" aria-labelledby={formId + '-from'}>
-        <div className="crm-enquiry-from-heading">
-          <h3 id={formId + '-from'}>From</h3>
-          <button type="button" className="auth-link" disabled={busy} onClick={switchFrom}>
-            {existing ? <><ArrowLeft size={14} aria-hidden="true" /> New person instead</>
-              : <><Search size={14} aria-hidden="true" /> Existing client?</>}
-          </button>
-        </div>
-        <div ref={fromPanel}>
-          {existing ? client ? <div className="crm-enquiry-person">
-            <div className="crm-enquiry-client-chip">
-              <Avatar name={contactName || client.name} square={!contactName && client.kind === 'company'} />
-              <span><strong>{client.name}</strong>{contactName && <small>{contactName}</small>}</span>
-              <button type="button" className="auth-link" disabled={busy} onClick={changeClient}>Change</button>
+      <div ref={fromPanel} className="crm-enquiry-person">
+        <div className="crm-enquiry-field-group">
+          <div className="crm-field">
+            <div className="crm-enquiry-label-row">
+              {existing && client
+                ? <span id={identityId}>Client</span>
+                : <label htmlFor={identityId}>{existing ? 'Client' : 'Name'}</label>}
+              <button type="button" className="auth-link" disabled={busy} onClick={switchFrom}>
+                {existing ? <><ArrowLeft size={14} aria-hidden="true" /> New person instead</>
+                  : <><Search size={14} aria-hidden="true" /> Existing client?</>}
+              </button>
             </div>
-            <div className="crm-field">
-              <label htmlFor={formId + '-contact'}>Contact</label>
-              <CrmSelect id={formId + '-contact'} label="Contact" value={contactId} disabled={busy || !contacts.data} options={[
-                { value: '', label: 'Choose a contact (optional)' }, ...(contacts.data?.contacts ?? []).map((entry) => ({
-                  value: entry.id, label: entry.name, description: entry.email ?? undefined,
-                })),
-              ]} onChange={(id) => { setContactId(id); setContactName(contacts.data?.contacts.find((entry) => entry.id === id)?.name ?? '') }} />
-            </div>
-          </div> : <FromPicker org={org} search={search} setSearch={setSearch} inputRef={from} disabled={busy}
-            onClient={(client) => link(client)}
-            onContact={(contact) => link({ id: contact.clientId, name: contact.clientName, kind: contact.clientKind }, contact)} />
-            : <div className="crm-enquiry-person">
-              <div className="crm-enquiry-field-group">
-                <Field label="Name"><input ref={name} name="name" required maxLength={120} value={person.name}
-                  onChange={(event) => updatePerson('name', event.target.value)} readOnly={busy} {...personErrorProps('name')} /></Field>
-                {personError('name')}
-                {matchSuggestion('name')}
+            {existing ? client
+              ? <div className="crm-enquiry-client-chip" role="group" aria-labelledby={identityId}>
+                <Avatar name={contactName || client.name} square={!contactName && client.kind === 'company'} />
+                <span><strong>{client.name}</strong>{contactName && <small>{contactName}</small>}</span>
+                <button ref={clientChange} type="button" className="auth-link" disabled={busy} onClick={changeClient}>Change</button>
               </div>
-              <div className="crm-enquiry-field-group">
-                <div className="crm-field-pair">
-                  <div className="crm-enquiry-field-group">
-                    <Field label="Email"><input type="email" maxLength={254} value={person.email}
-                      onChange={(event) => updatePerson('email', event.target.value)} readOnly={busy} {...personErrorProps('email')} /></Field>
-                    {personError('email')}
-                  </div>
-                  <div className="crm-enquiry-field-group">
-                    <Field label="Phone"><input type="tel" maxLength={40} value={person.phone}
-                      onChange={(event) => updatePerson('phone', event.target.value)} readOnly={busy} {...personErrorProps('phone')} /></Field>
-                    {personError('phone')}
-                  </div>
-                </div>
-                {matchSuggestion('email')}
-              </div>
-              <div className="crm-enquiry-field-group">
-                <Field label="Company (optional)"><input maxLength={160} value={person.company} onChange={(event) => updatePerson('company', event.target.value)} readOnly={busy} /></Field>
-                {matchSuggestion('company')}
-              </div>
-            </div>}
+              : <FromPicker inputId={identityId} org={org} search={search} setSearch={setSearch} inputRef={from} disabled={busy}
+                onClient={(client) => link(client)}
+                onContact={(contact) => link({ id: contact.clientId, name: contact.clientName, kind: contact.clientKind }, contact)} />
+              : <input id={identityId} ref={name} name="name" required maxLength={120} value={person.name}
+                onChange={(event) => updatePerson('name', event.target.value)} readOnly={busy} {...personErrorProps('name')} />}
+          </div>
+          {!existing && personError('name')}
+          {!existing && matchSuggestion('name')}
         </div>
-      </section>
+        {existing ? client && <div className="crm-field">
+          <label htmlFor={formId + '-contact'}>Contact</label>
+          <CrmSelect id={formId + '-contact'} label="Contact" value={contactId} disabled={busy || !contacts.data} options={[
+            { value: '', label: 'Choose a contact (optional)' }, ...(contacts.data?.contacts ?? []).map((entry) => ({
+              value: entry.id, label: entry.name, description: entry.email ?? undefined,
+            })),
+          ]} onChange={(id) => { setContactId(id); setContactName(contacts.data?.contacts.find((entry) => entry.id === id)?.name ?? '') }} />
+        </div> : <>
+          <div className="crm-enquiry-field-group">
+            <div className="crm-field-pair">
+              <div className="crm-enquiry-field-group">
+                <Field label="Email"><input type="email" maxLength={254} value={person.email}
+                  onChange={(event) => updatePerson('email', event.target.value)} readOnly={busy} {...personErrorProps('email')} /></Field>
+                {personError('email')}
+              </div>
+              <div className="crm-enquiry-field-group">
+                <Field label="Phone"><input type="tel" maxLength={40} value={person.phone}
+                  onChange={(event) => updatePerson('phone', event.target.value)} readOnly={busy} {...personErrorProps('phone')} /></Field>
+                {personError('phone')}
+              </div>
+            </div>
+            {matchSuggestion('email')}
+          </div>
+          <div className="crm-enquiry-field-group">
+            <Field label="Company (optional)"><input maxLength={160} value={person.company} onChange={(event) => updatePerson('company', event.target.value)} readOnly={busy} /></Field>
+            {matchSuggestion('company')}
+          </div>
+        </>}
+      </div>
       <div className="crm-field"><label htmlFor={formId + '-title'}>Title</label>
         <input id={formId + '-title'} value={titleValue} required maxLength={120} onChange={(event) => setTitle(event.target.value)}
           readOnly={busy} aria-describedby={title === undefined && autoTitle ? formId + '-title-help' : undefined} />
