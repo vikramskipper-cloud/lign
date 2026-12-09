@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { Plus } from 'lucide-react'
@@ -6,46 +6,30 @@ import { DropdownMenuItem } from '@/ui/dropdown-menu'
 import { relative } from '@/lib/formatDate'
 import { supabase } from '@/lib/supabase'
 import { usePortfolioProjectDetails } from '@/features/projects/portfolio'
-import { InvitePicker } from '@/features/access/InvitePicker'
 import { Avatar, MoreActions, StagePill } from './controls'
-import { ClientActions } from './Clients'
-import type { ClientProject } from './clientList'
+import { ClientActions } from './ClientActions'
+import { ClientProjectAccess } from './ClientProjectAccess'
+import { useClientRelationships, type ClientContact } from './clientRelationshipsQuery'
 import { toast } from 'sonner'
 import { Modal, DialogClose, useConfirm } from '@/ui/dialog'
-import { usePeoplePermissions } from '@/features/access/peopleQueries'
-import { projectLabels, type PeopleData } from '@/features/access/peopleModel'
-import type { ProjectRole } from '@/features/access/queries'
+import { projectLabels } from '@/features/access/peopleModel'
 import type { WorkspaceRow } from '@/shell/queries'
 import { Field } from './EnquiryFields'
-import { crmError, crmRpc, type Client, type CrmTab, type Stage } from './queries'
+import { crmError, crmRpc, type Client, type CrmTab } from './queries'
 
-const Invite = lazy(() => import('@/features/access/PeopleInviteModal').then((m) => ({ default: m.PeopleInviteModal })))
-type Contact = { id: string; name: string; email: string | null; phone: string | null; title: string | null; is_primary: boolean; needs_review: boolean;
-  projects: { id: string; name: string; role: ProjectRole }[] }
-type Relationships = {
-  projects: ClientProject[]
-  enquiries: { id: string; name: string; status: Stage }[]
-  contacts: Contact[]
-}
-
-export function ClientRelationships({ client, options, openRecord, admin, edit, removed, newEnquiry, newProject }: {
+export function ClientRelationships({ client, options, openRecord, admin, edit, removed, newEnquiry, newProject, backToClients }: {
   client: Client; options: WorkspaceRow[]; openRecord: (id: string, tab: CrmTab) => void
-  admin: boolean; edit: () => void; removed: (replacement?: string) => void; newEnquiry: () => void; newProject?: () => void
+  backToClients: string; admin: boolean; edit: () => void; removed: (replacement?: string) => void; newEnquiry: () => void; newProject?: () => void
 }) {
   const cache = useQueryClient()
   const confirm = useConfirm()
-  const [editing, setEditing] = useState<Contact | 'new'>()
-  const [inviting, setInviting] = useState<string>()
-  const [pickContact, setPickContact] = useState(false)
-  const [picked, setPicked] = useState('')
+  const [editing, setEditing] = useState<ClientContact | 'new'>()
+  const [inviting, setInviting] = useState<{ email?: string }>()
   const [draftNotes, setDraftNotes] = useState<string>()
   const [savingNotes, setSavingNotes] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const relationships = useQuery({
-    queryKey: ['crm', client.organization_id, 'relationships', client.id],
-    queryFn: () => crmRpc<Relationships>('crm_client_details', { p_client: client.id }),
-  })
+  const relationships = useClientRelationships(client)
   const data = relationships.data
   const projectDetails = usePortfolioProjectDetails(client.organization_id, data?.projects.map((project) => project.id) ?? [])
   const dates = useQuery({
@@ -67,11 +51,6 @@ export function ClientRelationships({ client, options, openRecord, admin, edit, 
     } catch (error) { toast.error(crmError(error, 'Could not save client notes.')) }
     finally { setSavingNotes(false) }
   }
-  const inviteData: PeopleData | undefined = data && {
-    projects: data.projects.map((p) => ({ id: p.id, name: p.name, workspaceId: p.workspace_id, clientEmail: null, clientCompany: null })),
-    people: [], invitations: [], workspaces: options,
-  }
-  const access = usePeoplePermissions(inviting !== undefined ? inviteData : undefined, client.organization_id)
   const contact = editing === 'new' ? undefined : editing
   async function change(id: string | undefined, action: 'save' | 'remove', values: Record<string, unknown>) {
     if (busy) return
@@ -90,17 +69,16 @@ export function ClientRelationships({ client, options, openRecord, admin, edit, 
     const form = new FormData(event.currentTarget)
     void change(contact?.id, 'save', Object.fromEntries(form))
   }
-  const base = '/crm/clients?org=' + client.organization_id
   return <>
     <div className="crm-client-heading">
-      <nav aria-label="Breadcrumb"><Link to={base}>Clients</Link> / {client.name}</nav>
+      <nav aria-label="Breadcrumb"><Link to={backToClients}>Clients</Link> / {client.name}</nav>
       <header className="management-heading">
         <div><h1>{client.name} <span className="crm-source">{client.kind === 'company' ? 'Company' : 'Individual'}</span></h1>
           {client.website && /^https?:\/\//i.test(client.website) && <a className="auth-link" href={client.website} target="_blank" rel="noreferrer">{client.website.replace(/^https?:\/\//i, '')} ↗</a>}
         </div>
         <div className="crm-header-actions">
-          <button type="button" className="management-button" disabled={!data?.projects.length} onClick={() => { setPicked(''); setPickContact(true) }}>Give project access</button>
-          <ClientActions client={client} admin={admin} locked={data ? data.projects.length > 0 : undefined} edit={edit} removed={removed} />
+          <button type="button" className="management-button" disabled={!data?.projects.length} onClick={() => setInviting({})}>Give project access</button>
+          <ClientActions client={client} admin={admin} projectCount={data?.projects.length} edit={edit} removed={removed} />
         </div>
       </header>
     </div>
@@ -145,7 +123,7 @@ export function ClientRelationships({ client, options, openRecord, admin, edit, 
             <MoreActions label={'Actions for ' + person.name}>
               <DropdownMenuItem onSelect={() => { setError(''); setEditing(person) }}>Edit</DropdownMenuItem>
               {!person.is_primary && <DropdownMenuItem disabled={busy} onSelect={() => void change(person.id, 'save', { ...person, is_primary: true })}>Make primary</DropdownMenuItem>}
-              <DropdownMenuItem disabled={!person.email || !data.projects.length} onSelect={() => setInviting(person.email!)}>Give project access</DropdownMenuItem>
+              <DropdownMenuItem disabled={!person.email || !data.projects.length} onSelect={() => setInviting({ email: person.email ?? undefined })}>Give project access</DropdownMenuItem>
               <DropdownMenuItem disabled={busy || data.contacts.length <= 1 || !!person.projects.length} onSelect={async () => {
                 if (await confirm({ title: 'Remove contact?', description: 'This removes the contact from this client.', confirmLabel: 'Remove contact', tone: 'danger' })) void change(person.id, 'remove', {})
               }}>Remove</DropdownMenuItem>
@@ -159,13 +137,6 @@ export function ClientRelationships({ client, options, openRecord, admin, edit, 
         </section>
       </div>
     </div>
-    {pickContact && <Modal size="sm" title="Give project access" onClose={() => setPickContact(false)}
-      footer={<><DialogClose type="button">Cancel</DialogClose><button type="button" data-modal-primary onClick={() => {
-        setPickContact(false); setInviting(picked)
-      }}>{picked ? 'Continue' : 'Use a new email'}</button></>}>
-      <InvitePicker label="Contact" value={picked} disabled={false}
-        choices={(data?.contacts ?? []).flatMap((person) => person.email ? [{ id: person.email, name: person.name, context: person.email }] : [])} onChange={setPicked} />
-    </Modal>}
     {editing && <Modal size="md" title={contact ? 'Edit contact' : 'Add contact'} onClose={() => setEditing(undefined)}
       dismissDisabled={busy} footer={<><DialogClose type="button">Cancel</DialogClose><button type="submit" form="crm-edit-contact" data-modal-primary disabled={busy}>Save contact</button></>}>
       <form className="crm-fields" id="crm-edit-contact" onSubmit={save}>
@@ -177,10 +148,6 @@ export function ClientRelationships({ client, options, openRecord, admin, edit, 
         {error && <p role="alert">{error}</p>}
       </form>
     </Modal>}
-    {inviting !== undefined && inviteData && access.data && <Suspense fallback={null}>
-      <Invite org={client.organization_id} data={inviteData} permissions={access.data} admin={false} externalOnly
-        initialEmail={inviting} onInvited={() => { void relationships.refetch() }} onClose={() => setInviting(undefined)} />
-    </Suspense>}
-    {inviting !== undefined && (access.isError || access.data && !Object.values(access.data.projects).some(Boolean)) && <p role="alert">You need project management access to send an invitation.</p>}
+    {inviting && <ClientProjectAccess client={client} workspaces={options} initialEmail={inviting.email} close={() => setInviting(undefined)} />}
   </>
 }

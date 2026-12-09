@@ -48,10 +48,10 @@ export function CrmSelect<V extends string>({ label, value, options, onChange, n
   </>
 }
 
-export function MoreActions({ label, children }: { label: string; children: ReactNode }) {
+export function MoreActions({ label, children, menuClassName = '' }: { label: string; children: ReactNode; menuClassName?: string }) {
   return <DropdownMenu>
     <DropdownMenuTrigger asChild><button type="button" className="crm-icon-button" aria-label={label}><Ellipsis size={18} /></button></DropdownMenuTrigger>
-    <DropdownMenuContent className="lign-warm shell-menu crm-menu" align="end" sideOffset={6}>{children}</DropdownMenuContent>
+    <DropdownMenuContent className={'lign-warm shell-menu crm-menu ' + menuClassName} align="end" sideOffset={6}>{children}</DropdownMenuContent>
   </DropdownMenu>
 }
 

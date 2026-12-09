@@ -8,9 +8,10 @@ export type ClientProject = { id: string; name: string; workspace_id: string; st
 export type ClientStatus = 'active' | 'prospect' | 'past' | 'new'
 export type ClientSort = 'activity' | 'name' | 'projects'
 
-type Contact = { name: string; email: string | null; phone: string | null }
+type Contact = { name: string; email: string | null; stakeholders: { created_at: string }[] }
 type ClientRecord = Client & {
   created_at: string
+  created_by: string | null
   crm_client_contacts: { is_primary: boolean; crm_contacts: Contact | null }[]
 }
 type ClientEnquiry = {
@@ -19,7 +20,7 @@ type ClientEnquiry = {
   status: Stage
   created_at: string
   updated_at: string
-  crm_history: { created_at: string; detail: { to?: Stage } }[]
+  crm_history: { event: string; created_at: string; detail: { to?: Stage } }[]
 }
 type ProjectSnapshot = {
   id: string
@@ -44,6 +45,8 @@ const projectEventLabels: Record<string, string> = {
   'release.released': 'release issued',
   'release.published': 'release issued',
   'release.withdrawn': 'release withdrawn',
+  'stakeholder.invited': 'contact invited',
+  'crm.enquiry_converted': 'created from enquiry',
 }
 
 export type ClientListRow = {
@@ -82,10 +85,9 @@ function newer(a: ClientActivity, b: ClientActivity) {
 
 function enquiryActivity(enquiry: ClientEnquiry): ClientActivity {
   const change = enquiry.crm_history[0]
-  // The status audit row and the enquiry update can be a few milliseconds apart.
-  if (change?.detail.to === enquiry.status && Date.parse(enquiry.updated_at) - Date.parse(change.created_at) < 1000) {
-    return { label: 'Enquiry moved to ' + stageLabels[enquiry.status], at: change.created_at }
-  }
+  if (change?.event === 'converted') return { label: 'Enquiry converted', at: change.created_at }
+  if (change?.event === 'project_removed') return { label: 'Enquiry project removed', at: change.created_at }
+  if (change?.detail.to === enquiry.status) return { label: 'Enquiry moved to ' + stageLabels[enquiry.status], at: change.created_at }
   return Date.parse(enquiry.updated_at) - Date.parse(enquiry.created_at) < 1000
     ? { label: 'Enquiry added', at: enquiry.created_at }
     : { label: 'Enquiry updated', at: enquiry.updated_at }
@@ -114,12 +116,18 @@ function deriveClient(client: ClientRecord, projects: ClientProject[], enquiries
     : active.length === 1 ? active[0].name
     : open ? 'Enquiry · ' + stageLabels[open.status]
     : completed ? completed + ' completed' : '—'
-  let activity = Date.parse(client.updated_at) - Date.parse(client.created_at) < 1000
+  const clientActivity = Date.parse(client.updated_at) - Date.parse(client.created_at) < 1000
     ? { label: 'Client added', at: client.created_at } : { label: 'Client updated', at: client.updated_at }
-  for (const enquiry of enquiries) activity = newer(activity, enquiryActivity(enquiry))
+  let workActivity: ClientActivity | undefined
+  function include(activity: ClientActivity) { workActivity = workActivity ? newer(workActivity, activity) : activity }
+  for (const enquiry of enquiries) include(enquiryActivity(enquiry))
+  for (const contact of contacts) {
+    const stakeholder = contact.stakeholders[0]
+    if (stakeholder) include({ label: 'Contact added', at: stakeholder.created_at })
+  }
   for (const project of projects) {
     const snapshot = snapshots.get(project.id)
-    if (snapshot) activity = newer(activity, projectActivity(project, snapshot, phases.get(project.id)))
+    if (snapshot) include(projectActivity(project, snapshot, phases.get(project.id)))
   }
   const eventProject = latestEvent && projects.find((project) => project.id === latestEvent.project_id)
   if (latestEvent && eventProject) {
@@ -128,24 +136,28 @@ function deriveClient(client: ClientRecord, projects: ClientProject[], enquiries
       Math.abs(Date.parse(latestEvent.occurred_at) - Date.parse(finalDate)) < 1000 &&
       ['release.released', 'release.published'].includes(latestEvent.event_type)
     const action = delivered ? 'delivered' : projectEventLabels[latestEvent.event_type] ?? 'updated'
-    activity = newer(activity, { label: eventProject.name + ' ' + action, at: latestEvent.occurred_at })
+    include({ label: eventProject.name + ' ' + action, at: latestEvent.occurred_at })
   }
-  const workspaceIds = [client.workspace_id, ...projects.map((project) => project.workspace_id), ...enquiries.map((enquiry) => enquiry.workspace_id)]
+  const workspaceIds = [...projects.map((project) => project.workspace_id), ...enquiries.map((enquiry) => enquiry.workspace_id)]
     .filter((id): id is string => Boolean(id))
-  return { client, contacts, primary, domain: domainOf(client.website), workspaceIds, status, work, projectCount: projects.length, activity }
+  const activity = workActivity
+    ? client.created_by ? newer(clientActivity, workActivity) : workActivity
+    : clientActivity
+  return { client, contacts, primary, domain: domainOf(client.website), workspaceIds, status, work,
+    projectCount: projects.length, activity }
 }
 
 export function clientMatches(row: ClientListRow, search: string) {
   const needle = search.toLowerCase()
-  return row.client.name.toLowerCase().includes(needle) || row.contacts.some((contact) =>
-    [contact.name, contact.email, contact.phone].join(' ').toLowerCase().includes(needle))
+  return [row.client.name, row.client.website, ...row.contacts.flatMap((contact) => [contact.name, contact.email])]
+    .some((text) => text?.toLowerCase().includes(needle))
 }
 
 export function orderClients(a: ClientListRow, b: ClientListRow, sort: ClientSort) {
   const name = nameOrder.compare(a.client.name, b.client.name) || a.client.id.localeCompare(b.client.id)
   if (sort === 'name') return name
   const activity = Date.parse(b.activity.at) - Date.parse(a.activity.at) || name
-  return sort === 'projects' ? b.projectCount - a.projectCount || activity : activity
+  return sort === 'projects' ? b.projectCount - a.projectCount || name : activity
 }
 
 const readSize = 500
@@ -215,11 +227,13 @@ export function useClientList(org: string) {
     queryFn: async ({ signal }) => {
       const [clients, enquiries] = await Promise.all([
         readPages<ClientRecord>((from, to) => supabase.from('crm_clients')
-          .select('*,crm_client_contacts(is_primary,crm_contacts(name,email,phone))')
+          .select('*,crm_client_contacts(is_primary,crm_contacts(name,email,stakeholders(created_at)))')
+          .order('created_at', { referencedTable: 'crm_client_contacts.crm_contacts.stakeholders', ascending: false })
+          .limit(1, { referencedTable: 'crm_client_contacts.crm_contacts.stakeholders' })
           .eq('organization_id', org).order('id').range(from, to).abortSignal(signal)),
         readPages<ClientEnquiry>((from, to) => supabase.from('crm_enquiries')
-          .select('client_id,workspace_id,status,created_at,updated_at,crm_history(created_at,detail)')
-          .eq('organization_id', org).not('client_id', 'is', null).eq('crm_history.event', 'stage_changed')
+          .select('client_id,workspace_id,status,created_at,updated_at,crm_history(event,created_at,detail)')
+          .eq('organization_id', org).not('client_id', 'is', null).in('crm_history.event', ['stage_changed', 'converted', 'project_removed']).not('crm_history.actor_id', 'is', null)
           .order('id', { referencedTable: 'crm_history', ascending: false }).limit(1, { referencedTable: 'crm_history' })
           .order('updated_at', { ascending: false }).order('id').range(from, to).abortSignal(signal)),
       ])

@@ -64,7 +64,7 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
   const org = scope.organizationId ?? ''
   const workspaces = scope.workspaces.filter((item) => item.organization_id === org && item.status === 'active')
   const managed = useManageableWorkspaces(org, workspaces).data ?? []
-  const requestedWorkspace = params.get('workspace') ?? ''
+  const requestedWorkspace = params.get('workspace') ?? params.get('ws') ?? ''
   const workspace = workspaces.some((item) => item.id === requestedWorkspace) ? requestedWorkspace : ''
   const [editor, setEditor] = useState<{ tab: CrmTab; record?: Client; forClient?: Client }>()
   const [connectionWorkspace, setConnectionWorkspace] = useState<string>()
@@ -84,10 +84,15 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
   function route(view: CrmTab, id?: string, replace = false) {
     const next = new URLSearchParams(params)
     next.delete('record')
+    if (view === 'enquiries' && tab === 'clients') {
+      next.delete('type')
+      next.delete('sort')
+    }
     navigate('/crm/' + view + (id ? '/' + id : '') + '?' + next, { replace })
   }
   const updateWorkspace = (id: string) => setParams((previous) => {
     const next = new URLSearchParams(previous)
+    next.delete('ws')
     if (id) next.set('workspace', id)
     else next.delete('workspace')
     return next
@@ -95,6 +100,10 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
   const close = () => route(tab, undefined, true)
   const openRecord = (id: string, view: CrmTab) => { setEditor(undefined); route(view, id) }
   const create = () => setEditor({ tab })
+  const createClientEnquiry = (client: Client) => setEditor({ tab: 'enquiries', forClient: client })
+  const clientListParams = new URLSearchParams(params)
+  clientListParams.delete('record')
+  const backToClients = '/crm/clients?' + clientListParams
   const formConnected = connectedForms.length > 0
   const startConnection = managed.length ? () => setConnectionWorkspace(
     (connectedForms.includes(workspace) ? workspace : connectedForms[0]) ?? workspace,
@@ -105,8 +114,8 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
 
   return <div className="management-page crm-page">
     {client ? <ClientRelationships key={client.id} client={client} options={workspaces} openRecord={openRecord}
-      admin={scope.isAdmin} edit={() => setEditor({ tab, record: client })} removed={(id) => route(tab, id, true)}
-      newEnquiry={() => setEditor({ tab: 'enquiries', forClient: client })} newProject={projectWorkspace ? () => setProject(true) : undefined} /> : <>
+      admin={scope.isAdmin} backToClients={backToClients} edit={() => setEditor({ tab, record: client })} removed={(id) => route(tab, id, true)}
+      newEnquiry={() => createClientEnquiry(client)} newProject={projectWorkspace ? () => setProject(true) : undefined} /> : <>
       <header className="management-heading">
         <div><h1>{tab === 'clients' ? 'Clients' : 'Enquiries'}</h1>
           <p>{tab === 'clients' ? 'Companies and people you work for.' : 'New work coming in, from first contact to won.'}</p>
@@ -122,7 +131,7 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
         </div>
       </header>
       {tab === 'enquiries' ? <Enquiries org={org} workspaces={workspaces} workspace={workspace} setWorkspace={updateWorkspace} create={create} connect={startConnection} formConnected={formConnected} open={(id) => route(tab, id)} />
-        : <Clients org={org} admin={scope.isAdmin} workspaces={workspaces} workspace={workspace} setWorkspace={updateWorkspace} open={(id) => route(tab, id)} edit={(row) => setEditor({ tab, record: row })} />}
+        : <Clients org={org} admin={scope.isAdmin} workspaces={workspaces} workspace={workspace} create={create} newEnquiry={createClientEnquiry} open={(id) => route(tab, id)} edit={(row) => setEditor({ tab, record: row })} />}
     </>}
     {enquiry && <EnquiryDrawer key={enquiry.id} enquiry={enquiry} org={org} workspaces={workspaces} workspace={workspace} managed={managed} admin={scope.isAdmin} close={close} />}
     {selected && !record.data && <Drawer width={460} title="CRM record" className="lign-warm" onClose={close}>
