@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft } from 'lucide-react'
 import { useSession } from '@/auth/SessionProvider'
 import { env } from '@/env'
-import { Modal, useConfirm, useCopyLinkDialog } from '@/ui/dialog'
+import { DialogClose, Modal, useConfirm, useCopyLinkDialog } from '@/ui/dialog'
 import { toast } from 'sonner'
 import { CrmSelect } from './controls'
 import { crmError, crmRpc } from './queries'
@@ -17,7 +18,10 @@ export default function ConnectIntake({ options, selectedWorkspace, close }: {
   const initial = options.find((item) => item.id === selectedWorkspace)?.id ?? options[0]?.id ?? ''
   const [workspace, setWorkspace] = useState(initial)
   return <Modal title="Connect enquiry form" subtitle="New submissions go to this workspace." size="lg"
-    className="lign-warm crm-modal" onClose={close} dirty={false}>
+    className="lign-warm crm-modal" onClose={close} dirty={false}
+    footer={<DialogClose type="button" data-modal-cancel>
+      <ArrowLeft size={16} aria-hidden="true" /> Back to enquiries
+    </DialogClose>}>
     <div className="crm-field"><span>Workspace</span><CrmSelect label="Workspace" value={workspace} onChange={setWorkspace}
       options={options.map((item) => ({ value: item.id, label: item.name }))} /></div>
     {workspace && <IntakeSettings key={workspace} workspace={workspace} />}

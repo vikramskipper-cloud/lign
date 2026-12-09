@@ -238,12 +238,29 @@ if (process.env.PLAYWRIGHT_MODULE) {
     const firstRun = page.getByRole('region', { name: 'Bring every new enquiry into one place' })
     await firstRun.getByRole('button', { name: 'Connect form', exact: true }).waitFor()
     assert.equal(await page.getByRole('tablist', { name: 'Enquiry stages' }).count(), 0)
+    await firstRun.getByRole('button', { name: 'Connect form', exact: true }).click()
+    const formSettings = page.getByRole('dialog', { name: 'Connect enquiry form' })
+    const backToEnquiries = formSettings.getByRole('button', { name: 'Back to enquiries', exact: true })
+    await page.setViewportSize({ width: 820, height: 500 })
+    const body = formSettings.locator('.modal-body')
+    assert(await body.evaluate((element) => element.scrollHeight > element.clientHeight))
+    assert(await body.evaluate((element) => {
+      element.scrollTop = element.scrollHeight
+      return element.scrollTop > 0
+    }))
+    assert(await backToEnquiries.evaluate((button) => {
+      const bounds = button.getBoundingClientRect()
+      return !button.closest('.modal-body') && bounds.top >= 0 && bounds.bottom <= window.innerHeight
+    }))
+    await backToEnquiries.click()
+    await formSettings.waitFor({ state: 'hidden' })
+    await firstRun.getByRole('button', { name: 'Connect form', exact: true }).waitFor()
+    await page.setViewportSize({ width: 1440, height: 1000 })
     await page.getByRole('button', { name: 'Enquiry actions', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Connect enquiry form', exact: true }).click()
-    const formSettings = page.getByRole('dialog', { name: 'Connect enquiry form' })
     await formSettings.getByRole('button', { name: 'Enable form', exact: true }).click()
     await formSettings.getByRole('button', { name: 'Copy embed code', exact: true }).waitFor()
-    await formSettings.getByRole('button', { name: 'Close dialog', exact: true }).click()
+    await backToEnquiries.click()
     await page.getByText('Website form connected', { exact: true }).waitFor()
     await page.getByRole('button', { name: 'Enquiry actions', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Enquiry form settings', exact: true }).waitFor()
