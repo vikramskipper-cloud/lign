@@ -2,7 +2,7 @@ import { useDeferredValue, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Columns3, Globe, List, PencilLine, Search, SlidersHorizontal } from 'lucide-react'
 import * as Popover from '@radix-ui/react-popover'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { relative } from '@/lib/formatDate'
 import { supabase } from '@/lib/supabase'
@@ -74,15 +74,16 @@ function Assignee({ name }: { name?: string | null }) {
   return name ? <span className="crm-assignee"><Avatar name={name} /><span>{name.trim().split(/\s+/)[0]}</span></span> : <span className="crm-muted">Unassigned</span>
 }
 
-export function Enquiries({ org, workspaces, workspace, setWorkspace, open, create, connect, formConnected }: {
-  org: string; workspaces: WorkspaceRow[]; workspace: string; setWorkspace: (value: string) => void
+export function Enquiries({ org, workspaces, workspace, open, create, connect, formConnected }: {
+  org: string; workspaces: WorkspaceRow[]; workspace: string
   open: (id: string) => void; create: () => void; connect?: () => void; formConnected: boolean
 }) {
   const cache = useQueryClient()
-  const [stage, setStage] = useState<Stage | 'open'>('open')
-  const [due, setDue] = useState(false)
-  const [search, setSearch] = useState('')
-  const [assignee, setAssignee] = useState('')
+  const [params, setParams] = useSearchParams()
+  const stage = stages.find(([value]) => value === params.get('stage'))?.[0] ?? 'open'
+  const due = params.get('due') === '1'
+  const search = params.get('q') ?? ''
+  const assignee = params.get('assignee') ?? ''
   const [limit, setLimit] = useState(1)
   const [lost, setLost] = useState<Enquiry>()
   const [moving, setMoving] = useState(false)
@@ -143,8 +144,16 @@ export function Enquiries({ org, workspaces, workspace, setWorkspace, open, crea
   const hasFilters = Boolean(filters || deferredSearch || due)
   const firstRun = all.data?.total === 0 && !rows.length
   const showToolbar = Boolean(all.data?.total || rows.length)
-  const changeSearch = (value: string) => { setSearch(value); setLimit(1) }
-  const clear = () => { setSearch(''); setStage('open'); setDue(false); setAssignee(''); setWorkspace(''); setLimit(1) }
+  function setFilters(changes: Record<string, string>) {
+    const next = new URLSearchParams(params)
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value)
+      else next.delete(key)
+    }
+    setParams(next, { replace: true, preventScrollReset: true })
+    setLimit(1)
+  }
+  const clear = () => setFilters({ q: '', stage: '', due: '', assignee: '', workspace: '', ws: '' })
   async function move(item: Enquiry, status: Stage, reason?: string) {
     if (moving || item.converted_at || item.status === status) return
     if (status === 'lost' && !reason) { setLost(item); return }
@@ -163,14 +172,14 @@ export function Enquiries({ org, workspaces, workspace, setWorkspace, open, crea
     {showToolbar && <div className="crm-enquiry-toolbar-container">
       <div className="crm-toolbar crm-enquiry-toolbar">
         <div className="crm-enquiry-stage-strip">
-          <Segments label="Enquiry stages" value={stage} select={(value) => { setStage(value); setLimit(1) }}
+          <Segments label="Enquiry stages" value={stage} select={(value) => setFilters({ stage: value === 'open' ? '' : value })}
             options={[{ value: 'open', label: 'Open', count: stats.data || undefined }, ...stageOptions]} />
         </div>
         {!!(dueCount.data || due) && <button type="button" className="management-button crm-due-chip" aria-pressed={due}
-          onClick={() => { setDue(!due); setLimit(1) }}>Follow-ups due {dueCount.data ?? 0}</button>}
+          onClick={() => setFilters({ due: due ? '' : '1' })}>Follow-ups due {dueCount.data ?? 0}</button>}
         <div className="crm-tools">
           <input className="crm-search crm-enquiry-search" aria-label="Search enquiries" type="search" placeholder="Search enquiries" value={search}
-            onChange={(event) => changeSearch(event.target.value)} />
+            onChange={(event) => setFilters({ q: event.target.value })} />
           <Popover.Root>
             <Popover.Trigger asChild>
               <button type="button" className="crm-icon-button crm-enquiry-search-trigger" data-filtered={Boolean(search.trim())} aria-label="Open enquiry search">
@@ -180,7 +189,7 @@ export function Enquiries({ org, workspaces, workspace, setWorkspace, open, crea
             <Popover.Portal>
               <Popover.Content className="lign-warm shell-menu crm-enquiry-search-panel" align="end" sideOffset={6} collisionPadding={12}>
                 <input className="crm-search" aria-label="Search enquiries" type="search" placeholder="Search enquiries" value={search}
-                  onChange={(event) => changeSearch(event.target.value)} />
+                  onChange={(event) => setFilters({ q: event.target.value })} />
               </Popover.Content>
             </Popover.Portal>
           </Popover.Root>
@@ -188,11 +197,11 @@ export function Enquiries({ org, workspaces, workspace, setWorkspace, open, crea
             <Popover.Trigger asChild><button type="button" className="management-button crm-filter" data-filtered={filters > 0}><SlidersHorizontal size={14} />Filter{filters > 0 && ' · ' + filters}</button></Popover.Trigger>
             <Popover.Portal><Popover.Content className="lign-warm shell-menu crm-filter-panel" align="end" sideOffset={6} collisionPadding={12}>
               {workspaces.length > 1 && <div className="crm-field"><span>Workspace</span><CrmSelect label="Workspace" value={workspace} options={workspaceOptions(workspaces)}
-                onChange={(value) => { setWorkspace(value); setAssignee(''); setLimit(1) }} /></div>}
+                onChange={(value) => setFilters({ workspace: value, ws: '', assignee: '' })} /></div>}
               <div className="crm-field"><span>Assignee</span><CrmSelect label="Assignee" value={assignee}
                 options={[...defaultAssignees, ...assigneeOptions]}
-                onChange={(value) => { setAssignee(value); setLimit(1) }} /></div>
-              {filters > 0 && <button type="button" className="auth-link" onClick={() => { setWorkspace(''); setAssignee(''); setLimit(1) }}>Clear</button>}
+                onChange={(value) => setFilters({ assignee: value })} /></div>
+              {filters > 0 && <button type="button" className="auth-link" onClick={() => setFilters({ workspace: '', ws: '', assignee: '' })}>Clear</button>}
             </Popover.Content></Popover.Portal>
           </Popover.Root>
           <div className="crm-view" role="group" aria-label="Enquiry view">

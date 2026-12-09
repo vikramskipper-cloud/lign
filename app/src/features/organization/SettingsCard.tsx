@@ -3,8 +3,9 @@ import { useBeforeUnload, useBlocker } from 'react-router'
 import { Button } from '@/features/planning/PlanningButton'
 import { useNavigationConfirm } from '@/ui/use-navigation-confirm'
 
-export function useSettingsGuard(dirty: boolean) {
-  useNavigationConfirm(useBlocker(dirty), 'Your unsaved settings changes will be lost.', 'Discard changes?', 'Discard changes')
+export function useSettingsGuard(dirty: boolean, prompt?: { title: string; confirmLabel: string; cancelLabel: string }) {
+  useNavigationConfirm(useBlocker(dirty), 'Your unsaved settings changes will be lost.',
+    prompt?.title ?? 'Discard changes?', prompt?.confirmLabel ?? 'Discard changes', prompt?.cancelLabel)
   useBeforeUnload((event) => {
     if (!dirty) return
     event.preventDefault()

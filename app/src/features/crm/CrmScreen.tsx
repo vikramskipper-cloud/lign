@@ -62,7 +62,7 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
   const scope = useNavigationContext()
   const navigate = useNavigate()
   const { user } = useSession()
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const org = scope.organizationId ?? ''
   const workspaces = scope.workspaces.filter((item) => item.organization_id === org && item.status === 'active')
   const managed = useManageableWorkspaces(org, workspaces).data ?? []
@@ -94,13 +94,6 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
     }
     navigate('/crm/' + view + (id ? '/' + id : '') + '?' + next, { replace })
   }
-  const updateWorkspace = (id: string) => setParams((previous) => {
-    const next = new URLSearchParams(previous)
-    next.delete('ws')
-    if (id) next.set('workspace', id)
-    else next.delete('workspace')
-    return next
-  }, { replace: true })
   const close = () => route(tab, undefined, true)
   const openRecord = (id: string, view: CrmTab) => { setEditor(undefined); route(view, id) }
   const create = () => { if (tab === 'clients') setCreatingClient(true); else setEditor({ tab }) }
@@ -145,7 +138,7 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
           </MoreActions>}
         </div>
       </header>
-      {tab === 'enquiries' ? <Enquiries org={org} workspaces={workspaces} workspace={workspace} setWorkspace={updateWorkspace} create={create} connect={openForm} formConnected={Boolean(formUrl)} open={(id) => route(tab, id)} />
+      {tab === 'enquiries' ? <Enquiries org={org} workspaces={workspaces} workspace={workspace} create={create} connect={openForm} formConnected={Boolean(formUrl)} open={(id) => route(tab, id)} />
         : <Clients org={org} admin={scope.isAdmin} workspaces={workspaces} workspace={workspace} create={create} newEnquiry={createClientEnquiry} open={(id) => route(tab, id)} edit={(row) => setEditor({ tab, record: row })} />}
     </>}
     {enquiry && <EnquiryDrawer key={enquiry.id} enquiry={enquiry} org={org} workspaces={workspaces} workspace={workspace} managed={managed} admin={scope.isAdmin} close={close} />}

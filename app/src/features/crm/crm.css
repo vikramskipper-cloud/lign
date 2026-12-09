@@ -485,6 +485,19 @@
 }
 
 .management-page.crm-form-page { max-width: 760px; gap: 20px; }
+.crm-form-back {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 500;
+}
+.crm-form-back:hover { color: var(--ink); background: var(--paper-2); }
 .crm-form-page > nav { font-size: 13px; color: var(--muted); }
 .crm-form-page > nav a { color: var(--violet-text); }
 .crm-form-page > header h1 { margin: 0 0 6px; font-size: 32px; font-weight: 650; letter-spacing: -.03em; }

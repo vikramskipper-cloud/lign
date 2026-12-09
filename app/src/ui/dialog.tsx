@@ -43,6 +43,7 @@ type Confirmation = {
   title: string
   description: string
   confirmLabel: string
+  cancelLabel?: string
   tone?: 'default' | 'danger'
 }
 
@@ -431,6 +432,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  cancelLabel = 'Cancel',
   tone = 'default',
   onConfirm,
   onClose,
@@ -446,7 +448,7 @@ export function ConfirmDialog({
       footer={
         <>
           <button type="button" data-modal-cancel onClick={onClose}>
-            Cancel
+            {cancelLabel}
           </button>
           <button type="button" data-modal-primary onClick={onConfirm}>
             {confirmLabel}

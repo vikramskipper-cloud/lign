@@ -1,7 +1,7 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router'
-import { LockKeyhole } from 'lucide-react'
+import { Link, useNavigate } from 'react-router'
+import { ArrowLeft, LockKeyhole } from 'lucide-react'
 import { toast } from 'sonner'
 import { env } from '@/env'
 import { InvitePicker } from '@/features/access/InvitePicker'
@@ -20,17 +20,31 @@ const example = JSON.stringify({
 
 export default function WebsiteFormSettings({ org, workspaces, back }: { org: string; workspaces: WorkspaceRow[]; back: string }) {
   const form = useWebsiteForm(org)
+  const navigate = useNavigate()
+  useEffect(() => {
+    const handleBack = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.key !== 'ArrowLeft') return
+      event.preventDefault()
+      void navigate(back, { replace: true })
+    }
+    window.addEventListener('keydown', handleBack)
+    return () => window.removeEventListener('keydown', handleBack)
+  }, [back, navigate])
+
   return <div className="management-page crm-form-page">
-    <nav aria-label="Breadcrumb"><Link to={back}>Enquiries</Link> / <span aria-current="page">Website form</span></nav>
+    <Link className="crm-form-back" to={back} replace><ArrowLeft size={16} aria-hidden="true" /> Enquiries</Link>
+    <nav aria-label="Breadcrumb"><Link to={back} replace>Enquiries</Link> / <span aria-current="page">Website form</span></nav>
     <header><h1>Website form</h1><p>Let people enquire from your website. Submissions arrive in Enquiries.</p></header>
     {form.isPending ? <p role="status">Loading form settings…</p>
       : form.isError ? <p role="alert">Could not load form settings. <button type="button" className="auth-link" onClick={() => void form.refetch()}>Retry</button></p>
-      : form.data ? <FormCards key={form.data.anchor} form={form.data} workspaces={workspaces} refresh={form.refetch} />
+      : form.data ? <FormCards key={form.data.anchor} form={form.data} workspaces={workspaces} refresh={form.refetch} onBack={() => void navigate(back, { replace: true })} />
       : <p>Workspace leadership can manage the website form.</p>}
   </div>
 }
 
-function FormCards({ form, workspaces, refresh }: { form: WebsiteForm; workspaces: WorkspaceRow[]; refresh: () => Promise<unknown> }) {
+function FormCards({ form, workspaces, refresh, onBack }: {
+  form: WebsiteForm; workspaces: WorkspaceRow[]; refresh: () => Promise<unknown>; onBack: () => void
+}) {
   const { settings, anchor } = form
   const [draft, setDraft] = useState<string>()
   const [secret, setSecret] = useState('')
@@ -40,7 +54,7 @@ function FormCards({ form, workspaces, refresh }: { form: WebsiteForm; workspace
   const confirm = useConfirm()
   const showCopy = useCopyLinkDialog()
   const dirty = draft !== undefined && draft !== settings.thanks
-  useSettingsGuard(dirty && !busy)
+  useSettingsGuard(dirty, { title: 'Discard unsaved changes?', confirmLabel: 'Discard', cancelLabel: 'Keep editing' })
   const assignees = useQuery({
     queryKey: ['crm-intake-assignees', anchor, settings.destination],
     enabled: Boolean(settings.destination && workspaces.some((item) => item.id === settings.destination)),
@@ -51,28 +65,33 @@ function FormCards({ form, workspaces, refresh }: { form: WebsiteForm; workspace
     try { await navigator.clipboard.writeText(value); toast.success(label) }
     catch { showCopy(value) }
   }
-  async function change(work: () => Promise<unknown>, done?: () => void) {
+  async function change<T>(work: () => Promise<T>, afterSave: (result: T) => void = () => { toast.success('Saved') }) {
     if (flight.current) return
     flight.current = true
     setBusy(true)
     setError('')
     try {
-      await work()
+      const result = await work()
       await refresh()
-      done?.()
-      toast.success('Saved')
+      afterSave(result)
     } catch (error) { setError(crmError(error, 'Could not save the website form settings. Try again.')) }
     finally { flight.current = false; setBusy(false) }
   }
   const patch = (value: Partial<WebsiteSettings>, done?: () => void) =>
-    change(() => crmRpc('crm_save_website_form_settings', { p_workspace: anchor, p_patch: value }), done)
+    change(() => crmRpc('crm_save_website_form_settings', { p_workspace: anchor, p_patch: value }), () => {
+      done?.()
+      toast.success('Saved')
+    })
 
   async function toggleForm(enabled: boolean) {
     if (!enabled && !await confirm({ title: 'Turn off the website form?', description: 'The published link and embed will stop accepting enquiries.',
       confirmLabel: 'Turn off form', tone: 'danger' })) return
     await change(async () => {
       await crmRpc('crm_save_website_form_settings', { p_workspace: anchor, p_patch: {} })
-      await crmRpc('crm_manage_intake', { p_workspace: anchor, p_channel: 'form', p_action: enabled ? 'rotate' : 'revoke' })
+      return crmRpc<{ firstPublished?: boolean }>('crm_manage_intake', { p_workspace: anchor, p_channel: 'form', p_action: enabled ? 'rotate' : 'revoke' })
+    }, ({ firstPublished }) => {
+      if (firstPublished) toast.success('Website form is live', { action: { label: 'Back to enquiries', onClick: onBack } })
+      else toast.success('Saved')
     })
   }
 
