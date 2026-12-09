@@ -121,7 +121,7 @@ function FormCards({ form, workspaces, refresh }: { form: WebsiteForm; workspace
         <CrmSwitch label={settings[field] ? 'On' : 'Off'} accessibleLabel={label} checked={settings[field]} disabled={busy} onChange={(checked) => void patch({ [field]: checked })} />
       </SettingsRow>)}
       <SettingsRow label="After submitting" hint="Shown after the form is submitted.">
-        <label className="crm-field">Thank-you message<input required maxLength={300} value={draft ?? settings.thanks} onChange={(event) => setDraft(event.target.value)} /></label>
+        <label className="crm-field">Thank-you message<input required maxLength={300} readOnly={busy} value={draft ?? settings.thanks} onChange={(event) => setDraft(event.target.value)} /></label>
       </SettingsRow>
     </SettingsCard>
     <SettingsCard title="Where enquiries go" description="">

@@ -524,12 +524,17 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await websitePage.getByRole('button', { name: 'Copy code', exact: true }).waitFor()
     const publishedForm = await websitePage.getByRole('textbox', { name: 'Form link', exact: true }).inputValue()
     assert(await websitePage.getByRole('checkbox', { name: 'Email owners and admins', exact: true }).isChecked())
-    await websitePage.getByRole('switch', { name: 'Phone', exact: true }).click()
+    await Promise.all([
+      page.waitForResponse((response) => response.url().includes('crm_save_website_form_settings')
+        && response.request().postDataJSON()?.p_patch?.phone === false && response.ok()),
+      websitePage.getByRole('switch', { name: 'Phone', exact: true }).click(),
+    ])
     assert.equal(await websitePage.getByRole('textbox', { name: 'Form link', exact: true }).inputValue(), publishedForm)
     const thanks = websitePage.getByRole('textbox', { name: 'Thank-you message', exact: true })
     await thanks.fill('Thanks for getting in touch.')
     await Promise.all([
-      page.waitForResponse((response) => response.url().includes('crm_save_website_form_settings') && response.ok()),
+      page.waitForResponse((response) => response.url().includes('crm_save_website_form_settings')
+        && response.request().postDataJSON()?.p_patch?.thanks === 'Thanks for getting in touch.' && response.ok()),
       websitePage.getByRole('button', { name: 'Save', exact: true }).click(),
     ])
     const publishedSettings = ok(await anon.rpc('crm_public_website_form', { p_token: new URL(publishedForm).pathname.split('/').pop() }))
