@@ -137,6 +137,14 @@ export async function handleEmailRequest(request: Request): Promise<Response> {
           }
           job.payload.claim_url = new URL(path, appUrl).toString()
         }
+        if (job.template === 'crm_website_enquiry') {
+          const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
+          const { enquiry_id: enquiry, org_id: org } = job.payload
+          if (typeof enquiry !== 'string' || !uuid.test(enquiry) || typeof org !== 'string' || !uuid.test(org)) {
+            throw new Error('Invalid enquiry notification')
+          }
+          job.payload.claim_url = new URL(`/crm/enquiries/${enquiry}?org=${org}`, appUrl).toString()
+        }
         let passwordUrl = typeof job.payload.activation_url === 'string' ? job.payload.activation_url : undefined
         if ((approved || invitation || adminSetup) && !passwordUrl) {
           const { data: profile, error: lookupError } = await service.from('profiles').select('id').eq('email', job.to_email).maybeSingle()
@@ -168,7 +176,7 @@ export async function handleEmailRequest(request: Request): Promise<Response> {
       } catch {
         failed++
         // Keep secrets and password links out of errors visible to operators.
-        await update({ status: job.attempts >= 5 ? 'failed' : 'queued', last_error: job.template === 'crm_approval_reminder' ? 'Reminder delivery failed.' : 'Delivery failed. Check sender configuration or resend the welcome email.', locked_until: new Date(Date.now() + 60_000).toISOString(), lock_token: null })
+        await update({ status: job.attempts >= 5 ? 'failed' : 'queued', last_error: job.template.startsWith('crm_') ? 'CRM email delivery failed.' : 'Delivery failed. Check sender configuration or resend the welcome email.', locked_until: new Date(Date.now() + 60_000).toISOString(), lock_token: null })
       }
     }
     return reply({ sent, failed })

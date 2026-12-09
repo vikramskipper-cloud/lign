@@ -39,10 +39,6 @@
 .crm-public h1 { margin: 0 0 12px; font-size: 30px; font-weight: 650; letter-spacing: -.035em; }
 .crm-public p { margin: 0 0 16px; color: var(--text-2); }
 .crm-public .management-primary { justify-self: start; }
-.crm-connect-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.crm-connect-section { display: grid; gap: 12px; padding-block: 16px; border-top: 1px solid var(--line); }
-.crm-connect-section h3 { font-weight: 650; }
-.crm-connect-section pre { overflow: auto; padding: 10px; border-radius: 8px; background: var(--paper); font-size: 12px; }
 @media (max-width: 520px) { .crm-field-pair { grid-template-columns: 1fr; } }
 
 .crm-page { max-width: 1200px; }
@@ -273,13 +269,15 @@
 .crm-drawer-section details, .crm-drawer-section > form { margin-top: 10px; }
 
 .crm-page .management-heading .crm-form-connected {
-  display: flex;
+  display: inline-flex;
+  min-height: 24px;
   align-items: center;
   gap: 6px;
   margin-top: 6px;
   font-size: 12px;
   color: var(--muted);
 }
+.crm-form-connected:hover { text-decoration: underline; }
 .crm-form-connected::before {
   content: '';
   width: 6px;
@@ -334,14 +332,12 @@
   list-style: none;
 }
 .crm-enquiry-pipeline li { display: flex; align-items: center; }
-.crm-enquiry-pipeline li + li::before { content: ''; width: clamp(8px, 2vw, 20px); height: 1px; background: var(--line); }
-.crm-enquiry-pipeline span {
-  padding: 4px 9px;
-  border-radius: 999px;
-  background: var(--paper-2);
-  color: var(--text-2);
-  font-size: 12px;
+.crm-enquiry-pipeline li + li::before {
+  content: ''; width: clamp(14px, 3vw, 34px); height: 6px; margin-inline: 6px;
+  background: radial-gradient(circle, var(--line) 0 3px, transparent 3px),
+    linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat;
 }
+.crm-enquiry-pipeline span { color: var(--text-2); font-size: 12px; }
 .crm-enquiry-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .crm-enquiry-options[data-single='true'] { grid-template-columns: minmax(0, 1fr); }
 .crm-enquiry-options > section {
@@ -487,3 +483,25 @@
   .crm-new-client-contact-fields { grid-template-columns: 1fr; }
   .crm-new-client-duplicate { flex-wrap: wrap; }
 }
+
+.crm-form-page { max-width: 760px; gap: 20px; }
+.crm-form-page > nav { font-size: 13px; color: var(--muted); }
+.crm-form-page > nav a { color: var(--violet-text); }
+.crm-form-page > header h1 { margin: 0 0 6px; font-size: 32px; font-weight: 650; letter-spacing: -.03em; }
+.crm-form-page > header p { color: var(--muted); font-size: 14px; }
+.crm-form-page .studio-settings-card > header p:empty, .crm-form-page .studio-settings-row p:empty { display: none; }
+.crm-form-inline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; min-width: 0; }
+.crm-form-inline input { flex: 1 1 150px; min-width: 0; width: 100%; }
+.crm-form-inline input, .crm-form-page .crm-field input { min-height: 40px; border: 1px solid var(--input-line); border-radius: 10px; padding: 8px 10px; color: var(--ink); background: var(--white); }
+.crm-form-page .crm-switch-row { gap: 14px; width: auto; margin-left: auto; }
+.crm-form-page .studio-row-actions .crm-switch-row { margin: 0; }
+.crm-form-locked { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.crm-form-code { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.crm-form-code pre { width: 100%; margin: 0; padding: 8px 10px; background: var(--paper); border-radius: 10px; overflow: auto; white-space: pre; font-size: 12px; line-height: 1.5; }
+.crm-form-page .studio-settings-row .crm-form-code pre { max-height: calc(3lh + 16px); }
+.crm-form-checks { margin: 0; padding: 0; display: grid; gap: 8px; border: none; font-size: 14px; }
+.crm-form-checks label { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.crm-form-advanced summary { font-size: 16px; font-weight: 650; padding: 18px 24px; cursor: pointer; }
+.crm-form-advanced > div { display: grid; gap: 14px; justify-items: start; padding: 0 24px 24px; }
+.crm-form-advanced .crm-field, .crm-form-advanced .crm-form-code { width: 100%; }
+.crm-form-page .crm-form-warning { color: #94570a; font-size: 13px; }

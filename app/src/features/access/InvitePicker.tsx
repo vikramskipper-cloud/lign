@@ -3,13 +3,14 @@ import * as Popover from '@radix-ui/react-popover'
 import { Check, ChevronDown } from 'lucide-react'
 import { useDialogPortalContainer } from '@/ui/dialog'
 
-export function InvitePicker({ label, value, choices, disabled, onChange, onSearchChange, placeholder, searchLabel }: {
+export function InvitePicker({ label, value, choices, disabled, onChange, onSearchChange, placeholder, searchLabel, hideLabel }: {
   label: string
   value: string
   choices: { id: string; name: string; context?: string; icon?: ReactNode; disabled?: boolean }[]
   disabled: boolean
   placeholder?: string
   searchLabel?: string
+  hideLabel?: boolean
   onChange: (id: string) => void
   onSearchChange?: (query: string) => void
 }) {
@@ -48,7 +49,7 @@ export function InvitePicker({ label, value, choices, disabled, onChange, onSear
   }
 
   return <div className="invite-picker">
-    <label htmlFor={id}>{label}</label>
+    {!hideLabel && <label htmlFor={id}>{label}</label>}
     <Popover.Root open={open} onOpenChange={(next) => {
       setOpen(next)
       if (next) { setQuery(''); setActive(-1); onSearchChange?.('') }

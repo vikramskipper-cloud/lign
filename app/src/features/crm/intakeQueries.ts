@@ -1,21 +1,27 @@
-import { useQueries } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useSession } from '@/auth/SessionProvider'
 import { crmRpc } from './queries'
 
-export type IntakeChannel = 'form' | 'webhook'
-export type IntakeStatus = { enabled: boolean; token: string | null }
+export const websiteFields = [
+  ['phone', 'Phone'], ['company', 'Company'], ['projectType', 'Project type'], ['location', 'Location'],
+  ['budget', 'Budget range'], ['timeline', 'Timeline'], ['message', 'Message'],
+] as const
+export type WebsiteFields = Record<typeof websiteFields[number][0], boolean>
+export type WebsiteSettings = WebsiteFields & {
+  thanks: string; destination: string | null; assignee: string | null; emailAssignee: boolean; emailLeadership: boolean
+}
+export type WebsiteForm = { anchor: string; settings: WebsiteSettings; token: string | null; webhookEnabled: boolean }
+export type PublicWebsiteForm = { fields: WebsiteFields; thanks: string; disciplines: Record<string, string> }
 
-export function intakeStatusQuery(userId: string | undefined, workspace: string, channel: IntakeChannel) {
-  return {
-    queryKey: ['crm-intake', userId, workspace, channel],
-    queryFn: () => crmRpc<IntakeStatus>('crm_manage_intake', { p_workspace: workspace, p_channel: channel, p_action: 'status' }),
-  }
+export function websiteFormLink(token: string) {
+  return window.location.origin + '/enquire/' + token
 }
 
-export function useConnectedForms(workspaces: string[]) {
+export function useWebsiteForm(org?: string) {
   const { user } = useSession()
-  return useQueries({
-    queries: workspaces.map((workspace) => intakeStatusQuery(user?.id, workspace, 'form')),
-    combine: (results) => workspaces.filter((_, index) => results[index].data?.enabled),
+  return useQuery({
+    enabled: Boolean(user && org),
+    queryKey: ['crm-intake', user?.id, org],
+    queryFn: () => crmRpc<WebsiteForm | null>('crm_website_form_settings_for_studio', { p_org: org }),
   })
 }

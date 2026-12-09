@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { BriefcaseBusiness, Plus } from 'lucide-react'
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
@@ -8,9 +8,10 @@ import { useManageableWorkspaces } from '@/features/oversight/homeQueries'
 import { useNavigationContext } from '@/shell/navigationContext'
 import { readLastWorkspace } from '@/shell/WorkspaceSwitcher'
 import { DropdownMenuItem } from '@/ui/dropdown-menu'
-import { Drawer } from '@/ui/dialog'
+import { Drawer, useCopyLinkDialog } from '@/ui/dialog'
+import { toast } from 'sonner'
 import { MoreActions } from './controls'
-import { useConnectedForms } from './intakeQueries'
+import { useWebsiteForm, websiteFormLink } from './intakeQueries'
 import { CrmEditor } from './CrmEditor'
 import { CreateClientModal } from './CreateClientModal'
 import { Enquiries } from './Enquiries'
@@ -23,7 +24,7 @@ import type { Client, CrmTab, Enquiry } from './queries'
 import '@/features/organization/navigation.css'
 import './crm.css'
 
-const ConnectIntake = lazy(() => import('./ConnectIntake'))
+const WebsiteFormSettings = lazy(() => import('./WebsiteFormSettings'))
 const NewProject = lazy(() => import('@/features/projects/NewProjectDialog').then((module) => ({ default: module.NewProjectDialog })))
 
 export function Component() {
@@ -65,14 +66,15 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
   const org = scope.organizationId ?? ''
   const workspaces = scope.workspaces.filter((item) => item.organization_id === org && item.status === 'active')
   const managed = useManageableWorkspaces(org, workspaces).data ?? []
+  const showCopy = useCopyLinkDialog()
   const requestedWorkspace = params.get('workspace') ?? params.get('ws') ?? ''
   const workspace = workspaces.some((item) => item.id === requestedWorkspace) ? requestedWorkspace : ''
   const [creatingClient, setCreatingClient] = useState(false)
   const [editor, setEditor] = useState<{ tab: CrmTab; record?: Client; forClient?: Client }>()
-  const [connectionWorkspace, setConnectionWorkspace] = useState<string>()
-  const connectedForms = useConnectedForms(tab === 'enquiries' ? managed : [])
+  const formPage = tab === 'enquiries' && recordId === 'form'
+  const form = useWebsiteForm(tab === 'enquiries' ? org : undefined)
   const [project, setProject] = useState(false)
-  const selected = recordId ?? params.get('record') ?? ''
+  const selected = formPage ? '' : recordId ?? params.get('record') ?? ''
   const record = useQuery({
     queryKey: ['crm', user?.id, org, tab, 'record', selected],
     enabled: Boolean(selected && org),
@@ -106,10 +108,20 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
   const clientListParams = new URLSearchParams(params)
   clientListParams.delete('record')
   const backToClients = '/crm/clients?' + clientListParams
-  const formConnected = connectedForms.length > 0
-  const startConnection = managed.length ? () => setConnectionWorkspace(
-    (connectedForms.includes(workspace) ? workspace : connectedForms[0]) ?? workspace,
-  ) : undefined
+  const enquiryParams = new URLSearchParams(params)
+  enquiryParams.delete('record')
+  if (org) enquiryParams.set('org', org)
+  const formPath = '/crm/enquiries/form?' + enquiryParams
+  const formUrl = form.data?.token ? websiteFormLink(form.data.token) : ''
+  const openForm = managed.length ? () => navigate(formPath) : undefined
+  async function copyForm() {
+    if (!formUrl) return
+    try { await navigator.clipboard.writeText(formUrl); toast.success('Form link copied') }
+    catch { showCopy(formUrl) }
+  }
+  if (formPage) return <Suspense fallback={<p role="status">Loading form settings…</p>}>
+    <WebsiteFormSettings org={org} workspaces={workspaces.filter(({ id }) => managed.includes(id))} back={'/crm/enquiries?' + enquiryParams} />
+  </Suspense>
   const client = record.data && 'kind' in record.data ? record.data : undefined
   const enquiry = record.data && 'status' in record.data ? record.data : undefined
   const projectWorkspace = [workspace, readLastWorkspace(), ...managed].find((id) => id && managed.includes(id))
@@ -121,18 +133,19 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
       <header className="management-heading">
         <div><h1>{tab === 'clients' ? 'Clients' : 'Enquiries'}</h1>
           <p>{tab === 'clients' ? 'Companies and people you work for.' : 'New work coming in, from first contact to won.'}</p>
-          {tab === 'enquiries' && formConnected && <p className="crm-form-connected">Website form connected</p>}
+          {tab === 'enquiries' && formUrl && <Link className="crm-form-connected" to={formPath}>Website form live</Link>}
         </div>
         <div className="crm-header-actions">
           <button type="button" className="management-button management-primary" onClick={create}><Plus size={16} aria-hidden="true" />
             {tab === 'enquiries' ? 'New enquiry' : 'New client'}
           </button>
-          {tab === 'enquiries' && startConnection && <MoreActions label="Enquiry actions">
-            <DropdownMenuItem onSelect={startConnection}>{formConnected ? 'Enquiry form settings' : 'Connect enquiry form'}</DropdownMenuItem>
+          {tab === 'enquiries' && formUrl && <MoreActions label="Enquiry actions">
+            <DropdownMenuItem onSelect={() => navigate(formPath)}>Enquiry form settings</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void copyForm()}>Copy form link</DropdownMenuItem>
           </MoreActions>}
         </div>
       </header>
-      {tab === 'enquiries' ? <Enquiries org={org} workspaces={workspaces} workspace={workspace} setWorkspace={updateWorkspace} create={create} connect={startConnection} formConnected={formConnected} open={(id) => route(tab, id)} />
+      {tab === 'enquiries' ? <Enquiries org={org} workspaces={workspaces} workspace={workspace} setWorkspace={updateWorkspace} create={create} connect={openForm} formConnected={Boolean(formUrl)} open={(id) => route(tab, id)} />
         : <Clients org={org} admin={scope.isAdmin} workspaces={workspaces} workspace={workspace} create={create} newEnquiry={createClientEnquiry} open={(id) => route(tab, id)} edit={(row) => setEditor({ tab, record: row })} />}
     </>}
     {enquiry && <EnquiryDrawer key={enquiry.id} enquiry={enquiry} org={org} workspaces={workspaces} workspace={workspace} managed={managed} admin={scope.isAdmin} close={close} />}
@@ -142,9 +155,6 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
     {creatingClient && <CreateClientModal org={org} origin={{ kind: 'directory', workspace }}
       onClose={() => setCreatingClient(false)} onClient={(id) => { setCreatingClient(false); route('clients', id) }} />}
     {editor && <CrmEditor tab={editor.tab} org={org} record={editor.record} forClient={editor.forClient} workspace={workspace} options={workspaces} close={() => setEditor(undefined)} openRecord={openRecord} />}
-    {connectionWorkspace !== undefined && <Suspense fallback={null}>
-      <ConnectIntake options={workspaces.filter((item) => managed.includes(item.id))} selectedWorkspace={connectionWorkspace} close={() => setConnectionWorkspace(undefined)} />
-    </Suspense>}
     {client && project && projectWorkspace && <Suspense fallback={null}><NewProject open workspaceId={projectWorkspace} initialClient={client.id} onOpenChange={setProject} /></Suspense>}
   </div>
 }

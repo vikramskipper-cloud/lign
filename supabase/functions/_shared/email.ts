@@ -53,6 +53,12 @@ export function renderEmail(job: EmailJob, passwordUrl?: string): { subject: str
       html: `<p>Hi ${name},</p><p>Your access request has been approved. Welcome to LIGN!</p><p>Set your password to activate <strong>${escapeHtml(job.payload.company)}</strong>. You will be its organisation owner. Then sign in with ${escapeHtml(job.to_email)} and your new password.</p>${button}`,
     }
   }
+  if (job.template === 'crm_website_enquiry') {
+    return {
+      subject: 'New enquiry from your website',
+      html: `<p>A new website enquiry arrived for ${escapeHtml(job.payload.studio)}.</p>${emailAction(job.payload.claim_url, 'Open enquiry')}`,
+    }
+  }
   if (job.template === 'crm_approval_reminder') {
     const project = String(job.payload.project || 'your project')
     const item = String(job.payload.item || 'your request') + (Number.isInteger(job.payload.version) ? ' V' + job.payload.version : '')

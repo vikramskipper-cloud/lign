@@ -235,33 +235,37 @@ const workerEnv = {
   APP_URL: 'http://127.0.0.1:5179', SENDGRID_API_KEY: 'local-fake-key', EMAIL_FROM: 'sender@example.test',
   EMAIL_WORKER_TOKEN: 'local-worker-test',
 }
-const originalFetch = globalThis.fetch
-const originalDeno = globalThis.Deno
-let deliveredReminder
-try {
-  globalThis.Deno = { env: { get: (key) => workerEnv[key] } }
-  globalThis.fetch = async (input, init) => {
-    const target = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
-    if (target.hostname === 'api.sendgrid.com') {
-      deliveredReminder = JSON.parse(String(init.body))
-      return new Response(null, { status: 202 })
+async function deliverTestEmail(id) {
+  const originalFetch = globalThis.fetch
+  const originalDeno = globalThis.Deno
+  let delivered
+  try {
+    globalThis.Deno = { env: { get: (key) => workerEnv[key] } }
+    globalThis.fetch = async (input, init) => {
+      const target = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
+      if (target.hostname === 'api.sendgrid.com') {
+        delivered = JSON.parse(String(init.body))
+        return new Response(null, { status: 202 })
+      }
+      assert.equal(target.origin, config.API_URL)
+      return originalFetch(input, init)
     }
-    assert.equal(target.origin, config.API_URL)
-    return originalFetch(input, init)
+    const sent = await handleEmailRequest(new Request('http://127.0.0.1/functions/v1/send-emails', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + workerEnv.EMAIL_WORKER_TOKEN },
+      body: JSON.stringify({ outbox_id: id }),
+    }))
+    assert.deepEqual(await sent.json(), { sent: 1, failed: 0 })
+    return delivered
+  } finally {
+    globalThis.fetch = originalFetch
+    if (originalDeno === undefined) delete globalThis.Deno
+    else globalThis.Deno = originalDeno
   }
-  const sent = await handleEmailRequest(new Request('http://127.0.0.1/functions/v1/send-emails', {
-    method: 'POST', headers: { Authorization: 'Bearer ' + workerEnv.EMAIL_WORKER_TOKEN },
-    body: JSON.stringify({ outbox_id: queuedReminder.id }),
-  }))
-  assert.deepEqual(await sent.json(), { sent: 1, failed: 0 })
-  assert.match(deliveredReminder.subject, /^Reminder: Project brief V1/)
-  assert.equal(deliveredReminder.personalizations[0].to[0].email, fixture.people.junior.email)
-  assert(deliveredReminder.content[0].value.includes(pending.path))
-} finally {
-  globalThis.fetch = originalFetch
-  if (originalDeno === undefined) delete globalThis.Deno
-  else globalThis.Deno = originalDeno
 }
+const deliveredReminder = await deliverTestEmail(queuedReminder.id)
+assert.match(deliveredReminder.subject, /^Reminder: Project brief V1/)
+assert.equal(deliveredReminder.personalizations[0].to[0].email, fixture.people.junior.email)
+assert(deliveredReminder.content[0].value.includes(pending.path))
 assert((await timeline(owner)).rows.some((row) => row.type === 'reminder.sent'))
 assert.equal((await owner.rpc('crm_remind_client', reminder)).error?.code, 'PT409')
 ok(await outsider.rpc('respond_project_brief', { p_project_id: project, p_revision_id: pending.item_id, p_decision: 'agreed' }))
@@ -344,6 +348,48 @@ assert.equal((await submitWebhook(web.token, randomUUID())).status, 200)
 await settings('webhook', 'revoke')
 assert.equal((await submitWebhook(web.token, randomUUID())).status, 403)
 
+const liveOptions = ok(await anon.rpc('crm_public_website_form', { p_token: form.token }))
+assert.equal(liveOptions.fields.phone, true)
+assert.equal('destination' in liveOptions.fields, false)
+assert.equal(ok(await outsider.rpc('crm_website_form_settings_for_studio', { p_org: org })), null)
+const patchForm = (p_patch) => owner.rpc('crm_save_website_form_settings', { p_workspace: workspace, p_patch })
+assert.equal((await patchForm({ destination: foreignWorkspace })).error?.code, '42501')
+assert.equal((await patchForm({ name: false })).error?.code, '22023')
+const assignee = ok(await owner.rpc('assign_workspace_architect', {
+  p_workspace_id: second, p_user_id: fixture.people.senior.userId, p_role: 'member',
+}))
+ok(await patchForm({ phone: false, message: false, destination: second, assignee, emailAssignee: true, emailLeadership: false }))
+const submitForm = (id, fields) => handler(new Request(config.API_URL + '/functions/v1/crm-intake', {
+  method: 'POST', body: JSON.stringify({ token: form.token, submissionId: id, ...fields }),
+}))
+const configuredId = randomUUID()
+const configuredFields = { name: 'Configured form lead', email: 'configured@example.test', phone: '1234', requirements: 'Hidden',
+  projectType: Object.keys(liveOptions.disciplines)[0], location: 'Bengaluru' }
+assert.equal((await submitForm(configuredId, configuredFields)).status, 200)
+const routed = ok(await owner.from('crm_enquiries')
+  .select('id,workspace_id,assigned_member_id,phone,requirements,intake_project_type,intake_location').eq('intake_id', configuredId).single())
+assert.equal(routed.workspace_id, second)
+assert.equal(routed.assigned_member_id, assignee)
+assert.equal(routed.phone, null)
+assert.equal(routed.requirements, '')
+assert.equal(routed.intake_location, 'Bengaluru')
+assert.equal(routed.intake_project_type, liveOptions.disciplines[configuredFields.projectType])
+const notices = ok(await service.from('email_outbox').select('id,to_email').eq('template', 'crm_website_enquiry').eq('payload->>enquiry_id', routed.id))
+assert.deepEqual(notices.map((notice) => notice.to_email), [fixture.people.senior.email])
+const deliveredNotice = await deliverTestEmail(notices[0].id)
+assert.equal(deliveredNotice.subject, 'New enquiry from your website')
+assert(deliveredNotice.content[0].value.includes('/crm/enquiries/' + routed.id))
+assert(!deliveredNotice.content[0].value.includes(configuredFields.email))
+ok(await patchForm({ destination: null, emailAssignee: false }))
+assert.equal((await submitForm(configuredId, configuredFields)).status, 200)
+assert.equal(ok(await owner.from('crm_enquiries').select('id').eq('intake_id', configuredId)).length, 1)
+const unroutedId = randomUUID()
+assert.equal((await submitForm(unroutedId, { name: 'Unassigned form lead', email: 'unassigned@example.test' })).status, 200)
+assert.deepEqual(ok(await owner.from('crm_enquiries').select('workspace_id,assigned_member_id').eq('intake_id', unroutedId).single()),
+  { workspace_id: null, assigned_member_id: null })
+assert.equal((await submitForm(randomUUID(), { name: 'Missing email', phone: '123456' })).status, 400)
+ok(await patchForm({ phone: true, message: true, destination: workspace, emailLeadership: true }))
+
 const clientCreationOrg = await createOrg()
 const clientCreationWorkspace = await createWorkspace(clientCreationOrg, 'Client creation tests')
 const createClientRecord = (p_data, options = {}) => owner.rpc('crm_create_client', {
@@ -419,9 +465,9 @@ if (process.env.PLAYWRIGHT_MODULE) {
     const prospect = await publicContext.newPage()
     await prospect.goto('http://127.0.0.1:' + landing.address().port)
     const embedded = prospect.frameLocator('iframe')
-    await embedded.getByLabel('Client name').fill('Embedded prospect')
+    await embedded.getByLabel('Name', { exact: true }).fill('Embedded prospect')
     await embedded.getByLabel('Email').fill('embedded@example.com')
-    await embedded.getByLabel('Project requirements').fill('A landscape plan')
+    await embedded.getByLabel('Message', { exact: true }).fill('A landscape plan')
     await embedded.getByRole('button', { name: 'Send enquiry' }).click()
     await embedded.getByRole('heading', { name: 'Enquiry received' }).waitFor()
     await page.bringToFront()
@@ -462,31 +508,44 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await firstRun.getByRole('button', { name: 'Connect form', exact: true }).waitFor()
     assert.equal(await page.getByRole('tablist', { name: 'Enquiry stages' }).count(), 0)
     await firstRun.getByRole('button', { name: 'Connect form', exact: true }).click()
-    const formSettings = page.getByRole('dialog', { name: 'Connect enquiry form' })
-    const backToEnquiries = formSettings.getByRole('button', { name: 'Back to enquiries', exact: true })
-    await page.setViewportSize({ width: 820, height: 500 })
-    const body = formSettings.locator('.modal-body')
-    assert(await body.evaluate((element) => element.scrollHeight > element.clientHeight))
-    assert(await body.evaluate((element) => {
-      element.scrollTop = element.scrollHeight
-      return element.scrollTop > 0
-    }))
-    assert(await backToEnquiries.evaluate((button) => {
-      const bounds = button.getBoundingClientRect()
-      return !button.closest('.modal-body') && bounds.top >= 0 && bounds.bottom <= window.innerHeight
-    }))
+    await page.waitForURL((address) => address.pathname === '/crm/enquiries/form')
+    const websitePage = page.locator('.crm-form-page')
+    await websitePage.getByRole('heading', { name: 'Website form', exact: true }).waitFor()
+    const backToEnquiries = websitePage.getByRole('link', { name: 'Enquiries', exact: true })
+    await page.setViewportSize({ width: 820, height: 640 })
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
     await backToEnquiries.click()
-    await formSettings.waitFor({ state: 'hidden' })
     await firstRun.getByRole('button', { name: 'Connect form', exact: true }).waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Enquiry actions', exact: true }).count(), 0)
     await page.setViewportSize({ width: 1440, height: 1000 })
-    await page.getByRole('button', { name: 'Enquiry actions', exact: true }).click()
-    await page.getByRole('menuitem', { name: 'Connect enquiry form', exact: true }).click()
-    await formSettings.getByRole('button', { name: 'Enable form', exact: true }).click()
-    await formSettings.getByRole('button', { name: 'Copy embed code', exact: true }).waitFor()
+    await firstRun.getByRole('button', { name: 'Connect form', exact: true }).click()
+    await websitePage.getByRole('switch', { name: 'Form status', exact: true }).click()
+    await websitePage.getByRole('button', { name: 'Copy code', exact: true }).waitFor()
+    const publishedForm = await websitePage.getByRole('textbox', { name: 'Form link', exact: true }).inputValue()
+    assert(await websitePage.getByRole('checkbox', { name: 'Email owners and admins', exact: true }).isChecked())
+    await websitePage.getByRole('switch', { name: 'Phone', exact: true }).click()
+    assert.equal(await websitePage.getByRole('textbox', { name: 'Form link', exact: true }).inputValue(), publishedForm)
+    const thanks = websitePage.getByRole('textbox', { name: 'Thank-you message', exact: true })
+    await thanks.fill('Thanks for getting in touch.')
+    await websitePage.getByRole('button', { name: 'Save', exact: true }).click()
+    await websitePage.getByRole('button', { name: 'Save', exact: true }).waitFor({ state: 'hidden' })
+    const publishedSettings = ok(await anon.rpc('crm_public_website_form', { p_token: new URL(publishedForm).pathname.split('/').pop() }))
+    assert.equal(publishedSettings.fields.phone, false)
+    assert.equal(publishedSettings.thanks, 'Thanks for getting in touch.')
+    await websitePage.getByText('For developers: connect an existing form', { exact: true }).click()
+    await websitePage.getByRole('button', { name: 'Generate webhook key', exact: true }).click()
+    await websitePage.getByRole('textbox', { name: 'Secret key', exact: true }).waitFor()
+    assert.match(await websitePage.getByRole('textbox', { name: 'Secret key', exact: true }).inputValue(), /^[a-f0-9]{64}$/)
     await backToEnquiries.click()
-    await page.getByText('Website form connected', { exact: true }).waitFor()
+    const liveLink = page.getByRole('link', { name: 'Website form live', exact: true })
+    await liveLink.waitFor()
+    await liveLink.click()
+    await websitePage.getByText('For developers: connect an existing form', { exact: true }).click()
+    assert.match(await websitePage.getByRole('textbox', { name: 'Secret key', exact: true }).inputValue(), /^•+$/)
+    await backToEnquiries.click()
     await page.getByRole('button', { name: 'Enquiry actions', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Enquiry form settings', exact: true }).waitFor()
+    await page.getByRole('menuitem', { name: 'Copy form link', exact: true }).waitFor()
     await page.keyboard.press('Escape')
     await firstRun.getByRole('button', { name: 'New enquiry', exact: true }).click()
     const newEnquiry = page.getByRole('dialog', { name: 'New enquiry', exact: true })
@@ -752,12 +811,12 @@ if (process.env.PLAYWRIGHT_MODULE) {
   } finally { landing.close(); await browser.close() }
 } else {
   const response = await handler(new Request(config.API_URL + '/functions/v1/crm-intake', {
-    method: 'POST', body: JSON.stringify({ token: form.token, submissionId: randomUUID(), name: 'Form lead', phone: '1234567890', requirements: 'Landscape' }),
+    method: 'POST', body: JSON.stringify({ token: form.token, submissionId: randomUUID(), name: 'Form lead', email: 'formlead@example.test', phone: '1234567890', requirements: 'Landscape' }),
   }))
   assert.equal(response.status, 200)
 }
 const freshForm = await handler(new Request(config.API_URL + '/functions/v1/crm-intake', {
-  method: 'POST', body: JSON.stringify({ token: form.token, submissionId: randomUUID(), name: 'Unconverted prospect', phone: '1234567890', requirements: 'Intake notification check' }),
+  method: 'POST', body: JSON.stringify({ token: form.token, submissionId: randomUUID(), name: 'Unconverted prospect', email: 'unconverted@example.test', phone: '1234567890', requirements: 'Intake notification check' }),
 }))
 assert.equal(freshForm.status, 200)
 const lastForm = ok(await owner.from('crm_enquiries').select('id,source,client_id').eq('organization_id', org).eq('name', 'Unconverted prospect').single())
@@ -773,14 +832,14 @@ await setModule(true, 'all_members')
 for (let attempt = 0; attempt < 6; attempt++) {
   const limited = await handler(new Request(config.API_URL + '/functions/v1/crm-intake', {
     method: 'POST', headers: { 'cf-connecting-ip': '192.0.2.81' },
-    body: JSON.stringify({ token: form.token, submissionId: randomUUID(), name: 'Rate test', phone: '1234567890', requirements: 'Test' }),
+    body: JSON.stringify({ token: form.token, submissionId: randomUUID(), name: 'Rate test', email: 'ratetest@example.test', phone: '1234567890', requirements: 'Test' }),
   }))
   assert.equal(limited.status, attempt < 5 ? 200 : 429)
 }
 await settings('form', 'revoke')
 const revoked = await handler(new Request(config.API_URL + '/functions/v1/crm-intake', {
-  method: 'POST', body: JSON.stringify({ token: form.token, submissionId: randomUUID(), name: 'Form lead', phone: '1234567890', requirements: 'Landscape' }),
+  method: 'POST', body: JSON.stringify({ token: form.token, submissionId: randomUUID(), name: 'Form lead', email: 'formlead@example.test', phone: '1234567890', requirements: 'Landscape' }),
 }))
 assert.equal(revoked.status, 403)
-console.log('PASS CRM scope, private files, conversion, client profiles, note permissions, paginated activity, reminder delivery, scoped access, form intake and webhook retries' +
+console.log('PASS CRM scope, private files, conversion, client profiles, note permissions, paginated activity, reminder delivery, scoped access, website form settings, routed intake, enquiry emails and webhook retries' +
   (process.env.PLAYWRIGHT_MODULE ? ', and desktop/iPad browser handoff' : ''))

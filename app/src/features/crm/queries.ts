@@ -51,6 +51,8 @@ export interface Enquiry {
   timeline: string | null
   source: string
   intake_channel?: string | null
+  intake_project_type?: string | null
+  intake_location?: string | null
   notes: string
   follow_up_on: string | null
   assigned_member_id: string | null

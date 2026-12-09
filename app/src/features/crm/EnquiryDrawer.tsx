@@ -153,6 +153,8 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
           </details>}
       </section>
       <section className="management-card crm-drawer-fields" aria-label="Enquiry details">
+        {enquiry.intake_project_type && <div><span>Project type</span><span>{enquiry.intake_project_type}</span></div>}
+        {enquiry.intake_location && <div><span>Location</span><span>{enquiry.intake_location}</span></div>}
         <div><span>Source</span><CrmSelect label="Source" value={enquiry.source} options={sources} disabled={busy || enquiry.intake_channel === 'form'} onChange={(source) => void update({ source })} /></div>
         <div><span>Workspace</span><CrmSelect label="Workspace" value={enquiry.workspace_id ?? ''} disabled={busy || Boolean(enquiry.converted_at)}
           options={[{ value: '', label: 'Unassigned' }, ...workspaces.map((item) => ({ value: item.id, label: item.name }))]}

@@ -7,7 +7,7 @@ const cors = {
 }
 const lengths: Record<string, number> = {
   name: 120, company: 160, email: 254, phone: 40,
-  requirements: 5000, budget: 120, timeline: 200, source: 80,
+  requirements: 5000, projectType: 160, location: 160, budget: 120, timeline: 200, source: 80,
 }
 
 function respond(status: number, body: Record<string, unknown>) {
@@ -51,10 +51,11 @@ Deno.serve(async (request) => {
 
   const data: Record<string, string> = {}
   for (const [field, max] of Object.entries(lengths)) {
+    if (webhook ? field === 'projectType' || field === 'location' : field === 'source') continue
     const value = body[field]
     if (value === undefined || value === null) continue
     if (typeof value !== 'string' || value.trim().length > max) return respond(400, { message: 'Check the enquiry field lengths.' })
-    if (field !== 'source' || webhook) data[field] = value.trim()
+    data[field] = value.trim()
   }
   const address = request.headers.get('cf-connecting-ip') ?? request.headers.get('x-real-ip')
   const hash = address && !webhook
