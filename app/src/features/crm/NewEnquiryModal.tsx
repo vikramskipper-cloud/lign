@@ -7,6 +7,7 @@ import { useSession } from '@/auth/SessionProvider'
 import { useOrganizationDesignProfile, studioDisciplines } from '@/features/organization/designProfile'
 import { defaultRegional, useStudioPreferences } from '@/features/organization/preferences'
 import { InvitePicker } from '@/features/access/InvitePicker'
+import { DatePicker } from '@/ui/DatePicker'
 import { DialogClose, Modal, useConfirm } from '@/ui/dialog'
 import type { WorkspaceRow } from '@/shell/queries'
 import { Avatar, CrmSelect } from './controls'
@@ -19,6 +20,11 @@ import { crmError, crmRpc, type Client, type ClientKind } from './queries'
 type Linked = { id: string; name: string; kind: ClientKind }
 type Person = { name: string; email: string; phone: string; company: string }
 const blankPerson: Person = { name: '', email: '', phone: '', company: '' }
+function followUpDate(days: number) {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  return dateKey(date)
+}
 const presets = [{ label: 'Tomorrow', days: 1 }, { label: 'In 3 days', days: 3 }, { label: 'Next week', days: 7 }]
 const discard = { title: 'Discard this enquiry?', description: 'The details you entered will be lost.', confirmLabel: 'Discard', tone: 'danger' as const }
 
@@ -98,6 +104,7 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
 }) {
   const { user } = useSession()
   const formId = useId()
+  const form = useRef<HTMLFormElement>(null)
   const from = useRef<HTMLInputElement>(null)
   const name = useRef<HTMLInputElement>(null)
   const fromPanel = useRef<HTMLDivElement>(null)
@@ -127,6 +134,7 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
   const [timeline, setTimeline] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [contentBelow, setContentBelow] = useState(false)
   const profile = useOrganizationDesignProfile(org)
   const studio = useStudioPreferences(org)
   const assignees = useEnquiryAssignees(org)
@@ -156,6 +164,22 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
     queryFn: () => findEnquiryMatch(org, { company: duplicateCompany, name: duplicateName, email: duplicateEmail }),
   })
   const suggestion = !existing && duplicateInput === duplicateQuery ? duplicate.data : null
+
+  useEffect(() => {
+    const content = form.current
+    const body = content?.parentElement
+    if (!body || !content) return
+    const update = () => setContentBelow(body.scrollHeight - body.scrollTop - body.clientHeight > 1)
+    const resize = new ResizeObserver(update)
+    resize.observe(body)
+    resize.observe(content)
+    body.addEventListener('scroll', update, { passive: true })
+    update()
+    return () => {
+      resize.disconnect()
+      body.removeEventListener('scroll', update)
+    }
+  }, [])
 
   useLayoutEffect(() => {
     const panel = fromPanel.current
@@ -212,12 +236,6 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
     </div>
   }
 
-  function chooseDate(days: number) {
-    const date = new Date()
-    date.setDate(date.getDate() + days)
-    setFollowUp(dateKey(date))
-    setPreset(days)
-  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -243,7 +261,10 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
         clearClient()
         setExisting(false)
         setPerson(blankPerson)
-        requestAnimationFrame(() => name.current?.focus({ preventScroll: true }))
+        requestAnimationFrame(() => {
+          form.current?.parentElement?.scrollTo(0, 0)
+          name.current?.focus({ preventScroll: true })
+        })
         setTitle(undefined); setProjectType(''); setNeeds(''); setValue(''); setEditingValue(false)
         setWorkspace(''); setTimeline(''); setDetails(false)
         const nextFollowUp = preset === undefined ? '' : followUp
@@ -258,12 +279,13 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
 
   return <Modal size="md" className="lign-warm crm-new-enquiry-modal" title="New enquiry"
     subtitle="Log a call, email or referral. You can add more later." initialFocusRef={forClient ? undefined : name} onClose={close}
+    data-content-below={contentBelow || undefined} onOpenAutoFocus={() => form.current?.parentElement?.scrollTo(0, 0)}
     dirty={dirty} discardConfirmation={discard} dismissDisabled={busy} footer={<>
       <button type="submit" className="crm-enquiry-add-another" form={formId} data-variant="text" data-another="true" disabled={!canSave}>Save and add another</button>
       <DialogClose type="button" disabled={busy}>Cancel</DialogClose>
       <button type="submit" form={formId} data-modal-primary disabled={!canSave}>{busy ? 'Saving…' : 'Add enquiry'}</button>
     </>}>
-    <form id={formId} className="crm-fields crm-new-enquiry-fields" onSubmit={submit}>
+    <form ref={form} id={formId} className="crm-fields crm-new-enquiry-fields" onSubmit={submit}>
       <button type="submit" hidden disabled={!canSave} />
       <section className="crm-enquiry-from" aria-labelledby={formId + '-from'}>
         <div className="crm-enquiry-from-heading">
@@ -280,24 +302,33 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
               <span><strong>{client.name}</strong>{contactName && <small>{contactName}</small>}</span>
               <button type="button" className="auth-link" disabled={busy} onClick={changeClient}>Change</button>
             </div>
-            <CrmSelect label="Contact" value={contactId} disabled={busy || !contacts.data} options={[
-              { value: '', label: 'Contact (optional)' }, ...(contacts.data?.contacts ?? []).map((entry) => ({
-                value: entry.id, label: entry.name, description: entry.email ?? undefined,
-              })),
-            ]} onChange={(id) => { setContactId(id); setContactName(contacts.data?.contacts.find((entry) => entry.id === id)?.name ?? '') }} />
+            <div className="crm-field">
+              <label htmlFor={formId + '-contact'}>Contact</label>
+              <CrmSelect id={formId + '-contact'} label="Contact" value={contactId} disabled={busy || !contacts.data} options={[
+                { value: '', label: 'Choose a contact (optional)' }, ...(contacts.data?.contacts ?? []).map((entry) => ({
+                  value: entry.id, label: entry.name, description: entry.email ?? undefined,
+                })),
+              ]} onChange={(id) => { setContactId(id); setContactName(contacts.data?.contacts.find((entry) => entry.id === id)?.name ?? '') }} />
+            </div>
           </div> : <FromPicker org={org} search={search} setSearch={setSearch} inputRef={from} disabled={busy}
             onClient={(client) => link(client)}
             onContact={(contact) => link({ id: contact.clientId, name: contact.clientName, kind: contact.clientKind }, contact)} />
             : <div className="crm-enquiry-person">
-              <Field label="Name"><input ref={name} name="name" required maxLength={120} value={person.name} onChange={(event) => updatePerson('name', event.target.value)} readOnly={busy} /></Field>
-              {matchSuggestion('name')}
-              <div className="crm-field-pair">
-                <Field label="Email"><input type="email" maxLength={254} value={person.email} onChange={(event) => updatePerson('email', event.target.value)} readOnly={busy} /></Field>
-                <Field label="Phone"><input type="tel" maxLength={40} value={person.phone} onChange={(event) => updatePerson('phone', event.target.value)} readOnly={busy} /></Field>
+              <div className="crm-enquiry-field-group">
+                <Field label="Name"><input ref={name} name="name" required maxLength={120} value={person.name} onChange={(event) => updatePerson('name', event.target.value)} readOnly={busy} /></Field>
+                {matchSuggestion('name')}
               </div>
-              {matchSuggestion('email')}
-              <Field label="Company (optional)"><input maxLength={160} value={person.company} onChange={(event) => updatePerson('company', event.target.value)} readOnly={busy} /></Field>
-              {matchSuggestion('company')}
+              <div className="crm-enquiry-field-group">
+                <div className="crm-field-pair">
+                  <Field label="Email"><input type="email" maxLength={254} value={person.email} onChange={(event) => updatePerson('email', event.target.value)} readOnly={busy} /></Field>
+                  <Field label="Phone"><input type="tel" maxLength={40} value={person.phone} onChange={(event) => updatePerson('phone', event.target.value)} readOnly={busy} /></Field>
+                </div>
+                {matchSuggestion('email')}
+              </div>
+              <div className="crm-enquiry-field-group">
+                <Field label="Company (optional)"><input maxLength={160} value={person.company} onChange={(event) => updatePerson('company', event.target.value)} readOnly={busy} /></Field>
+                {matchSuggestion('company')}
+              </div>
             </div>}
         </div>
       </section>
@@ -307,20 +338,26 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
         {title === undefined && autoTitle && <small id={formId + '-title-help'}>Auto-filled; edit if you like</small>}
       </div>
       <div className="crm-field-pair">
-        <div className="crm-field"><span>Project type</span><CrmSelect label="Project type" value={projectType} disabled={busy || profile.isPending}
+        <div className="crm-field"><label htmlFor={formId + '-type'}>Project type</label><CrmSelect id={formId + '-type'} label="Project type" value={projectType} disabled={busy || profile.isPending}
           options={[{ value: '', label: 'Select a type (optional)' }, ...disciplines.map(({ id, label }) => ({ value: id, label }))]} onChange={setProjectType} /></div>
-        <div className="crm-field"><span>Source</span><CrmSelect label="Source" value={source} disabled={busy}
+        <div className="crm-field"><label htmlFor={formId + '-source'}>Source</label><CrmSelect id={formId + '-source'} label="Source" value={source} disabled={busy}
           options={enquirySources.map(([value, label]) => ({ value, label }))} onChange={setSource} /></div>
       </div>
       <Field label="What do they need?"><textarea rows={3} maxLength={5000} value={needs} placeholder="e.g. Fit-out for a 1,200 sq ft café, opening in spring"
         onChange={(event) => setNeeds(event.target.value)} readOnly={busy} /></Field>
       <div className="crm-field-pair">
         <Field label="Estimated value"><span className="crm-enquiry-value"><span aria-hidden="true">{currencySymbol}</span>
-          <input inputMode="decimal" value={displayedValue} maxLength={19} title={currency} onFocus={() => setEditingValue(true)} onBlur={() => setEditingValue(false)}
+          <input inputMode="decimal" placeholder="0" value={displayedValue} maxLength={19} title={currency} onFocus={() => setEditingValue(true)} onBlur={() => setEditingValue(false)}
             onChange={(event) => { const next = event.target.value.replace(/,/g, ''); if (/^\d{0,15}(?:\.\d{0,2})?$/.test(next)) setValue(next) }} readOnly={busy} /></span></Field>
-        <div><Field label="Follow-up"><input type="date" value={followUp} onChange={(event) => { setPreset(undefined); setFollowUp(event.target.value) }} readOnly={busy} /></Field>
-          <div className="crm-enquiry-presets">{presets.map(({ label, days }) =>
-            <button type="button" key={days} disabled={busy} aria-pressed={preset === days} onClick={() => chooseDate(days)}>{label}</button>)}</div>
+        <div className="crm-field">
+          <label htmlFor={formId + '-follow-up'}>Follow-up</label>
+          <DatePicker id={formId + '-follow-up'} label="Follow-up" value={followUp} disabled={busy}
+            onChange={(date) => { setPreset(undefined); setFollowUp(date) }} />
+          <div className="crm-enquiry-presets">{presets.map(({ label, days }) => {
+            const date = followUpDate(days)
+            return <button type="button" key={days} disabled={busy} aria-pressed={followUp === date}
+              onClick={() => { setFollowUp(date); setPreset(days) }}>{label}</button>
+          })}</div>
         </div>
       </div>
       <InvitePicker label="Assigned to" searchLabel="Search studio members" value={currentAssignee} disabled={busy || assignees.isPending} choices={[
@@ -331,7 +368,7 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
       <details open={details} onToggle={(event) => setDetails(event.currentTarget.open)} className="crm-enquiry-more">
         <summary><ChevronDown size={16} aria-hidden="true" /> More details</summary>
         <div className="crm-fields">
-          <div className="crm-field"><span>Workspace</span><CrmSelect label="Workspace" value={workspace} disabled={busy}
+          <div className="crm-field"><label htmlFor={formId + '-workspace'}>Workspace</label><CrmSelect id={formId + '-workspace'} label="Workspace" value={workspace} disabled={busy}
             options={[{ value: '', label: 'Decide later' }, ...workspaces.map(({ id, name }) => ({ value: id, label: name }))]} onChange={setWorkspace} /></div>
           <Field label="Timeline"><input value={timeline} maxLength={200} placeholder="e.g. Open by September" onChange={(event) => setTimeline(event.target.value)} readOnly={busy} /></Field>
         </div>
