@@ -52,7 +52,7 @@ try {
   await dialog.getByRole('button', { name: 'Invite someone new', exact: true }).click()
   const invite = page.getByRole('dialog', { name: 'Invite people', exact: true })
   await invite.getByRole('textbox', { name: 'Emails', exact: true }).fill(email)
-  await invite.getByRole('button', { name: 'Send invites', exact: true }).click()
+  await invite.getByRole('button', { name: 'Send invite', exact: true }).click()
   await invite.getByRole('button', { name: 'Copy link', exact: true }).click()
   const token = await page.evaluate(async () => new URL(await navigator.clipboard.readText()).pathname.split('/').at(-1))
   await invite.getByRole('button', { name: 'Done', exact: true }).click()

@@ -42,6 +42,11 @@ describe('welcome email delivery', () => {
     expect(email.html).toContain('alt="Studio A &amp; B"')
     expect(email.html).toContain('<a href="https://studio.example">Studio A &amp; B</a>')
   })
+  it('renders a personal invite message as escaped text with line breaks', () => {
+    const email = renderEmail({ ...job, template: 'org_invitation',
+      payload: { context_name: 'Studio', invite_message: 'Welcome <friend> & team\nSee you soon.' } })
+    expect(email.html).toContain('Welcome &lt;friend&gt; &amp; team<br />See you soon.')
+  })
   it('describes owner access and includes password setup, escaping applicant content', () => {
     const email = renderEmail({ ...job, payload: { name: '<script>bad()</script>', company: 'A & B' } }, 'https://lign.example/set-password#token')
     expect(email.html).toContain('organisation owner')

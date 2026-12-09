@@ -544,10 +544,7 @@ function PeoplePage() {
           permissions={access}
           admin={admin}
           onClose={() => setInviting(false)}
-          onInvited={(sent) => {
-            rememberLinks(sent)
-            setParam('tab', 'invited')
-          }}
+          onInvited={rememberLinks}
         />
       )}
       <Dialog

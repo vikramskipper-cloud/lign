@@ -22,6 +22,7 @@ export async function prepareInvite(
   role: string,
   projectId?: string,
   person?: Person,
+  message?: string,
 ): Promise<PreparedInvite> {
   const previous = person?.projects.find(
     (p) => p.projectId === projectId && p.source === 'external',
@@ -64,7 +65,7 @@ export async function prepareInvite(
     token: row.out_token,
     scope,
     invitationId: row.out_invitation_id,
-    queued: await queueInvitationEmail(row.out_token),
+    queued: await queueInvitationEmail(row.out_token, message),
   }
 }
 export async function revokePeopleInvite(invite: PeopleInvite) {

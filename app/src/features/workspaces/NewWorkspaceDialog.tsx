@@ -301,7 +301,7 @@ export function NewWorkspaceDialog({ open, onOpenChange, organizationId, onSwitc
           })),
         }}
         permissions={emptyPermissions} returnFocusId="workspace-team-invite"
-        onInvited={rememberInvitees} onClose={() => setInviting(false)} />
+        onInvited={rememberInvitees} onViewInvited={() => onOpenChange(false)} onClose={() => setInviting(false)} />
     </Suspense>}
   </>
 }

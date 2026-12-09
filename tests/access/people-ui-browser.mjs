@@ -387,20 +387,36 @@ try {
     .click()
   const invite = modal(owner, 'Invite people'),
     newTeam = `new-team-${stamp}@example.test`
-  await invite.getByLabel('Emails', { exact: true }).fill(newTeam)
-  await invite.getByLabel('Emails', { exact: true }).press('Enter')
-  await invite.getByLabel('Studio role', { exact: true }).selectOption('member')
-  await invite
-    .getByRole('button', { name: 'Send invites', exact: true })
-    .click()
+  const emails = invite.getByLabel('Emails', { exact: true })
+  assert.equal(await emails.getAttribute('autocomplete'), 'off')
+  await emails.fill('wrong-address')
+  await emails.press('Space')
+  await invite.getByRole('button', { name: 'Remove wrong-address' }).waitFor()
+  assert(await invite.getByRole('button', { name: 'Send invite', exact: true }).isDisabled())
+  await invite.getByRole('button', { name: 'Remove wrong-address' }).click()
+  await emails.fill(f.people.owner.email)
+  await emails.press(',')
+  await invite.getByText(f.people.owner.email + ' is already in the studio', { exact: true }).waitFor()
+  assert(await invite.getByRole('button', { name: 'Send invite', exact: true }).isDisabled())
+  await emails.evaluate((input, email) => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text', email + '; removed@example.test')
+    input.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+  }, newTeam)
+  await invite.getByRole('button', { name: 'Send 2 invites', exact: true }).waitFor()
+  await invite.getByRole('button', { name: 'Remove removed@example.test', exact: true }).click()
+  await invite.getByRole('radio', { name: 'Member', exact: true }).check()
+  await invite.getByRole('button', { name: 'Add a message', exact: true }).click()
+  const personalMessage = 'Welcome to the studio.\nWe are glad to have you.'
+  await invite.getByLabel('Message', { exact: true }).fill(personalMessage)
+  await invite.getByRole('button', { name: 'Send invite', exact: true }).click()
   await invite.getByRole('button', { name: 'Copy link', exact: true }).waitFor()
   await invite.getByRole('button', { name: 'Done', exact: true }).click()
+  await owner.getByRole('button', { name: 'View invited', exact: true }).click()
   await row(owner, newTeam).waitFor()
-  assert.equal(
-    ok(await service.from('email_outbox').select('id').eq('to_email', newTeam))
-      .length,
-    1,
-  )
+  const queued = ok(await service.from('email_outbox').select('payload').eq('to_email', newTeam))
+  assert.equal(queued.length, 1)
+  assert.equal(queued[0].payload.invite_message, personalMessage)
   await owner
     .getByRole('button', { name: 'Invite people', exact: true })
     .click()
@@ -411,12 +427,17 @@ try {
     .check()
   await externalModal.getByLabel('Emails', { exact: true }).fill(newExternal)
   await externalModal.getByLabel('Emails', { exact: true }).press(',')
-  await externalModal.getByLabel('Project', { exact: true }).selectOption(one)
+  assert(await externalModal.getByRole('button', { name: 'Send invite', exact: true }).isDisabled())
+  await externalModal.getByRole('button', { name: 'Project', exact: true }).click()
+  const searchProjects = owner.getByRole('combobox', { name: 'Search projects', exact: true })
+  await searchProjects.fill('Courtyard')
+  await searchProjects.press('ArrowDown')
+  await searchProjects.press('Enter')
+  await externalModal.getByRole('radio', { name: 'Reviewer', exact: true }).check()
+  await externalModal.getByRole('button', { name: 'Add a message', exact: true }).click()
+  await externalModal.getByLabel('Message', { exact: true }).fill('Please review the courtyard.')
   await externalModal
-    .getByLabel('Project role', { exact: true })
-    .selectOption('reviewer')
-  await externalModal
-    .getByRole('button', { name: 'Send invites', exact: true })
+    .getByRole('button', { name: 'Send invite', exact: true })
     .click()
   await externalModal.getByRole('button', { name: 'Done', exact: true }).click()
   assert.equal(
@@ -465,26 +486,14 @@ try {
       .getByRole('radio', { name: 'Team member', exact: true })
       .isDisabled(),
   )
-  await leadInvite.getByLabel('Project', { exact: true }).selectOption(one)
-  assert.equal(
-    await leadInvite
-      .getByLabel('Project', { exact: true })
-      .locator('option')
-      .filter({ hasText: 'Private Store' })
-      .count(),
-    0,
-  )
-  assert.equal(
-    await leadInvite
-      .getByLabel('Project role', { exact: true })
-      .locator('option[value=observer]')
-      .count(),
-    0,
-  )
+  await leadInvite.getByRole('button', { name: 'Project', exact: true }).click()
+  assert.equal(await lead.getByRole('option', { name: /Private Store/ }).count(), 0)
+  await lead.getByRole('option', { name: /Courtyard House/ }).click()
+  assert.equal(await leadInvite.getByRole('radio', { name: 'Observer', exact: true }).count(), 0)
   const leadExternal = `lead-client-${stamp}@example.test`
   await leadInvite.getByLabel('Emails', { exact: true }).fill(leadExternal)
   await leadInvite
-    .getByRole('button', { name: 'Send invites', exact: true })
+    .getByRole('button', { name: 'Send invite', exact: true })
     .click()
   await leadInvite.getByRole('button', { name: 'Done', exact: true }).click()
   assert.equal(

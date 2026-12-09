@@ -327,18 +327,12 @@ try {
       .getByRole('radio', { name: 'Team member', exact: true })
       .isDisabled(),
   )
-  assert.equal(
-    await invite.getByLabel('Project', { exact: true }).inputValue(),
-    fresh,
-  )
-  assert.equal(
-    await invite.getByLabel('Project role', { exact: true }).inputValue(),
-    'approver',
-  )
+  assert.equal(await invite.getByRole('button', { name: 'Project', exact: true }).getAttribute('aria-description'), 'Northgate Flagship')
+  assert(await invite.getByRole('radio', { name: 'Approver', exact: true }).isChecked())
   const email = `project-client-${stamp}@example.test`
   await invite.getByLabel('Emails', { exact: true }).fill(email)
   await invite
-    .getByRole('button', { name: 'Send invites', exact: true })
+    .getByRole('button', { name: 'Send invite', exact: true })
     .click()
   await invite.getByRole('button', { name: 'Done', exact: true }).click()
   await owner

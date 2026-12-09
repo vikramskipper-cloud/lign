@@ -20,9 +20,9 @@ import { supabase } from '@/lib/supabase'
  * access-requests screen surfaces as a queue count, and nothing has been sent
  * yet in any case — no mail provider is wired.
  */
-export async function queueInvitationEmail(token: string | null | undefined): Promise<boolean> {
+export async function queueInvitationEmail(token: string | null | undefined, message?: string): Promise<boolean> {
   if (!token) return false
-  const { error } = await supabase.rpc('queue_invitation_email', { p_token: token })
+  const { error } = await supabase.rpc('queue_invitation_email', { p_token: token, ...(message?.trim() ? { p_message: message.trim() } : {}) })
   if (error) {
     // Deliberately console, not toast. See above.
     console.warn('[lign] could not queue the invitation email', error.code ?? error.message)

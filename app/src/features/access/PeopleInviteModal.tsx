@@ -1,39 +1,57 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router'
 import { X } from 'lucide-react'
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-  DialogBody,
-  DialogFooter,
-  DialogHeader,
-} from '@/ui/dialog'
+import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogBody, DialogFooter, DialogHeader } from '@/ui/dialog'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip'
 import { toast } from 'sonner'
 import { humanizeError } from '@/features/shared/errors'
 import { EMAIL_RE } from '@/features/projects/newProject'
-import { usePeopleAction } from './peopleQueries'
-import {
-  prepareInvite,
-  addPersonToProject,
-  invitationLink,
-  type PreparedInvite,
-} from './peopleInvites'
-import { projectLabels, studioLabels, type PeopleData } from './peopleModel'
-import type { PeoplePermissions } from './peopleQueries'
+import { usePeopleAction, type PeoplePermissions } from './peopleQueries'
+import { prepareInvite, invitationLink, type PreparedInvite } from './peopleInvites'
+import { isTeam, type PeopleData } from './peopleModel'
 import type { ProjectRole } from './queries'
+import { InvitePicker } from './InvitePicker'
 import './people.css'
+
+const invitationTypes = [
+  { id: 'team', label: 'Team member', description: 'Works inside the studio on projects.' },
+  { id: 'external', label: 'Client / external', description: 'Reviews and approves one project.' },
+] as const
+const studioRoles = [
+  { id: 'member', label: 'Member', description: 'Works on projects they’re added to.' },
+  { id: 'admin', label: 'Admin', description: 'Also manages workspaces, people and settings.' },
+] as const
+const projectRoles = [
+  { id: 'approver', label: 'Approver', description: 'Reviews and approves or requests changes.' },
+  { id: 'reviewer', label: 'Reviewer', description: 'Can view and comment, but not approve.' },
+] as const
+const splitEmails = (value: string) => value.toLowerCase().split(/[,;\s]+/).filter(Boolean)
+const validEmail = (email: string) => email.length <= 254 && EMAIL_RE.test(email)
+
+function InviteChoices<Value extends string>({ label, choices, value, onChange, disabled, cards = false }: {
+  label: string
+  choices: readonly { id: Value; label: string; description: string; disabled?: boolean }[]
+  value: Value
+  onChange: (value: Value) => void
+  disabled: boolean
+  cards?: boolean
+}) {
+  const descriptionId = useId()
+  return <fieldset className={`invite-choices ${cards ? 'invite-type' : 'invite-roles'}`} disabled={disabled}>
+    <legend>{label}</legend>
+    <div>
+      {choices.map((choice) => <label key={choice.id} data-selected={value === choice.id}>
+        <input type="radio" name={label} aria-label={choice.label} aria-describedby={descriptionId + choice.id} checked={value === choice.id} disabled={choice.disabled}
+          onChange={() => onChange(choice.id)} />
+        <span><strong>{choice.label}</strong><small id={descriptionId + choice.id}>{choice.description}</small></span>
+      </label>)}
+    </div>
+  </fieldset>
+}
+
 export function PeopleInviteModal({
-  org,
-  data,
-  permissions,
-  admin,
-  onClose,
-  onInvited,
-  preset,
-  externalOnly = false,
-  teamOnly = false,
-  returnFocusId = 'people-invite-trigger',
+  org, data, permissions, admin, onClose, onInvited, onViewInvited, preset,
+  externalOnly = false, teamOnly = false, returnFocusId = 'people-invite-trigger',
 }: {
   org: string
   data: PeopleData
@@ -41,490 +59,188 @@ export function PeopleInviteModal({
   admin: boolean
   onClose: () => void
   onInvited?: (invites: PreparedInvite[]) => void
+  onViewInvited?: () => void
   preset?: { projectId: string; role?: ProjectRole }
   externalOnly?: boolean
   teamOnly?: boolean
   returnFocusId?: string
 }) {
-  const canTeam =
-      !externalOnly &&
-      (admin || Object.values(permissions.workspaces).some(Boolean)),
-    [kind, setKind] = useState<'team' | 'external'>(
-      preset ? 'external' : canTeam ? 'team' : 'external',
-    ),
-    [emails, setEmails] = useState<string[]>([]),
-    [draft, setDraft] = useState(''),
-    [role, setRole] = useState('member'),
-    [projectRole, setProjectRole] = useState<ProjectRole>(
-      preset?.role ?? (canTeam ? 'contributor' : 'approver'),
-    ),
-    [project, setProject] = useState(preset?.projectId ?? ''),
-    [selectedProjects, setSelectedProjects] = useState<string[]>([]),
-    [workspace, setWorkspace] = useState(
-      data.workspaces.find((w) => permissions.workspaces[w.id])?.id ?? '',
-    ),
-    [error, setError] = useState(''),
-    [results, setResults] = useState<PreparedInvite[]>([]),
-    [processed, setProcessed] = useState<string[]>([]),
-    action = usePeopleAction(),
-    input = useRef<HTMLInputElement>(null)
-  const projects = data.projects.filter((p) => permissions.projects[p.id]),
-    chosen = projects.find((p) => p.id === project),
-    allowedExternalRoles: ProjectRole[] =
-      chosen && permissions.workspaces[chosen.workspaceId]
-        ? ['approver', 'reviewer', 'observer']
-        : ['approver', 'reviewer']
-  const activeEmails = [
-      ...new Set(
-        [...emails, ...draft.split(/[,;\s]+/).filter(Boolean)].map((e) =>
-          e.toLowerCase(),
-        ),
-      ),
-    ],
-    canAssign =
-      activeEmails.length > 0 &&
-      activeEmails.every((email) =>
-        data.people.some((p) => p.email === email && p.workspaces.length > 0),
-      )
-  const commit = () => {
-    const parts = draft
-      .split(/[,;\s]+/)
-      .filter(Boolean)
-      .map((e) => e.trim().toLowerCase())
-    if (parts.some((e) => e.length > 254 || !EMAIL_RE.test(e))) {
-      setError('Enter a valid email address.')
-      return false
-    }
-    setEmails((old) => [...new Set([...old, ...parts])])
-    setDraft('')
-    setError('')
-    return true
-  }
-  const close = () => {
-    if (action.isPending) return
-    onClose()
-  }
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (action.isPending) return
-    const recipients = activeEmails.filter((e) => !processed.includes(e))
-    if (
-      !recipients.length ||
-      recipients.some((e) => e.length > 254 || !EMAIL_RE.test(e))
-    ) {
-      setError('Enter at least one valid email address.')
-      input.current?.focus()
-      return
-    }
-    if (
-      kind === 'external' &&
-      (!chosen || !allowedExternalRoles.includes(projectRole))
-    ) {
-      setError('Choose a project and an available project role.')
-      return
-    }
-    if (kind === 'team' && !admin && !workspace) {
-      setError('Choose a workspace.')
-      return
-    }
-    if (kind === 'team' && selectedProjects.length) {
-      const unsupported = recipients.some((email) =>
-        selectedProjects.some((id) => {
-          const project = data.projects.find((p) => p.id === id)
-          const person = data.people.find((p) => p.email === email)
-          return (
-            !project ||
-            !person?.workspaces.some(
-              (w) => w.workspaceId === project.workspaceId,
-            )
-          )
-        }),
-      )
-      if (unsupported) {
-        setError(
-          'New team members must accept workspace access before project roles can be assigned. Clear the project selection to invite them first.',
-        )
-        return
-      }
-    }
-    setError('')
-    const sent: PreparedInvite[] = [],
-      done: string[] = [],
-      failed: string[] = []
-    await action.mutateAsync(async () => {
-      for (const email of recipients) {
-        try {
-          const person = data.people.find((p) => p.email === email)
-          if (
-            kind === 'team' &&
-            person &&
-            (admin
-              ? person.orgMemberId
-              : person.workspaces.some((w) => w.workspaceId === workspace))
-          ) {
-            if (!selectedProjects.length)
-              throw new Error(
-                'Already a team member. Select projects to add access.',
-              )
-            for (const id of selectedProjects) {
-              if (!person.projects.some((p) => p.projectId === id))
-                await addPersonToProject(person, id, projectRole, data)
-            }
-            done.push(email)
-            continue
-          }
-          const result = await prepareInvite(
-            kind === 'external'
-              ? 'external'
-              : admin
-                ? 'organization'
-                : 'workspace',
-            org,
-            chosen?.workspaceId ?? workspace,
-            email,
-            kind === 'external' ? projectRole : role,
-            kind === 'external' ? project : undefined,
-            person,
-          )
-          sent.push(result)
-          done.push(email)
-        } catch (err) {
-          failed.push(email + ': ' + humanizeError(err))
-        }
-      }
-    })
-    setResults((old) => [...old, ...sent])
-    setProcessed((old) => [...old, ...done])
-    setEmails(activeEmails)
-    setDraft('')
-    if (done.length) {
-      onInvited?.(sent)
-      const queued = sent.filter((s) => s.queued).length
-      toast.success(
-        queued
-          ? `${queued} invitation${queued === 1 ? '' : 's'} queued.`
-          : `${done.length} access update${done.length === 1 ? '' : 's'} saved.`,
-      )
-    }
-    if (failed.length) setError(failed.join('\n'))
-    else if (!sent.some((s) => s.token)) onClose()
-  }
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) close()
-      }}
-    >
-      <DialogContent
-        size="md"
-        dirty={
-          results.length ? false : Boolean(draft || emails.length) || undefined
-        }
-        dismissDisabled={action.isPending}
-        initialFocusRef={input}
-        className="lign-warm people-dialog"
-        aria-describedby="people-invite-description"
-        onCloseAutoFocus={(e) => {
-          e.preventDefault()
-          document.getElementById(returnFocusId)?.focus()
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>Invite people</DialogTitle>
-          <DialogDescription id="people-invite-description">
-            Choose who to invite and where they need access.
-          </DialogDescription>
-        </DialogHeader>
-        <form className="modal-form" onSubmit={submit} noValidate>
-          <DialogBody className="people-form">
-            <label>
-              Emails
-              <div className="people-email-input">
-                {emails.map((email) => (
-                  <span className="people-email-chip" key={email}>
-                    {email}
-                    <button
-                      type="button"
-                      aria-label={'Remove ' + email}
-                      disabled={action.isPending || processed.includes(email)}
-                      onClick={() =>
-                        setEmails((old) => old.filter((v) => v !== email))
-                      }
-                    >
-                      <X size={13} />
-                    </button>
-                  </span>
-                ))}
-                <input
-                  autoFocus
-                  ref={input}
-                  aria-label="Emails"
-                  inputMode="email"
-                  placeholder="name@company.com"
-                  value={draft}
-                  disabled={action.isPending}
-                  onChange={(e) => {
-                    const value = e.target.value
-                    setDraft(value)
-                    if (
-                      value.endsWith(',') &&
-                      value
-                        .slice(0, -1)
-                        .split(',')
-                        .every((x) => EMAIL_RE.test(x.trim()))
-                    ) {
-                      setEmails((old) => [
-                        ...new Set([
-                          ...old,
-                          ...value
-                            .slice(0, -1)
-                            .split(',')
-                            .map((x) => x.trim().toLowerCase()),
-                        ]),
-                      ])
-                      setDraft('')
-                    }
-                    setError('')
-                  }}
-                  onKeyDown={(e) => {
-                    if ((e.key === 'Enter' || e.key === ',') && draft.trim()) {
-                      e.preventDefault()
-                      commit()
-                    }
-                  }}
-                />
-              </div>
-            </label>
-            <fieldset
-              className="people-invite-as"
-              disabled={action.isPending || processed.length > 0}
-            >
-              <legend>Invite as</legend>
-              <div>
-                {[
-                  { id: 'team', label: 'Team member', disabled: !canTeam },
-                  {
-                    id: 'external',
-                    label: 'Client / external',
-                    disabled: teamOnly || !projects.length,
-                  },
-                ].map((t) => (
-                  <label key={t.id} className={kind === t.id ? 'selected' : ''}>
-                    <input
-                      type="radio"
-                      name="invite-kind"
-                      value={t.id}
-                      checked={kind === t.id}
-                      disabled={t.disabled}
-                      onChange={() => {
-                        setKind(t.id as typeof kind)
-                        setProjectRole(
-                          t.id === 'team' ? 'contributor' : 'approver',
-                        )
-                        setSelectedProjects([])
-                        setRole('member')
-                        setError('')
-                      }}
-                    />
-                    {t.label}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            {kind === 'team' ? (
-              <>
-                {!admin && (
-                  <label>
-                    Workspace
-                    <select
-                      aria-label="Workspace"
-                      value={workspace}
-                      onChange={(e) => setWorkspace(e.target.value)}
-                      disabled={action.isPending || processed.length > 0}
-                    >
-                      {data.workspaces
-                        .filter((w) => permissions.workspaces[w.id])
-                        .map((w) => (
-                          <option key={w.id} value={w.id}>
-                            {w.name}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                )}
-                <label>
-                  {admin ? 'Studio role' : 'Workspace role'}
-                  <select
-                    aria-label={admin ? 'Studio role' : 'Workspace role'}
-                    value={role}
-                    disabled={action.isPending || processed.length > 0}
-                    onChange={(e) => setRole(e.target.value)}
-                  >
-                    <option value="member">{studioLabels.member}</option>
-                    {admin && (
-                      <option value="admin">{studioLabels.admin}</option>
-                    )}
-                  </select>
-                </label>
-                <fieldset
-                  className="people-project-choices"
-                  disabled={
-                    action.isPending || !canAssign || processed.length > 0
-                  }
-                >
-                  <legend>Projects (optional)</legend>
-                  {projects.map((p) => (
-                    <label key={p.id}>
-                      <input
-                        type="checkbox"
-                        checked={selectedProjects.includes(p.id)}
-                        disabled={
-                          !activeEmails.every((email) =>
-                            data.people
-                              .find((person) => person.email === email)
-                              ?.workspaces.some(
-                                (w) => w.workspaceId === p.workspaceId,
-                              ),
-                          )
-                        }
-                        onChange={(e) =>
-                          setSelectedProjects((old) =>
-                            e.target.checked
-                              ? [...old, p.id]
-                              : old.filter((id) => id !== p.id),
-                          )
-                        }
-                      />
-                      {p.name}
-                    </label>
-                  ))}
-                </fieldset>
-                {!canAssign && (
-                  <p className="people-muted">
-                    Project roles can be assigned after new members accept
-                    workspace access.
-                  </p>
-                )}
-                {!!selectedProjects.length && (
-                  <label>
-                    Project role
-                    <select
-                      aria-label="Project role"
-                      value={projectRole}
-                      disabled={action.isPending}
-                      onChange={(e) =>
-                        setProjectRole(e.target.value as ProjectRole)
-                      }
-                    >
-                      {Object.entries(projectLabels).map(([id, label]) => (
-                        <option key={id} value={id}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-              </>
-            ) : (
-              <>
-                <label>
-                  Project
-                  <select
-                    aria-label="Project"
-                    required
-                    value={project}
-                    disabled={action.isPending || processed.length > 0}
-                    onChange={(e) => {
-                      setProject(e.target.value)
-                      setProjectRole('approver')
-                    }}
-                  >
-                    <option value="">Choose a project</option>
-                    {projects.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Project role
-                  <select
-                    aria-label="Project role"
-                    value={projectRole}
-                    disabled={action.isPending || processed.length > 0}
-                    onChange={(e) =>
-                      setProjectRole(e.target.value as ProjectRole)
-                    }
-                  >
-                    {allowedExternalRoles.map((role) => (
-                      <option key={role} value={role}>
-                        {projectLabels[role]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <p className="people-muted">
-                  They receive access to this project. Sign-in is required to
-                  respond.
-                </p>
-              </>
-            )}
-            {results.some((r) => r.token) && (
-              <div className="people-invite-results" role="status">
-                <p>Invitation links are also ready to share.</p>
-                {results
-                  .filter((r) => r.token)
-                  .map((r) => (
-                    <div key={r.email}>
-                      <span>{r.email}</span>
-                      <button
-                        type="button"
-                        className="people-text"
-                        onClick={() => {
-                          const link = invitationLink(r)
-                          if (link) void navigator.clipboard?.writeText(link)
-                        }}
-                      >
-                        Copy link
-                      </button>
-                    </div>
-                  ))}
-              </div>
-            )}
-            {error && (
-              <p role="alert" className="people-error">
-                {error}
-              </p>
-            )}
-          </DialogBody>
-          <DialogFooter>
-            <button
-              type="button"
-              className="people-text"
-              disabled={action.isPending}
-              onClick={close}
-            >
-              {processed.length ? 'Done' : 'Cancel'}
-            </button>
-            <button
-              data-modal-primary
-              className="people-primary"
-              disabled={
-                action.isPending ||
-                !activeEmails.some((e) => !processed.includes(e))
-              }
-            >
-              {action.isPending
-                ? 'Sending…'
-                : processed.length
-                  ? 'Retry remaining'
-                  : 'Send invites'}
-            </button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+  const navigate = useNavigate()
+  const workspaces = data.workspaces.filter((workspace) => permissions.workspaces[workspace.id])
+  const projects = data.projects.filter((project) => permissions.projects[project.id])
+  const canTeam = !externalOnly && (admin || Boolean(workspaces.length))
+  const canExternal = !teamOnly && Boolean(projects.length)
+  const [kind, setKind] = useState<'team' | 'external'>(preset || !canTeam ? 'external' : 'team')
+  const [emails, setEmails] = useState<string[]>([])
+  const [draft, setDraft] = useState('')
+  const [role, setRole] = useState<'member' | 'admin'>('member')
+  const [projectRole, setProjectRole] = useState<'approver' | 'reviewer'>(preset?.role === 'reviewer' ? 'reviewer' : 'approver')
+  const [project, setProject] = useState(preset?.projectId ?? '')
+  const [workspace, setWorkspace] = useState(workspaces[0]?.id ?? '')
+  const [messageOpen, setMessageOpen] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const [results, setResults] = useState<PreparedInvite[]>([])
+  const action = usePeopleAction()
+  const input = useRef<HTMLInputElement>(null)
+  const submitting = useRef(false)
+  const chosen = projects.find((entry) => entry.id === project)
+  const activeEmails = [...new Set([...emails, ...splitEmails(draft)])]
+  const alreadyMembers = new Set(data.people.filter((person) =>
+    (kind === 'team' && !admin)
+      ? person.workspaces.some((entry) => entry.workspaceId === workspace)
+      : isTeam(person),
+  ).map((person) => person.email.toLowerCase()))
+  const recipients = activeEmails.filter((email) =>
+    validEmail(email) && !alreadyMembers.has(email) && !results.some((result) => result.email === email),
   )
+  const canSend = recipients.length > 0 && (kind === 'team' ? canTeam && (admin || workspaces.some(({ id }) => id === workspace)) : canExternal && Boolean(chosen))
+  const fieldsLocked = action.isPending || results.length > 0
+  const remember = (value: string) => {
+    setEmails((current) => [...new Set([...current, ...splitEmails(value)])])
+    setDraft('')
+  }
+
+  function viewInvited() {
+    onClose()
+    onViewInvited?.()
+    navigate('/people?' + new URLSearchParams({ ...(org ? { org } : {}), tab: 'invited' }))
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (submitting.current || !canSend) return
+    submitting.current = true
+    remember(draft)
+    setError('')
+    const sent: PreparedInvite[] = []
+    const failed: string[] = []
+    try {
+      await action.mutateAsync(async () => {
+        for (const email of recipients) {
+          try {
+            sent.push(await prepareInvite(
+              kind === 'external' ? 'external' : admin ? 'organization' : 'workspace',
+              org, chosen?.workspaceId ?? workspace, email,
+              kind === 'external' ? projectRole : role, kind === 'external' ? project : undefined,
+              data.people.find((person) => person.email === email), message,
+            ))
+          } catch (err) { failed.push(`${email}: ${humanizeError(err)}`) }
+        }
+      })
+      setResults((current) => [...current, ...sent])
+      if (sent.length) {
+        onInvited?.(sent)
+        const queued = sent.filter((result) => result.queued).length
+        const links = sent.filter((result) => result.token && !result.queued).length
+        if (queued) toast.success(queued === 1 ? '1 invite sent' : `${queued} invites sent`, {
+          action: { label: 'View invited', onClick: viewInvited },
+        })
+        if (links) toast.info(links === 1 ? '1 invite link is ready to share' : `${links} invite links are ready to share`, {
+          action: { label: 'View invited', onClick: viewInvited },
+        })
+        if (sent.some((result) => !result.token)) toast.success('Project access updated')
+      }
+      if (failed.length) setError(failed.join('\n'))
+      else if (!sent.some((result) => result.token)) onClose()
+    } finally {
+      submitting.current = false
+    }
+  }
+
+  return <Dialog open onOpenChange={(open) => { if (!open && !action.isPending) onClose() }}>
+    <DialogContent size="md" className="lign-warm people-dialog invite-people-dialog"
+      dirty={Boolean(!results.length && (draft || emails.length || message))}
+      dismissDisabled={action.isPending} initialFocusRef={input}
+      onCloseAutoFocus={(event) => {
+        const trigger = document.getElementById(returnFocusId)
+        if (trigger) { event.preventDefault(); trigger.focus() }
+      }}>
+      <DialogHeader>
+        <DialogTitle>Invite people</DialogTitle>
+        <DialogDescription>Invite your team or a client to a project.</DialogDescription>
+      </DialogHeader>
+      <form className="modal-form" onSubmit={submit} noValidate>
+        <DialogBody className="people-form invite-form">
+          <div className="invite-email-field">
+            <label htmlFor="invite-people-emails">Emails</label>
+            <div className="people-email-input" onClick={() => input.current?.focus()}>
+              {emails.map((email) => {
+                const invalid = !validEmail(email)
+                return <span className="people-email-chip" data-invalid={invalid} key={email}>
+                  {invalid ? <Tooltip>
+                    <TooltipTrigger asChild><span tabIndex={0}>{email}</span></TooltipTrigger>
+                    <TooltipContent className="z-[110]">Not a valid email</TooltipContent>
+                  </Tooltip> : <span>{email}</span>}
+                  <button type="button" aria-label={`Remove ${email}`} disabled={action.isPending}
+                    onClick={(event) => { event.stopPropagation(); setEmails((current) => current.filter((item) => item !== email)); input.current?.focus() }}>
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                </span>
+              })}
+              <input id="invite-people-emails" ref={input} autoComplete="off" inputMode="email"
+                placeholder="name@company.com, another@company.com" value={draft} disabled={action.isPending}
+                onBlur={() => { if (draft.trim()) remember(draft) }}
+                onChange={(event) => {
+                  const value = event.target.value
+                  if (/[,;\s]/.test(value)) remember(value)
+                  else setDraft(value)
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && draft.trim() && !event.nativeEvent.isComposing) {
+                    event.preventDefault(); remember(draft)
+                  }
+                }}
+                onPaste={(event) => {
+                  const pasted = event.clipboardData.getData('text')
+                  if (!pasted.trim()) return
+                  event.preventDefault()
+                  remember([draft, pasted].filter(Boolean).join(' '))
+                }} />
+            </div>
+            {activeEmails.filter((email) => alreadyMembers.has(email)).map((email) =>
+              <p className="people-muted" key={email}>{email} is already in the studio</p>)}
+          </div>
+          <InviteChoices label="Invite as" cards value={kind} disabled={fieldsLocked} onChange={setKind}
+            choices={invitationTypes.map((choice) => ({ ...choice, disabled: choice.id === 'team' ? !canTeam : !canExternal }))} />
+          {kind === 'team' ? <>
+            {!admin && <InvitePicker label="Workspace" value={workspace} choices={workspaces} disabled={fieldsLocked} onChange={setWorkspace} />}
+            <InviteChoices label={admin ? 'Studio role' : 'Workspace role'} value={role} disabled={fieldsLocked}
+              choices={admin ? studioRoles : studioRoles.slice(0, 1)} onChange={setRole} />
+            <p className="people-muted">You can add them to projects once they join.</p>
+          </> : <>
+            <InvitePicker label="Project" value={project} disabled={fieldsLocked}
+              choices={projects.map((entry) => ({ ...entry, context: data.workspaces.find(({ id }) => id === entry.workspaceId)?.name }))}
+              onChange={(id) => { setProject(id); setProjectRole('approver') }} />
+            <InviteChoices label="Project role" value={projectRole} disabled={fieldsLocked} choices={projectRoles} onChange={setProjectRole} />
+            <p className="people-muted">They’ll get an email invite to this project only. Sign-in is required to respond.</p>
+          </>}
+          <div className="invite-message">
+            {messageOpen ? <label>Message<textarea rows={3} maxLength={1000} value={message} disabled={fieldsLocked}
+              onChange={(event) => setMessage(event.target.value)} /></label> :
+              <button type="button" className="people-text" disabled={fieldsLocked} onClick={() => setMessageOpen(true)}>Add a message</button>}
+          </div>
+          {results.some((result) => result.token) && <div className="people-invite-results" role="status">
+            <p>Invitation links are ready to share.</p>
+            {results.filter((result) => result.token).map((result) =>
+              <div key={result.email}><span>{result.email}</span><button type="button" className="people-text"
+                onClick={() => {
+                  const link = invitationLink(result)
+                  if (link) void navigator.clipboard?.writeText(link)
+                }}>Copy link</button></div>)}
+          </div>}
+          {error && <p role="alert" className="people-error">{error}</p>}
+        </DialogBody>
+        <DialogFooter>
+          <button type="button" className="people-text" disabled={action.isPending}
+            data-modal-cancel={!results.length ? true : undefined} onClick={onClose}>{results.length ? 'Done' : 'Cancel'}</button>
+          {results.some((result) => result.token) && !recipients.length ? (
+            <button data-modal-primary className="people-primary" type="button" onClick={viewInvited}>View invited</button>
+          ) : <button data-modal-primary className="people-primary invite-send" type="submit" disabled={action.isPending || !canSend}>
+            {action.isPending ? 'Sending…' : recipients.length > 1 ? `Send ${recipients.length} invites` : 'Send invite'}
+          </button>}
+        </DialogFooter>
+      </form>
+    </DialogContent>
+  </Dialog>
 }

@@ -1,0 +1,81 @@
+import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import * as Popover from '@radix-ui/react-popover'
+import { Check, ChevronDown } from 'lucide-react'
+import { useDialogPortalContainer } from '@/ui/dialog'
+
+export function InvitePicker({ label, value, choices, disabled, onChange }: {
+  label: string
+  value: string
+  choices: { id: string; name: string; context?: string }[]
+  disabled: boolean
+  onChange: (id: string) => void
+}) {
+  const container = useDialogPortalContainer()
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [active, setActive] = useState(-1)
+  const input = useRef<HTMLInputElement>(null)
+  const selected = choices.find((choice) => choice.id === value)
+  const matches = choices.filter((choice) =>
+    [choice.name, choice.context].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
+  )
+
+  function select(id: string) {
+    onChange(id)
+    setOpen(false)
+  }
+
+  function onSearchKey(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      if (!matches.length) return
+      const next = event.key === 'ArrowDown'
+        ? (active + 1) % matches.length
+        : (active <= 0 ? matches.length - 1 : active - 1)
+      setActive(next)
+      document.getElementById(id + '-' + next)?.scrollIntoView({ block: 'nearest' })
+    } else if (event.key === 'Enter') {
+      event.preventDefault()
+      if (matches[active]) select(matches[active].id)
+    }
+  }
+
+  return <div className="invite-picker">
+    <label htmlFor={id}>{label}</label>
+    <Popover.Root open={open} onOpenChange={(next) => {
+      setOpen(next)
+      if (next) { setQuery(''); setActive(-1) }
+    }}>
+      <Popover.Trigger asChild>
+        <button id={id} type="button" className="invite-picker-trigger" aria-label={label}
+          aria-description={selected?.name} disabled={disabled}>
+          <span>{selected?.name ?? `Choose a ${label.toLowerCase()}`}</span>
+          <ChevronDown size={16} aria-hidden="true" />
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal container={container}>
+        <Popover.Content align="start" sideOffset={6} collisionPadding={12} className="invite-picker-popup"
+          onOpenAutoFocus={(event) => { event.preventDefault(); input.current?.focus() }}>
+          <input ref={input} role="combobox" aria-label={`Search ${label.toLowerCase()}s`}
+            aria-expanded="true" aria-controls={id + '-options'} aria-autocomplete="list"
+            aria-activedescendant={matches[active] ? id + '-' + active : undefined}
+            placeholder={`Search ${label.toLowerCase()}s`} value={query}
+            onChange={(event) => { setQuery(event.target.value); setActive(-1) }} onKeyDown={onSearchKey} />
+          <div role="listbox" aria-label={`${label} options`} id={id + '-options'}>
+            {matches.map((choice, index) =>
+              <button key={choice.id} id={id + '-' + index} type="button" role="option"
+                aria-selected={value === choice.id} data-highlighted={active === index}
+                onClick={() => select(choice.id)}>
+                <span>{choice.name}</span>
+                {choice.context && <small>{choice.context}</small>}
+                {value === choice.id && <Check size={16} aria-hidden="true" />}
+              </button>,
+            )}
+            {!matches.length && <p>No matching {label.toLowerCase()}s.</p>}
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  </div>
+}
