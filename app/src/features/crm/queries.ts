@@ -56,6 +56,9 @@ export interface Enquiry {
   notes: string
   follow_up_on: string | null
   assigned_member_id: string | null
+  assigned_user_id?: string | null
+  contact_id?: string | null
+  project_type?: string | null
   assignee_name?: string | null
   client_id: string | null
   project_id: string | null

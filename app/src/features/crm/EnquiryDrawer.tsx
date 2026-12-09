@@ -7,6 +7,7 @@ import { DropdownMenuItem } from '@/ui/dropdown-menu'
 import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
 import { relative } from '@/lib/formatDate'
+import { studioDisciplines, useOrganizationDesignProfile } from '@/features/organization/designProfile'
 import { useWorkspaceMemberOptions } from '@/features/projects/newProject'
 import { readLastWorkspace } from '@/shell/WorkspaceSwitcher'
 import type { WorkspaceRow } from '@/shell/queries'
@@ -16,12 +17,13 @@ import { CreateClientModal } from './CreateClientModal'
 import { EnquiryFields } from './EnquiryFields'
 import { InvitePicker } from '@/features/access/InvitePicker'
 import { LostReason } from './LostReason'
+import { enquirySources, useEnquiryAssignees } from './enquiryFormQueries'
 import { dateKey, isOpen, saveEnquiryChanges } from './enquiryPresentation'
 import { crmError, crmRpc, emptyCrmFilters, stages, useCrmList, type Client, type Enquiry, type Stage } from './queries'
 
 const NewProject = lazy(() => import('@/features/projects/NewProjectDialog').then((module) => ({ default: module.NewProjectDialog })))
 const optionsFor = <Value extends string,>(values: readonly (readonly [Value, string])[]) => values.map(([value, label]) => ({ value, label }))
-const sources = optionsFor([['form', 'Form'], ['manual', 'Manual'], ['referral', 'Referral'], ['other', 'Other']])
+const sources = optionsFor([['form', 'Website form'], ['manual', 'Manual'], ...enquirySources])
 const stageNames = Object.fromEntries(stages)
 
 export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, admin, close }: {
@@ -45,6 +47,8 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
   const running = useRef(false)
   const open = isOpen(enquiry.status)
   const members = useWorkspaceMemberOptions(enquiry.workspace_id ?? undefined)
+  const assignees = useEnquiryAssignees(org)
+  const assignedUser = enquiry.assigned_user_id ?? members.data?.find(({ memberId }) => memberId === enquiry.assigned_member_id)?.userId ?? ''
   const clients = useCrmList(org, 'clients', { ...emptyCrmFilters, search: useDeferredValue(clientSearch.trim()), enabled: !enquiry.client_id && !enquiry.converted_at })
   const history = useQuery({
     queryKey: ['crm', 'enquiry-activity', enquiry.id, enquiry.client_id, enquiry.project_id, enquiry.converted_by],
@@ -62,6 +66,8 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
         people: new Map(people?.map((person) => [person.id, person.display_name])) }
     },
   })
+  const design = useOrganizationDesignProfile(enquiry.project_type ? org : undefined)
+  const discipline = studioDisciplines(design.data).catalog.find(({ id }) => id === enquiry.project_type)?.label ?? enquiry.intake_project_type
   const destination = [enquiry.workspace_id, workspace, readLastWorkspace(), ...managed].find((id) => id && managed.includes(id))
   const projectLink = enquiry.project_id && enquiry.project_workspace_id
     ? '/workspace/' + enquiry.project_workspace_id + '/project/' + enquiry.project_id + '/overview' : ''
@@ -153,15 +159,15 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
           </details>}
       </section>
       <section className="management-card crm-drawer-fields" aria-label="Enquiry details">
-        {enquiry.intake_project_type && <div><span>Project type</span><span>{enquiry.intake_project_type}</span></div>}
+        {discipline && <div><span>Project type</span><span>{discipline}</span></div>}
         {enquiry.intake_location && <div><span>Location</span><span>{enquiry.intake_location}</span></div>}
         <div><span>Source</span><CrmSelect label="Source" value={enquiry.source} options={sources} disabled={busy || enquiry.intake_channel === 'form'} onChange={(source) => void update({ source })} /></div>
         <div><span>Workspace</span><CrmSelect label="Workspace" value={enquiry.workspace_id ?? ''} disabled={busy || Boolean(enquiry.converted_at)}
           options={[{ value: '', label: 'Unassigned' }, ...workspaces.map((item) => ({ value: item.id, label: item.name }))]}
-          onChange={(id) => { if (id !== (enquiry.workspace_id ?? '')) void update({ assigned_member_id: '' }, id || null) }} /></div>
-        <div><span>Assignee</span><CrmSelect label="Assignee" value={enquiry.assigned_member_id ?? ''} disabled={busy || Boolean(enquiry.converted_at) || !enquiry.workspace_id}
-          options={[{ value: '', label: 'Unassigned' }, ...(members.data ?? []).map((item) => ({ value: item.memberId, label: item.name }))]}
-          onChange={(assigned_member_id) => void update({ assigned_member_id })} /></div>
+          onChange={(id) => { if (id !== (enquiry.workspace_id ?? '')) void update({ assigned_user_id: assignedUser || null }, id || null) }} /></div>
+        <div><span>Assignee</span><CrmSelect label="Assignee" value={assignedUser} disabled={busy || Boolean(enquiry.converted_at)}
+          options={[{ value: '', label: 'Unassigned' }, ...(assignees.data ?? []).map((item) => ({ value: item.id, label: item.name }))]}
+          onChange={(assigned_user_id) => void update({ assigned_user_id: assigned_user_id || null })} /></div>
         <div><label htmlFor="crm-follow-up-date">Follow-up date</label><div className="crm-date-actions">
           <input id="crm-follow-up-date" type="date" value={enquiry.follow_up_on ?? ''} disabled={busy || Boolean(enquiry.converted_at)}
             onChange={(event) => void update({ follow_up_on: event.target.value })} />
@@ -203,6 +209,9 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
         {history.data?.events.length === 0 && <p>No activity yet.</p>}
         {history.data?.events.map((entry) => {
           const actor = entry.actor_id ? history.data.people.get(entry.actor_id) : null
+          if (entry.event === 'budget_note') return <div className="crm-activity" key={entry.id}>
+            <Avatar name="LIGN" /><p>{entry.detail.body} <small>{relative(entry.created_at)}</small></p>
+          </div>
           const message = entry.event === 'stage_changed' ? 'changed the stage to ' + (stageNames[entry.detail.to] ?? entry.detail.to)
             : entry.event === 'converted' ? 'converted the enquiry to ' + entry.detail.projectName : 'removed the converted project'
           return <div className="crm-activity" key={entry.id}><Avatar name={actor} /><p>{actor || 'LIGN'} {message}. <small>{relative(entry.created_at)}</small></p></div>

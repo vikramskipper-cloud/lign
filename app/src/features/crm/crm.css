@@ -518,3 +518,41 @@
 .crm-form-advanced > div { display: grid; gap: 14px; justify-items: start; padding: 0 24px 24px; }
 .crm-form-advanced .crm-field, .crm-form-advanced .crm-form-code { width: 100%; }
 .crm-form-page .crm-form-warning { color: #94570a; font-size: 13px; }
+
+.modal-surface.crm-new-enquiry-modal { --modal-width: 560px; border-radius: 16px; }
+.crm-new-enquiry-modal .modal-header :is(h1,h2) { font-size: 20px; font-weight: 650; }
+.crm-new-enquiry-fields { gap: 20px; }
+.crm-new-enquiry-fields .crm-field :is(input,textarea), .crm-new-enquiry-fields .crm-select { min-height: 44px; border-radius: 10px; }
+.crm-new-enquiry-fields .crm-field small { color: var(--muted); font-weight: 400; }
+.crm-enquiry-from { position: relative; }
+.crm-enquiry-from-options {
+  position: absolute; top: calc(100% + 4px); inset-inline: 0; z-index: 2; max-height: 240px; overflow: auto;
+  background: var(--white); border: 1px solid var(--line); border-radius: 12px; padding: 6px;
+  box-shadow: 0 12px 32px rgba(28,28,30,0.14);
+}
+.crm-enquiry-from-options > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 8px; border-radius: 8px; text-align: left; }
+.crm-enquiry-from-options button:is(:hover,[data-active='true']) { background: var(--lilac); }
+.crm-enquiry-from-options small { display: block; color: var(--muted); }
+.crm-enquiry-client-chip { display: flex; align-items: center; gap: 8px; background: var(--paper); padding: 6px 8px; border-radius: 10px; }
+.crm-enquiry-client-chip button { margin-left: auto; }
+.crm-enquiry-person-heading { display: flex; justify-content: space-between; }
+.crm-enquiry-person { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; }
+.crm-enquiry-value { position: relative; display: block; }
+.crm-enquiry-value > span { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.crm-new-enquiry-fields .crm-enquiry-value input { padding-inline-start: 35px; }
+.crm-enquiry-presets { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.crm-enquiry-presets button { min-height: 28px; padding-inline: 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 11px; }
+.crm-enquiry-presets button[aria-pressed='true'] { color: var(--violet-text); background: var(--lilac); }
+.crm-enquiry-more summary { display: flex; align-items: center; gap: 6px; min-height: 32px; color: var(--violet-text); font-weight: 600; list-style: none; cursor: pointer; }
+.crm-enquiry-more[open] summary { margin-bottom: 8px; }
+.crm-enquiry-more[open] summary svg { transform: rotate(180deg); }
+.modal-surface.crm-new-enquiry-modal .modal-footer .crm-enquiry-add-another {
+  margin-inline-end: auto; color: var(--violet-text); background: transparent; border-color: transparent; padding-inline: 0;
+}
+.modal-surface.crm-new-enquiry-modal .modal-footer .crm-enquiry-add-another:not(:disabled):hover { text-decoration: underline; }
+.crm-new-enquiry-modal .modal-footer [data-modal-primary]:disabled { background: #e5e3df; border-color: #e5e3df; color: #8a8886; opacity: 1; cursor: not-allowed; }
+[data-new-enquiry='true'] { animation: crm-new-enquiry 2s ease-out; }
+@keyframes crm-new-enquiry { from { background-color: #f7f6fe; } to { background-color: transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  [data-new-enquiry='true'] { animation: none; background-color: #f7f6fe; }
+}

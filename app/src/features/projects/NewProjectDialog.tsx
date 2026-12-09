@@ -111,11 +111,13 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
   const suggested = useSuggestedProjectCode(workspaceId, probe)
   const code = probe === base ? suggested.data?.code ?? base : base
   const { active: optionsForBrief, defaultId } = studioDisciplines(profile.data)
-  const type = optionsForBrief.some(({ id }) => id === typeChoice) ? typeChoice! : defaultId
+  const requestedType = typeChoice ?? enquiry?.project_type
+  const type = optionsForBrief.find(({ id }) => id === requestedType)?.id ?? defaultId
   const discipline = optionsForBrief.find((entry) => entry.id === type)
   const me = members.data?.find((member) => member.userId === user?.id)
   const assigneeUserId = originMembers.data?.find((member) => member.memberId === enquiry?.assigned_member_id)?.userId
-  const enquiryLead = members.data?.find((member) => member.memberId === enquiry?.assigned_member_id || member.userId === assigneeUserId)
+  const enquiryLead = members.data?.find((member) =>
+    member.memberId === enquiry?.assigned_member_id || member.userId === (enquiry?.assigned_user_id ?? assigneeUserId))
   const effectiveLead = lead ?? enquiryLead?.memberId ?? me?.memberId ?? ''
   const disabled = busy || Boolean(createdProjectId)
 

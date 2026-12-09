@@ -1,7 +1,7 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import { BriefcaseBusiness, Plus } from 'lucide-react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
 import { useManageableWorkspaces } from '@/features/oversight/homeQueries'
@@ -25,6 +25,7 @@ import '@/features/organization/navigation.css'
 import './crm.css'
 
 const WebsiteFormSettings = lazy(() => import('./WebsiteFormSettings'))
+const NewEnquiryModal = lazy(() => import('./NewEnquiryModal').then((module) => ({ default: module.NewEnquiryModal })))
 const NewProject = lazy(() => import('@/features/projects/NewProjectDialog').then((module) => ({ default: module.NewProjectDialog })))
 
 export function Component() {
@@ -70,7 +71,11 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
   const requestedWorkspace = params.get('workspace') ?? params.get('ws') ?? ''
   const workspace = workspaces.some((item) => item.id === requestedWorkspace) ? requestedWorkspace : ''
   const [creatingClient, setCreatingClient] = useState(false)
-  const [editor, setEditor] = useState<{ tab: CrmTab; record?: Client; forClient?: Client }>()
+  const [editor, setEditor] = useState<Client>()
+  const [newEnquiry, setNewEnquiry] = useState<{ client?: Client }>()
+  const [highlightEnquiry, setHighlightEnquiry] = useState('')
+  const cache = useQueryClient()
+  const clearHighlight = useCallback((id: string) => setHighlightEnquiry((current) => current === id ? '' : current), [])
   const formPage = tab === 'enquiries' && recordId === 'form'
   const form = useWebsiteForm(tab === 'enquiries' ? org : undefined)
   const [project, setProject] = useState(false)
@@ -96,8 +101,21 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
   }
   const close = () => route(tab, undefined, true)
   const openRecord = (id: string, view: CrmTab) => { setEditor(undefined); route(view, id) }
-  const create = () => { if (tab === 'clients') setCreatingClient(true); else setEditor({ tab }) }
-  const createClientEnquiry = (client: Client) => setEditor({ tab: 'enquiries', forClient: client })
+  const create = () => { if (tab === 'clients') setCreatingClient(true); else setNewEnquiry({}) }
+  const createClientEnquiry = (client: Client) => setNewEnquiry({ client })
+  function enquirySaved(id: string, another: boolean, beforeOpen?: () => Promise<boolean>) {
+    void cache.invalidateQueries({ queryKey: ['crm'] })
+    setHighlightEnquiry(id)
+    if (!another) {
+      setNewEnquiry(undefined)
+      if (tab !== 'enquiries' || selected) route('enquiries')
+    }
+    toast.success('Enquiry added', { action: { label: 'Open', onClick: async () => {
+      if (beforeOpen && !await beforeOpen()) return
+      setNewEnquiry(undefined)
+      openRecord(id, 'enquiries')
+    } } })
+  }
   const clientListParams = new URLSearchParams(params)
   clientListParams.delete('record')
   const backToClients = '/crm/clients?' + clientListParams
@@ -121,7 +139,7 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
 
   return <div className="management-page crm-page">
     {client ? <ClientRelationships key={client.id} client={client} options={workspaces} openRecord={openRecord}
-      admin={scope.isAdmin} backToClients={backToClients} edit={() => setEditor({ tab, record: client })} removed={(id) => route(tab, id, true)}
+      admin={scope.isAdmin} backToClients={backToClients} edit={() => setEditor(client)} removed={(id) => route(tab, id, true)}
       newEnquiry={() => createClientEnquiry(client)} newProject={projectWorkspace ? () => setProject(true) : undefined} /> : <>
       <header className="management-heading">
         <div><h1>{tab === 'clients' ? 'Clients' : 'Enquiries'}</h1>
@@ -138,8 +156,8 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
           </MoreActions>}
         </div>
       </header>
-      {tab === 'enquiries' ? <Enquiries org={org} workspaces={workspaces} workspace={workspace} create={create} connect={openForm} formConnected={Boolean(formUrl)} open={(id) => route(tab, id)} />
-        : <Clients org={org} admin={scope.isAdmin} workspaces={workspaces} workspace={workspace} create={create} newEnquiry={createClientEnquiry} open={(id) => route(tab, id)} edit={(row) => setEditor({ tab, record: row })} />}
+      {tab === 'enquiries' ? <Enquiries org={org} workspaces={workspaces} workspace={workspace} highlighted={highlightEnquiry} clearHighlight={clearHighlight} create={create} connect={openForm} formConnected={Boolean(formUrl)} open={(id) => route(tab, id)} />
+        : <Clients org={org} admin={scope.isAdmin} workspaces={workspaces} workspace={workspace} create={create} newEnquiry={createClientEnquiry} open={(id) => route(tab, id)} edit={(row) => setEditor(row)} />}
     </>}
     {enquiry && <EnquiryDrawer key={enquiry.id} enquiry={enquiry} org={org} workspaces={workspaces} workspace={workspace} managed={managed} admin={scope.isAdmin} close={close} />}
     {selected && !record.data && <Drawer width={460} title="CRM record" className="lign-warm" onClose={close}>
@@ -147,7 +165,10 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
     </Drawer>}
     {creatingClient && <CreateClientModal org={org} origin={{ kind: 'directory', workspace }}
       onClose={() => setCreatingClient(false)} onClient={(id) => { setCreatingClient(false); route('clients', id) }} />}
-    {editor && <CrmEditor tab={editor.tab} org={org} record={editor.record} forClient={editor.forClient} workspace={workspace} options={workspaces} close={() => setEditor(undefined)} openRecord={openRecord} />}
+    {editor && <CrmEditor client={editor} close={() => setEditor(undefined)} saved={(id) => openRecord(id, 'clients')} />}
+    {newEnquiry && <Suspense fallback={null}>
+      <NewEnquiryModal org={org} workspaces={workspaces} forClient={newEnquiry.client} close={() => setNewEnquiry(undefined)} saved={enquirySaved} />
+    </Suspense>}
     {client && project && projectWorkspace && <Suspense fallback={null}><NewProject open workspaceId={projectWorkspace} initialClient={client.id} onOpenChange={setProject} /></Suspense>}
   </div>
 }

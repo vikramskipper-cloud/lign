@@ -1,4 +1,4 @@
-import { useDeferredValue, useState } from 'react'
+import { useDeferredValue, useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Columns3, Globe, List, PencilLine, Search, SlidersHorizontal } from 'lucide-react'
 import * as Popover from '@radix-ui/react-popover'
@@ -6,7 +6,7 @@ import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { relative } from '@/lib/formatDate'
 import { supabase } from '@/lib/supabase'
-import { useWorkspaceMemberOptions } from '@/features/projects/newProject'
+import { enquirySourceLabels, useEnquiryAssignees } from './enquiryFormQueries'
 import type { WorkspaceRow } from '@/shell/queries'
 import { Avatar, CrmSelect, Segments, StagePill, followUpLabel } from './controls'
 import { dateKey, isOpen, openStages, saveEnquiryChanges, useFollowUps } from './enquiryPresentation'
@@ -74,9 +74,9 @@ function Assignee({ name }: { name?: string | null }) {
   return name ? <span className="crm-assignee"><Avatar name={name} /><span>{name.trim().split(/\s+/)[0]}</span></span> : <span className="crm-muted">Unassigned</span>
 }
 
-export function Enquiries({ org, workspaces, workspace, open, create, connect, formConnected }: {
+export function Enquiries({ org, workspaces, workspace, open, create, connect, formConnected, highlighted, clearHighlight }: {
   org: string; workspaces: WorkspaceRow[]; workspace: string
-  open: (id: string) => void; create: () => void; connect?: () => void; formConnected: boolean
+  open: (id: string) => void; create: () => void; connect?: () => void; formConnected: boolean; highlighted?: string; clearHighlight: (id: string) => void
 }) {
   const cache = useQueryClient()
   const [params, setParams] = useSearchParams()
@@ -98,25 +98,8 @@ export function Enquiries({ org, workspaces, workspace, open, create, connect, f
     queryKey: ['crm', org, 'open-count'],
     queryFn: async () => (await Promise.all(openStages.map((status) => fetchCrmList(org, 'enquiries', { ...emptyCrmFilters, status })))).reduce((sum, result) => sum + result.total, 0),
   })
-  const members = useWorkspaceMemberOptions(workspace || (workspaces.length === 1 ? workspaces[0].id : undefined))
-  const workspaceIds = workspaces.map((item) => item.id)
-  const allMembers = useQuery({
-    queryKey: ['crm', org, 'assignee-options', workspaceIds],
-    enabled: !workspace && workspaceIds.length > 1,
-    queryFn: async () => {
-      const { data, error } = await supabase.from('workspace_members')
-        .select('id,workspace_id,profile:profiles!workspace_members_user_id_fkey(display_name,email)')
-        .in('workspace_id', workspaceIds).eq('status', 'active').order('id')
-      if (error) throw error
-      return (data as unknown as { id: string; workspace_id: string; profile: { display_name: string | null; email: string | null } | null }[])
-        .map((member) => ({ value: member.id, label: (member.profile?.display_name || member.profile?.email || 'Workspace member')
-          + ' · ' + (workspaces.find((item) => item.id === member.workspace_id)?.name ?? 'Workspace') }))
-        .sort((a, b) => a.label.localeCompare(b.label))
-    },
-  })
-  const assigneeOptions = workspace || workspaces.length === 1
-    ? (members.data ?? []).map((member) => ({ value: member.memberId, label: member.name }))
-    : allMembers.data ?? []
+  const assignees = useEnquiryAssignees(org)
+  const assigneeOptions = (assignees.data ?? []).map((member) => ({ value: member.id, label: member.name }))
   const matches = useQuery({
     queryKey: ['crm', org, 'enquiry-view', workspace, deferredSearch, stage, due, assignee, view, limit, day],
     queryFn: async () => {
@@ -130,6 +113,12 @@ export function Enquiries({ org, workspaces, workspace, open, create, connect, f
     },
   })
   const rows = matches.data?.flatMap((group) => group.rows).sort((a, b) => b.created_at.localeCompare(a.created_at)) ?? []
+  const visibleHighlight = highlighted && rows.some(({ id }) => id === highlighted) ? highlighted : ''
+  useEffect(() => {
+    if (!visibleHighlight) return
+    const timer = window.setTimeout(() => clearHighlight(visibleHighlight), 2000)
+    return () => window.clearTimeout(timer)
+  }, [visibleHighlight, clearHighlight])
   const projectIds = [...new Set(rows.flatMap((item) => item.project_id ? [item.project_id] : []))].sort()
   const projects = useQuery({
     queryKey: ['crm', org, 'enquiry-project-names', projectIds], enabled: projectIds.length > 0,
@@ -228,7 +217,7 @@ export function Enquiries({ org, workspaces, workspace, open, create, connect, f
           onDragLeave={(event) => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDropStage(undefined) }}
           onDrop={(event) => { event.preventDefault(); setDropStage(undefined); const item = rows.find((row) => row.id === event.dataTransfer.getData('application/lign-enquiry')); if (item) void move(item, status) }}>
           <h2>{label} <small>{group?.total ?? 0}</small></h2>
-          {group?.rows.map((item) => <article key={item.id} draggable={!item.converted_at && !moving} onDragStart={(event) => {
+          {group?.rows.map((item) => <article key={item.id} data-new-enquiry={highlighted === item.id} draggable={!item.converted_at && !moving} onDragStart={(event) => {
             event.dataTransfer.setData('application/lign-enquiry', item.id); event.dataTransfer.effectAllowed = 'move'
           }} onDragEnd={() => setDropStage(undefined)}>
             <button type="button" className="crm-row-name" aria-label={item.title} onClick={() => open(item.id)}><EnquiryMeta item={item} /></button>
@@ -239,10 +228,10 @@ export function Enquiries({ org, workspaces, workspace, open, create, connect, f
         </section>
       })}</div> : <div className="management-card crm-grid-card">
         <div className="crm-grid crm-enquiry-grid crm-grid-header" aria-hidden="true"><span>Enquiry</span><span>Stage</span><span>Assignee</span><span>Follow-up</span><span>Value</span><span>Received</span></div>
-        {rows.map((item) => <div key={item.id} className="crm-grid crm-enquiry-grid crm-click-row" onClick={() => open(item.id)}>
+        {rows.map((item) => <div key={item.id} data-new-enquiry={highlighted === item.id} className="crm-grid crm-enquiry-grid crm-click-row" onClick={() => open(item.id)}>
           <div className="crm-row-identity">
             <button type="button" className="crm-row-name" aria-label={item.title} onClick={(event) => { event.stopPropagation(); open(item.id) }}><EnquiryMeta item={item} /></button>
-            {item.source && <span className="crm-source">{item.source}</span>}
+            {item.source && <span className="crm-source">{enquirySourceLabels[item.source] ?? item.source}</span>}
           </div>
           <div className="crm-stage-cell"><StagePill stage={item.status} />{item.project_id && item.project_workspace_id &&
             <Link className="auth-link" to={'/workspace/' + item.project_workspace_id + '/project/' + item.project_id + '/overview'} onClick={(event) => event.stopPropagation()}>

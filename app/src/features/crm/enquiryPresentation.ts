@@ -21,7 +21,7 @@ export function useFollowUps(org: string | undefined, day: string) {
 
 export function saveEnquiryChanges(enquiry: Enquiry, changes: Record<string, unknown>, workspace = enquiry.workspace_id) {
   return crmRpc<string>('crm_save_enquiry', {
-    p_workspace: workspace, p_id: enquiry.id, p_expected: enquiry.updated_at, p_data: { ...enquiry, ...changes },
+    p_workspace: workspace, p_id: enquiry.id, p_expected: enquiry.updated_at, p_data: { ...enquiry, ...(Object.hasOwn(changes, 'assigned_user_id') ? { assigned_member_id: null } : {}), ...changes },
   })
 }
 
