@@ -10,6 +10,7 @@ import { SettingsCard } from './SettingsCard'
 import './navigation.css'
 const WorkspacesSettings = lazy(() => import('./WorkspacesSettings'))
 const GeneralSettings = lazy(() => import('./GeneralSettings'))
+const ModuleSettings = lazy(() => import('@/features/crm/ModuleSettings'))
 const ApprovalSettings = lazy(() => import('./ApprovalSettings'))
 const OrganizationSettings = lazy(() =>
   import('./OrganizationSettings').then((m) => ({ default: m.Component })),
@@ -19,6 +20,7 @@ const pages = {
   workspaces: ['Workspaces', 'Group projects by team or client, each with its own lead.'],
   billing: ['Billing', 'Manage your organisation’s billing.'],
   disciplines: ['Disciplines & briefs', ''],
+  modules: ['Modules', 'Choose the modules your studio uses.'],
   approvals: ['Approvals & reviews', 'Set studio-wide defaults for sharing and approvals.'],
 } as const
 
@@ -51,7 +53,7 @@ export function Component() {
     </div>
   }
   const [title, description] = pages[tab as keyof typeof pages]
-  const forbidden = tab === 'workspaces' && !context.isAdmin || tab === 'billing' && !context.isOwner
+  const forbidden = (tab === 'workspaces' || tab === 'modules') && !context.isAdmin || tab === 'billing' && !context.isOwner
   return (
     <div className="management-page studio-settings-page">
       <header className="studio-settings-heading">
@@ -78,6 +80,8 @@ export function Component() {
               creating={creatingWorkspaceIn === org}
               onCreatingChange={(open) => setCreatingWorkspaceIn(open ? org : undefined)}
             />
+          ) : tab === 'modules' ? (
+            <ModuleSettings key={org} org={org} />
           ) : tab === 'approvals' ? (
             <ApprovalSettings org={org} />
           ) : tab === 'organisation' ? (

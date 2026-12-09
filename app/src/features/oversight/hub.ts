@@ -59,7 +59,7 @@ export function activityLabel(eventType: string) {
     'design.internal_review_decided': 'Internal sign-off updated',
     'version.published': 'Design version published', 'approval.sent': 'Design sent for approval',
     'approval.approved': 'Design approved', 'proposal.accepted': 'Proposal accepted',
-    'brief.agreed': 'Project brief agreed',
+    'brief.agreed': 'Project brief agreed', 'crm.enquiry_converted': 'Converted enquiry to project',
   }
   return labels[eventType] ?? eventType.replaceAll('.', ' · ').replaceAll('_', ' ')
 }

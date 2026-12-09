@@ -1,6 +1,6 @@
 import { profileInitials } from '@/lib/profileInitials'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router'
+import { Navigate, useSearchParams } from 'react-router'
 import { ChevronDown, MoreHorizontal, Plus, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -42,7 +42,6 @@ import {
   studioLabels,
   studioRoleAccess,
   sortTeam,
-  type PeopleTab,
   type Person,
   type PeopleInvite,
 } from './peopleModel'
@@ -58,11 +57,17 @@ import { PeopleInviteModal } from './PeopleInviteModal'
 import './people.css'
 const empty = {
   team: 'No team members.',
-  external: 'No clients or external reviewers yet.',
   invited: 'No pending invites.',
 }
 export function Component() {
   const scope = useNavigationContext()
+  const [params] = useSearchParams()
+  if (params.get('tab') === 'external') {
+    const next = new URLSearchParams(params)
+    next.delete('tab')
+    next.delete('person')
+    return <Navigate replace to={`/crm/clients?${next}`} />
+  }
   return <PeoplePage key={scope.organizationId} />
 }
 function PeoplePage() {
@@ -102,13 +107,8 @@ function PeoplePage() {
       return next
     }, { replace: true })
   }
-  const tab: PeopleTab =
-      params.get('tab') === 'external'
-        ? 'external'
-        : params.get('tab') === 'invited'
-          ? 'invited'
-          : 'team',
-    search = params.get('q') ?? ''
+  const tab: 'team' | 'invited' = params.get('tab') === 'invited' ? 'invited' : 'team'
+  const search = params.get('q') ?? ''
   const setParam = (key: string, value: string) =>
     setParams(
       (old) => {
@@ -128,9 +128,7 @@ function PeoplePage() {
         (p) => p.userId === user?.id && p.studioRole === 'owner',
       ) ?? false
   const canInvite =
-    admin ||
-    Object.values(access.workspaces).some(Boolean) ||
-    Object.values(access.projects).some(Boolean)
+    admin || Object.values(access.workspaces).some(Boolean)
   useEffect(() => {
     if (!data || !canInvite || params.get('invite') !== '1') return
     setInviting(true)
@@ -163,22 +161,12 @@ function PeoplePage() {
       </div>
     )
   const team = data.people
-      .filter((p) => isTeam(p) && (!workspace || p.workspaces.some((m) => m.workspaceId === workspace)))
-      .sort(sortTeam),
-    external = data.people
-      .filter(
-        (p) =>
-          p.externalIds.some((s) => !workspace || s.workspaceId === workspace) ||
-          p.projects.some((a) => a.source === 'external' && (!workspace || a.workspaceId === workspace)),
-      )
-      .sort((a, b) => a.name.localeCompare(b.name))
-  const invited = data.invitations.filter(
-    (i) =>
-      !workspace || i.workspaceId === workspace,
+    .filter((p) => isTeam(p) && (!workspace || p.workspaces.some((m) => m.workspaceId === workspace)))
+    .sort(sortTeam)
+  const invited = data.invitations.filter((i) =>
+    i.scope !== 'external' && (!workspace || !i.workspaceId || i.workspaceId === workspace),
   )
-  const rows = (tab === 'team' ? team : external).filter((p) =>
-      matchesPerson(p, search, workspace, data),
-    ),
+  const rows = team.filter((p) => matchesPerson(p, search, workspace, data)),
     invitations = invited
       .filter((i) =>
         [
@@ -202,11 +190,10 @@ function PeoplePage() {
   const visibleCount = tab === 'invited' ? invitations.length : rows.length
   const counts = {
       team: team.length,
-      external: external.length,
       invited: invited.length,
     },
     person = data.people.find((p) => p.id === selected &&
-      (!workspace || team.includes(p) || external.includes(p))),
+      team.includes(p)),
     pending = invited.find((i) => 'invite:' + i.id === selected),
     panelPerson: Person | undefined =
       person ??
@@ -228,9 +215,8 @@ function PeoplePage() {
     i.scope === 'organization'
       ? admin
       : Boolean(i.workspaceId && access.workspaces[i.workspaceId])
-  const viewTabs: [PeopleTab, string][] = [
+  const viewTabs: ['team' | 'invited', string][] = [
     ['team', 'Team'],
-    ['external', 'Clients & external'],
     ['invited', 'Invited'],
   ]
   const rememberLinks = (invites: PreparedInvite[]) => {
@@ -326,13 +312,13 @@ function PeoplePage() {
               onKeyDown={(e) => {
                 const next =
                   e.key === 'ArrowRight'
-                    ? (i + 1) % 3
+                    ? (i + 1) % viewTabs.length
                     : e.key === 'ArrowLeft'
-                      ? (i + 2) % 3
+                      ? (i + viewTabs.length - 1) % viewTabs.length
                       : e.key === 'Home'
                         ? 0
                         : e.key === 'End'
-                          ? 2
+                          ? viewTabs.length - 1
                           : -1
                 if (next < 0) return
                 e.preventDefault()
@@ -376,7 +362,7 @@ function PeoplePage() {
           <div role="table" aria-label={viewTabs.find((t) => t[0] === tab)?.[1]}>
             <div role="row" className="people-list-grid people-list-columns">
               <span role="columnheader">{tab === 'invited' ? 'Email' : 'Name'}</span>
-              <span role="columnheader">{tab === 'team' ? 'Studio role' : tab === 'external' ? 'Project role' : 'Invited as'}</span>
+              <span role="columnheader">{tab === 'team' ? 'Studio role' : 'Invited as'}</span>
               <span role="columnheader">{tab === 'invited' ? 'Invited by' : 'Projects'}</span>
               <span role="columnheader" className="people-time">{tab === 'invited' ? 'Sent' : 'Last active'}</span>
               <span role="columnheader" className="sr-only">Actions</span>
@@ -430,13 +416,7 @@ function PeoplePage() {
                 </div>
               )
             }) : rows.map((p) => {
-              const projects = personProjects(p, data.projects).filter((project) =>
-                (!workspace || project.workspaceId === workspace) &&
-                (tab === 'team' || p.projects.some((a) => a.projectId === project.id && a.source === 'external')),
-              )
-              const externalAccess = p.projects.filter((a) => a.source === 'external' && (!workspace || a.workspaceId === workspace))
-              const roles = [...new Set(externalAccess.map((a) => a.role))]
-              const canEditProjects = admin && externalAccess.some((a) => access.workspaces[a.workspaceId])
+              const projects = personProjects(p, data.projects).filter((project) => !workspace || project.workspaceId === workspace)
               const { self, canEdit } = studioRoleAccess(p, data, admin, owner, user?.id ?? '')
               const role = p.studioRole ? studioLabels[p.studioRole] : 'Workspace only'
               const roleClass = p.studioRole === 'owner' ? 'people-pill people-pill-owner' : 'people-pill'
@@ -448,11 +428,11 @@ function PeoplePage() {
               return (
                 <div role="row" className="people-list-grid people-list-row" key={p.id} onClick={() => open()}>
                   <div role="cell" className="people-list-identity">
-                    <PersonName person={p} self={self} external={tab === 'external'} onOpen={() => open()} />
+                    <PersonName person={p} self={self} onOpen={() => open()} />
                   </div>
                   <div className="people-list-details" role="presentation">
                     <div role="cell" className="people-list-role">
-                      {tab === 'team' ? canChange ? (
+                      {canChange ? (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <button type="button" className={roleClass + ' people-inline-role'} id={'people-studio-role-' + p.id} aria-label={'Change studio role for ' + p.name} disabled={action.isPending} onClick={(e) => e.stopPropagation()}>
@@ -467,15 +447,11 @@ function PeoplePage() {
                             ))}
                           </DropdownMenuContent>
                         </DropdownMenu>
-                      ) : <span className={roleClass}>{role}</span> : roles.length ? (
-                        <span className="people-pill" title={roles.map((r) => projectLabels[r]).join(', ')}>
-                          {roles.length === 1 ? projectLabels[roles[0]] : 'Multiple roles'}
-                        </span>
-                      ) : <span className="people-pill">External</span>}
+                      ) : <span className={roleClass}>{role}</span>}
                     </div>
                     <div role="cell" className="people-list-projects people-truncate">
                       {projects.length === 1 ? <span title={projects[0].name}>{projects[0].name}</span> : projects.length > 1 ? (
-                        <button type="button" className="people-project-count" onClick={(e) => { e.stopPropagation(); open(tab === 'team' ? 'projects' : 'external-projects') }}>{projects.length} projects</button>
+                        <button type="button" className="people-project-count" onClick={(e) => { e.stopPropagation(); open('projects') }}>{projects.length} projects</button>
                       ) : <span className="people-meta">No projects</span>}
                     </div>
                     <div role="cell" className="people-time">
@@ -484,8 +460,7 @@ function PeoplePage() {
                   </div>
                   <div role="cell" className="people-list-actions">
                     <PeopleActions name={p.name}>
-                      <DropdownMenuItem onSelect={() => open()}>{tab === 'team' ? 'View profile' : 'View'}</DropdownMenuItem>
-                      {tab === 'team' ? (
+                      <DropdownMenuItem onSelect={() => open()}>View profile</DropdownMenuItem>
                         <>
                           {admin && (
                             <DropdownMenuItem disabled={!canChange} onSelect={() => open('studio-role')}>Change role</DropdownMenuItem>
@@ -498,13 +473,7 @@ function PeoplePage() {
                             </>
                           )}
                         </>
-                      ) : admin && (
-                        <>
-                          <DropdownMenuItem disabled={!canEditProjects} onSelect={() => open('external-role')}>Change role</DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem className="people-danger" disabled={!canEditProjects || self} onSelect={() => open('external-remove')}>Remove from project</DropdownMenuItem>
-                        </>
-                      )}
+
                     </PeopleActions>
                   </div>
                 </div>
@@ -543,6 +512,7 @@ function PeoplePage() {
           data={data}
           permissions={access}
           admin={admin}
+          teamOnly
           onClose={() => setInviting(false)}
           onInvited={rememberLinks}
         />
@@ -651,7 +621,7 @@ function PeopleActions({ name, children }: { name: string; children: ReactNode }
   )
 }
 
-function PersonName({ person, self, external, onOpen }: { person: Person; self: boolean; external: boolean; onOpen: () => void }) {
+function PersonName({ person, self, onOpen }: { person: Person; self: boolean; onOpen: () => void }) {
   const named = hasPersonName(person)
   return (
     <button type="button" className="people-name" id={'people-person-' + person.id} onClick={(e) => { e.stopPropagation(); onOpen() }}>
@@ -664,7 +634,6 @@ function PersonName({ person, self, external, onOpen }: { person: Person; self: 
           {self && <span className="people-you">You</span>}
         </span>
         <small className="people-truncate" title={named ? person.email : undefined}>{named ? person.email : 'Name not set'}</small>
-        {external && person.company && <small className="people-truncate" title={person.company}>{person.company}</small>}
       </span>
     </button>
   )

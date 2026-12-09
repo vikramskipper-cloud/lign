@@ -1,9 +1,9 @@
-import { createContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Fragment, createContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Link, NavLink, useParams } from 'react-router'
-import { Check, MousePointer, PanelLeft, PanelLeftClose, PanelLeftOpen, Settings } from 'lucide-react'
+import { Check, MousePointer, PanelLeft, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/ui/dropdown-menu'
 
-export interface ShellEntry { key: string; label: string; to: string; icon: ReactNode }
+export interface ShellEntry { key: string; label: string; to: string; icon: ReactNode; group?: string; route?: string }
 type RailMode = 'hover' | 'expanded' | 'collapsed'
 export const sidebarModes = [
   { value: 'expanded', label: 'Expanded', icon: PanelLeftOpen },
@@ -55,7 +55,7 @@ export function ShellRail({ entries, active, unread, settings, mobile, display, 
   entries: ShellEntry[]
   active: string
   unread: number
-  settings?: string
+  settings?: ShellEntry
   mobile?: boolean
   display: RailMode
   mode: RailMode
@@ -131,7 +131,6 @@ export function ShellRail({ entries, active, unread, settings, mobile, display, 
       {!mobile && display === 'collapsed' && <span className="rail-tooltip" role="tooltip" aria-hidden="true">{entry.label}</span>}
     </Link>
   )
-  const split = entries.findIndex((entry) => entry.key === 'library')
   return (
     <div className={'app-global-rail' + (mobile ? ' app-global-rail-mobile' : '')}
       data-expanded={expanded} data-mode={display} data-instant={instant}
@@ -152,13 +151,19 @@ export function ShellRail({ entries, active, unread, settings, mobile, display, 
         if (!mouse.current) schedule(false, 250)
       }}>
       <nav aria-label="Main" className="app-global-links">
-        {(split < 0 ? entries : entries.slice(0, split)).map(link)}
-        {split > 0 && <div className="rail-divider" role="separator" />}
-        {split >= 0 && entries.slice(split).map(link)}
+        {entries.map((entry, index) => (
+          <Fragment key={entry.key}>
+            {entry.group && entry.group !== entries[index - 1]?.group && <>
+              <div className="rail-divider" role="separator" />
+              {(expanded || mobile) && <div className="shell-menu-label">{entry.group}</div>}
+            </>}
+            {link(entry)}
+          </Fragment>
+        ))}
       </nav>
       {children}
       <div className="rail-footer">
-        {settings && link({ key: 'settings', to: settings, label: 'Settings', icon: <Settings size={20} /> })}
+        {settings && link(settings)}
         <DropdownMenu onOpenChange={(value) => {
           controlOpen.current = value
           if (value) window.clearTimeout(timer.current)
@@ -198,6 +203,7 @@ export function SettingsNavigation({ org, admin, owner, onNavigate }: { org: str
     <div className="shell-menu-label">Organisation</div>
     {item('organisation', 'General')}
     {admin && item('workspaces', 'Workspaces')}
+    {admin && item('modules', 'Modules')}
     {owner && item('billing', 'Billing')}
     <div className="shell-menu-label">Projects</div>
     {item('disciplines', 'Disciplines & briefs')}

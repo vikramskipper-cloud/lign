@@ -4,9 +4,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
-import { Drawer } from '@/ui/dialog'
+import { Drawer, useConfirm } from '@/ui/dialog'
 import { useWorkspaceMemberOptions } from '@/features/projects/newProject'
-import { crmError, crmRpc, stages, type Client, type CrmTab, type Enquiry } from './queries'
+import { readLastWorkspace } from '@/shell/WorkspaceSwitcher'
+import { ClientRelationships } from './ClientRelationships'
+import { crmError, crmRpc, stages, useCrmList, type Client, type CrmTab, type Enquiry } from './queries'
 import type { WorkspaceRow } from '@/shell/queries'
 import { EnquiryFields, Field } from './EnquiryFields'
 
@@ -15,9 +17,10 @@ const formId = 'crm-record-form'
 const projectHref = (workspace: string, project: string) => `/workspace/${workspace}/project/${project}/overview`
 
 interface CrmFile { id: string; name: string; path: string; uploader: string }
-interface LinkedProject { id: string; workspace_id: string; name: string; status: string }
 interface CrmEditorProps {
   tab: CrmTab
+  org: string
+  studioAdmin: boolean
   record?: Enquiry | Client
   workspace: string
   options: WorkspaceRow[]
@@ -107,41 +110,32 @@ function References({ enquiry, admin }: { enquiry: Enquiry; admin: boolean }) {
   </section>
 }
 
-function ClientRelationships({ client, openRecord }: { client: Client; openRecord: CrmEditorProps['openRecord'] }) {
-  const { user } = useSession()
-  const relationships = useQuery({
-    queryKey: ['crm', user?.id, 'relationships', client.id],
-    queryFn: async () => {
-      const [projects, enquiries] = await Promise.all([
-        crmRpc<LinkedProject[]>('crm_related_projects', { p_client: client.id }),
-        supabase.from('crm_enquiries').select('id,name').eq('client_id', client.id).order('updated_at', { ascending: false }),
-      ])
-      if (enquiries.error) throw enquiries.error
-      return { projects, enquiries: enquiries.data }
-    },
-  })
-  return <section className="crm-drawer-section">
-    {relationships.isError && <p role="alert">Could not load linked records. <button type="button" onClick={() => void relationships.refetch()}>Retry</button></p>}
-    {relationships.isPending && <p role="status">Loading linked records…</p>}
-    {relationships.data && <>
-      <h3>Projects</h3>
-      {relationships.data.projects.length ? <ul className="crm-related">{relationships.data.projects.map((project) => (
-        <li key={project.id}><Link className="auth-link" to={projectHref(project.workspace_id, project.id)}>{project.name}</Link></li>
-      ))}</ul> : <p>No linked projects yet.</p>}
-      <h3>Enquiries</h3>
-      {relationships.data.enquiries.length ? <ul className="crm-related">{relationships.data.enquiries.map((item) => (
-        <li key={item.id}><button type="button" className="auth-link" onClick={() => openRecord(item.id, 'enquiries')}>{item.name}</button></li>
-      ))}</ul> : <p>No linked enquiries yet.</p>}
-    </>}
-  </section>
-}
-
-export function CrmEditor({ tab, record, workspace: initial, options, managed, close, openRecord }: CrmEditorProps) {
+export function CrmEditor({ tab, org, studioAdmin, record, workspace: initial, options, managed, close, openRecord }: CrmEditorProps) {
   const enquiry = record && 'status' in record ? record : undefined
   const client = record && 'kind' in record ? record : undefined
-  const [workspace, setWorkspace] = useState(record?.workspace_id ?? initial)
+  const [workspace, setWorkspace] = useState(record ? record.workspace_id ?? '' : initial)
   const admin = managed.includes(workspace)
-  const members = useWorkspaceMemberOptions(tab === 'enquiries' && admin ? workspace : undefined)
+  const { user } = useSession()
+  const confirm = useConfirm()
+  const [stage, setStage] = useState(enquiry?.status ?? 'new')
+  const [clientSearch, setClientSearch] = useState('')
+  const [merge, setMerge] = useState('')
+  const [duplicate, setDuplicate] = useState('')
+  const clientOptions = useCrmList(org, 'clients', { workspace: '', search: duplicate || clientSearch, status: '', assignee: '', due: null, page: 0, enabled: tab === 'enquiries' || studioAdmin || Boolean(duplicate) })
+  const history = useQuery({
+    queryKey: ['crm', 'history', enquiry?.id],
+    enabled: Boolean(enquiry),
+    queryFn: async () => {
+      const { data, error } = await supabase.from('crm_history').select('id,event,detail,created_at').eq('enquiry_id', enquiry!.id).order('id', { ascending: false })
+      if (error) throw error
+      return data
+    },
+  })
+  const convertWorkspace = [workspace, initial, readLastWorkspace(), ...managed].find((id) => id && managed.includes(id))
+  const projectWorkspace = enquiry?.project_workspace_id ?? enquiry?.workspace_id
+  const canDelete = studioAdmin || Boolean(enquiry?.created_by && enquiry.created_by === user?.id)
+
+  const members = useWorkspaceMemberOptions(tab === 'enquiries' && workspace ? workspace : undefined)
   const [kind, setKind] = useState(client?.kind ?? 'individual')
   const [convert, setConvert] = useState(false)
   const [changed, setChanged] = useState(false)
@@ -156,51 +150,96 @@ export function CrmEditor({ tab, record, workspace: initial, options, managed, c
     submitting.current = true
     setBusy(true)
     setError('')
-    const data = Object.fromEntries(new FormData(event.currentTarget))
+    const form = new FormData(event.currentTarget)
+    const data = { ...Object.fromEntries(form), organization_id: org }
+    if (enquiry?.converted_at) Object.assign(data, { assigned_member_id: enquiry.assigned_member_id ?? '' })
     try {
       const id = await crmRpc<string>(tab === 'enquiries' ? 'crm_save_enquiry' : 'crm_save_client', {
-        p_workspace: workspace, p_id: record?.id ?? null, p_data: data, p_expected: record?.updated_at ?? null,
+        p_workspace: workspace || null, p_id: record?.id ?? null, p_data: data, p_expected: record?.updated_at ?? null,
       })
       await cache.invalidateQueries({ queryKey: ['crm'] })
       setChanged(false)
       toast.success(tab === 'enquiries' ? 'Enquiry saved.' : 'Client saved.')
       if (record) close()
       else openRecord(id, tab)
-    } catch (error) { setError(crmError(error, 'Could not save. Check the fields and try again.')) }
+    } catch (error) {
+      if ((error as { details?: string }).details === 'client_name') setDuplicate(String(form.get('name') ?? ''))
+      setError(crmError(error, 'Could not save. Check the fields and try again.'))
+    }
     finally { submitting.current = false; setBusy(false) }
   }
 
-  const title = record?.name ?? (tab === 'enquiries' ? 'New enquiry' : 'New client')
+  async function manageRecord(action: 'delete' | 'merge') {
+    if (!record || busy) return
+    const label = client ? 'client' : 'enquiry'
+    if (!await confirm({
+      title: action === 'merge' ? 'Merge clients?' : `Delete ${label}?`,
+      description: action === 'merge' ? 'Contacts, projects and enquiries move to the selected client.' : `This removes the ${label} record.`,
+      confirmLabel: action === 'merge' ? 'Merge clients' : `Delete ${label}`, tone: 'danger',
+    })) return
+    setBusy(true)
+    setError('')
+    try {
+      await crmRpc('crm_manage_record', { p_org: org, p_kind: label, p_id: record.id, p_action: action, p_target: merge || null })
+      await cache.invalidateQueries({ queryKey: ['crm'] })
+      if (action === 'merge') openRecord(merge, 'clients')
+      else close()
+    } catch (err) { setError(crmError(err, 'Could not update this record.')) }
+    finally { setBusy(false) }
+  }
+
+  const title = enquiry?.title ?? record?.name ?? (tab === 'enquiries' ? 'New enquiry' : 'New client')
   return <>
     <Drawer open={!convert} title={title} subtitle={record ? options.find((w) => w.id === workspace)?.name : undefined}
       onClose={close} dirty={changed} dismissDisabled={busy} width={460} className="lign-warm crm-modal"
       footer={<>
-        {enquiry && admin && !changed && !['converted', 'lost'].includes(enquiry.status) && (
+        {enquiry && convertWorkspace && !changed && !enquiry.converted_at && enquiry.status !== 'lost' && (
           <button type="button" className="crm-convert" onClick={() => setConvert(true)}>Convert to project</button>
         )}
         <button type="button" data-modal-cancel onClick={close} disabled={busy}>Cancel</button>
-        <button type="submit" form={formId} disabled={busy || !workspace}>{busy ? 'Saving…' : 'Save'}</button>
+        <button type="submit" form={formId} disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
       </>}>
       <form id={formId} className="crm-fields" onSubmit={save} onChange={() => setChanged(true)}>
         {error && <p className="crm-error" role="alert">{error}</p>}
-        {!record && <Field label="Workspace">
-          <select required value={workspace} onChange={(event) => setWorkspace(event.target.value)}>
-            <option value="" disabled>Choose a workspace</option>
+        {tab === 'enquiries' && !enquiry?.converted_at && <Field label="Workspace">
+          <select value={workspace} onChange={(event) => setWorkspace(event.target.value)}>
+            <option value="">Unassigned</option>
             {options.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
           </select>
         </Field>}
+        {duplicate && <div>
+          {(clientOptions.data?.rows ?? []).filter((entry) => entry.name.toLowerCase() === duplicate.toLowerCase()).map((entry) =>
+            <button type="button" className="auth-link" key={entry.id} onClick={() => openRecord(entry.id, 'clients')}>Use existing {entry.name}</button>)}
+          <label><input name="allow_duplicate" value="true" type="checkbox" /> Create a separate client with this name</label>
+        </div>}
         {tab === 'enquiries' ? <>
+          <Field label="Enquiry title"><input name="title" required maxLength={120} defaultValue={enquiry?.title ?? ''} /></Field>
           <EnquiryFields enquiry={enquiry} />
           <div className="crm-field-pair">
-            <Field label="Stage"><select name="status" defaultValue={enquiry?.status ?? 'new'} disabled={enquiry?.status === 'converted'}>
-              {stages.filter(([value]) => value !== 'converted' || enquiry?.status === 'converted').map(([value, label]) => (
+            <Field label="Stage"><select name="status" value={stage} onChange={(event) => setStage(event.target.value as Enquiry['status'])} disabled={Boolean(enquiry?.converted_at)}>
+              {stages.map(([value, label]) => (
                 <option key={value} value={value}>{label}</option>
               ))}
             </select></Field>
-            <Field label="Follow-up date"><input name="follow_up_on" type="date" defaultValue={enquiry?.follow_up_on ?? ''} disabled={enquiry?.status === 'converted'} /></Field>
+            <Field label="Follow-up date"><input name="follow_up_on" type="date" defaultValue={enquiry?.follow_up_on ?? ''} disabled={Boolean(enquiry?.converted_at)} /></Field>
           </div>
-          <Field label="Source"><input name="source" maxLength={80} defaultValue={enquiry?.source ?? 'Manual'} /></Field>
-          {admin && <Field label="Assigned to"><select name="assigned_member_id" key={workspace} defaultValue={enquiry?.assigned_member_id ?? ''}>
+          {stage === 'lost' && <Field label="Reason lost"><input name="lost_reason" required maxLength={500} defaultValue={enquiry?.lost_reason ?? ''} /></Field>}
+          <Field label="Source"><select name="source" defaultValue={enquiry?.source ?? 'manual'}>
+            <option value="form">Form</option><option value="manual">Manual</option><option value="referral">Referral</option><option value="other">Other</option>
+          </select></Field>
+          <div className="crm-field-pair">
+            <Field label="Estimated value"><input name="estimated_value" type="number" min="0" step="0.01" defaultValue={enquiry?.estimated_value ?? ''} /></Field>
+            <Field label="Currency"><input name="currency" maxLength={3} pattern="[A-Za-z]{3}" defaultValue={enquiry?.currency ?? ''} /></Field>
+          </div>
+          {!enquiry?.converted_at && <>
+            <Field label="Find existing client"><input type="search" value={clientSearch} onChange={(event) => setClientSearch(event.target.value)} /></Field>
+            <Field label="Client"><select name="client_id" defaultValue={enquiry?.client_id ?? ''}>
+              <option value="">No client linked</option>
+              {enquiry?.client_id && !clientOptions.data?.rows.some((c) => c.id === enquiry.client_id) && <option value={enquiry.client_id}>Linked client</option>}
+              {clientOptions.data?.rows.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+            </select></Field>
+          </>}
+          {workspace && <Field label="Assigned to"><select name="assigned_member_id" key={workspace} disabled={Boolean(enquiry?.converted_at)} defaultValue={enquiry?.assigned_member_id ?? ''}>
             <option value="">Unassigned</option>
             {members.data?.map((member) => <option key={member.memberId} value={member.memberId}>{member.name}</option>)}
             {enquiry?.assigned_member_id && !members.data?.some((member) => member.memberId === enquiry.assigned_member_id) && (
@@ -209,23 +248,43 @@ export function CrmEditor({ tab, record, workspace: initial, options, managed, c
           </select></Field>}
         </> : <>
           <Field label="Client type"><select name="kind" value={kind} onChange={(event) => setKind(event.target.value as Client['kind'])}>
-            <option value="individual">Individual</option><option value="business">Business</option>
+            <option value="individual">Individual</option><option value="company">Company</option>
           </select></Field>
-          <Field label={kind === 'business' ? 'Business name' : 'Client name'}><input name="name" required maxLength={160} defaultValue={client?.name ?? ''} /></Field>
-          {kind === 'business' && <Field label="Contact name"><input name="contact_name" maxLength={120} defaultValue={client?.contact_name ?? ''} /></Field>}
-          <div className="crm-field-pair">
-            <Field label="Email"><input name="email" type="email" maxLength={254} defaultValue={client?.email ?? ''} /></Field>
-            <Field label="Phone"><input name="phone" type="tel" maxLength={40} defaultValue={client?.phone ?? ''} /></Field>
-          </div>
+          <Field label={kind === 'company' ? 'Company name' : 'Client name'}><input name="name" required maxLength={160} defaultValue={client?.name ?? ''} /></Field>
+          <Field label="Website"><input name="website" type="url" maxLength={300} defaultValue={client?.website ?? ''} /></Field>
+          {!client && <>
+            <Field label="Primary contact name"><input name="contact_name" maxLength={120} /></Field>
+            <div className="crm-field-pair">
+              <Field label="Email"><input name="email" type="email" maxLength={254} /></Field>
+              <Field label="Phone"><input name="phone" type="tel" maxLength={40} /></Field>
+            </div>
+          </>}
         </>}
         <Field label="Internal notes"><textarea name="notes" rows={4} maxLength={10000} defaultValue={record?.notes ?? ''} /></Field>
       </form>
-      {enquiry?.project_id && <p><Link className="auth-link" to={projectHref(enquiry.workspace_id, enquiry.project_id)}>Open converted project →</Link></p>}
-      {enquiry && <References enquiry={enquiry} admin={admin} />}
-      {client && <ClientRelationships client={client} openRecord={openRecord} />}
+      {enquiry?.project_id && projectWorkspace && <p><Link className="auth-link" to={projectHref(projectWorkspace, enquiry.project_id)}>Open converted project →</Link></p>}
+      {enquiry?.project_id && !projectWorkspace && <p><Link className="auth-link" to={`/projects?org=${org}`}>Find converted project →</Link></p>}
+      {enquiry && enquiry.workspace_id && <References enquiry={enquiry} admin={admin} />}
+      {enquiry && <section className="crm-drawer-section">
+        <h3>Activity</h3>
+        {history.data?.map((event) => <p key={event.id}>
+          {event.event === 'stage_changed' ? `Stage changed from ${stages.find(([id]) => id === event.detail.from)?.[1] ?? (event.detail.from === 'in_discussion' ? 'In Discussion' : 'Converted')} to ${stages.find(([id]) => id === event.detail.to)?.[1] ?? event.detail.to}` :
+            event.event === 'converted' ? `Converted to project ${event.detail.projectName}` : 'Converted project removed'} · {new Date(event.created_at).toLocaleDateString()}
+        </p>)}
+      </section>}
+      {client && <ClientRelationships client={client} options={options} openRecord={openRecord} />}
+      {client && studioAdmin && <section className="crm-drawer-section">
+        <Field label="Find client to merge into"><input type="search" value={clientSearch} onChange={(event) => setClientSearch(event.target.value)} /></Field>
+        <Field label="Keep client"><select value={merge} onChange={(event) => setMerge(event.target.value)}>
+          <option value="">Choose a client</option>
+          {clientOptions.data?.rows.filter((entry) => entry.id !== client.id).map((entry) => <option value={entry.id} key={entry.id}>{entry.name}</option>)}
+        </select></Field>
+        <button type="button" className="auth-link" disabled={busy || !merge} onClick={() => void manageRecord('merge')}>Merge clients</button>
+      </section>}
+      {record && canDelete && <button type="button" className="auth-link" disabled={busy} onClick={() => void manageRecord('delete')}>Delete {client ? 'client' : 'enquiry'}</button>}
     </Drawer>
-    {convert && enquiry && <Suspense fallback={null}>
-      <NewProjectDialog open workspaceId={workspace} enquiry={enquiry} onOpenChange={setConvert} />
+    {convert && enquiry && convertWorkspace && <Suspense fallback={null}>
+      <NewProjectDialog open workspaceId={convertWorkspace} enquiry={enquiry} onOpenChange={setConvert} />
     </Suspense>}
   </>
 }

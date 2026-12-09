@@ -3,19 +3,21 @@ import { useNavigate } from 'react-router'
 import { FolderOpen, LayoutGrid, Library, Search, Users } from 'lucide-react'
 import { Dialog, DialogContent, DialogTitle } from '@/ui/dialog'
 import { usePortfolioProjects } from '@/features/projects/portfolio'
+import { useCrmList } from '@/features/crm/queries'
 import { usePeopleDirectory } from '@/features/access/peopleQueries'
 import { useLibrary } from '@/features/library/queries'
 import { sharedProjectPath, type SharedProject } from '@/features/shared-projects/queries'
 import type { WorkspaceRow } from './queries'
 
-type Group = 'Pages' | 'Projects' | 'People' | 'Library collections'
+type Group = 'Pages' | 'Projects' | 'People' | 'Library collections' | 'Enquiries' | 'Clients'
 type Result = { group: Group; label: string; to: string; detail?: string }
-const groups: Group[] = ['Pages', 'Projects', 'People', 'Library collections']
-const icons = { Pages: LayoutGrid, Projects: FolderOpen, People: Users, 'Library collections': Library }
+const groups: Group[] = ['Pages', 'Projects', 'People', 'Library collections', 'Enquiries', 'Clients']
+const icons = { Pages: LayoutGrid, Projects: FolderOpen, People: Users, 'Library collections': Library, Enquiries: LayoutGrid, Clients: Users }
 const recent = new Map<string, Result[]>()
 
-export default function CommandPalette({ entries, org, workspaces, shared, userId, activePath, close, returnFocus }: {
+export default function CommandPalette({ entries, canCrm, org, workspaces, shared, userId, activePath, close, returnFocus }: {
   entries: { key: string; label: string; to: string }[]
+  canCrm: boolean
   org?: string
   workspaces: WorkspaceRow[]
   shared: SharedProject[]
@@ -37,6 +39,17 @@ export default function CommandPalette({ entries, org, workspaces, shared, userI
   const projects = usePortfolioProjects(org, '', 'all', settled, 1)
   const people = usePeopleDirectory(org ?? '', workspaces, Boolean(filter))
   const library = useLibrary(filter ? org ?? '' : '')
+  const crmFilters = { workspace: '', search: settled, status: '', assignee: '', due: null, page: 0, enabled: canCrm && Boolean(filter) }
+  const enquiries = useCrmList(org ?? '', 'enquiries', crmFilters)
+  const clients = useCrmList(org ?? '', 'clients', crmFilters)
+  const crmRows: Result[] = canCrm ? [
+    ...(enquiries.data?.rows ?? []).slice(0, 6).map((row): Result => ({
+      group: 'Enquiries', label: 'title' in row ? row.title : row.name, to: `/crm/enquiries/${row.id}?org=${org}`,
+    })),
+    ...(clients.data?.rows ?? []).slice(0, 6).map((row): Result => ({
+      group: 'Clients', label: row.name, to: `/crm/clients/${row.id}?org=${org}`,
+    })),
+  ] : []
   const matches = (text: string) => text.toLowerCase().includes(filter)
   const pages: Result[] = entries.filter((page) => matches(page.label)).map((page) => ({ group: 'Pages', label: page.label, to: page.to }))
   const studioProjects: Result[] = (projects.data?.rows ?? []).map((project) => ({
@@ -49,9 +62,9 @@ export default function CommandPalette({ entries, org, workspaces, shared, userI
     to: sharedProjectPath(project),
   }))
   const projectRows = [...new Map([...studioProjects, ...externalProjects].map((project) => [project.to, project])).values()].slice(0, 8)
-  const personRows: Result[] = (people.data?.people ?? []).filter((person) => matches(person.name + ' ' + person.email)).slice(0, 6).map((person) => ({
+  const personRows: Result[] = (people.data?.people ?? []).filter((person) => (person.orgMemberId || person.workspaces.length) && matches(person.name + ' ' + person.email)).slice(0, 6).map((person) => ({
     group: 'People', label: person.name, detail: person.email,
-    to: '/people?' + new URLSearchParams({ org: org ?? '', tab: person.orgMemberId || person.workspaces.length ? 'team' : 'external', q: person.email || person.name, person: person.id }),
+    to: '/people?' + new URLSearchParams({ org: org ?? '', tab: 'team', q: person.email || person.name, person: person.id }),
   }))
   const libraryRows: Result[] = (library.data?.collections ?? [])
     .filter((collection) => matches([collection.title, collection.published?.title, ...(collection.tags ?? [])].join(' ')))
@@ -62,8 +75,8 @@ export default function CommandPalette({ entries, org, workspaces, shared, userI
     }))
 
   const isPending = input.trim() !== settled || (org && Boolean(filter) && (projects.isPending || people.isPending || library.isPending))
-  const recentRows = [...(recent.get(scope) ?? []), ...projectRows, ...pages].filter((result) => result.to !== activePath)
-  const results = filter ? [...pages, ...projectRows, ...personRows, ...libraryRows]
+  const recentRows = [...(recent.get(scope) ?? []), ...projectRows, ...pages].filter((result) => result.to !== activePath && (canCrm || !result.to.startsWith('/crm')))
+  const results = filter ? [...pages, ...projectRows, ...personRows, ...libraryRows, ...crmRows]
     : [...new Map(recentRows.map((row) => [row.to, row])).values()].slice(0, 8)
   const sections = filter ? groups : ['Recent'] as const
   const active = Math.min(selected, results.length - 1)

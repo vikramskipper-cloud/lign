@@ -3,17 +3,19 @@ import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
 
 export const stages = [
-  ['new', 'New'], ['contacted', 'Contacted'], ['in_discussion', 'In Discussion'],
-  ['proposal_sent', 'Proposal Sent'], ['converted', 'Converted'], ['lost', 'Lost'],
+  ['new', 'New'], ['contacted', 'Contacted'],
+  ['proposal_sent', 'Proposal Sent'], ['won', 'Won'], ['lost', 'Lost'],
 ] as const
 
 export type Stage = typeof stages[number][0]
-export type ClientKind = 'individual' | 'business'
+export type ClientKind = 'individual' | 'company'
 export type CrmTab = 'enquiries' | 'clients'
 
 export interface Client {
   id: string
-  workspace_id: string
+  workspace_id: string | null
+  organization_id: string
+  website: string | null
   kind: ClientKind
   name: string
   contact_name: string | null
@@ -25,7 +27,14 @@ export interface Client {
 
 export interface Enquiry {
   id: string
-  workspace_id: string
+  workspace_id: string | null
+  organization_id: string
+  title: string
+  lost_reason: string | null
+  estimated_value: number | null
+  currency: string | null
+  converted_at: string | null
+  created_by: string | null
   status: Stage
   name: string
   company: string | null
@@ -41,6 +50,7 @@ export interface Enquiry {
   assignee_name?: string | null
   client_id: string | null
   project_id: string | null
+  project_workspace_id: string | null
   updated_at: string
 }
 
@@ -53,18 +63,19 @@ export async function crmRpc<T>(name: string, args: Record<string, unknown>): Pr
 export function crmError(error: unknown, fallback: string) {
   if (!error || typeof error !== 'object' || !('code' in error)) return fallback
   if (error.code === '42501') return 'You don’t have access to make this change.'
+  if (error.code === 'PT409' && 'details' in error && error.details === 'client_name' && 'message' in error) return String(error.message)
   if (error.code === 'PT409') return 'This record changed. Close and reopen it before trying again.'
   if ((error.code === '22023' || error.code === '23514') && 'message' in error && typeof error.message === 'string' && !error.message.includes('constraint')) return error.message
   return fallback
 }
 
 export function useCrmList(org: string, tab: CrmTab, filters: {
-  workspace: string; search: string; status: string; assignee: string; due: string | null; page: number
+  workspace: string; search: string; status: string; assignee: string; due: string | null; page: number; enabled?: boolean
 }) {
   const { user } = useSession()
   return useQuery({
     queryKey: ['crm', user?.id, org, tab, filters],
-    enabled: Boolean(user && org),
+    enabled: Boolean(user && org && filters.enabled !== false),
     queryFn: () => crmRpc<{ rows: (Enquiry | Client)[]; total: number }>('crm_list', {
       p_org: org, p_workspace: filters.workspace || null, p_tab: tab, p_search: filters.search,
       p_status: filters.status, p_assignee: filters.assignee, p_due: filters.due, p_page: filters.page,
@@ -81,5 +92,25 @@ export function useClientOptions(workspace: string | undefined, studioWide: bool
     queryFn: () => crmRpc<Pick<Client, 'id' | 'name' | 'email' | 'workspace_id'>[]>('crm_client_options', {
       p_workspace: workspace, p_studio_wide: studioWide, p_search: search, p_selected: selected,
     }),
+  })
+}
+
+export function useProjectClient(projectId: string | undefined) {
+  return useQuery({
+    queryKey: ['crm', 'project-client', projectId],
+    enabled: Boolean(projectId),
+    queryFn: async () => (await crmRpc<{ id: string; name: string; organization_id: string }[]>('crm_project_client', { p_project: projectId }))[0] ?? null,
+  })
+}
+
+export function useConvertedEnquiry(projectId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['crm', 'converted-enquiry', projectId],
+    enabled,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('crm_enquiries').select('id,title,organization_id').eq('project_id', projectId).maybeSingle()
+      if (error) throw error
+      return data
+    },
   })
 }

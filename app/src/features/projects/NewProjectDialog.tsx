@@ -32,6 +32,7 @@ import {
   useWorkspaceMemberOptions,
 } from './newProject'
 import { newBriefDocument } from '@/features/briefs/model'
+import { useCrmModule } from '@/features/crm/module'
 import { crmError, crmRpc, useClientOptions, type Enquiry } from '@/features/crm/queries'
 import '@/styles/auth-theme.css'
 import './new-project.css'
@@ -71,20 +72,23 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
   const options = provided ?? orgWorkspaces.filter((workspace) => manageable.data?.includes(workspace.id))
   const profile = useOrganizationDesignProfile(organizationId)
   const studio = useStudioPreferences(organizationId)
+  const module = useCrmModule(organizationId)
+  const canCrm = module.data?.allowed === true
   const [workspaceId, setWorkspaceId] = useState(initialWorkspace)
   const members = useWorkspaceMemberOptions(workspaceId)
+  const originMembers = useWorkspaceMemberOptions(enquiry?.assigned_member_id ? enquiry.workspace_id ?? undefined : undefined)
   const create = useCreateProject(workspaceId)
 
-  const initialName = enquiry ? (enquiry.company ?? enquiry.name).slice(0, 120) : ''
+  const initialName = enquiry ? (enquiry.title || enquiry.name).slice(0, 120) : ''
   const [name, setName] = useState(initialName)
   const [showClient, setShowClient] = useState(Boolean(enquiry))
-  const [clientId, setClientId] = useState('')
+  const [clientId, setClientId] = useState(enquiry?.client_id ?? '')
   const [clientSearch, setClientSearch] = useState(enquiry?.email ?? '')
   const [briefScope, setBriefScope] = useState(enquiry?.requirements ?? '')
   const [briefTimeline, setBriefTimeline] = useState(enquiry?.timeline ?? '')
   const [briefBudget, setBriefBudget] = useState('')
   const [requestId] = useState(() => crypto.randomUUID())
-  const clients = useClientOptions(workspaceId, true, clientSearch.trim(), showClient, clientId || null)
+  const clients = useClientOptions(workspaceId, true, clientSearch.trim(), showClient && canCrm, clientId || null)
   const [customCode, setCustomCode] = useState<string | null>(null)
   const [editingCode, setEditingCode] = useState(false)
   const [typeChoice, setTypeChoice] = useState<string | null>(null)
@@ -108,7 +112,9 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
   const type = optionsForBrief.some(({ id }) => id === typeChoice) ? typeChoice! : defaultId
   const discipline = optionsForBrief.find((entry) => entry.id === type)
   const me = members.data?.find((member) => member.userId === user?.id)
-  const effectiveLead = lead ?? me?.memberId ?? ''
+  const assigneeUserId = originMembers.data?.find((member) => member.memberId === enquiry?.assigned_member_id)?.userId
+  const enquiryLead = members.data?.find((member) => member.memberId === enquiry?.assigned_member_id || member.userId === assigneeUserId)
+  const effectiveLead = lead ?? enquiryLead?.memberId ?? me?.memberId ?? ''
   const disabled = busy || Boolean(createdProjectId)
 
   const openBrief = (id: string) => {
@@ -126,6 +132,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (enquiry && !canCrm) { setBanner('CRM is turned off or unavailable for this studio.'); return }
     if (flight.current || !name.trim() || !discipline || profile.isPending || studio.isPending || profile.isError || studio.isError) return
     if (!CODE_RE.test(base)) {
       setCodeError('Use up to 16 letters, digits or dashes, starting with a letter or digit.')
@@ -143,7 +150,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
         let allocated = await availableProjectCode(workspaceId, base)
         for (let attempt = 0; attempt < 3; attempt++) {
           try {
-            if (enquiry || clientId) {
+            if (enquiry || (canCrm && clientId)) {
               const document = newBriefDocument([type], studio.data?.questions, studio.data?.regional.currency)
               const answers: Record<string, string> = { scope: briefScope.trim(), schedule: briefTimeline.trim(), budget: briefBudget.trim() }
               document.fields = document.fields.map((field) => ({ ...field, answer: answers[field.id] ?? field.answer }))
@@ -225,7 +232,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
         <form className="modal-form" onSubmit={submit}>
           <DialogBody>
             {banner && <p className="project-modal-error" role="alert">{banner}</p>}
-            {!enquiry && (orgWorkspaces.length > 1 || options.length > 1) && (
+            {(orgWorkspaces.length > 1 || options.length > 1) && (
               <div className="project-modal-field">
                 <label htmlFor={labelId('workspace')}>Workspace</label>
                 <select
@@ -340,15 +347,15 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
                 </p>
               )}
             </div>
-            {!enquiry && !showClient && (
+            {canCrm && !enquiry && !showClient && (
               <button type="button" className="project-modal-text" onClick={() => setShowClient(true)}>Link an existing client</button>
             )}
-            {showClient && (
+            {canCrm && showClient && (
               <div className="project-modal-field">
                 <label htmlFor={labelId('client-search')}>Find a client</label>
-                <input id={labelId('client-search')} value={clientSearch} onChange={(event) => setClientSearch(event.target.value)} disabled={disabled} />
+                <input id={labelId('client-search')} value={clientSearch} onChange={(event) => setClientSearch(event.target.value)} disabled={disabled || Boolean(enquiry?.client_id)} />
                 <label htmlFor={labelId('client')}>Client</label>
-                <select id={labelId('client')} value={clientId} onChange={(event) => setClientId(event.target.value)} disabled={disabled}>
+                <select id={labelId('client')} value={clientId} onChange={(event) => setClientId(event.target.value)} disabled={disabled || Boolean(enquiry?.client_id)}>
                   <option value="">{enquiry ? 'Create client from enquiry' : 'No client'}</option>
                   {clients.data?.map((client) => <option key={client.id} value={client.id}>{client.name}{client.email ? ' · ' + client.email : ''}</option>)}
                 </select>

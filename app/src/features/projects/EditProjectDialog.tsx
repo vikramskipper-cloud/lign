@@ -22,9 +22,9 @@ import { currencyChoices, zoneChoices } from '@/features/organization/regionalCh
 import { defaultRegional } from '@/features/organization/preferences'
 import '@/features/organization/navigation.css'
 
-import type { ClientDetails } from './ClientDetailsFields'
-const ClientDetailsFields = React.lazy(() => import('./ClientDetailsFields'))
-const detailsFrom = (p:ProjectRow):ClientDetails => ({clientCompany:p.client_company??'',clientContactName:p.client_contact_name??'',clientEmail:p.client_email??'',clientPhone:p.client_phone??''})
+import { crmError, crmRpc, useClientOptions, useProjectClient } from '@/features/crm/queries'
+import { useCrmModule } from '@/features/crm/module'
+import { useWorkspace } from '@/shell/queries'
 
 interface Props {
   project: ProjectRow
@@ -37,7 +37,23 @@ export function EditProjectDialog({ project, open, onOpenChange }: Props) {
   const [name, setName] = React.useState(project.name)
   const [code, setCode] = React.useState(project.code ?? '')
   const [description, setDescription] = React.useState(project.description ?? '')
-  const [clientDetails,setClientDetails] = React.useState(()=>detailsFrom(project))
+  const workspace = useWorkspace(open ? project.workspace_id : undefined)
+  const module = useCrmModule(workspace.data?.organization_id ?? undefined)
+  const canCrm = open && module.data?.allowed === true
+  const linkedClient = useProjectClient(canCrm ? project.id : undefined)
+  const [clientSearch, setClientSearch] = React.useState('')
+  const [choice, setChoice] = React.useState<string>()
+  const clientId = choice ?? linkedClient.data?.id ?? ''
+  const clients = useClientOptions(project.workspace_id, true, clientSearch, canCrm, clientId || null)
+  const assignClient = useMutation({
+    mutationFn: () => crmRpc('crm_assign_project_client', { p_project: project.id, p_client: clientId || null }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['crm'] })
+      setChoice(undefined)
+      toast.success('Project client updated')
+    },
+    onError: (err) => setError(crmError(err, 'Could not update the project client.')),
+  })
   const [timeZone, setTimeZone] = React.useState(project.regional_defaults?.timeZone ?? defaultRegional.timeZone)
   const [currency, setCurrency] = React.useState(project.regional_defaults?.currency ?? defaultRegional.currency)
   const timezones = React.useMemo(() => zoneChoices(project.regional_defaults?.timeZone ?? defaultRegional.timeZone), [project.regional_defaults?.timeZone])
@@ -45,7 +61,8 @@ export function EditProjectDialog({ project, open, onOpenChange }: Props) {
 
   React.useEffect(() => {
     if (open) {
-      setClientDetails(detailsFrom(project))
+      setChoice(undefined)
+      setClientSearch('')
       setName(project.name)
       setCode(project.code ?? '')
       setDescription(project.description ?? '')
@@ -61,8 +78,8 @@ export function EditProjectDialog({ project, open, onOpenChange }: Props) {
         || currency !== (project.regional_defaults?.currency ?? defaultRegional.currency)
       const { error } = await supabase.rpc('update_project_details',{
         p_project_id:project.id,p_name:name.trim(),p_code:code.trim()||null,p_description:description.trim()||null,
-        p_client_company:clientDetails.clientCompany,p_client_contact_name:clientDetails.clientContactName,
-        p_client_email:clientDetails.clientEmail,p_client_phone:clientDetails.clientPhone,
+        p_client_company:project.client_company,p_client_contact_name:project.client_contact_name,
+        p_client_email:project.client_email,p_client_phone:project.client_phone,
         ...(changeRegion ? { p_time_zone: timeZone, p_currency: currency } : {}),
       })
       if (error) throw error
@@ -133,13 +150,21 @@ export function EditProjectDialog({ project, open, onOpenChange }: Props) {
                 disabled={mutation.isPending}
               />
             </FormRow>
-            <React.Suspense fallback={<p>Loading client details…</p>}>
-              <ClientDetailsFields
-                value={clientDetails}
-                onChange={setClientDetails}
-                disabled={mutation.isPending}
-              />
-            </React.Suspense>
+            {canCrm && <fieldset>
+              <legend>Client</legend>
+              <FormRow htmlFor="ep-client-search" label="Find existing client">
+                <Input id="ep-client-search" type="search" value={clientSearch} onChange={(event) => setClientSearch(event.target.value)} />
+              </FormRow>
+              <FormRow htmlFor="ep-client" label="Linked client">
+                <select className="auth-field" id="ep-client" value={clientId} onChange={(event) => setChoice(event.target.value)}>
+                  <option value="">No linked client</option>
+                  {linkedClient.data && !clients.data?.some((row) => row.id === linkedClient.data!.id) && <option value={linkedClient.data.id}>{linkedClient.data.name}</option>}
+                  {clients.data?.map((row) => <option value={row.id} key={row.id}>{row.name}</option>)}
+                </select>
+              </FormRow>
+              <Button type="button" variant="secondary" size="sm" disabled={assignClient.isPending || linkedClient.isPending || clientId === (linkedClient.data?.id ?? '')}
+                onClick={() => assignClient.mutate()}>Save client link</Button>
+            </fieldset>}
             <details>
               <summary className="management-text-button">Regional defaults</summary>
               <div className="mt-3 space-y-3">

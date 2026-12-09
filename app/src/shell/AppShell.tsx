@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { ContactRound, FolderOpen, House, Library, Menu, MessageCircle, Search, Users } from 'lucide-react'
+import { ContactRound, FolderOpen, House, Library, Menu, MessageCircle, Search, Settings, Users } from 'lucide-react'
 import { useSession } from '@/auth/SessionProvider'
+import { isModuleEnabled, useCrmModule } from '@/features/crm/module'
 import { useInternalChats } from '@/features/messages/chatQueries'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useSharedProjects } from '@/features/shared-projects/queries'
@@ -21,6 +22,18 @@ const UserMenu = lazy(() => import('./UserMenu').then((module) => ({ default: mo
 const StudioSwitcher = lazy(() => import('./ShellSwitchers').then((module) => ({ default: module.StudioSwitcher })))
 const ShellProjectSwitcher = lazy(() => import('./ShellProjectSwitcher'))
 const CommandPalette = lazy(() => import('./CommandPalette'))
+
+const navigation = [
+  { key: 'overview', label: 'Overview', route: '/overview', icon: House },
+  { key: 'messages', label: 'Messages', route: '/messages', icon: MessageCircle },
+  { key: 'projects', label: 'Projects', route: '/projects', icon: FolderOpen, group: 'Design' },
+  { key: 'library', label: 'Library', route: '/library', icon: Library, group: 'Design' },
+  { key: 'enquiries', label: 'Enquiries', route: '/crm/enquiries', icon: ContactRound, group: 'CRM', visibility: 'crm' },
+  { key: 'clients', label: 'Clients', route: '/crm/clients', icon: ContactRound, group: 'CRM', visibility: 'crm' },
+  { key: 'people', label: 'People', route: '/people', icon: Users, group: 'Studio' },
+  { key: 'settings', label: 'Settings', route: '/settings', icon: Settings, pinned: true },
+  { key: 'shared-projects', label: 'Shared projects', route: '/shared-projects', icon: FolderOpen, visibility: 'shared' },
+] as const
 
 export function AppShell({ children }: { children: ReactNode }) {
   const shared = useSharedProjects()
@@ -62,11 +75,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [])
 
   const org = context.organizationId
+  const crm = useCrmModule(context.isMember ? org : undefined)
+  const canCrm = isModuleEnabled(crm.data, 'crm') && crm.data?.allowed === true
+  const onCrm = pathname === '/crm' || pathname.startsWith('/crm/')
   const overview = context.isMember ? `/overview${org ? '?org=' + org : ''}` : '/shared-projects'
   const directory = projectId || pathname.startsWith('/workspace/')
     ? savedProjectsPath(org, params.get('projectsFrom'))
     : `/projects${org ? '?org=' + org : ''}`
-  const settings = org && context.isMember ? '/settings/organisation?org=' + org : undefined
   const onSettings = pathname === '/settings' || pathname.startsWith('/settings/') || /^\/org\/[^/]+\/settings/.test(pathname)
   const onAccount = pathname === '/account' || pathname.startsWith('/account/')
   const onOverview = pathname === '/overview' || /^\/org\/[^/]+\/overview$/.test(pathname) || pathname === '/dashboard'
@@ -76,43 +91,37 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const switchWorkspace = (id: string | null) => {
     const onProjects = pathname === '/projects'
-    const staysOnPage = onOverview || onProjects || pathname === '/crm' || pathname === '/people'
+    const staysOnPage = onOverview || onProjects || onCrm || pathname === '/people'
     if (!org || (staysOnPage && selectedWorkspace === id)) return
     const next = staysOnPage ? new URLSearchParams(search) : new URLSearchParams()
     next.set('org', org)
     next.delete('ws')
     next.delete('page')
-    if (pathname === '/crm') next.delete('record')
+    if (onCrm) next.delete('record')
     if (pathname === '/people') next.delete('person')
     if (id) next.set('workspace', id)
     else next.delete('workspace')
-    const destination = (staysOnPage ? pathname : '/projects') + '?' + next
+    const destination = (onCrm ? pathname.split('/').slice(0, 3).join('/') : staysOnPage ? pathname : '/projects') + '?' + next
     if (destination !== pathname + search) navigate(destination)
   }
 
+  const visible: (ShellEntry & { pinned?: boolean })[] = navigation
+    .filter((item) => 'visibility' in item && item.visibility === 'shared'
+      ? !context.isMember || Boolean(shared.data?.length)
+      : context.isMember && (!('visibility' in item) || item.visibility !== 'crm' || canCrm))
+    .map(({ key, label, route, icon: Icon, ...item }) => ({
+      key, label, route, pinned: 'pinned' in item, group: 'group' in item ? item.group : undefined,
+      to: key === 'overview' ? overview : key === 'projects' ? directory : route + (key !== 'shared-projects' && org ? '?org=' + org : ''),
+      icon: <Icon size={20} />,
+    }))
+  const settings = visible.find((entry) => entry.pinned)
+  const entries = visible.filter((entry) => !entry.pinned)
   const active = onSettings ? 'settings'
     : pathname.endsWith('/library') ? 'library'
     : onOverview ? 'overview'
     : /\/(?:people|access)$/.test(pathname) && !projectId && !pathname.startsWith('/workspace/') ? 'people'
-    : pathname === '/messages' ? 'messages'
-    : pathname === '/crm' ? 'crm'
-    : pathname.startsWith('/shared-projects') ? 'shared-projects'
-    : pathname.startsWith('/projects') || pathname.startsWith('/workspace/') ? 'projects' : ''
-  const entries: ShellEntry[] = [
-    ...(context.isMember ? [
-      { key: 'overview', to: overview, label: 'Overview', icon: <House size={20} /> },
-      { key: 'projects', to: directory, label: 'Projects', icon: <FolderOpen size={20} /> },
-      { key: 'messages', to: `/messages?org=${org}`, label: 'Messages', icon: <MessageCircle size={20} /> },
-    ] : []),
-    ...(!context.isMember || shared.data?.length ? [
-      { key: 'shared-projects', to: '/shared-projects', label: 'Shared projects', icon: <FolderOpen size={20} /> },
-    ] : []),
-    ...(context.isMember && org ? [
-      { key: 'library', to: `/library?org=${org}`, label: 'Library', icon: <Library size={20} /> },
-      { key: 'people', to: `/people?org=${org}`, label: 'People', icon: <Users size={20} /> },
-      { key: 'crm', to: `/crm?org=${org}`, label: 'CRM', icon: <ContactRound size={20} /> },
-    ] : []),
-  ]
+    : pathname.startsWith('/workspace/') ? 'projects'
+    : entries.find((item) => pathname === item.route || pathname.startsWith(item.route + '/'))?.key ?? ''
   const closeMenu = () => setNavOpen(false)
   const display = viewer ? 'collapsed' : rail.display
   const railProps = { entries, active, unread: unreadChats, settings, display, mode: rail.mode, setMode: rail.setMode }
@@ -181,7 +190,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </MainLoadingContext.Provider>
       </div>
       {searchOpen && <Suspense fallback={null}>
-        <CommandPalette entries={[...entries, ...(settings ? [{ key: 'settings', to: settings, label: 'Settings' }] : [])]}
+        <CommandPalette canCrm={canCrm} entries={visible}
           org={context.isMember ? org : undefined} workspaces={context.workspaces} shared={shared.data ?? []}
           userId={user?.id} activePath={pathname + search} close={() => setSearchOpen(false)} returnFocus={searchTrigger} />
       </Suspense>}

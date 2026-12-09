@@ -198,7 +198,7 @@ const routes: RouteObject[] = [
                   { path: '/my-work', element:<Alias to="/overview"/> },
                   {path:'/overview',lazy:()=>import('@/features/oversight/OrganizationHome').then(m=>({Component:m.default}))},
                   {path:'/projects',lazy:()=>import('@/shell/WorkspaceDirectory')},
-                  {path:'/crm',lazy:()=>import('@/features/crm/CrmScreen')},
+                  {path:'/crm/:section?/:recordId?',lazy:()=>import('@/features/crm/CrmScreen')},
                   {path:'/settings',element:<Alias to="/settings/organisation"/>},
                   {path:'/settings/disciplines/:disciplineId/brief',lazy:()=>import('@/features/organization/SettingsScreen')},
                   {path:'/settings/:settings_tab',lazy:()=>import('@/features/organization/SettingsScreen')},

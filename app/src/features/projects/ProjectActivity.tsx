@@ -16,7 +16,7 @@ import { relative, absolute } from '@/lib/formatDate'
 import { projectActivitySentence } from './projectOverviewModel'
 import type { ProjectSummary } from '@/features/oversight/hub'
 type Event = ProjectSummary['activity'][number]
-function Events({ events }: { events: Event[] }) {
+function Events({ events, enquiryTitle }: { events: Event[]; enquiryTitle?: string }) {
   return (
     <ul className="project-activity-list">
       {events.map((event) => (
@@ -24,7 +24,7 @@ function Events({ events }: { events: Event[] }) {
           <span className="project-person-avatar" aria-hidden="true">
             {profileInitials(event.actor)}
           </span>
-          <p>{projectActivitySentence(event)}</p>
+          <p>{event.eventType === 'crm.enquiry_converted' ? (enquiryTitle ? `${event.actor} converted enquiry ${enquiryTitle} to this project` : `${event.actor} converted an enquiry to this project`) : projectActivitySentence(event)}</p>
           <time dateTime={event.at} title={absolute(event.at)}>
             {relative(event.at)}
           </time>
@@ -36,10 +36,12 @@ function Events({ events }: { events: Event[] }) {
 export function ProjectActivity({
   events,
   projectId,
+  enquiryTitle,
   base,
 }: {
   events: Event[]
   projectId: string
+  enquiryTitle?: string
   base: string
 }) {
   const [params, setParams] = useSearchParams(),
@@ -110,7 +112,7 @@ export function ProjectActivity({
         </Link>
       </div>
       {events.length ? (
-        <Events events={events.slice(0, 5)} />
+        <Events enquiryTitle={enquiryTitle} events={events.slice(0, 5)} />
       ) : (
         <p className="project-muted">Project updates will appear here.</p>
       )}
@@ -143,6 +145,7 @@ export function ProjectActivity({
             ) : (
               <>
                 <Events
+                  enquiryTitle={enquiryTitle}
                   events={Array.from(
                     new Map(
                       query.data?.pages

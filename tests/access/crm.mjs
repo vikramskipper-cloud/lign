@@ -61,14 +61,22 @@ const save = (api, data, id = null, expected = null) => api.rpc('crm_save_enquir
 })
 const enquiry = ok(await save(owner, enquiryData))
 const unassigned = ok(await save(owner, { ...enquiryData, name: 'Unassigned test', assigned_member_id: '' }))
-assert.deepEqual(ok(await memberApi.from('crm_enquiries').select('id').in('id', [enquiry, unassigned])).map((row) => row.id), [enquiry])
+const setModule = (enabled, access = 'owners_admins') =>
+  owner.rpc('crm_set_module', { p_org: org, p_enabled: enabled, p_access: access }).then(ok)
+assert.deepEqual(ok(await owner.rpc('crm_get_module', { p_org: org })), { enabled: true, access: 'owners_admins', allowed: true, canManage: true })
+assert.equal(ok(await memberApi.from('crm_enquiries').select('id').in('id', [enquiry, unassigned])).length, 0)
 assert.equal(ok(await outsider.from('crm_enquiries').select('id').eq('id', enquiry)).length, 0)
 assert((await anon.from('crm_enquiries').select('id').eq('id', enquiry)).error)
+assert((await memberApi.rpc('crm_set_module', { p_org: org, p_enabled: false, p_access: 'all_members' })).error)
+await setModule(true, 'all_members')
+assert.equal(ok(await memberApi.from('crm_enquiries').select('id').in('id', [enquiry, unassigned])).length, 2)
 assert((await memberApi.rpc('crm_manage_intake', { p_workspace: workspace, p_channel: 'form', p_action: 'rotate' })).error)
-assert((await memberApi.from('crm_enquiries').update({ status: 'converted' }).eq('id', enquiry)).error)
+assert((await memberApi.from('crm_enquiries').update({ status: 'won' }).eq('id', enquiry)).error)
 const assigned = ok(await memberApi.from('crm_enquiries').select('updated_at').eq('id', enquiry).single())
-ok(await save(memberApi, { ...enquiryData, assigned_member_id: '', status: 'contacted' }, enquiry, assigned.updated_at))
+assert((await save(memberApi, { ...enquiryData, status: 'lost' }, enquiry, assigned.updated_at)).error?.code === '22023')
+ok(await save(memberApi, { ...enquiryData, status: 'contacted' }, enquiry, assigned.updated_at))
 assert((await save(owner, enquiryData, enquiry, assigned.updated_at)).error?.code === 'PT409')
+assert.equal(ok(await owner.from('crm_history').select('event').eq('enquiry_id', enquiry)).some((event) => event.event === 'stage_changed'), true)
 const search = ok(await owner.rpc('crm_list', {
   p_org: org, p_workspace: workspace, p_tab: 'enquiries', p_search: 'riverside', p_status: 'contacted', p_assignee: member, p_due: '2026-12-08', p_page: 0,
 }))
@@ -94,14 +102,18 @@ assert((await memberApi.rpc('crm_create_project', args)).error?.code === '42501'
 assert((await owner.rpc('crm_create_project', { ...args, p_brief: {} })).error)
 assert.equal(ok(await owner.from('crm_clients').select('id').eq('workspace_id', workspace)).length, 0)
 assert.equal(ok(await owner.from('project_directory').select('id').eq('workspace_id', workspace).eq('code', 'RF')).length, 0)
-const [project, retried] = (await Promise.all([
-  owner.rpc('crm_create_project', args), owner.rpc('crm_create_project', { ...args, p_request: randomUUID() }),
-])).map(ok)
-assert.equal(project, retried)
+await setModule(false, 'all_members')
+assert((await owner.rpc('crm_create_project', args)).error?.code === '22023')
+assert.equal(ok(await owner.from('crm_enquiries').select('id').eq('id', enquiry)).length, 0)
+await setModule(true, 'all_members')
+const project = ok(await owner.rpc('crm_create_project', args))
+assert.equal(ok(await owner.rpc('crm_create_project', args)), project)
+assert((await owner.rpc('crm_create_project', { ...args, p_request: randomUUID() })).error?.code === '22023')
 const converted = ok(await owner.from('crm_enquiries').select('*').eq('id', enquiry).single())
-assert.equal(converted.status, 'converted')
+assert.equal(converted.status, 'won')
 assert.equal(converted.project_id, project)
-assert.equal(converted.follow_up_on, null)
+assert(converted.converted_at)
+assert.equal(converted.converted_by, fixture.people.owner.userId)
 const stored = ok(await owner.from('project_briefs').select('document').eq('project_id', project).single()).document
 assert.equal(stored.fields.find((field) => field.id === 'scope').answer, enquiryData.requirements)
 assert(!JSON.stringify(stored).includes(enquiryData.notes))
@@ -110,7 +122,13 @@ assert.equal(ok(await service.from('project_participants').select('role').eq('pr
 const existing = { ...args, p_enquiry: null, p_client: converted.client_id, p_workspace: second, p_name: 'Second commission', p_request: randomUUID() }
 assert.ok(ok(await owner.rpc('crm_create_project', existing)))
 assert.equal(ok(await owner.rpc('crm_related_projects', { p_client: converted.client_id })).length, 2)
-assert((await owner.rpc('crm_create_project', { ...existing, p_workspace: foreignWorkspace, p_request: randomUUID() })).error?.code === '42501')
+const repeated = ok(await save(owner, { ...enquiryData, title: 'Same client, new work', email: 'RIVERSIDE@example.com' }))
+const repeatVersion = ok(await owner.from('crm_enquiries').select('updated_at').eq('id', repeated).single()).updated_at
+const third = ok(await owner.rpc('crm_create_project', { ...args, p_workspace: second, p_enquiry: repeated,
+  p_expected: repeatVersion, p_name: 'Another Riverside Project', p_code: 'RF2', p_request: randomUUID() }))
+assert.equal(ok(await service.from('projects').select('client_id').eq('id', third).single()).client_id, converted.client_id)
+assert((await owner.rpc('crm_manage_record', { p_org: org, p_kind: 'client', p_id: converted.client_id, p_action: 'delete' })).error?.code === '22023')
+assert((await owner.rpc('crm_create_project', { ...existing, p_workspace: foreignWorkspace, p_request: randomUUID() })).error)
 const guest = ok(await service.from('stakeholders').insert({
   workspace_id: workspace, user_id: fixture.people.junior.userId, email: fixture.people.junior.email, status: 'active',
 }).select('id').single()).id
@@ -120,11 +138,30 @@ ok(await owner.rpc('add_project_participant', {
 assert.equal(ok(await outsider.from('project_directory').select('id').eq('id', project)).length, 1)
 assert.equal(ok(await outsider.from('crm_enquiries').select('id').eq('id', enquiry)).length, 0)
 assert.equal(ok(await outsider.rpc('crm_related_projects', { p_client: converted.client_id })).length, 0)
+assert.equal(ok(await outsider.rpc('crm_client_details', { p_client: converted.client_id })), null)
+const clientDetails = ok(await owner.rpc('crm_client_details', { p_client: converted.client_id }))
+assert.equal(clientDetails.contacts.filter((person) => person.is_primary).length, 1)
+assert(clientDetails.contacts.some((person) => person.projects.some((access) => access.id === project && access.role === 'observer')))
+const activeContact = clientDetails.contacts.find((person) => person.projects.some((access) => access.id === project))
+assert((await owner.rpc('crm_change_contact', { p_client: converted.client_id, p_contact: activeContact.id, p_action: 'remove', p_data: {} })).error?.code === '22023')
 assert((await outsider.storage.from('crm-references').createSignedUrl(reservation.path, 60)).error)
 assert.ok(ok(await owner.rpc('crm_save_client', {
   p_workspace: workspace, p_id: null, p_data: { kind: 'individual', name: 'Direct client' },
 })))
 
+const copyClient = ok(await owner.rpc('crm_save_client', {
+  p_workspace: null, p_id: null, p_data: { organization_id: org, kind: 'company', name: 'Riverside copy', email: 'RIVERSIDE@example.com' },
+}))
+const copyDetails = ok(await owner.rpc('crm_client_details', { p_client: copyClient }))
+assert.equal(copyDetails.contacts[0].id, clientDetails.contacts.find((person) => person.email === 'riverside@example.com').id)
+assert((await memberApi.rpc('crm_manage_record', { p_org: org, p_kind: 'client', p_id: copyClient, p_action: 'merge', p_target: converted.client_id })).error)
+ok(await owner.rpc('crm_manage_record', { p_org: org, p_kind: 'client', p_id: copyClient, p_action: 'merge', p_target: converted.client_id }))
+assert.equal(ok(await owner.rpc('crm_client_details', { p_client: copyClient })), null)
+assert((await owner.rpc('crm_save_client', {
+  p_workspace: workspace, p_id: null, p_data: { kind: 'company', name: 'riverside ltd' },
+})).error?.details === 'client_name')
+const notifications = ok(await service.from('notifications').select('recipient_profile_id,event_type').eq('subject_id', repeated))
+assert(notifications.some((row) => row.event_type === 'crm.enquiry_assigned' && row.recipient_profile_id === fixture.people.senior.userId))
 const settings = (channel, action) => owner.rpc('crm_manage_intake', { p_workspace: workspace, p_channel: channel, p_action: action }).then(ok)
 assert.equal((await settings('form', 'status')).enabled, false)
 const web = await settings('webhook', 'rotate')
@@ -153,7 +190,11 @@ assert.equal(sent.status, 200)
 const first = await sent.json()
 assert.deepEqual(await (await submitWebhook(web.token, submission)).json(), first)
 const saved = ok(await owner.from('crm_enquiries').select('workspace_id,status,source').eq('id', first.enquiryId).single())
-assert.deepEqual(saved, { workspace_id: workspace, status: 'new', source: 'Studio website' })
+assert.deepEqual(saved, { workspace_id: workspace, status: 'new', source: 'other' })
+await setModule(false, 'all_members')
+assert.equal((await submitWebhook(web.token, randomUUID())).status, 403)
+await setModule(true, 'all_members')
+assert.equal((await submitWebhook(web.token, randomUUID())).status, 200)
 await settings('webhook', 'revoke')
 assert.equal((await submitWebhook(web.token, randomUUID())).status, 403)
 
@@ -190,10 +231,13 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await embedded.getByRole('heading', { name: 'Enquiry received' }).waitFor()
     await signInLocal(page, base, fixture.people.owner.email, fixture.password)
     await page.goto(base + '/crm?org=' + org)
+    await page.waitForURL((address) => address.pathname === '/crm/enquiries')
+    await page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link', { name: 'Clients', exact: true }).waitFor()
     await page.getByRole('button', { name: 'Embedded prospect', exact: true }).click()
     const panel = page.getByRole('dialog', { name: 'Embedded prospect', exact: true })
     await panel.getByRole('button', { name: 'Convert to project' }).click()
     const conversion = page.getByRole('dialog', { name: 'Convert to project', exact: true })
+    assert.equal(await conversion.getByLabel('Project name').inputValue(), 'Embedded prospect')
     await conversion.getByLabel('Project name').fill('Landscape MVP')
     await conversion.getByLabel('Project type').selectOption('landscaping')
     assert.equal(await conversion.getByLabel('Scope in draft Brief').inputValue(), 'A landscape plan')
@@ -203,6 +247,14 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await page.goto(base + '/crm?org=' + org + '&view=clients')
     await page.getByRole('button', { name: 'Embedded prospect', exact: true }).click()
     await page.getByRole('dialog', { name: 'Embedded prospect', exact: true }).getByRole('link', { name: 'Landscape MVP', exact: true }).waitFor()
+    await page.goto(base + '/people?org=' + org + '&tab=external')
+    await page.waitForURL((address) => address.pathname === '/crm/clients')
+    await setModule(false, 'all_members')
+    await page.reload()
+    await page.getByRole('heading', { name: 'CRM is turned off for this studio' }).waitFor()
+    assert.equal(await page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link', { name: 'Clients', exact: true }).count(), 0)
+    await page.getByRole('button', { name: 'Turn on CRM', exact: true }).click()
+    await page.getByRole('heading', { name: 'Clients', exact: true }).waitFor()
   } catch (error) {
     await page.screenshot({ path: 'ops/.tmp/crm-browser-failure.png' })
     throw error
@@ -213,6 +265,20 @@ if (process.env.PLAYWRIGHT_MODULE) {
   }))
   assert.equal(response.status, 200)
 }
+const freshForm = await handler(new Request(config.API_URL + '/functions/v1/crm-intake', {
+  method: 'POST', body: JSON.stringify({ token: form.token, submissionId: randomUUID(), name: 'Unconverted prospect', phone: '1234567890', requirements: 'Intake notification check' }),
+}))
+assert.equal(freshForm.status, 200)
+const lastForm = ok(await owner.from('crm_enquiries').select('id,source,client_id').eq('organization_id', org).eq('name', 'Unconverted prospect').single())
+assert.equal(lastForm.source, 'form')
+assert.equal(lastForm.client_id, null)
+assert.deepEqual(ok(await service.from('notifications').select('recipient_profile_id').eq('subject_id', lastForm.id).eq('event_type', 'crm.enquiry_received')),
+  [{ recipient_profile_id: fixture.people.owner.userId }])
+const drawer = ok(await owner.rpc('list_notification_drawer', { p_org: org }))
+assert(drawer.rows.some((row) => row.event_type === 'crm.enquiry_received'))
+await setModule(false, 'all_members')
+assert(!ok(await owner.rpc('list_notification_drawer', { p_org: org })).rows.some((row) => row.event_type.startsWith('crm.')))
+await setModule(true, 'all_members')
 for (let attempt = 0; attempt < 6; attempt++) {
   const limited = await handler(new Request(config.API_URL + '/functions/v1/crm-intake', {
     method: 'POST', headers: { 'cf-connecting-ip': '192.0.2.81' },

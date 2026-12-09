@@ -50,6 +50,9 @@ export function notificationSentence(row: DrawerNotification): SentencePart[] {
   const versions = row.versions.length ? row.versions : row.version_number ? [row.version_number] : []
   const versionText = versions.map((version) => 'V' + version).join(', ')
   const version = versionText ? [' ', bold(versionText)] : []
+  if (row.event_type === 'crm.enquiry_assigned') return ['You were assigned the enquiry ', name]
+  if (row.event_type === 'crm.enquiry_received') return ['New website enquiry ', name]
+  if (row.event_type === 'crm.follow_up_due') return ['Follow-up due today for ', name]
   if (row.notification_type === 'approval.reminder') return ['Reminder to approve ', name, ...version]
   const type = row.event_type.startsWith('brief.') ? 'brief'
     : row.event_type.startsWith('proposal.') ? 'proposal' : 'design'
@@ -95,6 +98,7 @@ export function notificationHref(row: DrawerNotification, org: string | null) {
   const project = row.project_id && `/workspace/${row.workspace_id}/project/${row.project_id}`
   const link = row.payload?.deep_link
   const query = new URLSearchParams(org ? { org } : {})
+  if (link?.kind === 'crm_enquiry' && link.id) return `/crm/enquiries/${encodeURIComponent(link.id)}${query.size ? '?' + query : ''}`
   if (link?.kind === 'chat_message' && link.id) {
     query.set('workspace', row.workspace_id)
     query.set('message', link.id)

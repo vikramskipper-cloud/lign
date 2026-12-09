@@ -1,3 +1,5 @@
+import { useCrmModule } from '@/features/crm/module'
+import { useConvertedEnquiry, useProjectClient } from '@/features/crm/queries'
 import { profileInitials } from '@/lib/profileInitials'
 import { Link } from 'react-router'
 import { Check, Clock3, Minus } from 'lucide-react'
@@ -45,6 +47,9 @@ export function ProjectOverviewScreen() {
     } = context,
     data = summary.data,
     base = `/workspace/${p.workspace_id}/project/${p.id}/`
+  const crm = useCrmModule(data?.internal ? workspace?.organization_id ?? undefined : undefined)
+  const client = useProjectClient(crm.data?.allowed ? p.id : undefined)
+  const enquiry = useConvertedEnquiry(p.id, crm.data?.allowed === true)
   const brief = useProjectBrief(p.id),
     proposal = useProposal(p.id),
     roster = useProjectAccess(p.id)
@@ -262,18 +267,10 @@ export function ProjectOverviewScreen() {
           : base + 'designs',
     },
   ]
-  const approvers =
-      roster.data?.filter((person) => person.role === 'approver') ?? [],
-    clientApprovers = approvers.filter(
-      (person) =>
-        person.kind === 'stakeholder' || person.email === p.client_email,
-    ),
-    contactEmail = data.internal ? p.client_email ?? clientApprovers[0]?.email : undefined,
-    contactName =
-      p.client_contact_name ??
-      clientApprovers.find((person) => person.email === contactEmail)
-        ?.displayName ??
-      contactEmail,
+  const approvers = roster.data?.filter((person) => person.role === 'approver') ?? [],
+    clientApprovers = approvers.filter((person) => person.kind === 'stakeholder'),
+    contactEmail = data.internal ? clientApprovers[0]?.email : undefined,
+    contactName = clientApprovers[0]?.displayName ?? contactEmail,
     leads = roster.data?.filter((person) => person.role === 'lead') ?? []
   return (
     <div className="project-overview">
@@ -383,6 +380,7 @@ export function ProjectOverviewScreen() {
           <ProjectActivity
             events={data.activity}
             projectId={p.id}
+            enquiryTitle={enquiry.data?.title}
             base={base}
           />
         </div>
@@ -406,12 +404,13 @@ export function ProjectOverviewScreen() {
               ) : (
                 <Person name={data.lead} label="Lead" />
               )}
+              {data.internal && client.data && <p><Link className="project-text"
+                to={`/crm/clients/${client.data.id}?org=${client.data.organization_id}`}>Client: {client.data.name}</Link></p>}
               {data.internal && contactName && (
                 <Person
                   name={contactName}
                   label={
                     'Client' +
-                    (p.client_company ? ' · ' + p.client_company : '') +
                     (clientApprovers.some((a) => a.email === contactEmail)
                       ? ' · Approver'
                       : '')

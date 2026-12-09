@@ -51,7 +51,7 @@ function InviteChoices<Value extends string>({ label, choices, value, onChange, 
 
 export function PeopleInviteModal({
   org, data, permissions, admin, onClose, onInvited, onViewInvited, preset,
-  externalOnly = false, teamOnly = false, returnFocusId = 'people-invite-trigger',
+  externalOnly = false, teamOnly = false, allowObserver = false, initialEmail = '', returnFocusId = 'people-invite-trigger',
 }: {
   org: string
   data: PeopleData
@@ -61,6 +61,8 @@ export function PeopleInviteModal({
   onInvited?: (invites: PreparedInvite[]) => void
   onViewInvited?: () => void
   preset?: { projectId: string; role?: ProjectRole }
+  allowObserver?: boolean
+  initialEmail?: string
   externalOnly?: boolean
   teamOnly?: boolean
   returnFocusId?: string
@@ -71,10 +73,10 @@ export function PeopleInviteModal({
   const canTeam = !externalOnly && (admin || Boolean(workspaces.length))
   const canExternal = !teamOnly && Boolean(projects.length)
   const [kind, setKind] = useState<'team' | 'external'>(preset || !canTeam ? 'external' : 'team')
-  const [emails, setEmails] = useState<string[]>([])
+  const [emails, setEmails] = useState<string[]>(splitEmails(initialEmail))
   const [draft, setDraft] = useState('')
   const [role, setRole] = useState<'member' | 'admin'>('member')
-  const [projectRole, setProjectRole] = useState<'approver' | 'reviewer'>(preset?.role === 'reviewer' ? 'reviewer' : 'approver')
+  const [projectRole, setProjectRole] = useState<'approver' | 'reviewer' | 'observer'>(preset?.role === 'reviewer' ? 'reviewer' : 'approver')
   const [project, setProject] = useState(preset?.projectId ?? '')
   const [workspace, setWorkspace] = useState(workspaces[0]?.id ?? '')
   const [messageOpen, setMessageOpen] = useState(false)
@@ -85,6 +87,9 @@ export function PeopleInviteModal({
   const input = useRef<HTMLInputElement>(null)
   const submitting = useRef(false)
   const chosen = projects.find((entry) => entry.id === project)
+  const observer = { id: 'observer', label: 'Observer', description: 'Can view shared project information.' } as const
+  const availableProjectRoles = allowObserver && chosen && permissions.workspaces[chosen.workspaceId]
+    ? [...projectRoles, observer] : projectRoles
   const activeEmails = [...new Set([...emails, ...splitEmails(draft)])]
   const alreadyMembers = new Set(data.people.filter((person) =>
     (kind === 'team' && !admin)
@@ -94,7 +99,7 @@ export function PeopleInviteModal({
   const recipients = activeEmails.filter((email) =>
     validEmail(email) && !alreadyMembers.has(email) && !results.some((result) => result.email === email),
   )
-  const canSend = recipients.length > 0 && (kind === 'team' ? canTeam && (admin || workspaces.some(({ id }) => id === workspace)) : canExternal && Boolean(chosen))
+  const canSend = recipients.length > 0 && (kind === 'team' ? canTeam && (admin || workspaces.some(({ id }) => id === workspace)) : canExternal && Boolean(chosen) && availableProjectRoles.some((entry) => entry.id === projectRole))
   const fieldsLocked = action.isPending || results.length > 0
   const remember = (value: string) => {
     setEmails((current) => [...new Set([...current, ...splitEmails(value)])])
@@ -104,6 +109,10 @@ export function PeopleInviteModal({
   function viewInvited() {
     onClose()
     onViewInvited?.()
+    if (kind === 'external' && chosen) {
+      navigate(`/workspace/${chosen.workspaceId}/project/${chosen.id}/people`)
+      return
+    }
     navigate('/people?' + new URLSearchParams({ ...(org ? { org } : {}), tab: 'invited' }))
   }
 
@@ -212,7 +221,7 @@ export function PeopleInviteModal({
             <InvitePicker label="Project" value={project} disabled={fieldsLocked}
               choices={projects.map((entry) => ({ ...entry, context: data.workspaces.find(({ id }) => id === entry.workspaceId)?.name }))}
               onChange={(id) => { setProject(id); setProjectRole('approver') }} />
-            <InviteChoices label="Project role" value={projectRole} disabled={fieldsLocked} choices={projectRoles} onChange={setProjectRole} />
+            <InviteChoices label="Project role" value={projectRole} disabled={fieldsLocked} choices={availableProjectRoles} onChange={setProjectRole} />
             <p className="people-muted">They’ll get an email invite to this project only. Sign-in is required to respond.</p>
           </>}
           <div className="invite-message">

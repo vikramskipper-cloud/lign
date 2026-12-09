@@ -1,6 +1,5 @@
 import { lazy, Suspense, useDeferredValue, useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router'
-import * as Tabs from '@radix-ui/react-tabs'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
@@ -9,6 +8,8 @@ import { useWorkspaceMemberOptions } from '@/features/projects/newProject'
 import { useNavigationContext } from '@/shell/navigationContext'
 import { Drawer } from '@/ui/dialog'
 import { CrmEditor } from './CrmEditor'
+import { useCrmModule, isModuleEnabled } from './module'
+import { useSaveCrmModule } from './ModuleSettings'
 import { stages, useCrmList, type Client, type CrmTab, type Enquiry } from './queries'
 import '@/features/organization/navigation.css'
 import './crm.css'
@@ -22,18 +23,40 @@ function today() {
 
 export function Component() {
   const scope = useNavigationContext()
-  return <CrmPage key={scope.organizationId} />
+  const org = scope.organizationId ?? ''
+  const { section, recordId } = useParams()
+  const [params] = useSearchParams()
+  const module = useCrmModule(org || undefined)
+  const save = useSaveCrmModule(org)
+  if (section !== 'clients' && section !== 'enquiries') {
+    const next = new URLSearchParams(params)
+    const tab = next.get('view') ?? next.get('tab')
+    next.delete('tab')
+    next.delete('view')
+    return <Navigate replace to={`/crm/${tab === 'clients' ? 'clients' : 'enquiries'}?${next}`} />
+  }
+  if (scope.isLoading || (org && module.isPending)) return <p role="status">Loading CRM…</p>
+  if (module.isError) return <p role="alert">Could not load CRM settings. <button onClick={() => void module.refetch()}>Retry</button></p>
+  if (!module.data) return <h1>CRM access required</h1>
+  if (!isModuleEnabled(module.data, 'crm')) return <div className="management-page">
+    <h1>CRM is turned off for this studio</h1>
+    {module.data.canManage && <button type="button" className="management-button" disabled={save.isPending}
+      onClick={() => save.mutate({ enabled: true, access: module.data!.access })}>Turn on CRM</button>}
+    {save.isError && <p role="alert">Could not turn on CRM.</p>}
+  </div>
+  if (!module.data.allowed) return <div className="management-page"><h1>CRM access required</h1></div>
+  return <CrmPage key={org + ':' + section} tab={section} recordId={recordId} />
 }
 
-function CrmPage() {
+function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
   const scope = useNavigationContext()
+  const navigate = useNavigate()
   const { user } = useSession()
   const [params, setParams] = useSearchParams()
   const org = scope.organizationId ?? ''
   const workspaces = scope.workspaces.filter((item) => item.organization_id === org && item.status === 'active')
   const managedQuery = useManageableWorkspaces(org, workspaces)
   const managed = managedQuery.data ?? []
-  const tab: CrmTab = params.get('view') === 'clients' ? 'clients' : 'enquiries'
   const requestedWorkspace = params.get('workspace') ?? ''
   const workspace = workspaces.some((item) => item.id === requestedWorkspace) ? requestedWorkspace : ''
   const [search, setSearch] = useState('')
@@ -43,7 +66,7 @@ function CrmPage() {
   const [page, setPage] = useState(0)
   const [create, setCreate] = useState(false)
   const [connect, setConnect] = useState(false)
-  const selected = params.get('record') ?? ''
+  const selected = recordId ?? params.get('record') ?? ''
   useEffect(() => { setPage(0); setAssignee('') }, [workspace])
   const name = (id: string) => workspaces.find((item) => item.id === id)?.name ?? 'Workspace'
   const query = useCrmList(org, tab, {
@@ -53,65 +76,52 @@ function CrmPage() {
   const members = useWorkspaceMemberOptions(workspace && managed.includes(workspace) && tab === 'enquiries' ? workspace : undefined)
   const record = useQuery({
     queryKey: ['crm', user?.id, org, tab, 'record', selected, workspaces.map((item) => item.id)],
-    enabled: Boolean(selected && workspaces.length),
+    enabled: Boolean(selected && org),
     queryFn: async () => {
       const { data, error } = await supabase.from(tab === 'clients' ? 'crm_clients' : 'crm_enquiries')
-        .select('*').in('workspace_id', workspaces.map((item) => item.id)).eq('id', selected).maybeSingle()
+        .select('*').eq('organization_id', org).eq('id', selected).maybeSingle()
       if (error) throw error
       return data as Enquiry | Client | null
     },
   })
-  const editable = tab === 'clients' ? workspaces.filter((item) => managed.includes(item.id)) : workspaces
-  const initial = editable.find((item) => item.id === workspace)?.id ?? editable[0]?.id ?? ''
+  const initial = workspace || ''
   const close = () => {
     setCreate(false)
-    if (selected) setParams((previous) => { const next = new URLSearchParams(previous); next.delete('record'); return next }, { replace: true })
+    if (selected) {
+      const next = new URLSearchParams(params)
+      next.delete('record')
+      navigate(`/crm/${tab}?${next}`, { replace: true })
+    }
   }
   const openRecord = (id: string, view: CrmTab) => {
     setCreate(false)
-    if (view !== tab) setPage(0)
-    setParams((previous) => {
-      const next = new URLSearchParams(previous)
-      next.set('record', id)
-      next.set('view', view)
-      return next
-    }, { replace: true })
+    const next = new URLSearchParams(params)
+    next.delete('record')
+    navigate(`/crm/${view}/${id}?${next}`)
   }
   const count = query.data?.total ?? 0
 
   return <div className="management-page crm-page">
     <header className="management-heading">
-      <div><h1>CRM</h1><p>Track new enquiries and connect clients to projects.</p></div>
+      <div><h1>{tab === 'clients' ? 'Clients' : 'Enquiries'}</h1><p>Track new enquiries and connect clients to projects.</p></div>
       <div className="crm-header-actions">
-        {managed.length > 0 && <button type="button" className="management-button" onClick={() => setConnect(true)}>Connect enquiry form</button>}
-        {editable.length > 0 && <button type="button" className="management-button management-primary" onClick={() => setCreate(true)}>
+        {tab === 'enquiries' && managed.length > 0 && <button type="button" className="management-button" onClick={() => setConnect(true)}>Connect enquiry form</button>}
+        <button type="button" className="management-button management-primary" onClick={() => setCreate(true)}>
           {tab === 'enquiries' ? '+ New enquiry' : '+ New client'}
-        </button>}
+        </button>
       </div>
     </header>
-    <Tabs.Root value={tab} onValueChange={(value) => {
-      setPage(0)
-      setSearch('')
-      setParams((previous) => {
-        const next = new URLSearchParams(previous)
-        next.set('view', value)
-        next.delete('record')
-        return next
-      }, { replace: true })
-    }}>
+    <div>
       <div className="crm-toolbar">
-        <Tabs.List className="project-status-track" aria-label="CRM">
-          <Tabs.Trigger value="enquiries">Enquiries</Tabs.Trigger><Tabs.Trigger value="clients">Clients</Tabs.Trigger>
-        </Tabs.List>
         <label className="crm-search">
           <span className="sr-only">Search {tab}</span>
           <input type="search" placeholder={tab === 'clients' ? 'Search clients' : 'Search enquiries'} value={search}
             onChange={(event) => { setSearch(event.target.value); setPage(0) }} />
         </label>
       </div>
-      <Tabs.Content value={tab}>
+      <div>
         <div className="crm-toolbar crm-filters">
-          {workspaces.length > 1 && <label><span className="sr-only">Workspace</span>
+          {tab === 'enquiries' && workspaces.length > 1 && <label><span className="sr-only">Workspace</span>
             <select value={workspace} onChange={(event) => {
               const id = event.target.value
               setParams((previous) => {
@@ -138,19 +148,19 @@ function CrmPage() {
             : query.isError ? <p className="crm-empty" role="alert">Could not load {tab}. <button type="button" className="auth-link" onClick={() => void query.refetch()}>Retry</button></p>
             : !query.data?.rows.length ? <p className="crm-empty">{search || status || due || assignee ? 'Nothing matches these filters.' : tab === 'clients' ? 'No clients yet.' : 'No enquiries yet.'}</p>
             : <div className="management-table-scroll"><table className="management-table">
-                <thead><tr><th>{tab === 'clients' ? 'Client' : 'Enquiry'}</th>{workspaces.length > 1 && <th>Workspace</th>}
+                <thead><tr><th>{tab === 'clients' ? 'Client' : 'Enquiry'}</th>{tab === 'enquiries' && workspaces.length > 1 && <th>Workspace</th>}
                   {tab === 'enquiries' ? <><th>Stage</th><th>Assigned to</th><th>Source</th><th>Follow-up</th></> : <><th>Type</th><th>Phone</th></>}
                 </tr></thead>
                 <tbody>{query.data.rows.map((row) => <tr key={row.id}>
-                  <td><button type="button" className="crm-row-name" onClick={() => openRecord(row.id, tab)}>{row.name}</button>
+                  <td><button type="button" className="crm-row-name" onClick={() => openRecord(row.id, tab)}>{'title' in row ? row.title : row.name}</button>
                     <span className="crm-row-contact">{row.email ?? row.phone}</span></td>
-                  {workspaces.length > 1 && <td>{name(row.workspace_id)}</td>}
+                  {tab === 'enquiries' && workspaces.length > 1 && <td>{row.workspace_id ? name(row.workspace_id) : 'Unassigned'}</td>}
                   {'status' in row ? <>
                     <td><span className="crm-stage" data-stage={row.status}>{stages.find(([value]) => value === row.status)?.[1]}</span></td>
-                    <td>{row.assignee_name || (row.assigned_member_id ? 'Assigned' : 'Unassigned')}</td><td>{row.source}</td><td className={row.follow_up_on && row.follow_up_on <= today() && !['converted', 'lost'].includes(row.status) ? 'crm-overdue' : ''}>
+                    <td>{row.assignee_name || (row.assigned_member_id ? 'Assigned' : 'Unassigned')}</td><td>{row.source}</td><td className={row.follow_up_on && row.follow_up_on <= today() && !['won', 'lost'].includes(row.status) ? 'crm-overdue' : ''}>
                       {row.follow_up_on ? new Date(row.follow_up_on + 'T00:00:00').toLocaleDateString() : '—'}
                     </td>
-                  </> : <><td>{row.kind === 'business' ? 'Business' : 'Individual'}</td><td>{row.phone ?? '—'}</td></>}
+                  </> : <><td>{row.kind === 'company' ? 'Company' : 'Individual'}</td><td>{row.phone ?? '—'}</td></>}
                 </tr>)}</tbody>
               </table></div>}
         </div>
@@ -159,12 +169,12 @@ function CrmPage() {
           <span>Page {page + 1}</span>
           <button className="management-button" disabled={(page + 1) * 25 >= count} onClick={() => setPage((value) => value + 1)}>Next</button>
         </div>}
-      </Tabs.Content>
-    </Tabs.Root>
+      </div>
+    </div>
     {(create || (selected && record.data)) && <CrmEditor key={create ? 'new' : selected} tab={tab} record={create ? undefined : record.data ?? undefined}
-      workspace={initial} options={create ? editable : workspaces} managed={managed} close={close} openRecord={openRecord} />}
+      org={org} studioAdmin={scope.isAdmin} workspace={initial} options={workspaces} managed={managed} close={close} openRecord={openRecord} />}
     {selected && !record.data && !create && <Drawer width={460} title="CRM record" className="lign-warm" onClose={close}>
-      <p role="status">{record.isPending && workspaces.length ? 'Loading record…' : 'This record is unavailable.'}</p>
+      <p role="status">{record.isPending ? 'Loading record…' : 'This record is unavailable.'}</p>
     </Drawer>}
     {connect && <Suspense fallback={null}>
       <ConnectIntake options={workspaces.filter((item) => managed.includes(item.id))} selectedWorkspace={workspace} close={() => setConnect(false)} />

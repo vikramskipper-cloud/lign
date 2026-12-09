@@ -29,7 +29,7 @@ export function NotificationCenter({ wsId, onNavigate }: Props) {
     markRead.mutate(n.id)
     const dl = n.payload?.deep_link
     if (dl?.kind && dl?.id) {
-      nav(`/deep/${dl.kind}/${dl.id}`)
+      nav(dl.kind === 'crm_enquiry' ? `/crm/enquiries/${dl.id}` : `/deep/${dl.kind}/${dl.id}`)
     }
     onNavigate?.()
   }
