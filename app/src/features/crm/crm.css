@@ -520,8 +520,13 @@
 .crm-new-enquiry-fields .crm-field small { color: var(--muted); font-weight: 400; }
 .crm-enquiry-client-chip { display: flex; align-items: center; gap: 8px; background: var(--paper); padding: 6px 8px; border-radius: 10px; }
 .crm-enquiry-client-chip button { margin-left: auto; }
-.crm-enquiry-person-heading { display: flex; justify-content: space-between; }
-.crm-enquiry-person { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; }
+.crm-enquiry-from { display: grid; gap: 8px; }
+.crm-enquiry-from-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.crm-enquiry-from-heading h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.crm-enquiry-from-heading button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-size: 13px; font-weight: 600; }
+.crm-enquiry-person { display: grid; gap: 12px; }
+.crm-enquiry-client-chip small { display: block; color: var(--muted); }
+.crm-enquiry-match .management-button { min-height: 28px; padding: 0 10px; background: var(--white); font-size: 12px; }
 .crm-enquiry-value { position: relative; display: block; }
 .crm-enquiry-value > span { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
 .crm-new-enquiry-fields .crm-enquiry-value input { padding-inline-start: 35px; }
