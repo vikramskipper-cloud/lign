@@ -198,6 +198,55 @@ assert.equal((await submitWebhook(web.token, randomUUID())).status, 200)
 await settings('webhook', 'revoke')
 assert.equal((await submitWebhook(web.token, randomUUID())).status, 403)
 
+const clientCreationOrg = await createOrg()
+const clientCreationWorkspace = await createWorkspace(clientCreationOrg, 'Client creation tests')
+const createClientRecord = (p_data, options = {}) => owner.rpc('crm_create_client', {
+  p_org: clientCreationOrg, p_workspace: clientCreationWorkspace, p_data, ...options,
+})
+const bareCompany = ok(await createClientRecord({ name: 'Test Studio Pvt. Ltd.', kind: 'company' }))
+assert.equal(ok(await owner.rpc('crm_client_details', { p_client: bareCompany })).contacts.length, 0)
+const nameDuplicate = ok(await owner.rpc('crm_client_duplicate', {
+  p_org: clientCreationOrg, p_name: 'TEST-STUDIO', p_email: '',
+}))
+assert.equal(nameDuplicate.kind, 'name')
+assert.equal(nameDuplicate.clientId, bareCompany)
+assert.equal(nameDuplicate.contactCount, 0)
+const individual = ok(await createClientRecord({ name: 'Test Person', kind: 'individual', email: '   TEST.PERSON@EXAMPLE.COM   ' }))
+const primary = ok(await owner.rpc('crm_client_details', { p_client: individual })).contacts[0]
+assert.equal(primary.name, 'Test Person')
+assert.equal(primary.email, 'test.person@example.com')
+assert.equal(primary.is_primary, true)
+const contactDuplicate = ok(await owner.rpc('crm_client_duplicate', {
+  p_org: clientCreationOrg, p_name: 'TEST-STUDIO', p_email: 'TEST.PERSON@EXAMPLE.COM',
+}))
+assert.equal(contactDuplicate.kind, 'email')
+assert.equal(contactDuplicate.clientId, individual)
+assert.equal(contactDuplicate.contactId, primary.id)
+assert.equal((await outsider.rpc('crm_client_duplicate', {
+  p_org: clientCreationOrg, p_name: 'TEST-STUDIO', p_email: primary.email,
+})).error?.code, '42501')
+assert.equal((await createClientRecord({ name: 'Invalid email client', kind: 'company', email: 'wrong' })).error?.code, '22023')
+
+const firstLinkEnquiry = ok(await owner.rpc('crm_save_enquiry', { p_workspace: clientCreationWorkspace, p_id: null, p_data: { name: 'Atomic enquiry' } }))
+const firstLinkVersion = ok(await owner.from('crm_enquiries').select('updated_at').eq('id', firstLinkEnquiry).single()).updated_at
+assert.equal((await createClientRecord({ name: 'Failed atomic client', kind: 'company' }, {
+  p_enquiry: firstLinkEnquiry, p_enquiry_expected: '2000-01-01T00:00:00Z',
+})).error?.code, 'PT409')
+assert.equal(ok(await owner.from('crm_clients').select('id').eq('organization_id', clientCreationOrg).eq('name', 'Failed atomic client')).length, 0)
+const atomicClient = ok(await createClientRecord({ name: 'Linked company', kind: 'company', contact_name: 'Primary designer' }, {
+  p_enquiry: firstLinkEnquiry, p_enquiry_expected: firstLinkVersion,
+}))
+assert.equal(ok(await owner.from('crm_enquiries').select('client_id').eq('id', firstLinkEnquiry).single()).client_id, atomicClient)
+assert.equal(ok(await owner.rpc('crm_client_details', { p_client: atomicClient })).contacts[0].name, 'Primary designer')
+
+assert.equal(ok(await owner.rpc('crm_add_invite_contact', {
+  p_org: clientCreationOrg, p_client: bareCompany, p_data: {}, p_existing_contact: primary.id,
+})), primary.email)
+assert.equal(ok(await owner.rpc('crm_client_details', { p_client: bareCompany })).contacts[0].is_primary, true)
+const emptyDestination = ok(await createClientRecord({ name: 'Empty merge destination', kind: 'company' }))
+ok(await owner.rpc('crm_manage_record', { p_org: clientCreationOrg, p_kind: 'client', p_id: atomicClient, p_action: 'merge', p_target: emptyDestination }))
+assert.equal(ok(await owner.rpc('crm_client_details', { p_client: emptyDestination })).contacts[0].is_primary, true)
+
 if (process.env.PLAYWRIGHT_MODULE) {
   const { chromium } = await import(process.env.PLAYWRIGHT_MODULE)
   const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH })
@@ -235,6 +284,33 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await page.getByRole('heading', { name: 'No clients yet', exact: true }).waitFor()
     assert.equal(await page.getByRole('button', { name: 'New client', exact: true }).count(), 2)
     await page.getByRole('link', { name: 'Go to enquiries', exact: true }).waitFor()
+    await page.getByRole('button', { name: 'New client', exact: true }).first().click()
+    const clientModal = page.getByRole('dialog', { name: 'New client', exact: true })
+    await clientModal.getByRole('radio', { name: 'Company', exact: true }).waitFor()
+    assert(await clientModal.getByRole('radio', { name: 'Company', exact: true }).isChecked())
+    assert.equal(await clientModal.getByLabel('Website', { exact: true }).count(), 0)
+    const clientNameField = clientModal.getByRole('textbox', { name: 'Company name', exact: true })
+    await clientNameField.fill('Directory Studio Ltd')
+    await clientModal.getByRole('textbox', { name: 'Email', exact: true }).fill('Directory.Contact@Example.com')
+    await clientModal.getByText('Individual', { exact: true }).click()
+    assert.equal(await clientModal.getByRole('textbox', { name: 'Full name', exact: true }).inputValue(), 'Directory Studio Ltd')
+    assert.equal(await clientModal.getByRole('textbox', { name: 'Email', exact: true }).inputValue(), 'Directory.Contact@Example.com')
+    await clientModal.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Discard this client?', exact: true }).getByRole('button', { name: 'Cancel', exact: true }).click()
+    await clientModal.getByText('Company', { exact: true }).click()
+    await clientModal.getByRole('button', { name: 'Create client', exact: true }).click()
+    await page.getByRole('heading', { name: 'Directory Studio Ltd Company' }).waitFor()
+    const createdClientPath = new URL(page.url()).pathname
+    await page.getByRole('navigation', { name: 'Breadcrumb', exact: true }).getByRole('link', { name: 'Clients', exact: true }).click()
+    await page.getByRole('button', { name: 'Directory Studio Ltd', exact: true }).waitFor()
+    await page.getByRole('button', { name: 'New client', exact: true }).first().click()
+    await clientNameField.fill('Directory-Studio')
+    await clientModal.getByRole('status').getByText(/Directory Studio Ltd already exists/).waitFor()
+    await clientModal.getByRole('textbox', { name: 'Email', exact: true }).fill('DIRECTORY.CONTACT@example.com')
+    await clientModal.getByRole('status').getByText(/directory.contact@example.com belongs to/).waitFor()
+    await clientModal.getByRole('button', { name: 'Use existing', exact: true }).click()
+    await page.waitForURL((address) => address.pathname === createdClientPath)
+
     await page.goto(base + '/crm/enquiries?org=' + otherOrg)
     const firstRun = page.getByRole('region', { name: 'Bring every new enquiry into one place' })
     await firstRun.getByRole('button', { name: 'Connect form', exact: true }).waitFor()
@@ -274,7 +350,14 @@ if (process.env.PLAYWRIGHT_MODULE) {
       page.waitForResponse((response) => response.url().includes('crm_save_enquiry') && response.ok()),
       newEnquiry.getByRole('button', { name: 'Save', exact: true }).click(),
     ])
-    await page.getByRole('dialog', { name: 'First manual enquiry' }).getByRole('button', { name: 'Close', exact: true }).click()
+    const firstEnquiry = page.getByRole('dialog', { name: 'First manual enquiry' })
+    await firstEnquiry.getByText('Link to client', { exact: true }).click()
+    await firstEnquiry.getByRole('button', { name: 'Create client', exact: true }).click()
+    await clientModal.getByText('Individual', { exact: true }).click()
+    assert.equal(await clientModal.getByRole('textbox', { name: 'Full name', exact: true }).inputValue(), 'First client')
+    await clientModal.getByRole('button', { name: 'Create client', exact: true }).click()
+    await firstEnquiry.getByRole('link', { name: 'Client: First client →', exact: true }).waitFor()
+    await firstEnquiry.getByRole('button', { name: 'Close', exact: true }).click()
     const stages = page.getByRole('tablist', { name: 'Enquiry stages' })
     await stages.getByRole('tab', { name: 'Won', exact: true }).click()
     await page.getByText('No won enquiries yet.', { exact: true }).waitFor()
@@ -446,8 +529,15 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await page.getByRole('menuitem', { name: 'Edit details', exact: true }).waitFor()
     assert.equal(new URL(page.url()).pathname, '/crm/clients')
     await page.getByRole('menuitem', { name: 'Give project access', exact: true }).click()
-    await page.getByRole('dialog', { name: 'Give project access', exact: true }).getByRole('button', { name: 'Use a new email', exact: true }).click()
-    await page.getByRole('dialog', { name: 'Invite people', exact: true }).getByRole('button', { name: 'Cancel', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Give project access', exact: true }).getByRole('button', { name: 'Add a contact', exact: true }).click()
+    const newAccessContact = page.getByRole('dialog', { name: 'Add contact', exact: true })
+    await newAccessContact.getByRole('textbox', { name: 'Full name', exact: true }).fill('Project contact')
+    await newAccessContact.getByRole('textbox', { name: 'Email', exact: true }).fill('FUTURE-CONTACT@example.com')
+    await newAccessContact.getByRole('button', { name: 'Use existing', exact: true }).click()
+    const inviteContact = page.getByRole('dialog', { name: 'Invite people', exact: true })
+    await inviteContact.getByText('future-contact@example.com', { exact: true }).waitFor()
+    await inviteContact.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Discard changes?', exact: true }).getByRole('button', { name: 'Discard changes', exact: true }).click()
     await projectClientMenu()
     await page.getByRole('menuitem', { name: 'Open client', exact: true }).click()
     await page.getByRole('heading', { name: 'Embedded prospect Individual' }).waitFor()

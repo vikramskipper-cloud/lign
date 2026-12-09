@@ -12,6 +12,7 @@ import { readLastWorkspace } from '@/shell/WorkspaceSwitcher'
 import type { WorkspaceRow } from '@/shell/queries'
 import { Avatar, CrmSelect, MoreActions } from './controls'
 import { References } from './CrmEditor'
+import { CreateClientModal } from './CreateClientModal'
 import { EnquiryFields } from './EnquiryFields'
 import { InvitePicker } from '@/features/access/InvitePicker'
 import { LostReason } from './LostReason'
@@ -33,6 +34,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
   const [error, setError] = useState('')
   const [lost, showLost] = useState(false)
   const [convert, showConvert] = useState(false)
+  const [createClient, showCreateClient] = useState(false)
   const [clientSearch, setClientSearch] = useState('')
   const [contactOpen, setContactOpen] = useState(false)
   const [editingTitle, setEditingTitle] = useState(false)
@@ -41,7 +43,6 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
   const [amount, setAmount] = useState<string>()
   const [currency, setCurrency] = useState<string>()
   const running = useRef(false)
-  const newClient = useRef<string>()
   const open = isOpen(enquiry.status)
   const members = useWorkspaceMemberOptions(enquiry.workspace_id ?? undefined)
   const clients = useCrmList(org, 'clients', { ...emptyCrmFilters, search: useDeferredValue(clientSearch.trim()), enabled: !enquiry.client_id && !enquiry.converted_at })
@@ -67,20 +68,12 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
   const dirty = (title !== undefined && title !== enquiry.title) || (notes !== undefined && notes !== enquiry.notes)
     || (amount !== undefined && amount !== String(enquiry.estimated_value ?? '')) || (currency !== undefined && currency !== (enquiry.currency ?? ''))
 
-  async function update(changes: Record<string, unknown>, target = enquiry.workspace_id, createClient = false) {
+  async function update(changes: Record<string, unknown>, target = enquiry.workspace_id) {
     if (running.current) return false
     running.current = true
     setBusy(true)
     setError('')
     try {
-      if (createClient) {
-        newClient.current ??= await crmRpc<string>('crm_save_client', {
-          p_workspace: target, p_id: null, p_expected: null,
-          p_data: { organization_id: org, name: enquiry.company || enquiry.name, kind: enquiry.company ? 'company' : 'individual',
-            contact_name: enquiry.name, email: enquiry.email, phone: enquiry.phone },
-        })
-        changes.client_id = newClient.current
-      }
       await saveEnquiryChanges(enquiry, changes, target)
       await cache.invalidateQueries({ queryKey: ['crm'] })
       return true
@@ -156,7 +149,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
           : !enquiry.converted_at && <details><summary>Link to client</summary>
             <InvitePicker label="Existing client" value="" choices={((clients.data?.rows ?? []) as Client[]).map((client) => ({ id: client.id, name: client.name, context: client.email ?? undefined }))}
               onChange={(client_id) => void update({ client_id })} onSearchChange={setClientSearch} disabled={busy} />
-            <button className="auth-link" type="button" disabled={busy} onClick={() => void update({}, enquiry.workspace_id, true)}>Create client from this contact</button>
+            <button className="auth-link" type="button" disabled={busy} onClick={() => showCreateClient(true)}>Create client</button>
           </details>}
       </section>
       <section className="management-card crm-drawer-fields" aria-label="Enquiry details">
@@ -214,6 +207,8 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
         })}
       </section>
     </Drawer>
+    {createClient && <CreateClientModal org={org} origin={{ kind: 'enquiry', enquiry }} onClose={() => showCreateClient(false)}
+      onClient={() => showCreateClient(false)} />}
     {lost && <LostReason busy={busy} onClose={() => showLost(false)} onSubmit={async (reason) => {
       if (await update({ status: 'lost', lost_reason: reason })) showLost(false)
     }} />}

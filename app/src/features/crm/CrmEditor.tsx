@@ -17,7 +17,7 @@ interface CrmEditorProps {
   tab: CrmTab
   org: string
   forClient?: Client
-  record?: Enquiry | Client
+  record?: Client
   workspace: string
   options: WorkspaceRow[]
   close: () => void
@@ -106,7 +106,7 @@ export function References({ enquiry, admin }: { enquiry: Enquiry; admin: boolea
 }
 
 export function CrmEditor({ tab, org, record, workspace: initial, options, close, openRecord, forClient }: CrmEditorProps) {
-  const client = record && 'kind' in record ? record : undefined
+  const client = record
   const [workspace, setWorkspace] = useState(initial)
   const [kind, setKind] = useState<Client['kind']>(client?.kind ?? 'individual')
   const [source, setSource] = useState('manual')
@@ -115,12 +115,11 @@ export function CrmEditor({ tab, org, record, workspace: initial, options, close
   const [changed, setChanged] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [duplicate, setDuplicate] = useState('')
   const [search, setSearch] = useState('')
   const submitting = useRef(false)
   const cache = useQueryClient()
   const members = useWorkspaceMemberOptions(tab === 'enquiries' && workspace ? workspace : undefined)
-  const clients = useCrmList(org, 'clients', { ...emptyCrmFilters, search: duplicate || search, enabled: tab === 'enquiries' || Boolean(duplicate) })
+  const clients = useCrmList(org, 'clients', { ...emptyCrmFilters, search, enabled: tab === 'enquiries' })
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (submitting.current) return
@@ -138,22 +137,16 @@ export function CrmEditor({ tab, org, record, workspace: initial, options, close
       toast.success(tab === 'enquiries' ? 'Enquiry saved.' : 'Client saved.')
       openRecord(id, tab)
     } catch (failure) {
-      if ((failure as { details?: string }).details === 'client_name') setDuplicate(String(form.get('name') ?? ''))
       setError(crmError(failure, 'Could not save. Check the fields and try again.'))
     } finally { submitting.current = false; setBusy(false) }
   }
 
-  return <Drawer title={client ? 'Edit client' : tab === 'enquiries' ? 'New enquiry' : 'New client'}
+  return <Drawer title={tab === 'enquiries' ? 'New enquiry' : 'Edit client'}
     onClose={close} dirty={changed} dismissDisabled={busy} width={460} className="lign-warm crm-modal"
     footer={<><DialogClose type="button" data-modal-cancel disabled={busy}>Cancel</DialogClose>
       <button type="submit" data-modal-primary form={formId} disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></>}>
     <form id={formId} className="crm-fields" onSubmit={save} onChange={() => setChanged(true)}>
       {error && <p className="crm-error" role="alert">{error}</p>}
-      {duplicate && <div>
-        {(clients.data?.rows ?? []).filter((entry) => entry.name.toLowerCase() === duplicate.toLowerCase()).map((entry) =>
-          <button type="button" className="auth-link" key={entry.id} onClick={() => openRecord(entry.id, 'clients')}>Use existing {entry.name}</button>)}
-        <label><input name="allow_duplicate" value="true" type="checkbox" /> Create a separate client with this name</label>
-      </div>}
       {tab === 'enquiries' ? <>
         <Field label="Enquiry title"><input name="title" required maxLength={120} /></Field>
         <EnquiryFields enquiry={forClient ? { name: forClient.name } : undefined} />
@@ -184,13 +177,6 @@ export function CrmEditor({ tab, org, record, workspace: initial, options, close
           onChange={(value) => { setKind(value); setChanged(true) }} /></div>
         <Field label={kind === 'company' ? 'Company name' : 'Client name'}><input name="name" required maxLength={160} defaultValue={client?.name ?? ''} /></Field>
         <Field label="Website"><input name="website" type="url" maxLength={300} defaultValue={client?.website ?? ''} /></Field>
-        {!client && <>
-          <Field label="Primary contact name"><input name="contact_name" maxLength={120} /></Field>
-          <div className="crm-field-pair">
-            <Field label="Email"><input name="email" type="email" maxLength={254} /></Field>
-            <Field label="Phone"><input name="phone" type="tel" maxLength={40} /></Field>
-          </div>
-        </>}
       </>}
       <Field label="Internal notes"><textarea name="notes" rows={4} maxLength={10000} defaultValue={client?.notes ?? ''} /></Field>
     </form>

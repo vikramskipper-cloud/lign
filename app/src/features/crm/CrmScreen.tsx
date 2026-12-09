@@ -12,6 +12,7 @@ import { Drawer } from '@/ui/dialog'
 import { MoreActions } from './controls'
 import { useConnectedForms } from './intakeQueries'
 import { CrmEditor } from './CrmEditor'
+import { CreateClientModal } from './CreateClientModal'
 import { Enquiries } from './Enquiries'
 import { EnquiryDrawer } from './EnquiryDrawer'
 import { Clients } from './Clients'
@@ -66,6 +67,7 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
   const managed = useManageableWorkspaces(org, workspaces).data ?? []
   const requestedWorkspace = params.get('workspace') ?? params.get('ws') ?? ''
   const workspace = workspaces.some((item) => item.id === requestedWorkspace) ? requestedWorkspace : ''
+  const [creatingClient, setCreatingClient] = useState(false)
   const [editor, setEditor] = useState<{ tab: CrmTab; record?: Client; forClient?: Client }>()
   const [connectionWorkspace, setConnectionWorkspace] = useState<string>()
   const connectedForms = useConnectedForms(tab === 'enquiries' ? managed : [])
@@ -99,7 +101,7 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
   }, { replace: true })
   const close = () => route(tab, undefined, true)
   const openRecord = (id: string, view: CrmTab) => { setEditor(undefined); route(view, id) }
-  const create = () => setEditor({ tab })
+  const create = () => { if (tab === 'clients') setCreatingClient(true); else setEditor({ tab }) }
   const createClientEnquiry = (client: Client) => setEditor({ tab: 'enquiries', forClient: client })
   const clientListParams = new URLSearchParams(params)
   clientListParams.delete('record')
@@ -137,6 +139,8 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
     {selected && !record.data && <Drawer width={460} title="CRM record" className="lign-warm" onClose={close}>
       <p role="status">{record.isPending ? 'Loading record…' : 'This record is unavailable.'}</p>
     </Drawer>}
+    {creatingClient && <CreateClientModal org={org} origin={{ kind: 'directory', workspace }}
+      onClose={() => setCreatingClient(false)} onClient={(id) => { setCreatingClient(false); route('clients', id) }} />}
     {editor && <CrmEditor tab={editor.tab} org={org} record={editor.record} forClient={editor.forClient} workspace={workspace} options={workspaces} close={() => setEditor(undefined)} openRecord={openRecord} />}
     {connectionWorkspace !== undefined && <Suspense fallback={null}>
       <ConnectIntake options={workspaces.filter((item) => managed.includes(item.id))} selectedWorkspace={connectionWorkspace} close={() => setConnectionWorkspace(undefined)} />
