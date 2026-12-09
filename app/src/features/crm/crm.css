@@ -538,7 +538,9 @@
 .crm-enquiry-from-heading h3 { margin: 0; font-size: 14px; font-weight: 600; }
 .crm-enquiry-from-heading button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-size: 13px; font-weight: 600; }
 .crm-enquiry-person { display: grid; gap: 20px; }
-.crm-enquiry-field-group { display: grid; gap: 8px; }
+.crm-enquiry-field-group { display: grid; gap: 8px; min-width: 0; }
+.crm-enquiry-field-error { margin: 0; }
+.crm-new-enquiry-fields .crm-field input[aria-invalid="true"] { border-color: var(--danger); }
 .crm-enquiry-client-chip small { display: block; color: var(--muted); }
 .crm-enquiry-match .management-button { min-height: 28px; padding: 0 10px; background: var(--white); font-size: 12px; }
 .crm-enquiry-value {
