@@ -122,7 +122,7 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
         </div>
       </header>
       {tab === 'enquiries' ? <Enquiries org={org} workspaces={workspaces} workspace={workspace} setWorkspace={updateWorkspace} create={create} connect={startConnection} formConnected={formConnected} open={(id) => route(tab, id)} />
-        : <Clients org={org} admin={scope.isAdmin} create={create} open={(id) => route(tab, id)} edit={(row) => setEditor({ tab, record: row })} />}
+        : <Clients org={org} admin={scope.isAdmin} workspaces={workspaces} workspace={workspace} setWorkspace={updateWorkspace} open={(id) => route(tab, id)} edit={(row) => setEditor({ tab, record: row })} />}
     </>}
     {enquiry && <EnquiryDrawer key={enquiry.id} enquiry={enquiry} org={org} workspaces={workspaces} workspace={workspace} managed={managed} admin={scope.isAdmin} close={close} />}
     {selected && !record.data && <Drawer width={460} title="CRM record" className="lign-warm" onClose={close}>

@@ -1,15 +1,17 @@
 import { useDeferredValue, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
+import { SlidersHorizontal } from 'lucide-react'
+import * as Popover from '@radix-ui/react-popover'
 import { toast } from 'sonner'
 import { DialogClose, Modal, useConfirm } from '@/ui/dialog'
 import { DropdownMenuItem } from '@/ui/dropdown-menu'
-import { relative } from '@/lib/formatDate'
+import { absolute } from '@/lib/formatDate'
 import { InvitePicker } from '@/features/access/InvitePicker'
-import { Avatar, MoreActions, Segments } from './controls'
-import { crmError, crmRpc, emptyCrmFilters, fetchCrmList, useCrmList, type Client, type ClientKind } from './queries'
+import { Avatar, CrmSelect, MoreActions, Segments } from './controls'
+import { crmError, crmRpc, emptyCrmFilters, useCrmList, type Client, type ClientKind } from './queries'
 
-export type ClientProject = { id: string; name: string; workspace_id: string; status: string }
-export const isDone = (project: ClientProject) => ['closed', 'completed'].includes(project.status)
+import { clientMatches, orderClients, shortActivityTime, useClientList, type ClientSort, type ClientStatus } from './clientList'
+import type { WorkspaceRow } from '@/shell/queries'
 
 export function ClientActions({ client, admin, locked, edit, removed }: {
   client: Client; admin: boolean; locked?: boolean; edit: () => void; removed: (replacement?: string) => void
@@ -51,69 +53,111 @@ export function ClientActions({ client, admin, locked, edit, removed }: {
   </>
 }
 
-const kinds = [{ label: 'All', value: 'all' }, { label: 'Companies', value: 'company' }, { label: 'Individuals', value: 'individual' }] as const
+const segments = [
+  { label: 'All', value: 'all' },
+  { label: 'Active', value: 'active' },
+  { label: 'Prospects', value: 'prospect' },
+  { label: 'Past', value: 'past' },
+] as const
+type ClientSegment = (typeof segments)[number]['value']
+const clientTypes = [{ label: 'All types', value: 'all' }, { label: 'Company', value: 'company' }, { label: 'Individual', value: 'individual' }] as const
+const sortOptions = [
+  { label: 'Last activity ↓', value: 'activity' },
+  { label: 'Name A–Z', value: 'name' },
+  { label: 'Most projects', value: 'projects' },
+] as const
+const statusNames: Record<ClientStatus, string> = { active: 'Active', prospect: 'Prospect', past: 'Past', new: 'New' }
+const emptySegment = { all: 'No clients match these filters.', active: 'No active clients.', prospect: 'No prospective clients.', past: 'No past clients.' }
+const pageSize = 25
 
-export function Clients({ org, admin, open, create, edit }: {
-  org: string; admin: boolean; open: (id: string) => void; create: () => void; edit: (client: Client) => void
+export function Clients({ org, admin, open, edit, workspaces, workspace, setWorkspace }: {
+  org: string; admin: boolean; open: (id: string) => void; edit: (client: Client) => void
+  workspaces: WorkspaceRow[]; workspace: string; setWorkspace: (workspace: string) => void
 }) {
+  const [segment, setSegment] = useState<ClientSegment>('all')
   const [kind, setKind] = useState<ClientKind | 'all'>('all')
+  const [sort, setSort] = useState<ClientSort>('activity')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
   const deferred = useDeferredValue(search.trim())
-  const list = useQuery({
-    queryKey: ['crm', org, 'client-list', deferred, kind, page],
-    queryFn: async () => {
-      if (kind === 'all') return fetchCrmList(org, 'clients', { ...emptyCrmFilters, search: deferred, page })
-      const initial = await fetchCrmList(org, 'clients', { ...emptyCrmFilters, search: deferred })
-      const batches = await Promise.all(Array.from({ length: Math.max(0, Math.ceil(initial.total / 25) - 1) }, (_, index) =>
-        fetchCrmList(org, 'clients', { ...emptyCrmFilters, search: deferred, page: index + 1 })))
-      const matches = [initial, ...batches].flatMap((batch) => batch.rows as Client[]).filter((row) => row.kind === kind)
-      return { rows: matches.slice(page * 25, (page + 1) * 25), total: matches.length }
-    },
+  const list = useClientList(org)
+  const counts = { all: 0, active: 0, prospect: 0, past: 0, new: 0 }
+  const filtered = (list.data ?? []).filter((row) => {
+    if ((kind !== 'all' && row.client.kind !== kind) || (workspace && !row.workspaceIds.includes(workspace)) || !clientMatches(row, deferred)) return false
+    counts.all++
+    counts[row.status]++
+    return segment === 'all' || row.status === segment
   })
-  const rows = (list.data?.rows ?? []) as Client[]
-  const ids = rows.map((client) => client.id).sort()
-  const metrics = useQuery({
-    queryKey: ['crm', org, 'client-project-counts', ids], enabled: ids.length > 0,
-    queryFn: async () => Object.fromEntries(await Promise.all(ids.map(async (id) => {
-      const projects = await crmRpc<ClientProject[]>('crm_related_projects', { p_client: id })
-      const finished = projects.filter(isDone).length
-      const active = projects.filter((project) => project.status === 'active' || project.status === 'on_hold').length
-      return [id, { active, finished, total: projects.length }]
-    }))),
-  })
+  const currentPage = Math.min(page, Math.max(0, Math.ceil(filtered.length / pageSize) - 1))
+  const rows = filtered.sort((a, b) => orderClients(a, b, sort)).slice(currentPage * pageSize, (currentPage + 1) * pageSize)
+  const filterCount = Number(kind !== 'all') + Number(Boolean(workspace))
+  const clearFilters = () => { setKind('all'); setWorkspace(''); setPage(0) }
+  function clear() { clearFilters(); setSegment('all'); setSearch('') }
+
   return <>
-    <div className="crm-toolbar">
-      <Segments label="Client type" value={kind} options={kinds} select={(next) => { setKind(next); setPage(0) }} />
-      <input className="crm-search" aria-label="Search clients or contacts" type="search" placeholder="Search clients or contacts" value={search}
-        onChange={(event) => { setSearch(event.target.value); setPage(0) }} />
+    <div className="crm-toolbar crm-client-toolbar">
+      <Segments label="Client status" value={segment} select={(next) => { setSegment(next); setPage(0) }}
+        options={segments.map((option) => ({ ...option, count: counts[option.value] || undefined }))} />
+      <div className="crm-tools">
+        <input className="crm-search crm-client-search" aria-label="Search clients or contacts" type="search" placeholder="Search clients or contacts" value={search}
+          onChange={(event) => { setSearch(event.target.value); setPage(0) }} />
+        <Popover.Root>
+          <Popover.Trigger asChild><button type="button" className="management-button crm-filter" data-filtered={filterCount > 0}>
+            <SlidersHorizontal size={14} aria-hidden="true" />Filter{filterCount ? ' · ' + filterCount : ''}
+          </button></Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Content className="lign-warm shell-menu crm-filter-panel" align="end" sideOffset={6} collisionPadding={12}>
+              <div className="crm-field"><span>Type</span><CrmSelect label="Client type" value={kind} options={clientTypes}
+                onChange={(next) => { setKind(next); setPage(0) }} /></div>
+              {workspaces.length > 0 && <div className="crm-field"><span>Workspace</span><CrmSelect label="Workspace" value={workspace}
+                options={[{ value: '', label: 'All workspaces' }, ...workspaces.map((item) => ({ value: item.id, label: item.name }))]}
+                onChange={(next) => { setWorkspace(next); setPage(0) }} /></div>}
+              {filterCount > 0 && <button type="button" className="auth-link" onClick={clearFilters}>Clear filters</button>}
+            </Popover.Content>
+          </Popover.Portal>
+        </Popover.Root>
+        <CrmSelect label="Sort clients" value={sort} options={sortOptions} className="crm-select crm-client-sort"
+          onChange={(value) => { setSort(value); setPage(0) }} />
+      </div>
     </div>
     {list.isPending ? <p role="status" className="crm-empty management-card">Loading clients…</p>
-      : list.isError ? <p role="alert" className="crm-empty management-card">Could not load clients. <button type="button" className="auth-link" onClick={() => void list.refetch()}>Retry</button></p>
-      : !rows.length ? <div className="crm-empty management-card">
-        {deferred || kind !== 'all' ? <><h2>No clients match these filters</h2><button type="button" className="auth-link" onClick={() => { setSearch(''); setKind('all'); setPage(0) }}>Clear filters</button></>
-          : <><h2>No clients yet</h2><p>Clients are created when you convert an enquiry or invite someone to a project.</p>
-            <button type="button" className="management-button management-primary" onClick={create}>New client</button></>}
-      </div> : <div className="management-card crm-grid-card">
-        <div className="crm-grid crm-client-grid crm-grid-header" aria-hidden="true"><span>Client</span><span>Primary contact</span><span>Projects</span><span>Last activity</span><span /></div>
-        {rows.map((row) => {
-          const counts = metrics.data?.[row.id]
-          return <div className="crm-grid crm-client-grid crm-click-row" key={row.id} onClick={() => open(row.id)}>
-            <button type="button" className="crm-row-name crm-client-name" aria-label={row.name} onClick={(event) => { event.stopPropagation(); open(row.id) }}>
-              <Avatar name={row.name} square={row.kind === 'company'} /><span><strong>{row.name}</strong><small>{row.kind === 'company' ? 'Company' : 'Individual'}</small></span>
+      : list.isError && !list.data ? <p role="alert" className="crm-empty management-card">Could not load clients. <button type="button" className="auth-link" onClick={() => void list.refetch()}>Retry</button></p>
+      : !list.data?.length ? <div className="crm-empty management-card">
+        <h2>No clients yet</h2><p>Clients are added when you convert an enquiry, invite someone to a project, or add one here.</p>
+      </div>
+      : !rows.length ? <div className="management-card crm-empty-row">
+        <p>{deferred ? 'No clients match “' + deferred + '”.' : emptySegment[segment]}</p>
+        <button type="button" className="auth-link" onClick={clear}>Clear</button>
+      </div>
+      : <div className="management-card crm-grid-card">
+        <div className="crm-client-count">{filtered.length} {filtered.length === 1 ? 'client' : 'clients'}</div>
+        <div className="crm-grid crm-client-grid crm-grid-header" aria-hidden="true">
+          <span>Client</span><span>Status</span><span>Primary contact</span><span>Work</span><span>Last activity</span><span />
+        </div>
+        {rows.map(({ client, status, domain, contacts, primary, work, activity, projectCount }) => {
+          const extraContacts = Math.max(0, contacts.length - Number(Boolean(primary)))
+          const activityLabel = activity.label + ' · ' + shortActivityTime(activity.at)
+          return <div className="crm-grid crm-client-grid crm-click-row" key={client.id} onClick={() => open(client.id)}>
+            <button type="button" className="crm-row-name crm-client-name" aria-label={client.name} onClick={(event) => { event.stopPropagation(); open(client.id) }}>
+              <Avatar name={client.name} square={client.kind === 'company'} />
+              <span><strong title={client.name}>{client.name}</strong><small title={domain}>{domain || contacts.length + (contacts.length === 1 ? ' contact' : ' contacts')}</small></span>
             </button>
-            <span className="crm-primary-contact">{row.contact_name || '—'}<small>{row.email}</small></span>
-            <span className="crm-muted">{!counts ? '—' : counts.active + counts.finished ? counts.active + ' active · ' + counts.finished + ' done' : 'No projects'}</span>
-            <span className="crm-muted">{relative(row.updated_at)}</span>
+            <span className="crm-client-status" data-status={status}>{statusNames[status]}</span>
+            <div className="crm-primary-contact">
+              <span><span title={primary?.name}>{primary?.name || '—'}</span>{extraContacts > 0 && <span className="crm-muted" aria-label={extraContacts + ' more contacts'}>+{extraContacts}</span>}</span>
+              {primary?.email && <small title={primary.email}>{primary.email}</small>}
+            </div>
+            <span className="crm-client-work" title={work}>{work}</span>
+            <time className="crm-client-activity" dateTime={activity.at} title={activityLabel + ' (' + absolute(activity.at) + ')'}>{activityLabel}</time>
             <div onClick={(event) => event.stopPropagation()}>
-              <ClientActions client={row} admin={admin} locked={counts ? Boolean(counts.total) : undefined} edit={() => edit(row)} removed={(id) => { if (id) open(id); else setPage(0) }} />
+              <ClientActions client={client} admin={admin} locked={projectCount > 0} edit={() => edit(client)} removed={(id) => { if (id) open(id); else setPage(0) }} />
             </div>
           </div>
         })}
       </div>}
-    {list.data && (list.data.total > 25 || page > 0) && <div className="crm-pagination">
-      <button type="button" className="management-button" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button>
-      <span>Page {page + 1}</span><button type="button" className="management-button" disabled={(page + 1) * 25 >= list.data.total} onClick={() => setPage(page + 1)}>Next</button>
+    {filtered.length > pageSize && <div className="crm-pagination">
+      <button type="button" className="management-button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button>
+      <span>Page {currentPage + 1}</span><button type="button" className="management-button" disabled={(currentPage + 1) * pageSize >= filtered.length} onClick={() => setPage(currentPage + 1)}>Next</button>
     </div>}
   </>
 }

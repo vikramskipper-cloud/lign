@@ -209,7 +209,7 @@ export function Enquiries({ org, workspaces, workspace, setWorkspace, open, crea
       : matches.isError ? <p className="crm-empty management-card" role="alert">Could not load enquiries. <button type="button" className="auth-link" onClick={() => void matches.refetch()}>Retry</button></p>
       : !rows.length && all.isPending ? <p className="crm-empty management-card" role="status">Loading enquiries…</p>
       : !rows.length && all.isError && !all.data ? <p className="crm-empty management-card" role="alert">Could not load enquiries. <button type="button" className="auth-link" onClick={() => void all.refetch()}>Retry</button></p>
-      : !rows.length ? <div className="management-card crm-enquiry-empty-row">
+      : !rows.length ? <div className="management-card crm-empty-row">
         <p>{hasFilters ? 'No enquiries match these filters.' : emptyStage[stage]}</p>
         {hasFilters && <button type="button" className="auth-link" onClick={clear}>Clear filters</button>}
       </div>
