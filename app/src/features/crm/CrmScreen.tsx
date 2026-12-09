@@ -7,7 +7,10 @@ import { supabase } from '@/lib/supabase'
 import { useManageableWorkspaces } from '@/features/oversight/homeQueries'
 import { useNavigationContext } from '@/shell/navigationContext'
 import { readLastWorkspace } from '@/shell/WorkspaceSwitcher'
+import { DropdownMenuItem } from '@/ui/dropdown-menu'
 import { Drawer } from '@/ui/dialog'
+import { MoreActions } from './controls'
+import { useConnectedForms } from './intakeQueries'
 import { CrmEditor } from './CrmEditor'
 import { Enquiries } from './Enquiries'
 import { EnquiryDrawer } from './EnquiryDrawer'
@@ -64,7 +67,8 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
   const requestedWorkspace = params.get('workspace') ?? ''
   const workspace = workspaces.some((item) => item.id === requestedWorkspace) ? requestedWorkspace : ''
   const [editor, setEditor] = useState<{ tab: CrmTab; record?: Client; forClient?: Client }>()
-  const [connect, setConnect] = useState(false)
+  const [connectionWorkspace, setConnectionWorkspace] = useState<string>()
+  const connectedForms = useConnectedForms(tab === 'enquiries' ? managed : [])
   const [project, setProject] = useState(false)
   const selected = recordId ?? params.get('record') ?? ''
   const record = useQuery({
@@ -91,7 +95,10 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
   const close = () => route(tab, undefined, true)
   const openRecord = (id: string, view: CrmTab) => { setEditor(undefined); route(view, id) }
   const create = () => setEditor({ tab })
-  const startConnection = managed.length ? () => setConnect(true) : undefined
+  const formConnected = connectedForms.length > 0
+  const startConnection = managed.length ? () => setConnectionWorkspace(
+    (connectedForms.includes(workspace) ? workspace : connectedForms[0]) ?? workspace,
+  ) : undefined
   const client = record.data && 'kind' in record.data ? record.data : undefined
   const enquiry = record.data && 'status' in record.data ? record.data : undefined
   const projectWorkspace = [workspace, readLastWorkspace(), ...managed].find((id) => id && managed.includes(id))
@@ -102,15 +109,19 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
       newEnquiry={() => setEditor({ tab: 'enquiries', forClient: client })} newProject={projectWorkspace ? () => setProject(true) : undefined} /> : <>
       <header className="management-heading">
         <div><h1>{tab === 'clients' ? 'Clients' : 'Enquiries'}</h1>
-          <p>{tab === 'clients' ? 'Companies and people you work for.' : 'New work coming in, from first contact to won.'}</p></div>
+          <p>{tab === 'clients' ? 'Companies and people you work for.' : 'New work coming in, from first contact to won.'}</p>
+          {tab === 'enquiries' && formConnected && <p className="crm-form-connected">Website form connected</p>}
+        </div>
         <div className="crm-header-actions">
-          {tab === 'enquiries' && startConnection && <button type="button" className="management-button" onClick={startConnection}>Connect enquiry form</button>}
           <button type="button" className="management-button management-primary" onClick={create}><Plus size={16} aria-hidden="true" />
             {tab === 'enquiries' ? 'New enquiry' : 'New client'}
           </button>
+          {tab === 'enquiries' && startConnection && <MoreActions label="Enquiry actions">
+            <DropdownMenuItem onSelect={startConnection}>{formConnected ? 'Enquiry form settings' : 'Connect enquiry form'}</DropdownMenuItem>
+          </MoreActions>}
         </div>
       </header>
-      {tab === 'enquiries' ? <Enquiries org={org} workspaces={workspaces} workspace={workspace} setWorkspace={updateWorkspace} create={create} connect={startConnection} open={(id) => route(tab, id)} />
+      {tab === 'enquiries' ? <Enquiries org={org} workspaces={workspaces} workspace={workspace} setWorkspace={updateWorkspace} create={create} connect={startConnection} formConnected={formConnected} open={(id) => route(tab, id)} />
         : <Clients org={org} admin={scope.isAdmin} create={create} open={(id) => route(tab, id)} edit={(row) => setEditor({ tab, record: row })} />}
     </>}
     {enquiry && <EnquiryDrawer key={enquiry.id} enquiry={enquiry} org={org} workspaces={workspaces} workspace={workspace} managed={managed} admin={scope.isAdmin} close={close} />}
@@ -118,8 +129,8 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
       <p role="status">{record.isPending ? 'Loading record…' : 'This record is unavailable.'}</p>
     </Drawer>}
     {editor && <CrmEditor tab={editor.tab} org={org} record={editor.record} forClient={editor.forClient} workspace={workspace} options={workspaces} close={() => setEditor(undefined)} openRecord={openRecord} />}
-    {connect && <Suspense fallback={null}>
-      <ConnectIntake options={workspaces.filter((item) => managed.includes(item.id))} selectedWorkspace={workspace} close={() => setConnect(false)} />
+    {connectionWorkspace !== undefined && <Suspense fallback={null}>
+      <ConnectIntake options={workspaces.filter((item) => managed.includes(item.id))} selectedWorkspace={connectionWorkspace} close={() => setConnectionWorkspace(undefined)} />
     </Suspense>}
     {client && project && projectWorkspace && <Suspense fallback={null}><NewProject open workspaceId={projectWorkspace} initialClient={client.id} onOpenChange={setProject} /></Suspense>}
   </div>

@@ -133,7 +133,8 @@ export function CrmEditor({ tab, org, record, workspace: initial, options, close
         p_workspace: (client?.workspace_id ?? workspace) || null, p_id: client?.id ?? null,
         p_data: { ...Object.fromEntries(form), organization_id: org }, p_expected: client?.updated_at ?? null,
       })
-      await cache.invalidateQueries({ queryKey: ['crm'] })
+      const refresh = cache.invalidateQueries({ queryKey: ['crm'] })
+      if (tab === 'clients') await refresh
       toast.success(tab === 'enquiries' ? 'Enquiry saved.' : 'Client saved.')
       openRecord(id, tab)
     } catch (failure) {

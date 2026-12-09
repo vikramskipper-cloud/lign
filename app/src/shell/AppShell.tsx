@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { BriefcaseBusiness, FolderOpen, Inbox, House, Library, Menu, MessageCircle, Search, Settings, Users } from 'lucide-react'
+import { Building2, FolderOpen, Inbox, House, Library, Menu, MessageCircle, Search, Settings, Users } from 'lucide-react'
 import { useSession } from '@/auth/SessionProvider'
 import { isModuleEnabled, useCrmModule } from '@/features/crm/module'
 import { dateKey, useFollowUps } from '@/features/crm/enquiryPresentation'
@@ -30,7 +30,7 @@ const navigation = [
   { key: 'projects', label: 'Projects', route: '/projects', icon: FolderOpen, group: 'Design' },
   { key: 'library', label: 'Library', route: '/library', icon: Library, group: 'Design' },
   { key: 'enquiries', label: 'Enquiries', route: '/crm/enquiries', icon: Inbox, group: 'CRM', visibility: 'crm' },
-  { key: 'clients', label: 'Clients', route: '/crm/clients', icon: BriefcaseBusiness, group: 'CRM', visibility: 'crm' },
+  { key: 'clients', label: 'Clients', route: '/crm/clients', icon: Building2, group: 'CRM', visibility: 'crm' },
   { key: 'people', label: 'People', route: '/people', icon: Users, group: 'Studio' },
   { key: 'settings', label: 'Settings', route: '/settings', icon: Settings, pinned: true },
   { key: 'shared-projects', label: 'Shared projects', route: '/shared-projects', icon: FolderOpen, visibility: 'shared' },

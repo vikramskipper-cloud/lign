@@ -7,9 +7,8 @@ import { toast } from 'sonner'
 import { CrmSelect } from './controls'
 import { crmError, crmRpc } from './queries'
 import type { WorkspaceRow } from '@/shell/queries'
+import { intakeStatusQuery, type IntakeChannel, type IntakeStatus } from './intakeQueries'
 
-type Channel = 'form' | 'webhook'
-type IntakeStatus = { enabled: boolean; token: string | null }
 const endpoint = env.supabaseUrl.replace(/\/$/, '') + '/functions/v1/crm-intake/webhook'
 
 export default function ConnectIntake({ options, selectedWorkspace, close }: {
@@ -37,15 +36,10 @@ function IntakeSettings({ workspace }: { workspace: string }) {
   const [key, setKey] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const queryKey = ['crm', user?.id, 'intake', workspace]
-  const settings = useQuery({
-    queryKey,
-    queryFn: async () => {
-      const [form, webhook] = await Promise.all((['form', 'webhook'] as const).map((channel) =>
-        crmRpc<IntakeStatus>('crm_manage_intake', { p_workspace: workspace, p_channel: channel, p_action: 'status' })))
-      return { form, webhook }
-    },
-  })
+  const formQuery = useQuery(intakeStatusQuery(user?.id, workspace, 'form'))
+  const webhookQuery = useQuery(intakeStatusQuery(user?.id, workspace, 'webhook'))
+  const form = formQuery.data
+  const webhook = webhookQuery.data
   async function testWebhook() {
     setBusy(true)
     setError('')
@@ -61,8 +55,8 @@ function IntakeSettings({ workspace }: { workspace: string }) {
     } catch { setError('Could not send the test enquiry. Check the webhook connection and try again.') }
     finally { setBusy(false) }
   }
-  async function change(channel: Channel, action: 'rotate' | 'revoke') {
-    const active = settings.data?.[channel].enabled
+  async function change(channel: IntakeChannel, action: 'rotate' | 'revoke') {
+    const active = (channel === 'form' ? form : webhook)?.enabled
     if (active) {
       const label = channel === 'form' ? 'form' : 'webhook'
       const accepted = await confirm({
@@ -78,17 +72,16 @@ function IntakeSettings({ workspace }: { workspace: string }) {
     try {
       const result = await crmRpc<IntakeStatus>('crm_manage_intake', { p_workspace: workspace, p_channel: channel, p_action: action })
       if (channel === 'webhook') setKey(result.token ?? '')
-      await cache.invalidateQueries({ queryKey })
+      await cache.invalidateQueries({ queryKey: intakeStatusQuery(user?.id, workspace, channel).queryKey })
     } catch (error) { setError(crmError(error, 'Could not update this connection.')) }
     finally { setBusy(false) }
   }
-  const form = settings.data?.form
-  const webhook = settings.data?.webhook
   const url = form?.token ? window.location.origin + '/enquire/' + form.token : ''
   const embed = url ? '<iframe src="' + url + '?embed=1" title="Project enquiry" width="100%" height="740" style="border:0" referrerpolicy="no-referrer"></iframe>' : ''
   return <>
     {error && <p className="crm-error" role="alert">{error}</p>}
-    {settings.isError && <p role="alert">Could not load connection settings. <button type="button" className="auth-link" onClick={() => void settings.refetch()}>Retry</button></p>}
+    {(formQuery.isError || webhookQuery.isError) && <p role="alert">Could not load connection settings. <button type="button" className="auth-link"
+      onClick={() => { void formQuery.refetch(); void webhookQuery.refetch() }}>Retry</button></p>}
     <section className="crm-connect-section">
       <h3>Hosted form and embed</h3>
       <p>Let prospects enquire from your website without a LIGN account.</p>
@@ -97,14 +90,14 @@ function IntakeSettings({ workspace }: { workspace: string }) {
           <button type="button" className="management-button" onClick={() => void copy(url)}>Copy link</button>
           <button type="button" className="management-button" onClick={() => void copy(embed)}>Copy embed code</button>
           <button type="button" className="management-button" disabled={busy} onClick={() => void change('form', 'revoke')}>Disable form</button>
-        </> : <button type="button" className="management-button" disabled={busy || !settings.data} onClick={() => void change('form', 'rotate')}>Enable form</button>}
+        </> : <button type="button" className="management-button" disabled={busy || !form} onClick={() => void change('form', 'rotate')}>Enable form</button>}
       </div>
     </section>
     <section className="crm-connect-section">
       <h3>Existing forms and tools</h3>
       <p>POST JSON to the webhook from your form’s backend or automation tool. Keep the key on the server.</p>
       <div className="crm-connect-actions">
-        <button type="button" className="management-button" disabled={busy || !settings.data} onClick={() => void change('webhook', 'rotate')}>{webhook?.enabled ? 'Rotate webhook key' : 'Generate webhook key'}</button>
+        <button type="button" className="management-button" disabled={busy || !webhook} onClick={() => void change('webhook', 'rotate')}>{webhook?.enabled ? 'Rotate webhook key' : 'Generate webhook key'}</button>
         {webhook?.enabled && <>
           <button type="button" className="management-button" onClick={() => void copy(endpoint)}>Copy webhook URL</button>
           <button type="button" className="management-button" disabled={busy} onClick={() => void change('webhook', 'revoke')}>Disable webhook</button>

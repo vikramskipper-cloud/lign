@@ -1,6 +1,6 @@
 import { useDeferredValue, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Columns3, Inbox, List, SlidersHorizontal } from 'lucide-react'
+import { Columns3, Globe, List, PencilLine, Search, SlidersHorizontal } from 'lucide-react'
 import * as Popover from '@radix-ui/react-popover'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
@@ -17,6 +17,43 @@ const workspaceOptions = (workspaces: WorkspaceRow[]) => [{ value: '', label: 'A
 const stageOptions = stages.map(([value, label]) => ({ value, label }))
 const defaultAssignees = [{ value: '', label: 'All assignees' }, { value: 'mine', label: 'Assigned to me' }, { value: 'unassigned', label: 'Unassigned' }]
 const storageKey = 'lign.crm.enquiries.view'
+const emptyStage: Record<Stage | 'open', string> = {
+  open: 'No open enquiries yet.',
+  new: 'No new enquiries yet.',
+  contacted: 'No contacted enquiries yet.',
+  proposal_sent: 'No enquiries with proposals sent yet.',
+  won: 'No won enquiries yet.',
+  lost: 'No lost enquiries yet.',
+}
+
+function EnquiriesFirstRun({ create, connect, formConnected }: {
+  create: () => void; connect?: () => void; formConnected: boolean
+}) {
+  return <section className="management-card crm-enquiry-first-run" aria-labelledby="first-enquiry-title">
+    <h2 id="first-enquiry-title">Bring every new enquiry into one place</h2>
+    <p>Track each lead from first contact to a won project.</p>
+    <ol className="crm-enquiry-pipeline" aria-label="Enquiry pipeline">
+      {['New', 'Contacted', 'Proposal sent', 'Won'].map((stage) => <li key={stage}><span>{stage}</span></li>)}
+    </ol>
+    <div className="crm-enquiry-options" data-single={!connect}>
+      {connect && <section>
+        <span className="crm-empty-icon"><Globe size={20} aria-hidden="true" /></span>
+        <div className="crm-enquiry-option-heading"><h3>Connect your website form</h3>
+          {!formConnected && <span className="crm-source">Recommended</span>}</div>
+        <p>New form submissions arrive here automatically.</p>
+        <button type="button" className="management-button management-primary" onClick={connect}>
+          {formConnected ? 'Enquiry form settings' : 'Connect form'}
+        </button>
+      </section>}
+      <section>
+        <span className="crm-empty-icon"><PencilLine size={20} aria-hidden="true" /></span>
+        <h3>Add an enquiry yourself</h3>
+        <p>For calls, emails and referrals.</p>
+        <button type="button" className="management-button" onClick={create}>New enquiry</button>
+      </section>
+    </div>
+  </section>
+}
 
 function EnquiryMeta({ item }: { item: Enquiry }) {
   return <><strong>{item.title}</strong><small>{item.name}{item.company && item.company !== item.name ? ' · ' + item.company : ''}</small></>
@@ -37,9 +74,9 @@ function Assignee({ name }: { name?: string | null }) {
   return name ? <span className="crm-assignee"><Avatar name={name} /><span>{name.trim().split(/\s+/)[0]}</span></span> : <span className="crm-muted">Unassigned</span>
 }
 
-export function Enquiries({ org, workspaces, workspace, setWorkspace, open, create, connect }: {
+export function Enquiries({ org, workspaces, workspace, setWorkspace, open, create, connect, formConnected }: {
   org: string; workspaces: WorkspaceRow[]; workspace: string; setWorkspace: (value: string) => void
-  open: (id: string) => void; create: () => void; connect?: () => void
+  open: (id: string) => void; create: () => void; connect?: () => void; formConnected: boolean
 }) {
   const cache = useQueryClient()
   const [stage, setStage] = useState<Stage | 'open'>('open')
@@ -103,6 +140,10 @@ export function Enquiries({ org, workspaces, workspace, setWorkspace, open, crea
   })
   const all = useQuery({ queryKey: ['crm', org, 'enquiry-exists'], queryFn: () => fetchCrmList(org, 'enquiries', emptyCrmFilters) })
   const filters = Number(Boolean(workspace)) + Number(Boolean(assignee))
+  const hasFilters = Boolean(filters || deferredSearch || due)
+  const firstRun = all.data?.total === 0 && !rows.length
+  const showToolbar = Boolean(all.data?.total || rows.length)
+  const changeSearch = (value: string) => { setSearch(value); setLimit(1) }
   const clear = () => { setSearch(''); setStage('open'); setDue(false); setAssignee(''); setWorkspace(''); setLimit(1) }
   async function move(item: Enquiry, status: Stage, reason?: string) {
     if (moving || item.converted_at || item.status === status) return
@@ -116,44 +157,62 @@ export function Enquiries({ org, workspaces, workspace, setWorkspace, open, crea
     finally { setMoving(false) }
   }
 
+  if (firstRun) return <EnquiriesFirstRun create={create} connect={connect} formConnected={formConnected} />
+
   return <>
-    <div className="crm-toolbar">
-      <Segments label="Enquiry stages" value={stage} select={(value) => { setStage(value); setLimit(1) }}
-        options={[{ value: 'open', label: 'Open', count: stats.data }, ...stageOptions]} />
-      {!!(dueCount.data || due) && <button type="button" className="management-button crm-due-chip" aria-pressed={due}
-        onClick={() => { setDue(!due); setLimit(1) }}>Follow-ups due {dueCount.data ?? 0}</button>}
-      <div className="crm-tools">
-        <input className="crm-search" aria-label="Search enquiries" type="search" placeholder="Search enquiries" value={search}
-          onChange={(event) => { setSearch(event.target.value); setLimit(1) }} />
-        <Popover.Root>
-          <Popover.Trigger asChild><button type="button" className="management-button crm-filter" data-filtered={filters > 0}><SlidersHorizontal size={14} />Filter{filters > 0 && ' · ' + filters}</button></Popover.Trigger>
-          <Popover.Portal><Popover.Content className="lign-warm shell-menu crm-filter-panel" align="end" sideOffset={6} collisionPadding={12}>
-            {workspaces.length > 1 && <div className="crm-field"><span>Workspace</span><CrmSelect label="Workspace" value={workspace} options={workspaceOptions(workspaces)}
-              onChange={(value) => { setWorkspace(value); setAssignee(''); setLimit(1) }} /></div>}
-            <div className="crm-field"><span>Assignee</span><CrmSelect label="Assignee" value={assignee}
-              options={[...defaultAssignees, ...assigneeOptions]}
-              onChange={(value) => { setAssignee(value); setLimit(1) }} /></div>
-            {filters > 0 && <button type="button" className="auth-link" onClick={() => { setWorkspace(''); setAssignee(''); setLimit(1) }}>Clear</button>}
-          </Popover.Content></Popover.Portal>
-        </Popover.Root>
-        <div className="crm-view" role="group" aria-label="Enquiry view">
-          {([{ key: 'list', label: 'List', Icon: List }, { key: 'board', label: 'Board', Icon: Columns3 }] as const).map(({ key, label, Icon }) => <button type="button" key={key}
-            className="crm-icon-button" aria-label={label} aria-pressed={view === key} onClick={() => {
-              setView(key); setLimit(1)
-              try { localStorage.setItem(storageKey, key) } catch { /* Keep the current choice. */ }
-            }}><Icon size={17} /></button>)}
+    {showToolbar && <div className="crm-enquiry-toolbar-container">
+      <div className="crm-toolbar crm-enquiry-toolbar">
+        <div className="crm-enquiry-stage-strip">
+          <Segments label="Enquiry stages" value={stage} select={(value) => { setStage(value); setLimit(1) }}
+            options={[{ value: 'open', label: 'Open', count: stats.data || undefined }, ...stageOptions]} />
+        </div>
+        {!!(dueCount.data || due) && <button type="button" className="management-button crm-due-chip" aria-pressed={due}
+          onClick={() => { setDue(!due); setLimit(1) }}>Follow-ups due {dueCount.data ?? 0}</button>}
+        <div className="crm-tools">
+          <input className="crm-search crm-enquiry-search" aria-label="Search enquiries" type="search" placeholder="Search enquiries" value={search}
+            onChange={(event) => changeSearch(event.target.value)} />
+          <Popover.Root>
+            <Popover.Trigger asChild>
+              <button type="button" className="crm-icon-button crm-enquiry-search-trigger" data-filtered={Boolean(search.trim())} aria-label="Open enquiry search">
+                <Search size={16} aria-hidden="true" />
+              </button>
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Content className="lign-warm shell-menu crm-enquiry-search-panel" align="end" sideOffset={6} collisionPadding={12}>
+                <input className="crm-search" aria-label="Search enquiries" type="search" placeholder="Search enquiries" value={search}
+                  onChange={(event) => changeSearch(event.target.value)} />
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>
+          <Popover.Root>
+            <Popover.Trigger asChild><button type="button" className="management-button crm-filter" data-filtered={filters > 0}><SlidersHorizontal size={14} />Filter{filters > 0 && ' · ' + filters}</button></Popover.Trigger>
+            <Popover.Portal><Popover.Content className="lign-warm shell-menu crm-filter-panel" align="end" sideOffset={6} collisionPadding={12}>
+              {workspaces.length > 1 && <div className="crm-field"><span>Workspace</span><CrmSelect label="Workspace" value={workspace} options={workspaceOptions(workspaces)}
+                onChange={(value) => { setWorkspace(value); setAssignee(''); setLimit(1) }} /></div>}
+              <div className="crm-field"><span>Assignee</span><CrmSelect label="Assignee" value={assignee}
+                options={[...defaultAssignees, ...assigneeOptions]}
+                onChange={(value) => { setAssignee(value); setLimit(1) }} /></div>
+              {filters > 0 && <button type="button" className="auth-link" onClick={() => { setWorkspace(''); setAssignee(''); setLimit(1) }}>Clear</button>}
+            </Popover.Content></Popover.Portal>
+          </Popover.Root>
+          <div className="crm-view" role="group" aria-label="Enquiry view">
+            {([{ key: 'list', label: 'List', Icon: List }, { key: 'board', label: 'Board', Icon: Columns3 }] as const).map(({ key, label, Icon }) => <button type="button" key={key}
+              className="crm-icon-button" aria-label={label} aria-pressed={view === key} onClick={() => {
+                setView(key); setLimit(1)
+                try { localStorage.setItem(storageKey, key) } catch { /* Keep the current choice. */ }
+              }}><Icon size={17} /></button>)}
+          </div>
         </div>
       </div>
-    </div>
+    </div>}
     {matches.isPending ? <p className="crm-empty management-card" role="status">Loading enquiries…</p>
       : matches.isError ? <p className="crm-empty management-card" role="alert">Could not load enquiries. <button type="button" className="auth-link" onClick={() => void matches.refetch()}>Retry</button></p>
-      : !rows.length && all.data?.total === 0 ? <div className="crm-empty management-card">
-        <span className="crm-empty-icon"><Inbox size={20} /></span><h2>No enquiries yet</h2>
-        <p>Add one manually or connect your website form to capture new work automatically.</p>
-        <div className="crm-header-actions"><button type="button" className="management-button management-primary" onClick={create}>New enquiry</button>
-          {connect && <button type="button" className="management-button" onClick={connect}>Connect enquiry form</button>}</div>
+      : !rows.length && all.isPending ? <p className="crm-empty management-card" role="status">Loading enquiries…</p>
+      : !rows.length && all.isError && !all.data ? <p className="crm-empty management-card" role="alert">Could not load enquiries. <button type="button" className="auth-link" onClick={() => void all.refetch()}>Retry</button></p>
+      : !rows.length ? <div className="management-card crm-enquiry-empty-row">
+        <p>{hasFilters ? 'No enquiries match these filters.' : emptyStage[stage]}</p>
+        {hasFilters && <button type="button" className="auth-link" onClick={clear}>Clear filters</button>}
       </div>
-      : !rows.length ? <div className="crm-empty management-card"><h2>No enquiries match these filters</h2><button type="button" className="auth-link" onClick={clear}>Clear filters</button></div>
       : view === 'board' ? <div className="crm-board" aria-label="Enquiries by stage">{stages.map(([status, label]) => {
         const group = matches.data?.find((item) => item.status === status)
         return <section key={status} data-drop={dropStage === status} onDragOver={(event) => { if (event.dataTransfer.types.includes('application/lign-enquiry')) { event.preventDefault(); setDropStage(status) } }}

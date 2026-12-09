@@ -190,3 +190,94 @@
 .crm-inline-title { display: flex; align-items: center; gap: 6px; padding-top: 8px; }
 .crm-inline-title label { flex: 1; min-width: 0; }
 .crm-drawer-section details, .crm-drawer-section > form { margin-top: 10px; }
+
+.crm-page .management-heading .crm-form-connected {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.crm-form-connected::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2c6b43;
+}
+.crm-enquiry-toolbar-container { container: enquiry-toolbar / inline-size; }
+.crm-enquiry-toolbar, .crm-enquiry-toolbar .crm-tools { flex-wrap: nowrap; }
+.crm-enquiry-toolbar .crm-tools { flex: none; }
+.crm-enquiry-stage-strip {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px;
+  margin: -2px;
+}
+.crm-enquiry-toolbar :is(.crm-segments, .crm-view) { flex-wrap: nowrap; height: 32px; padding: 2px; }
+.crm-enquiry-toolbar .crm-segments { display: flex; width: max-content; }
+.crm-enquiry-toolbar .crm-segments button { min-height: 28px; padding-inline: 9px; }
+.crm-enquiry-toolbar .crm-view .crm-icon-button { height: 28px; width: 30px; }
+.crm-enquiry-toolbar .management-button { height: 32px; min-height: 32px; padding: 0 10px; white-space: nowrap; }
+.crm-enquiry-toolbar .management-button svg { flex: none; }
+.crm-page .crm-enquiry-toolbar .crm-enquiry-search { width: 220px; height: 32px; min-height: 32px; padding-block: 0; }
+.crm-enquiry-toolbar .crm-enquiry-search-trigger {
+  display: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--white);
+}
+.crm-enquiry-search-trigger[data-filtered='true'] { color: var(--violet-text); border-color: var(--violet); }
+.crm-enquiry-search-panel .crm-search { width: 220px; }
+@container enquiry-toolbar (width < 890px) {
+  .crm-enquiry-toolbar .crm-enquiry-search { display: none; }
+  .crm-enquiry-toolbar .crm-enquiry-search-trigger { display: inline-grid; }
+}
+@media (max-width: 1099px) {
+  .crm-enquiry-toolbar .crm-enquiry-search { display: none; }
+  .crm-enquiry-toolbar .crm-enquiry-search-trigger { display: inline-grid; }
+}
+
+.crm-enquiry-first-run { padding: 32px; }
+.crm-page .crm-enquiry-first-run h2 { font-size: 20px; font-weight: 650; letter-spacing: -.025em; }
+.crm-page .crm-enquiry-first-run p { margin-top: 6px; color: var(--muted); font-size: 14px; }
+.crm-enquiry-pipeline {
+  display: flex;
+  align-items: center;
+  margin: 18px 0 24px;
+  padding: 0;
+  list-style: none;
+}
+.crm-enquiry-pipeline li { display: flex; align-items: center; }
+.crm-enquiry-pipeline li + li::before { content: ''; width: clamp(8px, 2vw, 20px); height: 1px; background: var(--line); }
+.crm-enquiry-pipeline span {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--paper-2);
+  color: var(--text-2);
+  font-size: 12px;
+}
+.crm-enquiry-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.crm-enquiry-options[data-single='true'] { grid-template-columns: minmax(0, 1fr); }
+.crm-enquiry-options > section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.crm-enquiry-option-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.crm-enquiry-option-heading .crm-source { background: var(--lilac); color: var(--violet-text); }
+.crm-enquiry-options h3 { color: var(--ink); font-size: 14px; font-weight: 650; }
+.crm-enquiry-options p { flex: 1; }
+.crm-enquiry-options .management-button { margin-top: 14px; }
+.crm-enquiry-empty-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 14px 20px; font-size: 14px; color: var(--text-2); }
+@media (max-width: 719px) {
+  .crm-enquiry-options { grid-template-columns: minmax(0, 1fr); }
+  .crm-enquiry-first-run { padding: 20px; }
+}
