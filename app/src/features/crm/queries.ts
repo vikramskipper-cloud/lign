@@ -16,6 +16,10 @@ export interface Client {
   workspace_id: string | null
   organization_id: string
   website: string | null
+  address?: string | null
+  industry?: string | null
+  relationship_lead_id?: string | null
+  client_since?: string | null
   kind: ClientKind
   name: string
   contact_name: string | null

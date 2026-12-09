@@ -83,7 +83,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
 
   const initialName = enquiry ? (enquiry.title || enquiry.name).slice(0, 120) : ''
   const [name, setName] = useState(initialName)
-  const [showClient, setShowClient] = useState(Boolean(enquiry || initialClient))
+  const [showClient, setShowClient] = useState(Boolean(enquiry))
   const [clientId, setClientId] = useState(enquiry?.client_id ?? initialClient ?? '')
   const [clientSearch, setClientSearch] = useState(enquiry?.email ?? '')
   const [briefScope, setBriefScope] = useState(enquiry?.requirements ?? '')
@@ -134,7 +134,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (enquiry && !canCrm) { setBanner('CRM is turned off or unavailable for this studio.'); return }
+    if ((enquiry || initialClient) && !canCrm) { setBanner('CRM is turned off or unavailable for this studio.'); return }
     if (flight.current || !name.trim() || !discipline || profile.isPending || studio.isPending || profile.isError || studio.isError) return
     if (!CODE_RE.test(base)) {
       setCodeError('Use up to 16 letters, digits or dashes, starting with a letter or digit.')
@@ -225,7 +225,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
       <DialogContent
         size="md"
         className="lign-warm project-modal"
-        dirty={!createdProjectId && Boolean(name !== initialName || customCode !== null || typeChoice || lead || clientId ||
+        dirty={!createdProjectId && Boolean(name !== initialName || customCode !== null || typeChoice || lead || clientId !== (enquiry?.client_id ?? initialClient ?? '') ||
           briefScope !== (enquiry?.requirements ?? '') || briefTimeline !== (enquiry?.timeline ?? '') || briefBudget)}
         discardConfirmation={discardProject}
         dismissDisabled={busy}
@@ -354,10 +354,10 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
                 </p>
               )}
             </div>
-            {canCrm && !enquiry && !showClient && (
+            {canCrm && !enquiry && !initialClient && !showClient && (
               <button type="button" className="project-modal-text" onClick={() => setShowClient(true)}>Link an existing client</button>
             )}
-            {canCrm && showClient && (
+            {canCrm && !initialClient && showClient && (
               <div className="project-modal-field">
                 <label htmlFor={labelId('client-search')}>Find a client</label>
                 <input id={labelId('client-search')} value={clientSearch} onChange={(event) => setClientSearch(event.target.value)} disabled={disabled || Boolean(enquiry?.client_id)} />

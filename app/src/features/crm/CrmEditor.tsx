@@ -8,6 +8,7 @@ import { useWorkspaceMemberOptions } from '@/features/projects/newProject'
 import { CrmSelect } from './controls'
 import { crmError, crmRpc, emptyCrmFilters, useCrmList, type Client, type CrmTab, type Enquiry } from './queries'
 import type { WorkspaceRow } from '@/shell/queries'
+import { clientIndustries, useClientProfile } from './clientRelationshipsQuery'
 import { EnquiryFields, Field } from './EnquiryFields'
 
 const formId = 'crm-record-form'
@@ -107,6 +108,7 @@ export function References({ enquiry, admin }: { enquiry: Enquiry; admin: boolea
 
 export function CrmEditor({ tab, org, record, workspace: initial, options, close, openRecord, forClient }: CrmEditorProps) {
   const client = record
+  const clientProfile = useClientProfile(client)
   const [workspace, setWorkspace] = useState(initial)
   const [kind, setKind] = useState<Client['kind']>(client?.kind ?? 'individual')
   const [source, setSource] = useState('manual')
@@ -128,9 +130,11 @@ export function CrmEditor({ tab, org, record, workspace: initial, options, close
     setError('')
     const form = new FormData(event.currentTarget)
     try {
-      const id = await crmRpc<string>(tab === 'enquiries' ? 'crm_save_enquiry' : 'crm_save_client', {
-        p_workspace: (client?.workspace_id ?? workspace) || null, p_id: client?.id ?? null,
-        p_data: { ...Object.fromEntries(form), organization_id: org }, p_expected: client?.updated_at ?? null,
+      const fields = Object.fromEntries(form)
+      const id = client ? await crmRpc<string>('crm_update_client_profile', {
+        p_client: client.id, p_expected: client.updated_at, p_data: fields,
+      }) : await crmRpc<string>('crm_save_enquiry', {
+        p_workspace: workspace || null, p_id: null, p_data: { ...fields, organization_id: org }, p_expected: null,
       })
       const refresh = cache.invalidateQueries({ queryKey: ['crm'] })
       if (tab === 'clients') await refresh
@@ -144,7 +148,7 @@ export function CrmEditor({ tab, org, record, workspace: initial, options, close
   return <Drawer title={tab === 'enquiries' ? 'New enquiry' : 'Edit client'}
     onClose={close} dirty={changed} dismissDisabled={busy} width={460} className="lign-warm crm-modal"
     footer={<><DialogClose type="button" data-modal-cancel disabled={busy}>Cancel</DialogClose>
-      <button type="submit" data-modal-primary form={formId} disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></>}>
+      <button type="submit" data-modal-primary form={formId} disabled={busy || Boolean(client && !clientProfile.data)}>{busy ? 'Saving…' : 'Save'}</button></>}>
     <form id={formId} className="crm-fields" onSubmit={save} onChange={() => setChanged(true)}>
       {error && <p className="crm-error" role="alert">{error}</p>}
       {tab === 'enquiries' ? <>
@@ -177,8 +181,20 @@ export function CrmEditor({ tab, org, record, workspace: initial, options, close
           onChange={(value) => { setKind(value); setChanged(true) }} /></div>
         <Field label={kind === 'company' ? 'Company name' : 'Client name'}><input name="name" required maxLength={160} defaultValue={client?.name ?? ''} /></Field>
         <Field label="Website"><input name="website" type="url" maxLength={300} defaultValue={client?.website ?? ''} /></Field>
+        <Field label="Address"><input name="address" maxLength={2000} defaultValue={client?.address ?? ''} /></Field>
+        <Field label="Industry"><select name="industry" defaultValue={client?.industry ?? ''}>
+          <option value="">Select industry</option>{clientIndustries.map((industry) => <option key={industry}>{industry}</option>)}
+        </select></Field>
+        {clientProfile.data && <Field label="Relationship lead"><select name="relationship_lead_id" defaultValue={client?.relationship_lead_id ?? ''}>
+          <option value="">No relationship lead</option>
+          {clientProfile.data.members.map((member) => <option value={member.id} key={member.id}>{member.name}</option>)}
+        </select></Field>}
+        {clientProfile.isError && <p role="alert">Could not load studio members. <button type="button" onClick={() => void clientProfile.refetch()}>Retry</button></p>}
+        <Field label="Client since"><input name="client_since" type="date" defaultValue={client?.client_since ?? ''} />
+          {clientProfile.data?.clientSince && !client?.client_since && <small>Defaults to {clientProfile.data.clientSince}.</small>}
+        </Field>
       </>}
-      <Field label="Internal notes"><textarea name="notes" rows={4} maxLength={10000} defaultValue={client?.notes ?? ''} /></Field>
+      {tab === 'enquiries' && <Field label="Internal notes"><textarea name="notes" rows={4} maxLength={10000} /></Field>}
     </form>
   </Drawer>
 }

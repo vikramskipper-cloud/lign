@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'rea
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Building2, FolderOpen, Inbox, House, Library, Menu, MessageCircle, Search, Settings, Users } from 'lucide-react'
 import { useSession } from '@/auth/SessionProvider'
+import { supabase } from '@/lib/supabase'
 import { isModuleEnabled, useCrmModule } from '@/features/crm/module'
 import { dateKey, useFollowUps } from '@/features/crm/enquiryPresentation'
 import { useInternalChats } from '@/features/messages/chatQueries'
@@ -43,7 +44,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const context = useNavigationContext()
   const location = useLocation()
   const { pathname, search } = location
-  const { proj_id: projectId } = useParams()
+  const { proj_id: projectId, projectId: deliveryProjectId } = useParams()
   const navigate = useNavigate()
   const routeWorkspace = useRouteWorkspaceId()
   const params = new URLSearchParams(search)
@@ -58,6 +59,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const viewer = Boolean(projectId && /\/asset\/[^/]+/.test(pathname))
 
   useEffect(() => setNavOpen(false), [pathname, search])
+  const userId = user?.id
+  useEffect(() => {
+    const viewedProject = projectId ?? deliveryProjectId
+    if (userId && viewedProject) void supabase.rpc('crm_touch_contact', { p_project: viewedProject })
+  }, [userId, projectId, deliveryProjectId, pathname])
   useEffect(() => {
     const media = window.matchMedia('(min-width:900px)')
     const close = () => { if (media.matches) setNavOpen(false) }

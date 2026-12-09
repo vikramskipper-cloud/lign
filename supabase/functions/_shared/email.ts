@@ -26,6 +26,10 @@ export function invitationRoute(payload: Record<string, unknown>): string {
   return `${route}/${token}`
 }
 
+function emailAction(url: unknown, label: string) {
+  return `<p><a href="${escapeHtml(url)}">${label}</a></p>`
+}
+
 export function renderEmail(job: EmailJob, passwordUrl?: string): { subject: string; html: string } {
   const name = escapeHtml(job.payload.name || 'there')
   if (job.template === 'access_request_received') {
@@ -49,6 +53,15 @@ export function renderEmail(job: EmailJob, passwordUrl?: string): { subject: str
       html: `<p>Hi ${name},</p><p>Your access request has been approved. Welcome to LIGN!</p><p>Set your password to activate <strong>${escapeHtml(job.payload.company)}</strong>. You will be its organisation owner. Then sign in with ${escapeHtml(job.to_email)} and your new password.</p>${button}`,
     }
   }
+  if (job.template === 'crm_approval_reminder') {
+    const project = String(job.payload.project || 'your project')
+    const item = String(job.payload.item || 'your request') + (Number.isInteger(job.payload.version) ? ' V' + job.payload.version : '')
+    const action = job.payload.kind === 'review' ? 'Open review' : 'Open request'
+    return {
+      subject: `Reminder: ${item} · ${project}`.replace(/[\r\n]/g, ' '),
+      html: `<p>Hi ${name},</p><p>${escapeHtml(project)} is waiting for your response on <strong>${escapeHtml(item)}</strong>.</p>${emailAction(job.payload.claim_url, action)}`,
+    }
+  }
   if (['org_invitation', 'workspace_member_invitation', 'stakeholder_invitation'].includes(job.template)) {
     const context = String(job.payload.context_name || 'LIGN').replace(/[\r\n]/g, ' ')
     const projects = Array.isArray(job.payload.projects) ? job.payload.projects : []
@@ -57,7 +70,7 @@ export function renderEmail(job: EmailJob, passwordUrl?: string): { subject: str
       ? '<ul>' + projects.map((p) => `<li>${escapeHtml(p.name)} · ${escapeHtml(roles[p.role] ?? 'Project participant')}</li>`).join('') + '</ul>'
       : ''
     const action = job.template === 'stakeholder_invitation' ? 'Accept project invitation' : 'Accept invitation'
-    const claim = `<p><a href="${escapeHtml(job.payload.claim_url)}">${action}</a></p>`
+    const claim = emailAction(job.payload.claim_url, action)
     const logo = typeof job.payload.logo_url === 'string' && job.payload.logo_url.startsWith('https://')
       ? `<img src="${escapeHtml(job.payload.logo_url)}" alt="${escapeHtml(context)}" width="48" height="48" />` : ''
     const website = job.template === 'stakeholder_invitation' && typeof job.payload.studio_website === 'string' && /^https?:\/\//i.test(job.payload.studio_website)

@@ -49,6 +49,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
+  const userId = session?.user.id
+  const signedInAt = session?.user.last_sign_in_at
+  React.useEffect(() => {
+    if (userId) void supabase.rpc('crm_touch_contact', {})
+  }, [userId, signedInAt])
+
   const value = React.useMemo<SessionContextValue>(
     () => ({
       session,

@@ -20,16 +20,18 @@ export async function handleEmailRequest(request: Request): Promise<Response> {
     const workerToken = Deno.env.get('EMAIL_WORKER_TOKEN')
     const isWorker = Boolean(workerToken && bearer === workerToken)
     let outboxId: string | null = null
-    let invitationsOnly = false
+    let workerMode: 'all' | 'invitations' | 'reminders' = 'all'
     if (isWorker) {
       try {
         const text = await request.text()
         const body: unknown = text.trim() ? JSON.parse(text) : {}
         if (!body || typeof body !== 'object' || Array.isArray(body)) return reply({ error: 'Expected a JSON object' }, 400)
-        if (Object.keys(body).some((key) => key !== 'outbox_id' && key !== 'invitations_only')) return reply({ error: 'Unsupported worker request field' }, 400)
-        if ('invitations_only' in body) {
-          if (body.invitations_only !== true || 'outbox_id' in body) return reply({ error: 'Choose one worker mode' }, 400)
-          invitationsOnly = true
+        if (Object.keys(body).some((key) => key !== 'outbox_id' && key !== 'invitations_only' && key !== 'crm_reminders_only')) return reply({ error: 'Unsupported worker request field' }, 400)
+        if ('invitations_only' in body || 'crm_reminders_only' in body) {
+          if (Object.keys(body).length !== 1) return reply({ error: 'Choose one worker mode' }, 400)
+          if ('invitations_only' in body && body.invitations_only === true) workerMode = 'invitations'
+          else if ('crm_reminders_only' in body && body.crm_reminders_only === true) workerMode = 'reminders'
+          else return reply({ error: 'Choose one worker mode' }, 400)
         }
         if ('outbox_id' in body) {
           const id = body.outbox_id
@@ -60,8 +62,9 @@ export async function handleEmailRequest(request: Request): Promise<Response> {
     const from = env('EMAIL_FROM')
     const appUrl = env('APP_URL')
     if (!/^https:\/\//.test(appUrl) && !/^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(appUrl)) throw new Error('APP_URL must use HTTPS')
-    const { data: jobs, error } = invitationsOnly
+    const { data: jobs, error } = workerMode === 'invitations'
       ? await service.rpc('claim_invitation_email_batch')
+      : workerMode === 'reminders' ? await service.rpc('claim_crm_reminder_batch')
       : await service.rpc('claim_email_batch', { p_outbox_id: outboxId })
     if (error) throw error
     let sent = 0
@@ -120,6 +123,20 @@ export async function handleEmailRequest(request: Request): Promise<Response> {
           }
           job.payload.claim_url = new URL(returnTo, appUrl).toString()
         }
+        if (job.template === 'crm_approval_reminder') {
+          const { data: current, error } = await service.rpc('crm_reminder_is_current', { p_outbox: job.id })
+          if (error) throw error
+          if (!current) {
+            await update({ status: 'failed', payload: {}, last_error: 'The contact no longer has a pending request.', locked_until: null, lock_token: null })
+            failed++
+            continue
+          }
+          const path = job.payload.path
+          if (typeof path !== 'string' || !/^\/workspace\/[a-f0-9-]{36}\/project\/[a-f0-9-]{36}\/(brief|proposal|(?:review|approval)\/[a-f0-9-]{36})$/.test(path)) {
+            throw new Error('Invalid reminder destination')
+          }
+          job.payload.claim_url = new URL(path, appUrl).toString()
+        }
         let passwordUrl = typeof job.payload.activation_url === 'string' ? job.payload.activation_url : undefined
         if ((approved || invitation || adminSetup) && !passwordUrl) {
           const { data: profile, error: lookupError } = await service.from('profiles').select('id').eq('email', job.to_email).maybeSingle()
@@ -151,7 +168,7 @@ export async function handleEmailRequest(request: Request): Promise<Response> {
       } catch {
         failed++
         // Keep secrets and password links out of errors visible to operators.
-        await update({ status: job.attempts >= 5 ? 'failed' : 'queued', last_error: 'Delivery failed. Check sender configuration or resend the welcome email.', locked_until: new Date(Date.now() + 60_000).toISOString(), lock_token: null })
+        await update({ status: job.attempts >= 5 ? 'failed' : 'queued', last_error: job.template === 'crm_approval_reminder' ? 'Reminder delivery failed.' : 'Delivery failed. Check sender configuration or resend the welcome email.', locked_until: new Date(Date.now() + 60_000).toISOString(), lock_token: null })
       }
     }
     return reply({ sent, failed })

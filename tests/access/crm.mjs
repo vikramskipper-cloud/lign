@@ -5,7 +5,8 @@ import { createRequire } from 'node:module'
 import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { ensureAcceptedProposal } from './agree-brief.mjs'
 import { signInLocal } from './helpers/local-browser-auth.mjs'
 
 const require = createRequire(new URL('../../app/package.json', import.meta.url))
@@ -143,7 +144,152 @@ const clientDetails = ok(await owner.rpc('crm_client_details', { p_client: conve
 assert.equal(clientDetails.contacts.filter((person) => person.is_primary).length, 1)
 assert(clientDetails.contacts.some((person) => person.projects.some((access) => access.id === project && access.role === 'observer')))
 const activeContact = clientDetails.contacts.find((person) => person.projects.some((access) => access.id === project))
-assert((await owner.rpc('crm_change_contact', { p_client: converted.client_id, p_contact: activeContact.id, p_action: 'remove', p_data: {} })).error?.code === '22023')
+const clientId = converted.client_id
+const profile = ok(await owner.rpc('crm_client_profile', { p_client: clientId }))
+assert.equal(profile.clientSince, converted.created_at.slice(0, 10))
+assert(profile.members.some((person) => person.id === fixture.people.senior.userId))
+const clientBeforeEdit = ok(await owner.from('crm_clients').select('updated_at,name,kind').eq('id', clientId).single())
+const profileUpdate = {
+  p_client: clientId, p_expected: clientBeforeEdit.updated_at,
+  p_data: { name: clientBeforeEdit.name, kind: clientBeforeEdit.kind, industry: 'Café/Restaurant', address: '12 River Road',
+    website: 'https://riverside.example.com', relationship_lead_id: fixture.people.senior.userId, client_since: '' },
+}
+ok(await owner.rpc('crm_update_client_profile', profileUpdate))
+assert.equal(ok(await owner.rpc('crm_client_profile', { p_client: clientId })).leadName !== null, true)
+assert.equal((await owner.rpc('crm_update_client_profile', profileUpdate)).error?.code, 'PT409')
+assert.equal(ok(await outsider.rpc('crm_client_profile', { p_client: clientId })), null)
+const noteAction = (api, action, id, body) => api.rpc('crm_change_client_note', {
+  p_client: clientId, p_action: action, p_note: id, p_body: body,
+})
+const note = ok(await noteAction(memberApi, 'add', null, 'Confirm finish samples'))
+assert.equal((await noteAction(owner, 'edit', note, 'Overwrite')).error?.code, '42501')
+assert.equal((await noteAction(outsider, 'delete', note, null)).error?.code, '42501')
+ok(await noteAction(memberApi, 'edit', note, 'Check finish samples'))
+ok(await noteAction(owner, 'pin', note, null))
+const timeline = (api, filter = 'all', page = 0) =>
+  api.rpc('crm_client_timeline', { p_client: clientId, p_filter: filter, p_page: page }).then(ok)
+assert.equal((await timeline(owner)).rows[0].body, 'Check finish samples')
+assert.equal((await timeline(outsider)).rows.length, 0)
+await Promise.all(Array.from({ length: 21 }, (_, index) => noteAction(memberApi, 'add', null, 'Note ' + index).then(ok)))
+const notesPageOne = await timeline(owner, 'notes')
+const notesPageTwo = await timeline(owner, 'notes', 1)
+assert.equal(notesPageOne.rows.length, 20)
+assert.equal(notesPageOne.hasMore, true)
+assert.equal(notesPageTwo.rows.length, 2)
+assert.equal(new Set([...notesPageOne.rows, ...notesPageTwo.rows].map((row) => row.key)).size, 22)
+ok(await noteAction(owner, 'delete', note, null))
+
+const access = {
+  p_client: clientId, p_project: project, p_contact: activeContact.id,
+  p_name: null, p_email: null, p_role: 'approver', p_include_completed: false,
+}
+assert.equal((await memberApi.rpc('crm_grant_client_project_access', access)).error?.code, '42501')
+assert.deepEqual(ok(await owner.rpc('crm_grant_client_project_access', access)), { invited: false, roleChanged: true })
+assert.deepEqual(ok(await owner.rpc('crm_grant_client_project_access', access)), { invited: false, roleChanged: false })
+const participant = ok(await service.from('project_participants').select('id').eq('project_id', project).eq('stakeholder_id', guest).eq('status', 'active').single()).id
+ok(await outsider.rpc('crm_touch_contact', { p_project: project }))
+const tracked = ok(await owner.rpc('crm_client_details', { p_client: clientId })).contacts.find(({ id }) => id === activeContact.id)
+assert.equal(tracked.invite_status, 'joined')
+assert(tracked.last_active_at)
+const currentBrief = () => owner.rpc('get_project_brief', { p_project_id: project }).then(ok)
+const doc = {
+  disciplines: [], fields: [
+    { id: 'objective', label: 'Objective', help: '', answer: 'Test the client brief' },
+    { id: 'deliverables', label: 'Deliverables', help: '', answer: 'An agreed package' },
+  ],
+  items: [{ id: 'sample', kind: 'mandatory', title: 'Finish sample', detail: 'Match the agreed finish', appliesTo: 'Whole project',
+    priority: 'high', source: 'client', ownerProfileId: '', acceptance: 'Check a physical sample', resolution: '' }],
+  references: [],
+}
+ok(await owner.rpc('save_project_brief', { p_project_id: project, p_document: doc,
+  p_expected_version: (await currentBrief()).brief.edit_version, p_respondent_participant_id: participant }))
+ok(await owner.rpc('review_project_brief', { p_project_id: project, p_expected_version: (await currentBrief()).brief.edit_version }))
+ok(await owner.rpc('transition_project_brief', { p_project_id: project, p_action: 'request_agreement',
+  p_expected_version: (await currentBrief()).brief.edit_version }))
+const waiting = (api) => api.rpc('crm_client_waiting', { p_client: clientId }).then(ok)
+const pending = (await waiting(owner)).find((item) => item.project_id === project)
+assert.equal(pending.kind, 'brief')
+assert.equal(pending.contact_id, activeContact.id)
+assert.equal((await waiting(outsider)).length, 0)
+const reminder = { p_client: clientId, p_kind: pending.kind, p_item: pending.item_id, p_contact: activeContact.id }
+const requested = await Promise.all([owner.rpc('crm_remind_client', reminder), owner.rpc('crm_remind_client', reminder)])
+assert.equal(requested.filter((response) => !response.error).length, 1)
+assert.equal(requested.filter((response) => response.error?.code === 'PT409').length, 1)
+const queuedReminder = ok(await service.from('email_outbox').select('id').eq('template', 'crm_approval_reminder')
+  .eq('to_email', fixture.people.junior.email).eq('payload->>path', pending.path).single())
+assert.equal(ok(await service.rpc('crm_reminder_is_current', { p_outbox: queuedReminder.id })), true)
+assert.equal((await waiting(owner))[0].reminder_queued, true)
+// Run the existing email worker with a real local queue and a fake provider.
+const { outputFiles } = await require('esbuild').build({
+  entryPoints: [fileURLToPath(new URL('../../supabase/functions/send-emails/handler.ts', import.meta.url))],
+  bundle: true, write: false, platform: 'node', format: 'esm',
+  plugins: [{ name: 'local-supabase', setup(build) {
+    build.onResolve({ filter: /^npm:@supabase\/supabase-js@/ }, () => ({
+      path: pathToFileURL(require.resolve('@supabase/supabase-js')).href, external: true,
+    }))
+  } }],
+})
+const { handleEmailRequest } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
+const workerEnv = {
+  SUPABASE_URL: config.API_URL, SUPABASE_SERVICE_ROLE_KEY: config.SERVICE_ROLE_KEY,
+  APP_URL: 'http://127.0.0.1:5179', SENDGRID_API_KEY: 'local-fake-key', EMAIL_FROM: 'sender@example.test',
+  EMAIL_WORKER_TOKEN: 'local-worker-test',
+}
+const originalFetch = globalThis.fetch
+const originalDeno = globalThis.Deno
+let deliveredReminder
+try {
+  globalThis.Deno = { env: { get: (key) => workerEnv[key] } }
+  globalThis.fetch = async (input, init) => {
+    const target = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
+    if (target.hostname === 'api.sendgrid.com') {
+      deliveredReminder = JSON.parse(String(init.body))
+      return new Response(null, { status: 202 })
+    }
+    assert.equal(target.origin, config.API_URL)
+    return originalFetch(input, init)
+  }
+  const sent = await handleEmailRequest(new Request('http://127.0.0.1/functions/v1/send-emails', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + workerEnv.EMAIL_WORKER_TOKEN },
+    body: JSON.stringify({ outbox_id: queuedReminder.id }),
+  }))
+  assert.deepEqual(await sent.json(), { sent: 1, failed: 0 })
+  assert.match(deliveredReminder.subject, /^Reminder: Project brief V1/)
+  assert.equal(deliveredReminder.personalizations[0].to[0].email, fixture.people.junior.email)
+  assert(deliveredReminder.content[0].value.includes(pending.path))
+} finally {
+  globalThis.fetch = originalFetch
+  if (originalDeno === undefined) delete globalThis.Deno
+  else globalThis.Deno = originalDeno
+}
+assert((await timeline(owner)).rows.some((row) => row.type === 'reminder.sent'))
+assert.equal((await owner.rpc('crm_remind_client', reminder)).error?.code, 'PT409')
+ok(await outsider.rpc('respond_project_brief', { p_project_id: project, p_revision_id: pending.item_id, p_decision: 'agreed' }))
+assert.equal((await waiting(owner)).some((item) => item.item_id === pending.item_id), false)
+assert.equal(ok(await service.rpc('crm_reminder_is_current', { p_outbox: queuedReminder.id })), false)
+assert((await timeline(owner, 'decisions')).rows.some((row) => row.type === 'brief.agreed'))
+ok(await owner.rpc('assign_workspace_architect', { p_workspace_id: workspace, p_user_id: fixture.people.senior.userId, p_role: 'admin' }))
+try {
+  await ensureAcceptedProposal(owner, outsider, project, participant, memberApi)
+} finally {
+  ok(await owner.rpc('assign_workspace_architect', { p_workspace_id: workspace, p_user_id: fixture.people.senior.userId, p_role: 'member' }))
+}
+assert((await timeline(owner, 'decisions')).rows.some((row) => row.type === 'proposal.accepted' && row.label === 'Design proposal V1'))
+
+const duplicateContact = await owner.rpc('crm_change_contact', { p_client: clientId, p_contact: null, p_action: 'save',
+  p_data: { name: 'Duplicate', email: fixture.people.junior.email.toUpperCase() } })
+assert.equal(duplicateContact.error?.code, 'PT409')
+assert.equal(JSON.parse(duplicateContact.error.details).contactId, activeContact.id)
+const unrelated = ok(await owner.rpc('create_project_with_client', {
+  p_workspace_id: workspace, p_name: 'Unrelated guest project', p_code: 'UGP',
+}))[0].out_project_id
+ok(await owner.rpc('add_project_participant', {
+  p_project_id: unrelated, p_workspace_member_id: null, p_stakeholder_id: guest, p_role: 'reviewer',
+}))
+ok(await owner.rpc('crm_change_contact', { p_client: clientId, p_contact: activeContact.id, p_action: 'remove', p_data: {} }))
+assert.equal(ok(await outsider.from('project_directory').select('id').eq('id', unrelated)).length, 1)
+assert.equal(ok(await outsider.from('project_directory').select('id').eq('id', project)).length, 0)
+assert((await timeline(owner)).rows.some((row) => row.type === 'access.removed'))
 assert((await outsider.storage.from('crm-references').createSignedUrl(reservation.path, 60)).error)
 assert.ok(ok(await owner.rpc('crm_save_client', {
   p_workspace: workspace, p_id: null, p_data: { kind: 'individual', name: 'Direct client' },
@@ -529,25 +675,36 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await page.getByRole('menuitem', { name: 'Edit details', exact: true }).waitFor()
     assert.equal(new URL(page.url()).pathname, '/crm/clients')
     await page.getByRole('menuitem', { name: 'Give project access', exact: true }).click()
-    await page.getByRole('dialog', { name: 'Give project access', exact: true }).getByRole('button', { name: 'Add a contact', exact: true }).click()
-    const newAccessContact = page.getByRole('dialog', { name: 'Add contact', exact: true })
-    await newAccessContact.getByRole('textbox', { name: 'Full name', exact: true }).fill('Project contact')
-    await newAccessContact.getByRole('textbox', { name: 'Email', exact: true }).fill('FUTURE-CONTACT@example.com')
-    await newAccessContact.getByRole('button', { name: 'Use existing', exact: true }).click()
-    const inviteContact = page.getByRole('dialog', { name: 'Invite people', exact: true })
-    await inviteContact.getByText('future-contact@example.com', { exact: true }).waitFor()
-    await inviteContact.getByRole('button', { name: 'Cancel', exact: true }).click()
-    await page.getByRole('dialog', { name: 'Discard changes?', exact: true }).getByRole('button', { name: 'Discard changes', exact: true }).click()
+    const accessDialog = page.getByRole('dialog', { name: 'Give project access', exact: true })
+    const futureContact = 'project-contact-' + randomUUID() + '@example.com'
+    await accessDialog.getByRole('button', { name: 'Contact', exact: true }).click()
+    await accessDialog.getByRole('option', { name: 'New contact', exact: true }).click()
+    await accessDialog.getByRole('textbox', { name: 'Name (optional)' }).fill('Project contact')
+    await accessDialog.getByRole('textbox', { name: 'Email', exact: true }).fill(futureContact)
+    await Promise.all([
+      page.waitForResponse((response) => response.url().includes('crm_grant_client_project_access') && response.ok()),
+      accessDialog.getByRole('button', { name: 'Give project access', exact: true }).click(),
+    ])
+    await page.getByText('Invitation queued', { exact: true }).waitFor()
     await projectClientMenu()
     await page.getByRole('menuitem', { name: 'Open client', exact: true }).click()
-    await page.getByRole('heading', { name: 'Embedded prospect Individual' }).waitFor()
+    await page.getByRole('heading', { name: /^Embedded prospect Individual/ }).waitFor()
     await page.getByRole('link', { name: 'Open Landscape MVP', exact: true }).waitFor()
-    await page.getByRole('textbox', { name: 'Client notes' }).fill('Discuss the next phase')
+    await page.getByText('Invited · Pending', { exact: false }).waitFor()
+    await page.getByRole('textbox', { name: 'Internal note' }).fill('Discuss the next phase')
     await Promise.all([
-      page.waitForResponse((response) => response.url().includes('crm_save_client') && response.ok()),
-      page.getByRole('heading', { name: 'Notes', exact: true }).click(),
+      page.waitForResponse((response) => response.url().includes('crm_change_client_note') && response.ok()),
+      page.getByRole('button', { name: 'Add note', exact: true }).click(),
     ])
-    assert.equal(ok(await owner.from('crm_clients').select('notes').eq('organization_id', org).eq('name', 'Embedded prospect').single()).notes, 'Discuss the next phase')
+    await page.getByText('Discuss the next phase', { exact: true }).waitFor()
+    await page.getByRole('tab', { name: 'Notes', exact: true }).click()
+    await page.getByText('Discuss the next phase', { exact: true }).waitFor()
+    await page.getByRole('button', { name: 'New project', exact: true }).click()
+    const presetProject = page.getByRole('dialog', { name: 'New project', exact: true })
+    await presetProject.getByRole('textbox', { name: 'Project name' }).waitFor()
+    assert.equal(await presetProject.getByLabel('Find a client', { exact: true }).count(), 0)
+    assert.equal(await presetProject.getByRole('button', { name: 'Link an existing client', exact: true }).count(), 0)
+    await presetProject.getByRole('button', { name: 'Cancel', exact: true }).click()
     await page.goto(base + '/people?org=' + org + '&tab=external')
     await page.waitForURL((address) => address.pathname === '/crm/clients')
     await page.goto(base + '/settings/modules?org=' + org)
@@ -596,5 +753,5 @@ const revoked = await handler(new Request(config.API_URL + '/functions/v1/crm-in
   method: 'POST', body: JSON.stringify({ token: form.token, submissionId: randomUUID(), name: 'Form lead', phone: '1234567890', requirements: 'Landscape' }),
 }))
 assert.equal(revoked.status, 403)
-console.log('PASS CRM scope, private files, transactional conversion, client reuse, form intake, webhook retry and revocation' +
+console.log('PASS CRM scope, private files, conversion, client profiles, note permissions, paginated activity, reminder delivery, scoped access, form intake and webhook retries' +
   (process.env.PLAYWRIGHT_MODULE ? ', and desktop/iPad browser handoff' : ''))

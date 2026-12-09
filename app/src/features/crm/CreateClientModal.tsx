@@ -3,16 +3,17 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Building2, UserRound } from 'lucide-react'
 import { toast } from 'sonner'
 import { useSession } from '@/auth/SessionProvider'
+import { useStudioPreferences } from '@/features/organization/preferences'
+import { normalizeContactPhone } from './contactPhone'
 import { EMAIL_RE } from '@/features/projects/newProject'
 import { supabase } from '@/lib/supabase'
 import { DialogClose, Modal } from '@/ui/dialog'
 import { Avatar } from './controls'
-import { crmError, crmRpc, type Client, type ClientKind, type Enquiry } from './queries'
+import { crmError, crmRpc, type ClientKind, type Enquiry } from './queries'
 
 type Origin =
   | { kind: 'directory'; workspace: string }
   | { kind: 'enquiry'; enquiry: Enquiry }
-  | { kind: 'access'; client: Client }
 
 type Duplicate = {
   kind: 'name' | 'email'
@@ -36,10 +37,11 @@ function startingFields(origin: Origin): Fields {
   return { kind: 'company', name: '', contactName: '', email: '', phone: '' }
 }
 
-export function CreateClientModal({ org, origin, onClose, onClient, onContact }: {
+export function CreateClientModal({ org, origin, onClose, onClient }: {
   org: string; origin: Origin; onClose: () => void
-  onClient?: (id: string) => void; onContact?: (email: string) => void
+  onClient: (id: string) => void
 }) {
+  const regional = useStudioPreferences(org).data?.regional
   const formId = useId()
   const nameRef = useRef<HTMLInputElement>(null)
   const busyRef = useRef(false)
@@ -51,12 +53,10 @@ export function CreateClientModal({ org, origin, onClose, onClient, onContact }:
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [emailError, setEmailError] = useState('')
-  const contactClient = origin.kind === 'access' ? origin.client.id : null
-  const contactMode = origin.kind === 'access'
-  const company = !contactMode && fields.kind === 'company'
+  const company = fields.kind === 'company'
   const name = fields.name.trim()
   const email = fields.email.trim().toLowerCase()
-  const lookupName = contactMode ? '' : name
+  const lookupName = name
   const lookupEmail = EMAIL_RE.test(email) ? email : ''
   const firstNameLabel = company ? 'Company name' : 'Full name'
   const dirty = (Object.keys(initial) as (keyof Fields)[]).some((key) => fields[key] !== initial[key])
@@ -68,10 +68,10 @@ export function CreateClientModal({ org, origin, onClose, onClient, onContact }:
 
   function duplicateQuery(values: Lookup) {
     return {
-      queryKey: ['crm', user?.id, org, 'new-client-duplicate', contactClient, values.name, values.email],
+      queryKey: ['crm', user?.id, org, 'new-client-duplicate', values.name, values.email],
       queryFn: async ({ signal }: { signal: AbortSignal }) => {
         const { data, error } = await supabase.rpc('crm_client_duplicate', {
-          p_org: org, p_name: values.name, p_email: values.email, p_client: contactClient,
+          p_org: org, p_name: values.name, p_email: values.email, p_client: null,
         }).abortSignal(signal)
         if (error) throw error
         return data as Duplicate | null
@@ -87,7 +87,7 @@ export function CreateClientModal({ org, origin, onClose, onClient, onContact }:
   })
   const currentLookup = lookup.name === lookupName && lookup.email === lookupEmail
   const warning = currentLookup ? duplicateResult.data : null
-  const canUse = warning && (contactMode ? Boolean(warning.contactId) : Boolean(warning.clientId))
+  const canUse = warning?.clientId
 
   function change<Key extends keyof Fields>(key: Key, value: Fields[Key]) {
     setFields((current) => ({
@@ -103,8 +103,8 @@ export function CreateClientModal({ org, origin, onClose, onClient, onContact }:
     if (busyRef.current) return
     if (!existing) {
       if (!name) return
-      if ((email || contactMode) && !EMAIL_RE.test(email)) {
-        setEmailError(contactMode && !email ? 'Add an email to invite this contact.' : 'Enter a valid email address.')
+      if (email && !EMAIL_RE.test(email)) {
+        setEmailError('Enter a valid email address.')
         return
       }
     }
@@ -120,31 +120,22 @@ export function CreateClientModal({ org, origin, onClose, onClient, onContact }:
       }
 
       if (origin.kind === 'directory' && existing?.clientId) {
-        onClient?.(existing.clientId)
+        onClient(existing.clientId)
         return
       }
 
-      const data = { kind: fields.kind, name, contact_name: company ? fields.contactName.trim() : null, email, phone: fields.phone.trim() }
-      if (origin.kind === 'access') {
-        const savedEmail = await crmRpc<string>('crm_add_invite_contact', {
-          p_org: org, p_client: origin.client.id, p_data: data, p_existing_contact: existing?.contactId ?? null,
-        })
-        void cache.invalidateQueries({ queryKey: ['crm'] })
-        toast.success('Contact added')
-        onContact?.(savedEmail)
-      } else {
-        const id = await crmRpc<string>('crm_create_client', {
-          p_org: org, p_workspace: (origin.kind === 'directory' ? origin.workspace : origin.enquiry.workspace_id) || null,
-          p_data: data, p_enquiry: origin.kind === 'enquiry' ? origin.enquiry.id : null,
-          p_enquiry_expected: origin.kind === 'enquiry' ? origin.enquiry.updated_at : null,
-          p_existing_client: existing?.clientId ?? null,
-        })
-        void cache.invalidateQueries({ queryKey: ['crm'] })
-        toast.success(existing ? 'Client linked' : 'Client created')
-        onClient?.(id)
-      }
+      const data = { kind: fields.kind, name, contact_name: company ? fields.contactName.trim() : null, email, phone: normalizeContactPhone(fields.phone, regional) }
+      const id = await crmRpc<string>('crm_create_client', {
+        p_org: org, p_workspace: (origin.kind === 'directory' ? origin.workspace : origin.enquiry.workspace_id) || null,
+        p_data: data, p_enquiry: origin.kind === 'enquiry' ? origin.enquiry.id : null,
+        p_enquiry_expected: origin.kind === 'enquiry' ? origin.enquiry.updated_at : null,
+        p_existing_client: existing?.clientId ?? null,
+      })
+      void cache.invalidateQueries({ queryKey: ['crm'] })
+      toast.success(existing ? 'Client linked' : 'Client created')
+      onClient(id)
     } catch (failure) {
-      setError(crmError(failure, contactMode ? 'Could not add this contact.' : 'Could not create this client.'))
+      setError(crmError(failure, 'Could not create this client.'))
     } finally {
       busyRef.current = false
       setBusy(false)
@@ -169,25 +160,24 @@ export function CreateClientModal({ org, origin, onClose, onClient, onContact }:
     </label>
   </div>
 
-  return <Modal size="md" title={contactMode ? 'Add contact' : 'New client'}
-    subtitle={contactMode ? 'Add someone to ' + origin.client.name + ' before inviting them to a project.'
-      : 'Add the basics now. Website, notes and more contacts can go on the client page.'}
+  return <Modal size="md" title="New client"
+    subtitle="Add the basics now. Website, notes and more contacts can go on the client page."
     className="lign-warm crm-new-client-modal" overlayClassName="crm-new-client-overlay" onClose={onClose}
     initialFocusRef={nameRef} dirty={dirty} dismissDisabled={busy}
-    discardConfirmation={{ title: contactMode ? 'Discard this contact?' : 'Discard this client?', description: 'The details you entered will be lost.',
+    discardConfirmation={{ title: 'Discard this client?', description: 'The details you entered will be lost.',
       confirmLabel: 'Discard', tone: 'danger' }}
     footer={<><DialogClose data-modal-cancel type="button" disabled={busy}>Cancel</DialogClose>
       <button type="submit" form={formId} data-modal-primary disabled={!name || busy}>
-        {busy ? 'Saving…' : contactMode ? 'Add contact' : 'Create client'}
+        {busy ? 'Saving…' : 'Create client'}
       </button></>}>
     <form id={formId} className="crm-new-client-form" noValidate onSubmit={submit} aria-busy={busy}>
-      {!contactMode && <fieldset className="crm-new-client-kind" role="radiogroup" aria-label="Client type" disabled={busy}>
+      <fieldset className="crm-new-client-kind" role="radiogroup" aria-label="Client type" disabled={busy}>
         {([{ value: 'company', label: 'Company', Icon: Building2 }, { value: 'individual', label: 'Individual', Icon: UserRound }] as const).map(({ value, label, Icon }) =>
           <label key={value}>
             <input type="radio" name={formId + '-kind'} checked={fields.kind === value} onChange={() => change('kind', value)} />
             <span><Icon size={17} aria-hidden="true" />{label}</span>
           </label>)}
-      </fieldset>}
+      </fieldset>
       <div className="crm-new-client-name">
         <label className="crm-field">
           <span>{firstNameLabel}</span>
@@ -210,7 +200,7 @@ export function CreateClientModal({ org, origin, onClose, onClient, onContact }:
           </label>
           {contactFields}
         </section> : contactFields}
-        <p className="crm-new-client-help">{contactMode ? 'An email is required to send a project invitation.' : 'Add an email so you can invite them to projects later.'}</p>
+        <p className="crm-new-client-help">Add an email so you can invite them to projects later.</p>
       </div>
       {error && <p className="crm-error" role="alert">{error}</p>}
     </form>
