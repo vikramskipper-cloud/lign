@@ -4,28 +4,20 @@ import { Building2, Check, ChevronDown, SlidersHorizontal, X } from 'lucide-reac
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/ui/dropdown-menu'
 import { absolute } from '@/lib/formatDate'
 import type { WorkspaceRow } from '@/shell/queries'
-import { Avatar, Segments } from './controls'
+import { Avatar } from './controls'
 import { ClientActions } from './ClientActions'
 import { ClientProjectAccess } from './ClientProjectAccess'
-import { clientMatches, orderClients, shortActivityTime, statusHints, statusNames, useClientList, type ClientSort } from './clientList'
+import { clientMatches, orderClients, shortActivityTime, useClientList, type ClientSort } from './clientList'
 import type { Client, ClientKind } from './queries'
 
-const segments = [
-  { label: 'All', value: 'all' },
-  { label: 'Active', value: 'active' },
-  { label: 'Prospects', value: 'prospect' },
-  { label: 'Past', value: 'past' },
-] as const
-type ClientSegment = (typeof segments)[number]['value']
 const clientTypes = [
   { label: 'All types', value: 'all' }, { label: 'Companies', value: 'company' }, { label: 'Individuals', value: 'individual' },
 ] as const
 const sortOptions = [
-  { label: 'Last activity', menuLabel: 'Last activity (newest first)', value: 'activity' },
-  { label: 'Name', menuLabel: 'Name (A–Z)', value: 'name' },
+  { label: 'Recently active', menuLabel: 'Recently active', value: 'activity' },
+  { label: 'Name A–Z', menuLabel: 'Name A–Z', value: 'name' },
   { label: 'Most projects', menuLabel: 'Most projects', value: 'projects' },
 ] as const
-const emptySegment = { all: 'No clients yet.', active: 'No clients with work in progress.', prospect: 'No open enquiries right now.', past: 'No past clients yet.' }
 const pageSize = 25
 
 function Highlight({ text, query }: { text: string; query: string }) {
@@ -48,7 +40,6 @@ export function Clients({ org, admin, open, edit, create, newEnquiry, workspaces
   const kind = rawKind === 'company' || rawKind === 'individual' ? rawKind : 'all'
   const rawSort = params.get('sort')
   const sort: ClientSort = rawSort === 'name' || rawSort === 'projects' ? rawSort : 'activity'
-  const [segment, setSegment] = useState<ClientSegment>('all')
   const [search, setSearch] = useState('')
   const [debounced, setDebounced] = useState('')
   const [page, setPage] = useState(0)
@@ -61,13 +52,9 @@ export function Clients({ org, admin, open, edit, create, newEnquiry, workspaces
 
   const list = useClientList(org)
   const scoped = (list.data ?? []).filter((row) => !workspace || row.workspaceIds.includes(workspace))
-  const counts = { all: 0, active: 0, prospect: 0, past: 0, new: 0 }
-  const filtered = scoped.filter((row) => {
-    if ((kind !== 'all' && row.client.kind !== kind) || !clientMatches(row, debounced)) return false
-    counts.all++
-    counts[row.status]++
-    return segment === 'all' || row.status === segment
-  })
+  const filtered = scoped.filter((row) =>
+    (kind === 'all' || row.client.kind === kind) && clientMatches(row, debounced),
+  )
   const currentPage = Math.min(page, Math.max(0, Math.ceil(filtered.length / pageSize) - 1))
   const rows = filtered.sort((a, b) => orderClients(a, b, sort)).slice(currentPage * pageSize, (currentPage + 1) * pageSize)
   const scope = new URLSearchParams({ org })
@@ -89,8 +76,6 @@ export function Clients({ org, admin, open, edit, create, newEnquiry, workspaces
 
   return <>
     <div className="crm-toolbar crm-client-toolbar">
-      <Segments label="Client status" value={segment} select={(next) => { setSegment(next); setPage(0) }}
-        options={segments.map((option) => ({ ...option, count: option.value === 'all' ? counts.all : counts[option.value] || undefined }))} />
       <div className="crm-tools">
         <input className="crm-search crm-client-search" aria-label="Search clients or contacts" type="search" placeholder="Search clients or contacts" value={search}
           onChange={(event) => { setSearch(event.target.value); setPage(0) }}
@@ -132,29 +117,23 @@ export function Clients({ org, admin, open, edit, create, newEnquiry, workspaces
       : list.isError && !list.data ? <p role="alert" className="crm-empty management-card">Could not load clients. <button type="button" className="auth-link" onClick={() => void list.refetch()}>Retry</button></p>
       : !scoped.length ? <div className="crm-empty management-card crm-clients-first-run">
         <span className="crm-empty-icon"><Building2 size={20} aria-hidden="true" /></span>
-        <h2>No clients yet</h2><p>Clients appear when you convert an enquiry or invite someone to a project. You can also add one now.</p>
+        <h2>No clients yet</h2><p>Clients appear when you convert an enquiry into a project.</p>
         <div className="crm-header-actions">
-          <button type="button" className="management-button management-primary" onClick={create}>New client</button>
-          <Link className="management-button" to={enquiries}>Go to enquiries</Link>
+          <Link className="management-button management-primary" to={enquiries}>Go to enquiries</Link>
+          <button type="button" className="management-button" onClick={create}>New client</button>
         </div>
       </div>
       : !rows.length ? <div className="management-card crm-empty-row">
-        {debounced || kind !== 'all' ? <>
-          <p>{debounced ? 'No clients match “' + debounced + '”.' : 'No clients match this type.'}</p>
-          {debounced && <button type="button" className="auth-link" onClick={clearSearch}>Clear search</button>}
-          {kind !== 'all' && <button type="button" className="auth-link" onClick={() => setKind('all')}>Clear filter</button>}
-        </> : <>
-          <p>{emptySegment[segment]}</p>
-          {segment === 'active' && counts.prospect > 0 && <button type="button" className="auth-link" onClick={() => { setSegment('prospect'); setPage(0) }}>See prospects</button>}
-          {segment === 'prospect' && <Link className="auth-link" to={enquiries}>Go to enquiries →</Link>}
-        </>}
+        <p>{debounced ? 'No clients match “' + debounced + '”.' : 'No clients match this type.'}</p>
+        {debounced && <button type="button" className="auth-link" onClick={clearSearch}>Clear search</button>}
+        {kind !== 'all' && <button type="button" className="auth-link" onClick={() => setKind('all')}>Clear filter</button>}
       </div>
       : <div className="management-card crm-grid-card">
         <div className="crm-client-count">{filtered.length} {filtered.length === 1 ? 'client' : 'clients'}</div>
         <div className="crm-grid crm-client-grid crm-grid-header" aria-hidden="true">
-          <span>Client</span><span>Status</span><span>Primary contact</span><span>Work</span><span>Last activity</span><span />
+          <span>Client</span><span>Primary contact</span><span>Work</span><span>Last activity</span><span />
         </div>
-        {rows.map(({ client, status, domain, contacts, primary, work, activity, projectCount }) => {
+        {rows.map(({ client, domain, contacts, primary, inProgress, completed, activity, projectCount }) => {
           const extraContacts = Math.max(0, contacts.length - Number(Boolean(primary)))
           const activityLabel = activity.label + ' · ' + shortActivityTime(activity.at)
           const website = matches(client.website, debounced) && !matches(domain, debounced) ? client.website : domain
@@ -167,13 +146,18 @@ export function Clients({ org, admin, open, edit, create, newEnquiry, workspaces
               <span><strong title={client.name}><Highlight text={client.name} query={debounced} /></strong>
                 <small title={website ?? undefined}><Highlight text={website || contacts.length + (contacts.length === 1 ? ' contact' : ' contacts')} query={debounced} /></small></span>
             </button>
-            <span className="crm-client-status" data-status={status} title={statusHints[status]}>{statusNames[status]}</span>
             <div className="crm-primary-contact">
               <span><span title={primary?.name}><Highlight text={primary?.name || '—'} query={debounced} /></span>
                 {extraContacts > 0 && <span className="crm-muted" aria-label={extraContacts + ' more contacts'}>+{extraContacts}</span>}</span>
               {contactDetail && <small title={alternate ? 'Matching contact: ' + contactDetail : contactDetail}><Highlight text={contactDetail} query={debounced} /></small>}
             </div>
-            <span className="crm-client-work" title={work}>{work}</span>
+            <span className="crm-client-work">
+              {inProgress > 0 && <span>{inProgress} in progress</span>}
+              {completed > 0 && <span className="crm-muted">{inProgress > 0 && '· '}{completed} completed</span>}
+              {!inProgress && !completed && <span className="crm-muted">
+                {projectCount ? projectCount + ' archived' : 'No projects yet'}
+              </span>}
+            </span>
             <time className="crm-client-activity" dateTime={activity.at} title={activityLabel + ' (' + absolute(activity.at) + ')'}>{activityLabel}</time>
             <div onClick={(event) => event.stopPropagation()}>
               <ClientActions client={client} admin={admin} projectCount={projectCount}

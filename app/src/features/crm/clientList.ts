@@ -1,31 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
 import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
-import { isOpen } from './enquiryPresentation'
 import { stages, type Client, type Stage } from './queries'
 
 export type ClientProject = { id: string; name: string; workspace_id: string; status: string }
-export type ClientStatus = 'active' | 'prospect' | 'past' | 'new'
-export function clientStatus(projects: readonly { status: string }[], enquiries: readonly { status: Stage }[]): ClientStatus {
-  if (projects.some(({ status }) => ['draft', 'active', 'on_hold'].includes(status))) return 'active'
-  if (enquiries.some(({ status }) => isOpen(status))) return 'prospect'
-  return projects.length || enquiries.length ? 'past' : 'new'
-}
-export const statusNames: Record<ClientStatus, string> = { active: 'Active', prospect: 'Prospect', past: 'Past', new: 'New' }
-export const statusHints: Record<ClientStatus, string> = {
-  active: 'Has a project in progress', prospect: 'Has an open enquiry', past: 'All work completed', new: 'No linked projects or enquiries',
-}
 export type ClientSort = 'activity' | 'name' | 'projects'
 
-type Contact = { name: string; email: string | null; stakeholders: { created_at: string }[] }
+type Contact = { name: string; email: string | null }
 type ClientRecord = Client & {
   created_at: string
-  created_by: string | null
+  created_manually: boolean
   crm_client_contacts: { is_primary: boolean; crm_contacts: Contact | null }[]
 }
 type ClientEnquiry = {
   client_id: string
-  workspace_id: string | null
   status: Stage
   created_at: string
   updated_at: string
@@ -64,8 +52,8 @@ export type ClientListRow = {
   primary?: Contact
   domain?: string
   workspaceIds: string[]
-  status: ClientStatus
-  work: string
+  inProgress: number
+  completed: number
   projectCount: number
   activity: ClientActivity
 }
@@ -94,9 +82,11 @@ function newer(a: ClientActivity, b: ClientActivity) {
 
 function enquiryActivity(enquiry: ClientEnquiry): ClientActivity {
   const change = enquiry.crm_history[0]
-  if (change?.event === 'converted') return { label: 'Enquiry converted', at: change.created_at }
-  if (change?.event === 'project_removed') return { label: 'Enquiry project removed', at: change.created_at }
-  if (change?.detail.to === enquiry.status) return { label: 'Enquiry moved to ' + stageLabels[enquiry.status], at: change.created_at }
+  if (change && Date.parse(enquiry.updated_at) - Date.parse(change.created_at) < 1000) {
+    if (change.event === 'converted') return { label: 'Enquiry converted', at: change.created_at }
+    if (change.event === 'project_removed') return { label: 'Enquiry project removed', at: change.created_at }
+    if (change.detail.to === enquiry.status) return { label: 'Enquiry moved to ' + stageLabels[enquiry.status], at: change.created_at }
+  }
   return Date.parse(enquiry.updated_at) - Date.parse(enquiry.created_at) < 1000
     ? { label: 'Enquiry added', at: enquiry.created_at }
     : { label: 'Enquiry updated', at: enquiry.updated_at }
@@ -117,23 +107,17 @@ function deriveClient(client: ClientRecord, projects: ClientProject[], enquiries
   snapshots: Map<string, ProjectSnapshot>, phases: Map<string, string>, latestEvent?: ProjectEvent): ClientListRow {
   const contacts = client.crm_client_contacts.flatMap((entry) => entry.crm_contacts ? [entry.crm_contacts] : [])
   const primary = client.crm_client_contacts.find((entry) => entry.is_primary)?.crm_contacts ?? undefined
-  const active = projects.filter(({ status }) => ['draft', 'active', 'on_hold'].includes(status))
-  const open = enquiries.find((enquiry) => isOpen(enquiry.status))
-  const completed = projects.filter(({ id, status }) => status === 'closed' || snapshots.get(id)?.archived_from_status === 'closed').length
-  const status = clientStatus(projects, enquiries)
-  const work = active.length > 1 ? active.length + ' projects in progress'
-    : active.length === 1 ? active[0].name
-    : open ? 'Enquiry · ' + stageLabels[open.status]
-    : completed ? completed + ' completed' : '—'
+  let inProgress = 0
+  let completed = 0
+  for (const { id, status } of projects) {
+    if (status === 'closed' || snapshots.get(id)?.archived_from_status === 'closed' || phases.get(id) === 'Delivered') completed++
+    else if (['draft', 'active', 'on_hold'].includes(status)) inProgress++
+  }
   const clientActivity = Date.parse(client.updated_at) - Date.parse(client.created_at) < 1000
     ? { label: 'Client added', at: client.created_at } : { label: 'Client updated', at: client.updated_at }
   let workActivity: ClientActivity | undefined
   function include(activity: ClientActivity) { workActivity = workActivity ? newer(workActivity, activity) : activity }
   for (const enquiry of enquiries) include(enquiryActivity(enquiry))
-  for (const contact of contacts) {
-    const stakeholder = contact.stakeholders[0]
-    if (stakeholder) include({ label: 'Contact added', at: stakeholder.created_at })
-  }
   for (const project of projects) {
     const snapshot = snapshots.get(project.id)
     if (snapshot) include(projectActivity(project, snapshot, phases.get(project.id)))
@@ -147,13 +131,11 @@ function deriveClient(client: ClientRecord, projects: ClientProject[], enquiries
     const action = delivered ? 'delivered' : projectEventLabels[latestEvent.event_type] ?? 'updated'
     include({ label: eventProject.name + ' ' + action, at: latestEvent.occurred_at })
   }
-  const workspaceIds = [...projects.map((project) => project.workspace_id), ...enquiries.map((enquiry) => enquiry.workspace_id)]
-    .filter((id): id is string => Boolean(id))
-  const activity = workActivity
-    ? client.created_by ? newer(clientActivity, workActivity) : workActivity
-    : clientActivity
-  return { client, contacts, primary, domain: domainOf(client.website), workspaceIds, status, work,
-    projectCount: projects.length, activity }
+  const workspaceIds: (string | null)[] = projects.map((project) => project.workspace_id)
+  if (!projects.length && client.created_manually) workspaceIds.push(client.workspace_id)
+  return { client, contacts, primary, domain: domainOf(client.website),
+    workspaceIds: workspaceIds.filter((id): id is string => Boolean(id)), inProgress, completed,
+    projectCount: projects.length, activity: workActivity ?? clientActivity }
 }
 
 export function clientMatches(row: ClientListRow, search: string) {
@@ -241,12 +223,10 @@ export function useClientList(org: string) {
     queryFn: async ({ signal }) => {
       const [clients, enquiries] = await Promise.all([
         readPages<ClientRecord>((from, to) => supabase.from('crm_clients')
-          .select('*,crm_client_contacts(is_primary,crm_contacts(name,email,stakeholders(created_at)))')
-          .order('created_at', { referencedTable: 'crm_client_contacts.crm_contacts.stakeholders', ascending: false })
-          .limit(1, { referencedTable: 'crm_client_contacts.crm_contacts.stakeholders' })
+          .select('*,crm_client_contacts(is_primary,crm_contacts(name,email))')
           .eq('organization_id', org).order('id').range(from, to).abortSignal(signal)),
         readPages<ClientEnquiry>((from, to) => supabase.from('crm_enquiries')
-          .select('client_id,workspace_id,status,created_at,updated_at,crm_history(event,created_at,detail)')
+          .select('client_id,status,created_at,updated_at,crm_history(event,created_at,detail)')
           .eq('organization_id', org).not('client_id', 'is', null).in('crm_history.event', ['stage_changed', 'converted', 'project_removed']).not('crm_history.actor_id', 'is', null)
           .order('id', { referencedTable: 'crm_history', ascending: false }).limit(1, { referencedTable: 'crm_history' })
           .order('updated_at', { ascending: false }).order('id').range(from, to).abortSignal(signal)),
@@ -260,9 +240,10 @@ export function useClientList(org: string) {
         if (group) group.push(enquiry)
         else enquiriesByClient.set(enquiry.client_id, [enquiry])
       }
-      return clients.map((client) => {
+      return clients.flatMap((client) => {
         const linked = projects.get(client.id)
-        return deriveClient(client, linked?.projects ?? [], enquiriesByClient.get(client.id) ?? [], snapshots, phases, linked?.latestEvent)
+        if (client.created_manually === false && !linked?.projects.length) return []
+        return [deriveClient(client, linked?.projects ?? [], enquiriesByClient.get(client.id) ?? [], snapshots, phases, linked?.latestEvent)]
       })
     },
   })

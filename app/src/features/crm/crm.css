@@ -75,7 +75,7 @@
 .crm-grid-card { overflow: hidden; }
 .crm-grid { display: grid; gap: 14px; align-items: center; min-height: 64px; padding: 7px 18px; font-size: 13px; }
 .crm-enquiry-grid { grid-template-columns: minmax(0, 2.2fr) minmax(105px, 1.07fr) minmax(78px, .9fr) minmax(64px, .8fr) minmax(60px, .8fr) minmax(65px, .67fr); }
-.crm-client-grid { grid-template-columns: minmax(0, 1.6fr) minmax(64px, .65fr) minmax(0, 1.4fr) minmax(0, 1.3fr) minmax(0, 1.35fr) 34px; }
+.crm-client-grid { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1.25fr) minmax(0, 1.15fr) minmax(0, 1.35fr) 34px; }
 .crm-grid-header { min-height: 40px; padding-block: 0; font-size: 12px; font-weight: 600; color: var(--muted); background: #fbfaf8; }
 .crm-enquiry-grid.crm-grid-header > :nth-child(5), .crm-money { text-align: right; }
 .crm-money { font-variant-numeric: tabular-nums; }
@@ -360,23 +360,11 @@
 .crm-client-grid .crm-client-name strong { font-weight: 600; }
 .crm-client-grid .crm-primary-contact { font-size: 14px; }
 .crm-primary-contact > span { display: flex; align-items: baseline; gap: 6px; }
-.crm-primary-contact > span > span:first-child, .crm-client-work, .crm-client-activity { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-primary-contact > span > span:first-child, .crm-client-activity { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crm-primary-contact .crm-muted { flex: none; }
 .crm-client-activity { font-size: 12px; color: var(--muted); }
-.crm-client-status {
-  justify-self: start;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  padding: 2px 8px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
-  background: var(--paper-2);
-  color: var(--text-2);
-}
-.crm-client-status[data-status='active'] { background: #e4f1e8; color: #2c6b43; }
-.crm-client-status[data-status='prospect'] { background: var(--lilac); color: var(--violet-text); }
-.crm-client-status[data-status='new'] { background: var(--white); border-color: var(--line); }
+.crm-client-work { display: flex; flex-wrap: wrap; gap: 2px 4px; color: var(--ink); }
+.crm-client-work > span { white-space: nowrap; }
 @media (max-width: 760px) {
   .crm-client-grid.crm-click-row { grid-template-columns: minmax(0, 1fr) auto 34px; gap: 4px 10px; padding-block: 10px; }
   .crm-client-grid .crm-primary-contact, .crm-client-grid .crm-client-activity { grid-column: 1; }

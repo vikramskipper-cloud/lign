@@ -2,7 +2,6 @@ import { useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/ui/dropdown-menu'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip'
 import { absolute, projectDate } from '@/lib/formatDate'
 import { supabase } from '@/lib/supabase'
 import { usePortfolioProjectDetails } from '@/features/projects/portfolio'
@@ -18,7 +17,7 @@ import { Field } from './EnquiryFields'
 import { useStudioPreferences } from '@/features/organization/preferences'
 import { displayContactPhone, normalizeContactPhone } from './contactPhone'
 import { ClientTimeline, ClientWaiting } from './ClientActivity'
-import { clientStatus, domainOf, readClientProjectSnapshots, shortActivityTime, statusHints, statusNames } from './clientList'
+import { domainOf, readClientProjectSnapshots, shortActivityTime } from './clientList'
 import { crmError, crmRpc, type Client, type CrmTab } from './queries'
 
 export function ClientRelationships({ client, options, openRecord, admin, edit, removed, newEnquiry, newProject, backToClients }: {
@@ -54,7 +53,6 @@ export function ClientRelationships({ client, options, openRecord, admin, edit, 
     enabled: projectIds.length > 0,
     queryFn: ({ signal }) => readClientProjectSnapshots(projectIds, signal),
   })
-  const status = data && clientStatus(data.projects, data.enquiries)
   const onlyContactNeeded = data?.contacts.length === 1 && data.projects.some((project) => !['closed', 'archived'].includes(project.status))
   const since = profile.data?.clientSince
   const website = client.website && /^https?:\/\//i.test(client.website) ? client.website : null
@@ -122,10 +120,6 @@ export function ClientRelationships({ client, options, openRecord, admin, edit, 
           <div>
             <div className="crm-client-heading-title">
               <h1>{client.name}</h1>
-              {status && <Tooltip>
-                <TooltipTrigger asChild><span className="crm-client-status" data-status={status} tabIndex={0}>{statusNames[status]}</span></TooltipTrigger>
-                <TooltipContent>{statusHints[status]}</TooltipContent>
-              </Tooltip>}
             </div>
             <div className="crm-client-meta">
               {website && <span>{websiteLink}</span>}
