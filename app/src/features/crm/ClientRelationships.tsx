@@ -169,7 +169,7 @@ export function ClientRelationships({ client, options, openRecord, admin, edit, 
                   <small>{stageName}</small>
                 </> : <small>—</small>}
               </div>
-              {detail?.lead && detail.lead !== '—' ? <span className="crm-project-lead" title={detail.lead} aria-label={'Lead ' + detail.lead} role="img"><Avatar name={detail.lead} /></span> : <span />}
+              {detail?.lead && !['—', 'Not assigned'].includes(detail.lead) ? <span className="crm-project-lead" title={detail.lead} aria-label={'Lead ' + detail.lead} role="img"><Avatar name={detail.lead} /></span> : <span />}
               <Link className="auth-link crm-open-link" to={'/workspace/' + project.workspace_id + '/project/' + project.id + '/overview'} aria-label={'Open ' + project.name}>Open</Link>
             </li>
           })}</ul> : data && <div className="crm-detail-body crm-client-empty">
