@@ -530,6 +530,11 @@
   background: var(--white); color: var(--ink); border: 1px solid var(--line); border-radius: 12px;
   box-shadow: 0 12px 32px rgba(28,28,30,0.14); font: 400 14px var(--font-ui);
 }
+.invite-picker-identity { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.invite-picker-identity > :is(.crm-avatar, svg) { flex: none; }
+.invite-picker-identity small { display: block; }
+.invite-picker-popup [role='option']:has(.invite-picker-identity) { grid-template-columns: minmax(0, 1fr) auto; }
+.invite-picker-popup [role='option']:disabled { opacity: .65; cursor: not-allowed; }
 .invite-picker-popup input { min-height: 36px; border: 1px solid var(--input-line); border-radius: 8px; padding: 0 8px; width: 100%; }
 .invite-picker-popup [role='listbox'] { overflow: auto; max-height: 240px; }
 .invite-picker-popup [role='option'] {

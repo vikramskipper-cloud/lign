@@ -7,7 +7,7 @@ import type { WorkspaceRow } from '@/shell/queries'
 import { Avatar, Segments } from './controls'
 import { ClientActions } from './ClientActions'
 import { ClientProjectAccess } from './ClientProjectAccess'
-import { clientMatches, orderClients, shortActivityTime, useClientList, type ClientSort, type ClientStatus } from './clientList'
+import { clientMatches, orderClients, shortActivityTime, statusHints, statusNames, useClientList, type ClientSort } from './clientList'
 import type { Client, ClientKind } from './queries'
 
 const segments = [
@@ -25,10 +25,6 @@ const sortOptions = [
   { label: 'Name', menuLabel: 'Name (A–Z)', value: 'name' },
   { label: 'Most projects', menuLabel: 'Most projects', value: 'projects' },
 ] as const
-const statusNames: Record<ClientStatus, string> = { active: 'Active', prospect: 'Prospect', past: 'Past', new: 'New' }
-const statusHints: Record<ClientStatus, string> = {
-  active: 'Has a project in progress', prospect: 'Has an open enquiry', past: 'All work completed', new: 'No linked projects or enquiries',
-}
 const emptySegment = { all: 'No clients yet.', active: 'No clients with work in progress.', prospect: 'No open enquiries right now.', past: 'No past clients yet.' }
 const pageSize = 25
 

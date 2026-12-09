@@ -3,9 +3,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
-import { DialogClose, Drawer } from '@/ui/dialog'
+import { DialogClose, Drawer, Modal } from '@/ui/dialog'
 import { useWorkspaceMemberOptions } from '@/features/projects/newProject'
-import { CrmSelect } from './controls'
+import { InvitePicker } from '@/features/access/InvitePicker'
+import { Avatar, CrmSelect } from './controls'
 import { crmError, crmRpc, emptyCrmFilters, useCrmList, type Client, type CrmTab, type Enquiry } from './queries'
 import type { WorkspaceRow } from '@/shell/queries'
 import { clientIndustries, useClientProfile } from './clientRelationshipsQuery'
@@ -110,7 +111,8 @@ export function CrmEditor({ tab, org, record, workspace: initial, options, close
   const client = record
   const clientProfile = useClientProfile(client)
   const [workspace, setWorkspace] = useState(initial)
-  const [kind, setKind] = useState<Client['kind']>(client?.kind ?? 'individual')
+  const [industry, setIndustry] = useState(client?.industry ?? '')
+  const [relationshipLead, setRelationshipLead] = useState(client?.relationship_lead_id ?? '')
   const [source, setSource] = useState('manual')
   const [assignee, setAssignee] = useState('')
   const [linked, setLinked] = useState(forClient?.id ?? '')
@@ -132,7 +134,7 @@ export function CrmEditor({ tab, org, record, workspace: initial, options, close
     try {
       const fields = Object.fromEntries(form)
       const id = client ? await crmRpc<string>('crm_update_client_profile', {
-        p_client: client.id, p_expected: client.updated_at, p_data: fields,
+        p_client: client.id, p_expected: client.updated_at, p_data: { ...fields, kind: client.kind, client_since: client.client_since, relationship_lead_id: relationshipLead },
       }) : await crmRpc<string>('crm_save_enquiry', {
         p_workspace: workspace || null, p_id: null, p_data: { ...fields, organization_id: org }, p_expected: null,
       })
@@ -145,56 +147,53 @@ export function CrmEditor({ tab, org, record, workspace: initial, options, close
     } finally { submitting.current = false; setBusy(false) }
   }
 
-  return <Drawer title={tab === 'enquiries' ? 'New enquiry' : 'Edit client'}
-    onClose={close} dirty={changed} dismissDisabled={busy} width={460} className="lign-warm crm-modal"
-    footer={<><DialogClose type="button" data-modal-cancel disabled={busy}>Cancel</DialogClose>
-      <button type="submit" data-modal-primary form={formId} disabled={busy || Boolean(client && !clientProfile.data)}>{busy ? 'Saving…' : 'Save'}</button></>}>
+  const footer = <><DialogClose type="button" data-modal-cancel disabled={busy}>Cancel</DialogClose>
+    <button type="submit" data-modal-primary form={formId} disabled={busy || Boolean(client && !clientProfile.data)}>{busy ? 'Saving…' : 'Save'}</button></>
+
+  if (client) return <Modal size="md" title="Edit details" onClose={close} dirty={changed} dismissDisabled={busy} footer={footer}>
+    <form id={formId} className="crm-fields" onSubmit={save} onChange={() => setChanged(true)}>
+      <Field label="Name"><input name="name" required maxLength={160} defaultValue={client.name} /></Field>
+      <Field label="Website"><input name="website" type="url" maxLength={300} defaultValue={client.website ?? ''} /></Field>
+      <Field label="Address"><input name="address" maxLength={2000} defaultValue={client.address ?? ''} /></Field>
+      <div className="crm-field"><span>Industry</span><CrmSelect label="Industry" name="industry" value={industry} options={[
+        { value: '', label: 'Select industry' }, ...clientIndustries.map((value) => ({ value, label: value })),
+      ]} onChange={(value) => { setIndustry(value); setChanged(true) }} disabled={busy} /></div>
+      <InvitePicker label="Relationship lead" searchLabel="Search studio members" value={relationshipLead} disabled={busy || !clientProfile.data}
+        choices={[{ id: '', name: 'No relationship lead' }, ...(clientProfile.data?.members ?? []).map((member) => ({
+          id: member.id, name: member.name, icon: <Avatar name={member.name} />,
+        }))]} onChange={(value) => { setRelationshipLead(value); setChanged(true) }} />
+      {clientProfile.isError && <p role="alert">Could not load studio members. <button type="button" onClick={() => void clientProfile.refetch()}>Retry</button></p>}
+      {error && <p className="crm-error" role="alert">{error}</p>}
+    </form>
+  </Modal>
+
+  return <Drawer title="New enquiry" onClose={close} dirty={changed} dismissDisabled={busy} width={460} className="lign-warm crm-modal" footer={footer}>
     <form id={formId} className="crm-fields" onSubmit={save} onChange={() => setChanged(true)}>
       {error && <p className="crm-error" role="alert">{error}</p>}
-      {tab === 'enquiries' ? <>
-        <Field label="Enquiry title"><input name="title" required maxLength={120} /></Field>
-        <EnquiryFields enquiry={forClient ? { name: forClient.name } : undefined} />
-        <div className="crm-field"><span>Workspace</span><CrmSelect label="Workspace" value={workspace}
-          options={[{ value: '', label: 'Unassigned' }, ...options.map((item) => ({ value: item.id, label: item.name }))]}
-          onChange={(value) => { setWorkspace(value); setAssignee(''); setChanged(true) }} /></div>
-        {workspace && <div className="crm-field"><span>Assignee</span><CrmSelect label="Assignee" name="assigned_member_id" value={assignee}
-          options={[{ value: '', label: 'Unassigned' }, ...(members.data ?? []).map((item) => ({ value: item.memberId, label: item.name }))]}
-          onChange={(value) => { setAssignee(value); setChanged(true) }} /></div>}
-        <div className="crm-field"><span>Source</span><CrmSelect label="Source" name="source" value={source}
-          options={['manual', 'form', 'referral', 'other'].map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) }))}
-          onChange={(value) => { setSource(value); setChanged(true) }} /></div>
-        <Field label="Follow-up date"><input name="follow_up_on" type="date" /></Field>
-        <div className="crm-field-pair">
-          <Field label="Estimated value"><input name="estimated_value" type="number" min="0" step="0.01" /></Field>
-          <Field label="Currency"><input name="currency" maxLength={3} pattern="[A-Za-z]{3}" /></Field>
-        </div>
-        {forClient ? <p>Client · {forClient.name}</p> : <>
-          <Field label="Find existing client"><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></Field>
-          <div className="crm-field"><span>Client</span><CrmSelect label="Client" value={linked}
-            options={[{ value: '', label: 'No client linked' }, ...(clients.data?.rows ?? []).map((item) => ({ value: item.id, label: item.name }))]}
-            onChange={(value) => { setLinked(value); setChanged(true) }} /></div>
-        </>}
-        <input type="hidden" name="client_id" value={linked} />
-      </> : <>
-        <div className="crm-field"><span>Client type</span><CrmSelect label="Client type" name="kind" value={kind}
-          options={[{ value: 'individual', label: 'Individual' }, { value: 'company', label: 'Company' }]}
-          onChange={(value) => { setKind(value); setChanged(true) }} /></div>
-        <Field label={kind === 'company' ? 'Company name' : 'Client name'}><input name="name" required maxLength={160} defaultValue={client?.name ?? ''} /></Field>
-        <Field label="Website"><input name="website" type="url" maxLength={300} defaultValue={client?.website ?? ''} /></Field>
-        <Field label="Address"><input name="address" maxLength={2000} defaultValue={client?.address ?? ''} /></Field>
-        <Field label="Industry"><select name="industry" defaultValue={client?.industry ?? ''}>
-          <option value="">Select industry</option>{clientIndustries.map((industry) => <option key={industry}>{industry}</option>)}
-        </select></Field>
-        {clientProfile.data && <Field label="Relationship lead"><select name="relationship_lead_id" defaultValue={client?.relationship_lead_id ?? ''}>
-          <option value="">No relationship lead</option>
-          {clientProfile.data.members.map((member) => <option value={member.id} key={member.id}>{member.name}</option>)}
-        </select></Field>}
-        {clientProfile.isError && <p role="alert">Could not load studio members. <button type="button" onClick={() => void clientProfile.refetch()}>Retry</button></p>}
-        <Field label="Client since"><input name="client_since" type="date" defaultValue={client?.client_since ?? ''} />
-          {clientProfile.data?.clientSince && !client?.client_since && <small>Defaults to {clientProfile.data.clientSince}.</small>}
-        </Field>
+      <Field label="Enquiry title"><input name="title" required maxLength={120} /></Field>
+      <EnquiryFields enquiry={forClient ? { name: forClient.name } : undefined} />
+      <div className="crm-field"><span>Workspace</span><CrmSelect label="Workspace" value={workspace}
+        options={[{ value: '', label: 'Unassigned' }, ...options.map((item) => ({ value: item.id, label: item.name }))]}
+        onChange={(value) => { setWorkspace(value); setAssignee(''); setChanged(true) }} /></div>
+      {workspace && <div className="crm-field"><span>Assignee</span><CrmSelect label="Assignee" name="assigned_member_id" value={assignee}
+        options={[{ value: '', label: 'Unassigned' }, ...(members.data ?? []).map((item) => ({ value: item.memberId, label: item.name }))]}
+        onChange={(value) => { setAssignee(value); setChanged(true) }} /></div>}
+      <div className="crm-field"><span>Source</span><CrmSelect label="Source" name="source" value={source}
+        options={['manual', 'form', 'referral', 'other'].map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) }))}
+        onChange={(value) => { setSource(value); setChanged(true) }} /></div>
+      <Field label="Follow-up date"><input name="follow_up_on" type="date" /></Field>
+      <div className="crm-field-pair">
+        <Field label="Estimated value"><input name="estimated_value" type="number" min="0" step="0.01" /></Field>
+        <Field label="Currency"><input name="currency" maxLength={3} pattern="[A-Za-z]{3}" /></Field>
+      </div>
+      {forClient ? <p>Client · {forClient.name}</p> : <>
+        <Field label="Find existing client"><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></Field>
+        <div className="crm-field"><span>Client</span><CrmSelect label="Client" value={linked}
+          options={[{ value: '', label: 'No client linked' }, ...(clients.data?.rows ?? []).map((item) => ({ value: item.id, label: item.name }))]}
+          onChange={(value) => { setLinked(value); setChanged(true) }} /></div>
       </>}
-      {tab === 'enquiries' && <Field label="Internal notes"><textarea name="notes" rows={4} maxLength={10000} /></Field>}
+      <input type="hidden" name="client_id" value={linked} />
+      <Field label="Internal notes"><textarea name="notes" rows={4} maxLength={10000} /></Field>
     </form>
   </Drawer>
 }

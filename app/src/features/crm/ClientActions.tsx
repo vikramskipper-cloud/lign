@@ -68,7 +68,7 @@ export function ClientActions({ client, admin, projectCount, edit, removed, open
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={busy || projectCount === undefined} onSelect={() => {
           setTarget(undefined); setTargetSearch(''); setError(''); setMerge(true)
-        }}>Merge into another client…</DropdownMenuItem>
+        }}>{open ? 'Merge into another client…' : 'Merge into…'}</DropdownMenuItem>
         <DropdownMenuItem disabled={busy || projectCount === undefined || hasProjects} className="crm-client-delete"
           onSelect={() => void manage('delete')}>
           <span>Delete client…</span>

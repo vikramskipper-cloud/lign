@@ -445,7 +445,7 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await page.getByRole('dialog', { name: 'Discard this client?', exact: true }).getByRole('button', { name: 'Cancel', exact: true }).click()
     await clientModal.getByText('Company', { exact: true }).click()
     await clientModal.getByRole('button', { name: 'Create client', exact: true }).click()
-    await page.getByRole('heading', { name: 'Directory Studio Ltd Company' }).waitFor()
+    await page.getByRole('heading', { name: 'Directory Studio Ltd', exact: true }).waitFor()
     const createdClientPath = new URL(page.url()).pathname
     await page.getByRole('navigation', { name: 'Breadcrumb', exact: true }).getByRole('link', { name: 'Clients', exact: true }).click()
     await page.getByRole('button', { name: 'Directory Studio Ltd', exact: true }).waitFor()
@@ -677,29 +677,58 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await page.getByRole('menuitem', { name: 'Give project access', exact: true }).click()
     const accessDialog = page.getByRole('dialog', { name: 'Give project access', exact: true })
     const futureContact = 'project-contact-' + randomUUID() + '@example.com'
-    await accessDialog.getByRole('button', { name: 'Contact', exact: true }).click()
-    await accessDialog.getByRole('option', { name: 'New contact', exact: true }).click()
+    await accessDialog.getByRole('button', { name: 'Who', exact: true }).click()
+    await accessDialog.getByRole('option', { name: 'Invite a new person', exact: true }).click()
     await accessDialog.getByRole('textbox', { name: 'Name (optional)' }).fill('Project contact')
     await accessDialog.getByRole('textbox', { name: 'Email', exact: true }).fill(futureContact)
+    assert(await accessDialog.getByRole('button', { name: 'Give access', exact: true }).isDisabled())
+    await accessDialog.getByRole('radio', { name: /^Approver/ }).check()
     await Promise.all([
       page.waitForResponse((response) => response.url().includes('crm_grant_client_project_access') && response.ok()),
-      accessDialog.getByRole('button', { name: 'Give project access', exact: true }).click(),
+      accessDialog.getByRole('button', { name: 'Give access', exact: true }).click(),
     ])
     await page.getByText('Invitation queued', { exact: true }).waitFor()
     await projectClientMenu()
     await page.getByRole('menuitem', { name: 'Open client', exact: true }).click()
-    await page.getByRole('heading', { name: /^Embedded prospect Individual/ }).waitFor()
+    await page.getByRole('heading', { name: 'Embedded prospect', exact: true }).waitFor()
     await page.getByRole('link', { name: 'Open Landscape MVP', exact: true }).waitFor()
-    await page.getByText('Invited · Pending', { exact: false }).waitFor()
-    await page.getByRole('textbox', { name: 'Internal note' }).fill('Discuss the next phase')
+    await page.getByText('Invited · not joined yet', { exact: false }).waitFor()
+    const clientColumns = page.locator('.crm-client-columns')
+    const previousViewport = page.viewportSize()
+    for (const [width, count] of [[1440, 2], [834, 1]]) {
+      await page.setViewportSize({ width, height: 1000 })
+      assert.equal(await clientColumns.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length), count)
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    }
+    if (previousViewport) await page.setViewportSize(previousViewport)
+    assert.equal(await page.getByRole('heading', { name: 'Waiting on Embedded prospect', exact: true }).count(), 0)
+    await page.getByRole('button', { name: 'Add contact', exact: true }).click()
+    const addContactDialog = page.getByRole('dialog', { name: 'Add contact', exact: true })
+    await addContactDialog.getByRole('switch', { name: 'Primary contact', exact: true }).click()
+    assert.equal(await addContactDialog.getByRole('switch', { name: 'Primary contact', exact: true }).getAttribute('aria-checked'), 'true')
+    await addContactDialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await page.getByRole('button', { name: 'Edit', exact: true }).click()
+    const editDetails = page.getByRole('dialog', { name: 'Edit details', exact: true })
+    await editDetails.getByRole('button', { name: 'Industry', exact: true }).click()
+    await editDetails.getByRole('menuitemradio', { name: 'Retail', exact: true }).click()
+    await Promise.all([
+      page.waitForResponse((response) => response.url().includes('crm_update_client_profile') && response.ok()),
+      editDetails.getByRole('button', { name: 'Save', exact: true }).click(),
+    ])
+    await page.locator('.crm-client-meta').getByText('Retail', { exact: true }).waitFor()
+    await page.getByRole('textbox', { name: 'Add a note', exact: true }).click()
+    await page.locator('textarea[aria-label="Add a note"]').fill('Discuss the next phase')
     await Promise.all([
       page.waitForResponse((response) => response.url().includes('crm_change_client_note') && response.ok()),
-      page.getByRole('button', { name: 'Add note', exact: true }).click(),
+      page.getByRole('button', { name: 'Save note', exact: true }).click(),
     ])
     await page.getByText('Discuss the next phase', { exact: true }).waitFor()
     await page.getByRole('tab', { name: 'Notes', exact: true }).click()
     await page.getByText('Discuss the next phase', { exact: true }).waitFor()
-    await page.getByRole('button', { name: 'New project', exact: true }).click()
+    await page.getByRole('button', { name: /Actions for note by/ }).click()
+    await page.getByRole('menuitem', { name: 'Pin', exact: true }).click()
+    await page.getByLabel('Pinned note').waitFor()
+    await page.locator('.crm-client-heading').getByRole('button', { name: 'New project', exact: true }).click()
     const presetProject = page.getByRole('dialog', { name: 'New project', exact: true })
     await presetProject.getByRole('textbox', { name: 'Project name' }).waitFor()
     assert.equal(await presetProject.getByLabel('Find a client', { exact: true }).count(), 0)

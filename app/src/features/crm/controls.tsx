@@ -69,3 +69,13 @@ export function followUpLabel(day: string, open: boolean) {
   if (open && days > 0) return days + (days === 1 ? ' day overdue' : ' days overdue')
   return new Date(day + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 }
+
+export function CrmSwitch({ label, checked, onChange, disabled, hint }: {
+  label: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean; hint?: string
+}) {
+  return <button type="button" className="crm-switch-row" role="switch" aria-checked={checked} disabled={disabled}
+    aria-label={label} aria-description={hint} onClick={() => onChange(!checked)}>
+    <span><strong>{label}</strong>{hint && <small>{hint}</small>}</span>
+    <span className="crm-switch" aria-hidden="true"><span /></span>
+  </button>
+}

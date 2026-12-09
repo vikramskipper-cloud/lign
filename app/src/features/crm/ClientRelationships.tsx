@@ -1,12 +1,12 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { Plus } from 'lucide-react'
-import { DropdownMenuItem } from '@/ui/dropdown-menu'
-import { absolute, projectDate, relative } from '@/lib/formatDate'
+import { DropdownMenuItem, DropdownMenuSeparator } from '@/ui/dropdown-menu'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip'
+import { absolute, projectDate } from '@/lib/formatDate'
 import { supabase } from '@/lib/supabase'
 import { usePortfolioProjectDetails } from '@/features/projects/portfolio'
-import { Avatar, MoreActions, StagePill } from './controls'
+import { Avatar, CrmSwitch, MoreActions, StagePill } from './controls'
 import { ClientActions } from './ClientActions'
 import { ClientProjectAccess } from './ClientProjectAccess'
 import { useClientProfile, useClientRelationships, type ClientContact } from './clientRelationshipsQuery'
@@ -18,7 +18,7 @@ import { Field } from './EnquiryFields'
 import { useStudioPreferences } from '@/features/organization/preferences'
 import { displayContactPhone, normalizeContactPhone } from './contactPhone'
 import { ClientTimeline, ClientWaiting } from './ClientActivity'
-import { isOpen } from './enquiryPresentation'
+import { clientStatus, domainOf, readClientProjectSnapshots, shortActivityTime, statusHints, statusNames } from './clientList'
 import { crmError, crmRpc, type Client, type CrmTab } from './queries'
 
 export function ClientRelationships({ client, options, openRecord, admin, edit, removed, newEnquiry, newProject, backToClients }: {
@@ -32,6 +32,8 @@ export function ClientRelationships({ client, options, openRecord, admin, edit, 
   const [duplicate, setDuplicate] = useState<{ contactId: string; contactName: string; clientId: string | null; clientName: string | null }>()
   const profile = useClientProfile(client)
   const regional = useStudioPreferences(client.organization_id).data?.regional
+  const nameInput = useRef<HTMLInputElement>(null)
+  const [primary, setPrimary] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const relationships = useClientRelationships(client)
@@ -46,15 +48,26 @@ export function ClientRelationships({ client, options, openRecord, admin, edit, 
       return new Map(data.map((item) => [item.id, item.created_at]))
     },
   })
-  const status = data && (data.projects.some((project) => ['draft', 'active', 'on_hold'].includes(project.status)) ? 'Active'
-    : data.enquiries.some((enquiry) => isOpen(enquiry.status)) ? 'Prospect' : data.projects.length || data.enquiries.length ? 'Past' : 'New')
-  const openProjects = data?.projects.some((project) => !['closed', 'archived'].includes(project.status))
+  const projectIds = data?.projects.map(({ id }) => id) ?? []
+  const snapshots = useQuery({
+    queryKey: ['crm', client.organization_id, 'client-project-snapshots', projectIds],
+    enabled: projectIds.length > 0,
+    queryFn: ({ signal }) => readClientProjectSnapshots(projectIds, signal),
+  })
+  const status = data && clientStatus(data.projects, data.enquiries)
+  const onlyContactNeeded = data?.contacts.length === 1 && data.projects.some((project) => !['closed', 'archived'].includes(project.status))
+  const since = profile.data?.clientSince
+  const website = client.website && /^https?:\/\//i.test(client.website) ? client.website : null
+  const websiteLink = website && <a className="auth-link" href={website} target="_blank" rel="noreferrer">{domainOf(website)}</a>
+  const sinceMonth = since && new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(since))
   function editContact(next?: ClientContact | 'new') {
     setError('')
     setDuplicate(undefined)
+    setPrimary(Boolean(next && next !== 'new' && next.is_primary))
     setEditing(next)
   }
   const contact = editing === 'new' ? undefined : editing
+  const existingContact = duplicate?.clientId === client.id ? data?.contacts.find(({ id }) => id === duplicate.contactId) : undefined
   async function change(id: string | undefined, action: 'save' | 'remove', values: Record<string, unknown>) {
     if (busy) return
     setBusy(true)
@@ -70,7 +83,7 @@ export function ClientRelationships({ client, options, openRecord, admin, edit, 
         try {
           const match = JSON.parse(err.details)
           if (match?.contactId && match?.contactName) {
-            if ((match.clientId ?? null) !== client.id) setDuplicate(match)
+            setDuplicate(match)
             setError('This email belongs to ' + match.contactName + ' at ' + (match.clientName || 'this studio') + '.')
             return
           }
@@ -83,7 +96,7 @@ export function ClientRelationships({ client, options, openRecord, admin, edit, 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    void change(contact?.id, 'save', { ...Object.fromEntries(form), phone: normalizeContactPhone(String(form.get('phone') ?? ''), regional) })
+    void change(contact?.id, 'save', { ...Object.fromEntries(form), is_primary: primary, phone: normalizeContactPhone(String(form.get('phone') ?? ''), regional) })
   }
   async function moveContact() {
     if (!duplicate || busy || !await confirm({
@@ -104,8 +117,23 @@ export function ClientRelationships({ client, options, openRecord, admin, edit, 
     <div className="crm-client-heading">
       <nav aria-label="Breadcrumb"><Link to={backToClients}>Clients</Link> / {client.name}</nav>
       <header className="management-heading">
-        <div><h1>{client.name} <span className="crm-source">{client.kind === 'company' ? 'Company' : 'Individual'}</span>{status && <span className="crm-source">{status}</span>}</h1>
-          {client.website && /^https?:\/\//i.test(client.website) && <a className="auth-link" href={client.website} target="_blank" rel="noreferrer">{client.website.replace(/^https?:\/\//i, '')} ↗</a>}
+        <div className="crm-client-heading-identity">
+          <Avatar name={client.name} square={client.kind === 'company'} />
+          <div>
+            <div className="crm-client-heading-title">
+              <h1>{client.name}</h1>
+              {status && <Tooltip>
+                <TooltipTrigger asChild><span className="crm-client-status" data-status={status} tabIndex={0}>{statusNames[status]}</span></TooltipTrigger>
+                <TooltipContent>{statusHints[status]}</TooltipContent>
+              </Tooltip>}
+            </div>
+            <div className="crm-client-meta">
+              {website && <span>{websiteLink}</span>}
+              {sinceMonth && <span>Client since {sinceMonth}</span>}
+              {data && <span>{data.contacts.length} {data.contacts.length === 1 ? 'contact' : 'contacts'}</span>}
+              {client.industry && <span>{client.industry}</span>}
+            </div>
+          </div>
         </div>
         <div className="crm-header-actions">
           {newProject && <button type="button" className="management-button management-primary" onClick={newProject}>New project</button>}
@@ -120,86 +148,121 @@ export function ClientRelationships({ client, options, openRecord, admin, edit, 
       <div>
         <ClientWaiting client={client} />
         <section className="management-card crm-detail-card">
-          <header><h2>Projects</h2></header>
+          <header><h2>Projects</h2>{newProject && <button type="button" className="auth-link" onClick={newProject}>New project</button>}</header>
           {data?.projects.length ? <ul className="crm-related">{data.projects.map((project) => {
-            const phase = projectDetails.data?.[project.id]?.phase
-            const stage = ['Requirements & references', 'Design proposal', 'Detailed design', 'Design signed off', 'Delivered'].indexOf(phase ?? '')
-            const label = ({ active: 'Active', on_hold: 'On hold', closed: 'Closed', archived: 'Archived' } as Record<string, string>)[project.status] ?? 'Project'
-            return <li className="crm-project-line" key={project.id}><strong>{project.name}</strong>
-              {stage >= 0 && <span className="crm-project-stage" aria-label={phase}>{[0, 1, 2, 3].map((step) => <i key={step} data-reached={step <= stage} />)}</span>}
-              <span className="crm-source">{label}</span>
-              <Link className="auth-link" to={'/workspace/' + project.workspace_id + '/project/' + project.id + '/overview'} aria-label={'Open ' + project.name}>Open →</Link>
+            const detail = projectDetails.data?.[project.id]
+            const phase = detail?.phase
+            const stage = ({ 'Requirements & references': 0, 'Design proposal': 1, 'Detailed design': 2, 'Design signed off': 2, Delivered: 3 } as Record<string, number>)[phase ?? '']
+            const snapshot = snapshots.data?.get(project.id)
+            const deliveredAt = snapshot?.releases[0]?.released_at
+            const closed = project.status === 'closed' || snapshot?.archived_from_status === 'closed'
+            const stageName = ['Brief', 'Proposal', 'Design', 'Delivery'][stage]
+            const completionDate = phase === 'Delivered' ? deliveredAt : snapshot?.updated_at
+            return <li className="crm-project-line" key={project.id}>
+              <strong>{project.name}</strong>
+              <div className="crm-project-phase">
+                {phase === 'Delivered' || closed ? <>
+                  <span className={phase === 'Delivered' ? 'crm-delivered-pill' : 'crm-source'}>{phase === 'Delivered' ? 'Delivered' : 'Closed'}</span>
+                  {completionDate && <small>{projectDate(completionDate, { timeZone: regional?.timeZone ?? 'UTC' })}</small>}
+                </> : stageName ? <>
+                  <span className="crm-project-stage" aria-hidden="true">{[0, 1, 2, 3].map((step) => <i key={step} data-reached={step <= stage} />)}</span>
+                  <small>{stageName}</small>
+                </> : <small>—</small>}
+              </div>
+              {detail?.lead && detail.lead !== '—' ? <span className="crm-project-lead" title={detail.lead} aria-label={'Lead ' + detail.lead} role="img"><Avatar name={detail.lead} /></span> : <span />}
+              <Link className="auth-link crm-open-link" to={'/workspace/' + project.workspace_id + '/project/' + project.id + '/overview'} aria-label={'Open ' + project.name}>Open</Link>
             </li>
-          })}</ul> : data && <div className="crm-detail-body"><p>No projects yet.</p></div>}
+          })}</ul> : data && <div className="crm-detail-body crm-client-empty">
+            <p>No projects yet.</p>{newProject && <button type="button" className="auth-link" onClick={newProject}>New project for {client.name}</button>}
+          </div>}
         </section>
         <section className="management-card crm-detail-card">
           <header><h2>Enquiries</h2><button type="button" className="auth-link" onClick={newEnquiry}>New enquiry</button></header>
-          {data?.enquiries.length ? <ul className="crm-related">{data.enquiries.map((item) => <li key={item.id}>
-            <button type="button" className="crm-row-name" onClick={() => openRecord(item.id, 'enquiries')}>{item.name}</button>
-            <StagePill stage={item.status} /><small>{relative(dates.data?.get(item.id))}</small>
-          </li>)}</ul> : data && <div className="crm-detail-body"><p>No linked enquiries yet.</p></div>}
+          {data?.enquiries.length ? <ul className="crm-related">{data.enquiries.map((item) => {
+            const date = dates.data?.get(item.id)
+            return <li key={item.id} className="crm-enquiry-line">
+              <strong>{item.name}</strong>
+              <StagePill stage={item.status} /><small>{date ? projectDate(date, { timeZone: regional?.timeZone ?? 'UTC' }) : '—'}</small>
+              <button type="button" className="auth-link crm-open-link" aria-label={'Open ' + item.name} onClick={() => openRecord(item.id, 'enquiries')}>Open →</button>
+            </li>
+          })}</ul> : data && <div className="crm-detail-body"><p>No enquiries.</p></div>}
         </section>
-        <ClientTimeline client={client} />
+        <ClientTimeline client={client} contacts={data?.contacts} />
       </div>
       <div>
-        <section className="management-card crm-detail-card">
-          <header><h2>Client details</h2><button type="button" className="auth-link" onClick={edit}>Edit details</button></header>
-          <dl className="crm-detail-body">
-            <dt>Address</dt><dd>{client.address || '—'}</dd>
-            <dt>Industry</dt><dd>{client.industry || '—'}</dd>
-            <dt>Relationship lead</dt><dd>{profile.data?.leadName || '—'}</dd>
-            <dt>Client since</dt><dd>{profile.data?.clientSince ? projectDate(profile.data.clientSince, { timeZone: 'UTC' }) : '—'}</dd>
-          </dl>
-          {profile.isError && <p role="alert">Could not load client details. <button type="button" onClick={() => void profile.refetch()}>Retry</button></p>}
-        </section>
         <section className="management-card crm-detail-card" id="client-contacts">
-          <header><h2>Contacts</h2><button type="button" className="auth-link" onClick={() => editContact('new')}><Plus size={14} /> Add contact</button></header>
+          <header><h2>Contacts</h2><button type="button" className="auth-link" onClick={() => editContact('new')}>Add contact</button></header>
           <ul className="crm-related">{data?.contacts.map((person) => <li className="crm-contact-line" key={person.id}>
-            <Avatar name={person.name} /><div><strong>{person.name}</strong>{person.is_primary && <span className="crm-source">Primary</span>}
+            <Avatar name={person.name} />
+            <div className="crm-contact-info">
+              <div className="crm-contact-name"><strong>{person.name}</strong>{person.is_primary && <span className="crm-primary-pill">Primary</span>}</div>
               {person.title && <small>{person.title}</small>}
-              {person.email && <a href={'mailto:' + person.email}>{person.email}</a>}
-              {person.phone && <a href={'tel:' + person.phone}>{displayContactPhone(person.phone)}</a>}
-              <small>{person.invite_status === 'joined' ? 'Joined' : person.invite_status === 'invited' ? 'Invited · Pending' : 'Not invited'}
-                {' · '}{person.last_active_at ? <time dateTime={person.last_active_at} title={absolute(person.last_active_at)}>Active {relative(person.last_active_at)}</time> : 'No recorded activity'}</small>
-              {person.needs_review && <small className="crm-overdue">Review this contact’s client association.</small>}
+              {(person.email || person.phone) && <div className="crm-contact-links">
+                {person.email && <a className="auth-link" href={'mailto:' + person.email}>{person.email}</a>}
+                {person.phone && <a href={'tel:' + person.phone}>{displayContactPhone(person.phone)}</a>}
+              </div>}
               {!!person.projects.length && <div className="crm-access-pills">{person.projects.map((item) => <span key={item.id + item.role} className="crm-source">{item.name} · {item.role === 'delivery' ? 'Delivery recipient' : projectLabels[item.role]}</span>)}</div>}
+              <small className="crm-contact-status" data-pending={person.invite_status === 'invited'}>
+                {person.invite_status === 'invited' ? 'Invited · not joined yet' : person.invite_status === 'not_invited' ? 'Not invited' :
+                  person.last_active_at ? <time dateTime={person.last_active_at} title={absolute(person.last_active_at)}>Last active {shortActivityTime(person.last_active_at)}</time> : 'Joined'}
+              </small>
+              {person.needs_review && <small className="crm-overdue">Review this contact’s client association.</small>}
             </div>
-            <MoreActions label={'Actions for ' + person.name}>
+            <MoreActions label={'Actions for ' + person.name} menuClassName="crm-client-row-menu">
               <DropdownMenuItem onSelect={() => editContact(person)}>Edit</DropdownMenuItem>
               {!person.is_primary && <DropdownMenuItem disabled={busy} onSelect={() => void change(person.id, 'save', { ...person, is_primary: true })}>Make primary</DropdownMenuItem>}
               <DropdownMenuItem disabled={!person.email || !data.projects.length} onSelect={() => setInviting({ email: person.email ?? undefined })}>Give project access</DropdownMenuItem>
-              <DropdownMenuItem disabled={busy} onSelect={async () => {
-                if (data.contacts.length === 1 && openProjects) {
-                  setError('Add another contact before removing the primary contact.')
-                  return
-                }
-                const projects = [...new Set(person.projects.map((item) => item.name))]
+              <DropdownMenuItem disabled={!person.email} onSelect={async () => {
+                if (!person.email) return
+                try { await navigator.clipboard.writeText(person.email); toast.success('Email copied') }
+                catch { toast.error('Could not copy the email.') }
+              }}>Copy email</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="crm-client-delete" disabled={busy || onlyContactNeeded} onSelect={async () => {
+                const projects = [...new Map(person.projects.map((item) => [item.id, item.name])).values()]
                 if (await confirm({
-                  title: projects.length ? 'Remove ' + person.name + ' and their access to ' + projects.length + (projects.length === 1 ? ' project?' : ' projects?') : 'Remove ' + person.name + '?',
-                  description: projects.length ? 'They will lose access to ' + projects.join(', ') + '.' : 'This removes the contact from this client.',
-                  confirmLabel: 'Remove contact', tone: 'danger',
+                  title: 'Remove ' + person.name + '?',
+                  description: projects.length ? 'They’ll lose access to: ' + projects.join(', ') + '.' : 'This removes the contact from this client.',
+                  confirmLabel: 'Remove', tone: 'danger',
                 })) void change(person.id, 'remove', {})
-              }}>Remove</DropdownMenuItem>
+              }}><span>Remove…</span>{onlyContactNeeded && <small>Add another contact first.</small>}</DropdownMenuItem>
             </MoreActions>
           </li>)}</ul>
           {error && !editing && <p className="crm-detail-body crm-error" role="alert">{error}</p>}
         </section>
 
+        <section className="management-card crm-detail-card">
+          <header><h2>Details</h2><button type="button" className="auth-link" onClick={edit}>Edit</button></header>
+          <dl className="crm-client-facts">
+            <div><dt>Website</dt><dd>{websiteLink || '—'}</dd></div>
+            <div><dt>Address</dt><dd>{client.address || '—'}</dd></div>
+            <div><dt>Industry</dt><dd>{client.industry || '—'}</dd></div>
+            <div><dt>Relationship lead</dt><dd>{profile.data?.leadName ? <><Avatar name={profile.data.leadName} />{profile.data.leadName}</> : '—'}</dd></div>
+            <div><dt>Client since</dt><dd>{since ? projectDate(since, { timeZone: 'UTC' }) : '—'}</dd></div>
+          </dl>
+          {profile.isError && <p className="crm-detail-body" role="alert">Could not load client details. <button type="button" onClick={() => void profile.refetch()}>Retry</button></p>}
+        </section>
+
       </div>
     </div>
     {editing && <Modal size="md" title={contact ? 'Edit contact' : 'Add contact'} onClose={() => editContact()}
-      dismissDisabled={busy} footer={<><DialogClose type="button">Cancel</DialogClose><button type="submit" form="crm-edit-contact" data-modal-primary disabled={busy}>Save contact</button></>}>
-      <form className="crm-fields" id="crm-edit-contact" onSubmit={save} onChange={() => {
+      dismissDisabled={busy} initialFocusRef={nameInput} footer={<><DialogClose type="button">Cancel</DialogClose><button type="submit" form="crm-edit-contact" data-modal-primary disabled={busy}>{contact ? 'Save contact' : 'Add contact'}</button></>}>
+      <form key={contact?.id ?? 'new'} className="crm-fields" id="crm-edit-contact" onSubmit={save} onChange={() => {
         if (error) setError('')
         if (duplicate) setDuplicate(undefined)
       }}>
-        <Field label="Name"><input name="name" required maxLength={254} defaultValue={contact?.name} /></Field>
-        <Field label="Email"><input name="email" type="email" defaultValue={contact?.email ?? ''} /></Field>
-        <Field label="Phone"><input name="phone" type="tel" maxLength={40} defaultValue={contact?.phone ? displayContactPhone(contact.phone) : ''} /></Field>
+        <Field label="Name"><input ref={nameInput} name="name" required maxLength={254} defaultValue={contact?.name} /></Field>
+        <div className="crm-field-pair">
+          <Field label="Email"><input name="email" type="email" defaultValue={contact?.email ?? ''} /></Field>
+          <Field label="Phone"><input name="phone" type="tel" maxLength={40} defaultValue={contact?.phone ? displayContactPhone(contact.phone) : ''} /></Field>
+        </div>
         <Field label="Role or title"><input name="title" maxLength={120} defaultValue={contact?.title ?? ''} /></Field>
-        <label><input name="is_primary" type="checkbox" value="true" defaultChecked={contact?.is_primary} /> Primary contact</label>
-        {error && <p role="alert">{error}</p>}
-        {duplicate && admin && <button type="button" className="management-button" disabled={busy} onClick={() => void moveContact()}>Move to this client</button>}
+        <CrmSwitch label="Primary contact" hint="The main person for this client" checked={primary} onChange={setPrimary} disabled={busy || contact?.is_primary} />
+        {error && <div role="alert" className={duplicate ? 'crm-contact-warning' : 'crm-error'}><span>{error}</span>
+          {existingContact && <button type="button" className="management-button" onClick={() => editContact(existingContact)}>Edit existing contact</button>}
+          {duplicate && duplicate.clientId !== client.id && admin && <button type="button" className="management-button" disabled={busy}
+            onClick={() => void moveContact()}>Move to this client</button>}
+        </div>}
       </form>
     </Modal>}
     {inviting && <ClientProjectAccess client={client} workspaces={options} initialEmail={inviting.email} close={() => setInviting(undefined)} />}

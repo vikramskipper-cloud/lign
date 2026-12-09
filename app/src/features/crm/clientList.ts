@@ -6,6 +6,15 @@ import { stages, type Client, type Stage } from './queries'
 
 export type ClientProject = { id: string; name: string; workspace_id: string; status: string }
 export type ClientStatus = 'active' | 'prospect' | 'past' | 'new'
+export function clientStatus(projects: readonly { status: string }[], enquiries: readonly { status: Stage }[]): ClientStatus {
+  if (projects.some(({ status }) => ['draft', 'active', 'on_hold'].includes(status))) return 'active'
+  if (enquiries.some(({ status }) => isOpen(status))) return 'prospect'
+  return projects.length || enquiries.length ? 'past' : 'new'
+}
+export const statusNames: Record<ClientStatus, string> = { active: 'Active', prospect: 'Prospect', past: 'Past', new: 'New' }
+export const statusHints: Record<ClientStatus, string> = {
+  active: 'Has a project in progress', prospect: 'Has an open enquiry', past: 'All work completed', new: 'No linked projects or enquiries',
+}
 export type ClientSort = 'activity' | 'name' | 'projects'
 
 type Contact = { name: string; email: string | null; stakeholders: { created_at: string }[] }
@@ -73,7 +82,7 @@ export function shortActivityTime(at: string) {
   return relativeShort.format(-Math.floor(seconds / 86400), 'day')
 }
 
-function domainOf(website: string | null) {
+export function domainOf(website: string | null) {
   if (!website) return undefined
   try { return new URL(website).hostname.replace(/^www\./i, '') || undefined }
   catch { return undefined }
@@ -111,7 +120,7 @@ function deriveClient(client: ClientRecord, projects: ClientProject[], enquiries
   const active = projects.filter(({ status }) => ['draft', 'active', 'on_hold'].includes(status))
   const open = enquiries.find((enquiry) => isOpen(enquiry.status))
   const completed = projects.filter(({ id, status }) => status === 'closed' || snapshots.get(id)?.archived_from_status === 'closed').length
-  const status = active.length ? 'active' : open ? 'prospect' : projects.length || enquiries.length ? 'past' : 'new'
+  const status = clientStatus(projects, enquiries)
   const work = active.length > 1 ? active.length + ' projects in progress'
     : active.length === 1 ? active[0].name
     : open ? 'Enquiry · ' + stageLabels[open.status]
@@ -198,7 +207,7 @@ async function readClientProjects(clients: ClientRecord[], signal: AbortSignal) 
   return byClient
 }
 
-async function readProjectDisplay(org: string, projectIds: string[], signal: AbortSignal) {
+export async function readClientProjectSnapshots(projectIds: string[], signal: AbortSignal) {
   const snapshots = new Map<string, ProjectSnapshot>()
   for (const ids of batches(projectIds, 100)) {
     const { data, error } = await supabase.from('projects')
@@ -208,6 +217,11 @@ async function readProjectDisplay(org: string, projectIds: string[], signal: Abo
     if (error) throw error
     for (const item of data as ProjectSnapshot[]) snapshots.set(item.id, item)
   }
+  return snapshots
+}
+
+async function readProjectDisplay(org: string, projectIds: string[], signal: AbortSignal) {
+  const snapshots = await readClientProjectSnapshots(projectIds, signal)
   const phases = new Map<string, string>()
   const released = Array.from(snapshots.values()).filter((item) => item.releases.length).map((item) => item.id)
   for (const ids of batches(released, 15)) {
