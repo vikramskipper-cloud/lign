@@ -49,6 +49,13 @@ export function saveEnquiryChanges(enquiry: Enquiry, changes: Record<string, unk
 }
 
 export const openStages: Stage[] = ['new', 'contacted', 'proposal_sent']
+export function studioToday(timeZone: string) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date())
+  return ['year', 'month', 'day'].map((part) => parts.find(({ type }) => type === part)?.value).join('-')
+}
+
 export function dateKey(date = new Date()) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
 }
@@ -79,4 +86,17 @@ export function formatEnquiryEstimate(amount: number | null, currency: string | 
     ? { style: 'currency', currency, currencyDisplay: 'code' }
     : {}
   return new Intl.NumberFormat(undefined, options).format(amount)
+}
+
+export const contactOutcomes = [
+  { value: 'no_answer', label: 'No answer' },
+  { value: 'spoke', label: 'Spoke with the client' },
+  { value: 'callback_requested', label: 'Callback requested' },
+  { value: 'portfolio_requested', label: 'Portfolio requested' },
+  { value: 'portfolio_shared', label: 'Portfolio shared' },
+  { value: 'details_received', label: 'Project details received' },
+]
+
+export function contactOutcomeLabel(outcome?: string | null) {
+  return contactOutcomes.find(({ value }) => value === outcome)?.label
 }

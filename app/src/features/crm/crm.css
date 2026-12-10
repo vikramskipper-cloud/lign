@@ -711,3 +711,12 @@
 @media (max-width: 520px) {
   .crm-enquiry-facts, .crm-enquiry-fields { grid-template-columns: minmax(0, 1fr); }
 }
+
+.crm-enquiry-next, .crm-board-contact-summary {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.crm-board-contact-summary { font-size: 12px; }
+.crm-enquiry-next small { font-size: 12px; }

@@ -18,8 +18,9 @@ import { EnquiryFields } from './EnquiryFields'
 import { DiscoveryQuotes } from './DiscoveryQuotes'
 import { InvitePicker } from '@/features/access/InvitePicker'
 import { LostReason } from './LostReason'
+import { LogContact } from './LogContact'
 import { enquirySources, useEnquiryAssignees } from './enquiryFormQueries'
-import { dateKey, isOpen, saveEnquiryChanges } from './enquiryPresentation'
+import { contactOutcomeLabel, dateKey, isOpen, saveEnquiryChanges } from './enquiryPresentation'
 import { crmError, crmRpc, emptyCrmFilters, stages, useCrmList, type Client, type Enquiry, type Stage } from './queries'
 
 const NewProject = lazy(() => import('@/features/projects/NewProjectDialog').then((module) => ({ default: module.NewProjectDialog })))
@@ -38,6 +39,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [lost, showLost] = useState(false)
+  const [logContact, showLogContact] = useState(false)
   const [convert, showConvert] = useState(convertInitially && !enquiry.converted_at)
   const [createClient, showCreateClient] = useState(false)
   const [clientSearch, setClientSearch] = useState('')
@@ -204,6 +206,18 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
           </div>
         </section>
         {open && enquiry.proposal_managed && projectLink && <p className="crm-enquiry-handoff">The client’s acceptance of the project proposal marks this enquiry as won.</p>}
+        {(open || enquiry.last_contact_outcome) && <section className="management-card crm-enquiry-card" aria-label="Contact history summary">
+          <div className="crm-section-header">
+            <h3>Latest contact</h3>
+            {open && <button type="button" className="management-button" disabled={busy || dirty} onClick={() => showLogContact(true)}>
+              Log contact
+            </button>}
+          </div>
+          {enquiry.last_contact_outcome && <p>{contactOutcomeLabel(enquiry.last_contact_outcome)}</p>}
+          {open && <p className="crm-muted">{enquiry.follow_up_on
+            ? `${enquiry.next_follow_up_action ?? 'Follow-up'} · ${new Date(enquiry.follow_up_on + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`
+            : 'No follow-up planned'}</p>}
+        </section>}
         <DiscoveryQuotes enquiry={enquiry} />
         <details className="management-card crm-enquiry-card crm-drawer-section" open={contactOpen} onToggle={(event) => setContactOpen(event.currentTarget.open)}>
           <summary>Contact and project requirements</summary>
@@ -230,6 +244,22 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
             if (entry.event === 'budget_note') return <div className="crm-activity" key={entry.id}>
               <Avatar name="LIGN" /><p>{entry.detail.body} <small>{relative(entry.created_at)}</small></p>
             </div>
+            if (entry.event === 'contact_logged') {
+              const nextDate = entry.detail.nextDate
+              const portfolio = entry.detail.portfolioUrl
+              return <div className="crm-activity" key={entry.id}>
+                <Avatar name={actor} />
+                <div>
+                  <p><strong>{contactOutcomeLabel(entry.detail.outcome)}</strong> <small>{actor || 'LIGN'} · {relative(entry.created_at)}</small></p>
+                  {entry.detail.note && <p className="whitespace-pre-wrap break-words">{entry.detail.note}</p>}
+                  {typeof portfolio === 'string' && /^https?:\/\//i.test(portfolio) &&
+                    <a className="auth-link" href={portfolio} target="_blank" rel="noreferrer noopener">View shared portfolio</a>}
+                  <p><small>{nextDate
+                    ? `${entry.detail.followUp === 'keep' ? 'Kept: ' : ''}${entry.detail.nextAction ?? 'Follow-up'} · ${new Date(nextDate + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`
+                    : 'No follow-up planned'}</small></p>
+                </div>
+              </div>
+            }
             if (entry.event === 'follow_up_logged') return <div className="crm-activity" key={entry.id}>
               <Avatar name={actor} /><div>
                 <p>{actor || 'LIGN'} logged a follow-up. <small>{relative(entry.created_at)}</small></p>
@@ -250,6 +280,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
         </section>
       </div>
     </Drawer>
+    {logContact && <LogContact enquiry={enquiry} onClose={() => showLogContact(false)} />}
     {createClient && <CreateClientModal org={org} origin={{ kind: 'enquiry', enquiry }} onClose={() => showCreateClient(false)}
       onClient={() => showCreateClient(false)} />}
     {lost && <LostReason busy={busy} onClose={() => showLost(false)} onSubmit={async (reason) => {

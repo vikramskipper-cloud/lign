@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useId, useState } from 'react'
+import { useDeferredValue, useEffect, useState } from 'react'
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { Check, CircleDashed, Columns3, Globe, List, PencilLine, Search, Users } from 'lucide-react'
 import * as Popover from '@radix-ui/react-popover'
@@ -12,9 +12,10 @@ import { Modal } from '@/ui/dialog'
 import { EnquiryBoard, EnquiryMeta, EnquiryProjectLink, sourceIcons } from './EnquiryBoard'
 import { FilterChips, FilterMenu } from '@/ui/FilterMenu'
 import { Avatar, Segments, StagePill, followUpLabel } from './controls'
-import { dateKey, formatEnquiryListValue, isOpen, openStages, saveEnquiryChanges, useFollowUps, useOpenEnquirySummary } from './enquiryPresentation'
+import { contactOutcomeLabel, dateKey, formatEnquiryListValue, isOpen, openStages, saveEnquiryChanges, useFollowUps, useOpenEnquirySummary } from './enquiryPresentation'
 import { LostReason } from './LostReason'
-import { crmError, crmRpc, fetchCrmList, stages, type Enquiry, type Stage } from './queries'
+import { LogContact } from './LogContact'
+import { crmError, fetchCrmList, stages, type Enquiry, type Stage } from './queries'
 
 const stageOptions = stages.map(([value, label]) => ({ value, label }))
 const sourceOptions = enquirySources.map(([value, label]) => {
@@ -71,8 +72,12 @@ function EnquiryTiming({ item }: { item: Enquiry }) {
     {item.status === 'lost' && item.lost_reason && <small title={item.lost_reason}>{item.lost_reason}</small>}
   </span>
 
-  return <span className={item.follow_up_on && item.follow_up_on <= dateKey() ? 'crm-overdue' : undefined}>
-    {item.follow_up_on ? followUpLabel(item.follow_up_on, true) : '—'}
+  return <span className="crm-enquiry-next">
+    {item.follow_up_on && item.next_follow_up_action && <span>{item.next_follow_up_action}</span>}
+    <small className={item.follow_up_on && item.follow_up_on <= dateKey() ? 'crm-overdue' : 'crm-muted'}>
+      {item.follow_up_on ? followUpLabel(item.follow_up_on, true) : item.last_contact_outcome ? 'No follow-up planned' : '—'}
+    </small>
+    {item.last_contact_outcome && <small className="crm-muted">{contactOutcomeLabel(item.last_contact_outcome)}</small>}
   </span>
 }
 
@@ -100,7 +105,7 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
   const [lost, setLost] = useState<Enquiry>()
   const [moving, setMoving] = useState(false)
   const [won, setWon] = useState<Enquiry>()
-  const [followingUp, setFollowingUp] = useState<Enquiry>()
+  const [contactEnquiry, setContactEnquiry] = useState<Enquiry>()
   const closedKey = 'lign.crm.enquiries.showClosed.' + (user?.id ?? 'anonymous')
   const [closedPreference, setClosedPreference] = useState(() => ({ key: closedKey, value: readShowClosed(closedKey) }))
   const showClosed = closedPreference.key === closedKey ? closedPreference.value : readShowClosed(closedKey)
@@ -250,7 +255,7 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
       : board ? <EnquiryBoard groups={matches.data ?? []} showClosed={showClosed} expandedClosed={expandedClosed}
         toggleClosed={(status) => setExpandedClosed((current) => current.includes(status) ? current.filter((item) => item !== status) : [...current, status])}
         projects={projects.data} highlighted={highlighted} moving={moving} create={create} open={open}
-        move={requestMove} logFollowUp={setFollowingUp} />
+        move={requestMove} logContact={setContactEnquiry} />
       : !rows.length ? <div className="management-card crm-empty-row">
         <p>{hasFilters ? 'No enquiries match these filters.' : emptyStage[stage]}</p>
         {hasFilters && <button type="button" className="auth-link" onClick={clear}>Clear filters</button>}
@@ -281,37 +286,6 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
       </>}>
       {won.status === 'lost' && <p>Reopen this enquiry before starting a project brief.</p>}
     </Modal>}
-    {followingUp && <LogFollowUp enquiry={followingUp} onClose={() => setFollowingUp(undefined)} />}
+    {contactEnquiry && <LogContact enquiry={contactEnquiry} onClose={() => setContactEnquiry(undefined)} />}
   </>
-}
-
-function LogFollowUp({ enquiry, onClose }: { enquiry: Enquiry; onClose: () => void }) {
-  const id = useId()
-  const cache = useQueryClient()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  return <Modal size="sm" title="Log follow-up" subtitle={enquiry.title} onClose={onClose} dismissDisabled={busy}
-    footer={<><button type="button" disabled={busy} onClick={onClose}>Cancel</button>
-      <button type="submit" data-modal-primary form={id} disabled={busy}>Save follow-up</button></>}>
-    <form id={id} className="crm-fields" onSubmit={async (event) => {
-      event.preventDefault()
-      if (busy) return
-      const form = new FormData(event.currentTarget)
-      setBusy(true)
-      setError('')
-      try {
-        await crmRpc('crm_log_follow_up', {
-          p_enquiry: enquiry.id, p_expected: enquiry.updated_at,
-          p_follow_up_on: form.get('date') || null, p_note: form.get('note'),
-        })
-        await cache.invalidateQueries({ queryKey: ['crm'] })
-        onClose()
-      } catch (failure) { setError(crmError(failure, 'Could not log the follow-up.')) }
-      finally { setBusy(false) }
-    }}>
-      <label className="crm-field">Note (optional)<textarea name="note" rows={3} maxLength={1000} /></label>
-      <label className="crm-field">Next follow-up<input type="date" name="date" defaultValue={enquiry.follow_up_on ?? ''} /></label>
-      {error && <p role="alert" className="crm-error">{error}</p>}
-    </form>
-  </Modal>
 }

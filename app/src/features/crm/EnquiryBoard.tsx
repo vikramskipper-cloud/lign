@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { DropdownMenuItem, DropdownMenuPortal, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from '@/ui/dropdown-menu'
 import { Avatar, MoreActions } from './controls'
 import { enquirySourceLabels } from './enquiryFormQueries'
-import { dateKey, formatCompactEnquiryValue, formatEnquiryListValue, isOpen } from './enquiryPresentation'
+import { contactOutcomeLabel, dateKey, formatCompactEnquiryValue, formatEnquiryListValue, isOpen } from './enquiryPresentation'
 import { stages, type Enquiry, type EnquiryValue, type Stage } from './queries'
 
 const dragType = 'application/lign-enquiry'
@@ -56,16 +56,21 @@ function BoardCardDetails({ item, projectName, quiet }: { item: Enquiry; project
       </div>
       <span className="crm-board-assignee" title={item.assignee_name ?? 'Unassigned'}><Avatar name={item.assignee_name} /></span>
     </div>
+    {isOpen(item.status) && item.last_contact_outcome && <div className="crm-board-contact-summary">
+      {item.follow_up_on && item.next_follow_up_action && <span>{item.next_follow_up_action}</span>}
+      <small className="crm-muted">{contactOutcomeLabel(item.last_contact_outcome)}
+        {!item.follow_up_on && ' · No follow-up planned'}</small>
+    </div>}
     <EnquiryProjectLink item={item} name={projectName} />
   </>
 }
 
 type Group = { status: Stage; rows: Enquiry[]; total: number; values?: EnquiryValue[] }
 
-export function EnquiryBoard({ groups, showClosed, expandedClosed, toggleClosed, projects, highlighted, moving, create, open, move, logFollowUp }: {
+export function EnquiryBoard({ groups, showClosed, expandedClosed, toggleClosed, projects, highlighted, moving, create, open, move, logContact }: {
   groups: Group[]; showClosed: boolean; expandedClosed: Stage[]; toggleClosed: (stage: Stage) => void
   projects?: Map<string, string>; highlighted?: string; moving: boolean
-  create: () => void; open: (id: string) => void; move: (item: Enquiry, stage: Stage) => void; logFollowUp: (item: Enquiry) => void
+  create: () => void; open: (id: string) => void; move: (item: Enquiry, stage: Stage) => void; logContact: (item: Enquiry) => void
 }) {
   const [dragging, setDragging] = useState<string>()
   const [dropStage, setDropStage] = useState<Stage>()
@@ -137,7 +142,7 @@ export function EnquiryBoard({ groups, showClosed, expandedClosed, toggleClosed,
                           </DropdownMenuSubContent>
                         </DropdownMenuPortal>
                       </DropdownMenuSub>}
-                      {canLog && <DropdownMenuItem onSelect={() => logFollowUp(item)}>Log follow-up</DropdownMenuItem>}
+                      {canLog && <DropdownMenuItem onSelect={() => logContact(item)}>Log contact</DropdownMenuItem>}
                     </MoreActions>
                   </div>}
                 </div>

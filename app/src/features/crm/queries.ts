@@ -58,6 +58,8 @@ export interface Enquiry {
   notes: string
   follow_up_on: string | null
   last_follow_up_at?: string | null
+  last_contact_outcome?: string | null
+  next_follow_up_action?: string | null
   assigned_member_id: string | null
   assigned_user_id?: string | null
   contact_id?: string | null

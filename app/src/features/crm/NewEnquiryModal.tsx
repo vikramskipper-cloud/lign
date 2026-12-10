@@ -13,19 +13,13 @@ import type { WorkspaceRow } from '@/shell/queries'
 import { Avatar, CrmSelect } from './controls'
 import { Field } from './EnquiryFields'
 import { normalizeContactPhone } from './contactPhone'
+import { studioToday } from './enquiryPresentation'
 import { enquirySources, findEnquiryMatch, validateEnquiryPerson, useEnquiryAssignees, useEnquiryPeople, type EnquiryClient, type EnquiryContact, type EnquirySource } from './enquiryFormQueries'
 import { crmError, crmRpc, type Client, type ClientKind } from './queries'
 
 type Linked = { id: string; name: string; kind: ClientKind }
 type Person = { name: string; email: string; phone: string; company: string }
 const blankPerson: Person = { name: '', email: '', phone: '', company: '' }
-function studioToday(timeZone: string) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(new Date())
-  return ['year', 'month', 'day'].map((part) => parts.find(({ type }) => type === part)?.value).join('-')
-}
-
 function followUpDate(today: string, days: number) {
   const date = new Date(today + 'T00:00:00Z')
   date.setUTCDate(date.getUTCDate() + days)
