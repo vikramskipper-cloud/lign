@@ -6,7 +6,7 @@ import { Drawer, useConfirm } from '@/ui/dialog'
 import { DropdownMenuItem } from '@/ui/dropdown-menu'
 import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
-import { relative } from '@/lib/formatDate'
+import { absolute, relative } from '@/lib/formatDate'
 import { studioDisciplines, useOrganizationDesignProfile } from '@/features/organization/designProfile'
 import { useWorkspaceMemberOptions } from '@/features/projects/newProject'
 import { useProjectWorkspace } from '@/features/projects/projectWorkspace'
@@ -19,7 +19,7 @@ import { DiscoveryQuotes } from './DiscoveryQuotes'
 import { InvitePicker } from '@/features/access/InvitePicker'
 import { LostReason } from './LostReason'
 import { LogContact } from './LogContact'
-import { enquirySources, useEnquiryAssignees } from './enquiryFormQueries'
+import { enquirySourceLabels, enquirySources, useEnquiryAssignees } from './enquiryFormQueries'
 import { contactOutcomeLabel, dateKey, isOpen, saveEnquiryChanges } from './enquiryPresentation'
 import { crmError, crmRpc, emptyCrmFilters, stages, useCrmList, type Client, type Enquiry, type Stage } from './queries'
 
@@ -56,19 +56,27 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
   const assignedUser = enquiry.assigned_user_id ?? members.data?.find(({ memberId }) => memberId === enquiry.assigned_member_id)?.userId ?? ''
   const clients = useCrmList(org, 'clients', { ...emptyCrmFilters, search: useDeferredValue(clientSearch.trim()), enabled: !enquiry.client_id && !enquiry.converted_at })
   const history = useQuery({
-    queryKey: ['crm', 'enquiry-activity', enquiry.id, enquiry.client_id],
+    queryKey: ['crm', 'enquiry-activity', enquiry.id, enquiry.client_id, enquiry.created_by],
     queryFn: async () => {
       const [events, linkedClient] = await Promise.all([
         supabase.from('crm_history').select('id,event,detail,created_at,actor_id').eq('enquiry_id', enquiry.id).order('id', { ascending: false }),
         enquiry.client_id ? supabase.from('crm_clients').select('name').eq('id', enquiry.client_id).maybeSingle() : null,
       ])
       if (events.error) throw events.error
-      const actors = [...new Set(events.data.flatMap((entry) => entry.actor_id ? [entry.actor_id] : []))]
+      const actors = [...new Set(
+        [enquiry.created_by, ...events.data.map((entry) => entry.actor_id)].filter((id): id is string => Boolean(id)),
+      )]
       const people = actors.length ? (await supabase.from('profiles').select('id,display_name').in('id', actors)).data : []
       return { events: events.data, clientName: linkedClient?.data?.name,
         people: new Map(people?.map((person) => [person.id, person.display_name])) }
     },
   })
+  const creator = enquiry.created_by ? history.data?.people.get(enquiry.created_by) : undefined
+  const intakeSource = enquiry.intake_channel === 'form' ? 'website form'
+    : enquiry.intake_channel === 'webhook' ? 'website integration' : undefined
+  const manualSource = !intakeSource && enquirySourceLabels[enquiry.source]
+  const creationMessage = intakeSource ? `Enquiry received via ${intakeSource}.`
+    : creator ? `${creator} created the enquiry.` : 'Enquiry created.'
   const design = useOrganizationDesignProfile(enquiry.project_type ? org : undefined)
   const discipline = studioDisciplines(design.data).catalog.find(({ id }) => id === enquiry.project_type)?.label ?? enquiry.intake_project_type
   const preferred = enquiry.workspace_id && managed.includes(enquiry.workspace_id) ? enquiry.workspace_id : workspace
@@ -238,7 +246,6 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
         <section className="crm-drawer-section crm-enquiry-activity" aria-labelledby="enquiry-activity-title">
           <h3 id="enquiry-activity-title">Activity</h3>
           {history.isError && <p role="alert">Could not load activity. <button type="button" className="auth-link" onClick={() => void history.refetch()}>Retry</button></p>}
-          {history.data?.events.length === 0 && <p>No activity yet.</p>}
           {history.data?.events.map((entry) => {
             const actor = entry.actor_id ? history.data.people.get(entry.actor_id) : null
             if (entry.event === 'budget_note') return <div className="crm-activity" key={entry.id}>
@@ -277,6 +284,16 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
               : entry.event === 'converted' ? (enquiry.proposal_managed ? 'started the project brief for ' : 'converted the enquiry to ') + entry.detail.projectName : 'removed the linked project')
             return <div className="crm-activity" key={entry.id}><Avatar name={actor} /><p>{actor || (entry.event === 'discovery_quote_accepted' || entry.event === 'discovery_quote_changes_requested' ? 'The recipient' : 'LIGN')} {message}. <small>{relative(entry.created_at)}</small></p></div>
           })}
+          <div className="crm-activity">
+            <Avatar name={creator ?? 'LIGN'} />
+            <div>
+              <p>{creationMessage}</p>
+              <small>
+                {manualSource && manualSource + ' · '}
+                <time dateTime={enquiry.created_at} title={absolute(enquiry.created_at)}>{relative(enquiry.created_at)}</time>
+              </small>
+            </div>
+          </div>
         </section>
       </div>
     </Drawer>
