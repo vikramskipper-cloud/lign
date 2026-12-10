@@ -2,6 +2,8 @@ import { lazy, Suspense, useDeferredValue, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { Pencil } from 'lucide-react'
+import { DatePicker } from '@/ui/DatePicker'
+import { defaultRegional, useStudioPreferences } from '@/features/organization/preferences'
 import { Drawer, useConfirm } from '@/ui/dialog'
 import { DropdownMenuItem } from '@/ui/dropdown-menu'
 import { useSession } from '@/auth/SessionProvider'
@@ -19,8 +21,9 @@ import { DiscoveryQuotes } from './DiscoveryQuotes'
 import { InvitePicker } from '@/features/access/InvitePicker'
 import { LostReason } from './LostReason'
 import { LogContact } from './LogContact'
+import { ReopenEnquiry } from './ReopenEnquiry'
 import { enquirySourceLabels, enquirySources, useEnquiryAssignees } from './enquiryFormQueries'
-import { contactOutcomeLabel, dateKey, isOpen, saveEnquiryChanges } from './enquiryPresentation'
+import { contactOutcomeLabel, followUpDate, isOpen, saveEnquiryChanges, studioToday } from './enquiryPresentation'
 import { crmError, crmRpc, emptyCrmFilters, stages, useCrmList, type Client, type Enquiry, type Stage } from './queries'
 
 const NewProject = lazy(() => import('@/features/projects/NewProjectDialog').then((module) => ({ default: module.NewProjectDialog })))
@@ -39,6 +42,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [lost, showLost] = useState(false)
+  const [reopen, showReopen] = useState(false)
   const [logContact, showLogContact] = useState(false)
   const [convert, showConvert] = useState(convertInitially && !enquiry.converted_at)
   const [createClient, showCreateClient] = useState(false)
@@ -51,6 +55,8 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
   const [currency, setCurrency] = useState<string>()
   const running = useRef(false)
   const open = isOpen(enquiry.status)
+  const regional = useStudioPreferences(org).data?.regional
+  const today = studioToday(regional?.timeZone ?? defaultRegional.timeZone)
   const members = useWorkspaceMemberOptions(enquiry.workspace_id ?? undefined)
   const assignees = useEnquiryAssignees(org)
   const assignedUser = enquiry.assigned_user_id ?? members.data?.find(({ memberId }) => memberId === enquiry.assigned_member_id)?.userId ?? ''
@@ -106,9 +112,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
     else void update({ status: next, lost_reason: '' })
   }
   function quickDate(days: number) {
-    const next = new Date()
-    next.setDate(next.getDate() + days)
-    void update({ follow_up_on: dateKey(next) })
+    void update({ follow_up_on: followUpDate(today, days) })
   }
   async function saveValue(nextAmount: string, nextCurrency: string) {
     if (nextAmount && (!Number.isFinite(Number(nextAmount)) || Number(nextAmount) < 0) || nextCurrency && !/^[A-Z]{3}$/.test(nextCurrency)) {
@@ -153,7 +157,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
       footer={open || enquiry.status === 'won' || enquiry.status === 'lost' ? <>
         {open && <button type="button" className="crm-enquiry-loss-action" disabled={busy || dirty} onClick={() => showLost(true)}>Mark as lost</button>}
         {projectLink && <Link data-modal-primary to={projectLink}>Open project →</Link>}
-        {enquiry.status === 'lost' && <button type="button" disabled={busy || dirty} onClick={() => void update({ status: 'reopen' })}>Reopen</button>}
+        {enquiry.status === 'lost' && <button type="button" disabled={busy || dirty} onClick={() => showReopen(true)}>Reopen</button>}
         {enquiry.status !== 'lost' && !enquiry.converted_at && <button type="button" data-modal-primary disabled={!destination || busy || dirty} onClick={() => showConvert(true)}>Start project brief</button>}
       </> : undefined}>
       <div className="crm-enquiry-content">
@@ -194,8 +198,8 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
               options={[{ value: '', label: 'Unassigned' }, ...(assignees.data ?? []).map((item) => ({ value: item.id, label: item.name }))]}
               onChange={(assigned_user_id) => void update({ assigned_user_id: assigned_user_id || null })} /></div>
             {open && <div><label htmlFor="crm-follow-up-date">Follow-up date</label><div className="crm-date-actions">
-              <input id="crm-follow-up-date" type="date" value={enquiry.follow_up_on ?? ''} disabled={busy}
-                onChange={(event) => void update({ follow_up_on: event.target.value })} />
+              <DatePicker id="crm-follow-up-date" label="Follow-up date" today={today} disablePast value={enquiry.follow_up_on ?? ''} disabled={busy}
+                onChange={(date) => void update({ follow_up_on: date || null })} />
               <span><button className="auth-link" type="button" disabled={busy} onClick={() => quickDate(1)}>Tomorrow</button>
                 <button className="auth-link" type="button" disabled={busy} onClick={() => quickDate(7)}>Next week</button></span>
             </div></div>}
@@ -287,6 +291,8 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
               </div>
             }
             const quoteMessages: Record<string, string> = {
+              details_edited: 'updated the enquiry details',
+              project_removed: 'removed the linked project',
               discovery_quote_queued: 'queued discovery quote V' + entry.detail.version + ' for email',
               discovery_quote_withdrawn: 'withdrew discovery quote V' + entry.detail.version,
               discovery_quote_accepted: 'accepted discovery quote V' + entry.detail.version,
@@ -294,7 +300,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
             }
             const message = quoteMessages[entry.event] ?? (entry.event === 'stage_changed' ? 'changed the stage to ' + (stageNames[entry.detail.to] ?? entry.detail.to)
               : entry.event === 'follow_up_cleared' ? 'cleared the scheduled follow-up when the enquiry closed'
-              : entry.event === 'converted' ? (enquiry.proposal_managed ? 'started the project brief for ' : 'converted the enquiry to ') + entry.detail.projectName : 'removed the linked project')
+              : entry.event === 'converted' ? (enquiry.proposal_managed ? 'started the project brief for ' : 'converted the enquiry to ') + entry.detail.projectName : 'updated the enquiry')
             return <div className="crm-activity" key={entry.id}><Avatar name={actor} /><p>{actor || (entry.event === 'discovery_quote_accepted' || entry.event === 'discovery_quote_changes_requested' ? 'The recipient' : 'LIGN')} {message}. <small>{relative(entry.created_at)}</small></p></div>
           })}
           <div className="crm-activity">
@@ -310,6 +316,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
         </section>
       </div>
     </Drawer>
+    {reopen && <ReopenEnquiry enquiry={enquiry} onClose={() => showReopen(false)} />}
     {logContact && <LogContact enquiry={enquiry} onClose={() => showLogContact(false)} />}
     {createClient && <CreateClientModal org={org} origin={{ kind: 'enquiry', enquiry }} onClose={() => showCreateClient(false)}
       onClient={() => showCreateClient(false)} />}

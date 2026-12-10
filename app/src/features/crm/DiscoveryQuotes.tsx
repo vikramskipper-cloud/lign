@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { DialogClose, Modal, useConfirm } from '@/ui/dialog'
 import { relative } from '@/lib/formatDate'
-import { useStudioPreferences } from '@/features/organization/preferences'
+import { defaultRegional, useStudioPreferences } from '@/features/organization/preferences'
 import { Field } from './EnquiryFields'
 import { crmError, crmRpc, type Enquiry } from './queries'
 import { isOpen } from './enquiryPresentation'
@@ -117,9 +117,10 @@ function QuoteComposer({ enquiry, previous, onClose }: { enquiry: Enquiry; previ
   const [error, setError] = useState('')
   const sending = useRef(false)
   const firstField = useRef<HTMLInputElement>(null)
-  const currency = currencyOverride ?? studio?.regional.currency ?? ''
+  const defaultCurrency = previous?.currency ?? enquiry.currency ?? studio?.regional.currency ?? defaultRegional.currency
+  const currency = currencyOverride ?? defaultCurrency
   const terms = { ...draft, currency, title: draft.title.trim(), recipient: draft.recipient.trim() }
-  const changed = currencyOverride !== undefined && currencyOverride !== (previous?.currency ?? studio?.regional.currency)
+  const changed = currencyOverride !== undefined && currencyOverride !== defaultCurrency
     || (Object.keys(initial) as (keyof typeof initial)[]).some((key) => draft[key] !== initial[key])
 
   function update(key: keyof typeof draft, value: string) {
@@ -180,7 +181,7 @@ function QuoteComposer({ enquiry, previous, onClose }: { enquiry: Enquiry; previ
         <Field label="What the client receives"><textarea rows={2} value={draft.deliverable} onChange={(event) => update('deliverable', event.target.value)} maxLength={2000} required /></Field>
         <div className="crm-field-pair">
           <Field label="Discovery fee"><input inputMode="decimal" value={draft.fee} onChange={(event) => update('fee', event.target.value)} maxLength={15} required /></Field>
-          <Field label="Currency code"><input placeholder="e.g. INR" value={currency} onChange={(event) => setCurrencyOverride(event.target.value.toUpperCase())} maxLength={3} required /></Field>
+          <Field label="Currency code"><input placeholder={defaultCurrency} value={currency} onChange={(event) => setCurrencyOverride(event.target.value.toUpperCase())} maxLength={3} required /></Field>
         </div>
         <Field label="Timing"><input value={draft.timing} onChange={(event) => update('timing', event.target.value)} maxLength={200} required /></Field>
         <Field label="What happens after acceptance"><textarea rows={2} value={draft.next_step} onChange={(event) => update('next_step', event.target.value)} maxLength={500} required /></Field>

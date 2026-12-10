@@ -56,6 +56,12 @@ export function studioToday(timeZone: string) {
   return ['year', 'month', 'day'].map((part) => parts.find(({ type }) => type === part)?.value).join('-')
 }
 
+export function followUpDate(today: string, days: number) {
+  const date = new Date(today + 'T00:00:00Z')
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
 export function dateKey(date = new Date()) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
 }
@@ -73,7 +79,7 @@ export function formatCompactEnquiryValue({ amount, currency }: EnquiryValue) {
 
 export function formatEnquiryListValue(amount: number | null, currency: string | null) {
   if (amount == null) return null
-  const options: Intl.NumberFormatOptions = { maximumFractionDigits: 0 }
+  const options: Intl.NumberFormatOptions = { minimumFractionDigits: 0, maximumFractionDigits: 2 }
   if (currency && /^[A-Z]{3}$/.test(currency)) {
     Object.assign(options, { style: 'currency', currency, currencyDisplay: 'narrowSymbol' })
   }

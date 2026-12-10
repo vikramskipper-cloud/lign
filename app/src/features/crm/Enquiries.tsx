@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { Check, CircleDashed, Columns3, Globe, List, PencilLine, Search, Users } from 'lucide-react'
 import * as Popover from '@radix-ui/react-popover'
@@ -15,6 +15,7 @@ import { Avatar, Segments, StagePill, followUpLabel } from './controls'
 import { contactOutcomeLabel, dateKey, formatEnquiryListValue, isOpen, openStages, saveEnquiryChanges, useFollowUps, useOpenEnquirySummary } from './enquiryPresentation'
 import { LostReason } from './LostReason'
 import { LogContact } from './LogContact'
+import { ReopenEnquiry } from './ReopenEnquiry'
 import { crmError, fetchCrmList, stages, type Enquiry, type Stage } from './queries'
 
 const stageOptions = stages.map(([value, label]) => ({ value, label }))
@@ -95,7 +96,11 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
   const [params, setParams] = useSearchParams()
   const stage = stages.find(([value]) => value === params.get('stage'))?.[0] ?? 'open'
   const closed = stage === 'won' || stage === 'lost'
-  const search = params.get('q') ?? ''
+  const activeSearch = params.get('q') ?? ''
+  const searchTerm = activeSearch.trim()
+  const [searchDraft, setSearchDraft] = useState({ committed: activeSearch, value: activeSearch })
+  if (searchDraft.committed !== activeSearch) setSearchDraft({ committed: activeSearch, value: activeSearch })
+  const search = searchDraft.committed === activeSearch ? searchDraft.value : activeSearch
   const rawAssignee = params.get('assignee') ?? ''
   const assignee = rawAssignee === 'mine' ? 'me' : rawAssignee
   const sources = (params.get('source') ?? '').split(',')
@@ -103,6 +108,7 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
   const sourceParam = selectedSources.map(({ value }) => value).join(',')
   const [limit, setLimit] = useState(1)
   const [lost, setLost] = useState<Enquiry>()
+  const [reopening, setReopening] = useState<Enquiry>()
   const [moving, setMoving] = useState(false)
   const [won, setWon] = useState<Enquiry>()
   const [contactEnquiry, setContactEnquiry] = useState<Enquiry>()
@@ -116,7 +122,19 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
   const board = view === 'board'
   const due = !board && !closed && params.get('due') === '1'
   const day = dateKey()
-  const deferredSearch = useDeferredValue(search.trim())
+  useEffect(() => {
+    if (search === activeSearch) return
+    const timer = window.setTimeout(() => {
+      setParams((current) => {
+        const next = new URLSearchParams(current)
+        if (search) next.set('q', search)
+        else next.delete('q')
+        return next
+      }, { replace: true, preventScrollReset: true })
+      setLimit(1)
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [activeSearch, search, setParams])
   const dueCount = useFollowUps(org, day, workspace)
   const stats = useOpenEnquirySummary(org, workspace)
   const assignees = useEnquiryAssignees(org)
@@ -129,12 +147,12 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
       ({ value: id, label: name, icon: <Avatar name={name} /> })),
   ]
   const matches = useQuery({
-    queryKey: ['crm', user?.id, org, 'enquiry-view', workspace, deferredSearch, board ? 'all' : stage, due, assignee, sourceParam, view, limit, day],
+    queryKey: ['crm', user?.id, org, 'enquiry-view', workspace, searchTerm, board ? 'all' : stage, due, assignee, sourceParam, view, limit, day],
     queryFn: async () => {
       const statuses = board ? stages.map(([status]) => status) : stage === 'open' ? openStages : [stage]
       return Promise.all(statuses.map(async (status) => {
         const pages = await Promise.all(Array.from({ length: limit }, (_, page) => fetchCrmList(org, 'enquiries', {
-          workspace, search: deferredSearch, status, assignee, sources: selectedSources.map(({ value }) => value), due: due ? day : null, page,
+          workspace, search: searchTerm, status, assignee, sources: selectedSources.map(({ value }) => value), due: due ? day : null, page,
         })))
         return { status, total: pages[0].total, values: pages[0].values, rows: pages.flatMap((page) => page.rows as Enquiry[]) }
       }))
@@ -162,7 +180,7 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
     ...selectedSources.map(({ value, label }) => ({ label: 'Source: ' + label,
       remove: () => setFilters({ source: selectedSources.filter((source) => source.value !== value).map((source) => source.value).join(',') }) })),
   ]
-  const hasFilters = Boolean(filterChips.length || deferredSearch || due)
+  const hasFilters = Boolean(filterChips.length || searchTerm || due)
   const firstRun = all.data?.total === 0 && !rows.length
   const showToolbar = Boolean(all.data?.total || rows.length)
   function setFilters(changes: Record<string, string>) {
@@ -175,7 +193,14 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
     setLimit(1)
   }
   const clearMenu = () => setFilters({ assignee: '', source: '' })
-  const clear = () => setFilters({ q: '', stage: '', due: '', assignee: '', source: '' })
+  function clearSearch() {
+    setSearchDraft({ committed: activeSearch, value: '' })
+    setFilters({ q: '' })
+  }
+  function clear() {
+    setSearchDraft({ committed: activeSearch, value: '' })
+    setFilters({ q: '', stage: '', due: '', assignee: '', source: '' })
+  }
   function requestMove(item: Enquiry, status: Stage) {
     if (moving || item.converted_at || item.status === 'lost' || item.status === status) return
     if (status === 'lost') setLost(item)
@@ -183,7 +208,7 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
     else void move(item, status)
   }
 
-  async function move(item: Enquiry, status: Stage | 'reopen', reason?: string) {
+  async function move(item: Enquiry, status: Stage, reason?: string) {
     if (moving) return
     setMoving(true)
     try {
@@ -217,7 +242,7 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
         <FilterChips chips={filterChips} />
         <div className="crm-tools">
           <input className="crm-search crm-enquiry-search" aria-label="Search enquiries" type="search" placeholder="Search enquiries" value={search}
-            onChange={(event) => setFilters({ q: event.target.value })} />
+            onChange={(event) => setSearchDraft({ committed: activeSearch, value: event.target.value })} />
           <Popover.Root>
             <Popover.Trigger asChild>
               <button type="button" className="crm-icon-button crm-enquiry-search-trigger" data-filtered={Boolean(search.trim())} aria-label="Open enquiry search">
@@ -227,7 +252,7 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
             <Popover.Portal>
               <Popover.Content className="lign-warm shell-menu crm-enquiry-search-panel" align="end" sideOffset={6} collisionPadding={12}>
                 <input className="crm-search" aria-label="Search enquiries" type="search" placeholder="Search enquiries" value={search}
-                  onChange={(event) => setFilters({ q: event.target.value })} />
+                  onChange={(event) => setSearchDraft({ committed: activeSearch, value: event.target.value })} />
               </Popover.Content>
             </Popover.Portal>
           </Popover.Root>
@@ -247,6 +272,9 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
           </div>
         </div>
       </div>
+      {search.trim() && <div className="crm-enquiry-search-chip">
+        <FilterChips chips={[{ label: 'Search: ' + search.trim(), remove: clearSearch }]} />
+      </div>}
     </div>}
     {matches.isPending ? <p className="crm-empty management-card" role="status">Loading enquiries…</p>
       : matches.isError ? <p className="crm-empty management-card" role="alert">Could not load enquiries. <button type="button" className="auth-link" onClick={() => void matches.refetch()}>Retry</button></p>
@@ -255,7 +283,7 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
       : board ? <EnquiryBoard groups={matches.data ?? []} showClosed={showClosed} expandedClosed={expandedClosed}
         toggleClosed={(status) => setExpandedClosed((current) => current.includes(status) ? current.filter((item) => item !== status) : [...current, status])}
         projects={projects.data} highlighted={highlighted} moving={moving} create={create} open={open}
-        move={requestMove} reopen={(item) => void move(item, 'reopen')} logContact={setContactEnquiry} />
+        move={requestMove} reopen={setReopening} logContact={setContactEnquiry} />
       : !rows.length ? <div className="management-card crm-empty-row">
         <p>{hasFilters ? 'No enquiries match these filters.' : emptyStage[stage]}</p>
         {hasFilters && <button type="button" className="auth-link" onClick={clear}>Clear filters</button>}
@@ -285,6 +313,7 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
           onClick={() => { setWon(undefined); convert(won.id) }}>Start project brief</button>}
       </>}>
     </Modal>}
+    {reopening && <ReopenEnquiry enquiry={reopening} onClose={() => setReopening(undefined)} />}
     {contactEnquiry && <LogContact enquiry={contactEnquiry} onClose={() => setContactEnquiry(undefined)} />}
   </>
 }

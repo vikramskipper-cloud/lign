@@ -183,7 +183,7 @@ for (const stage of ['new', 'contacted', 'proposal_sent']) {
   assert.equal(reopened.status, stage)
   assert.equal(reopened.lost_reason, null)
   assert.equal(reopened.closed_at, null)
-  assert.equal(reopened.follow_up_on, null)
+  assert.equal(reopened.follow_up_on, '2099-12-20')
   const loss = ok(await owner.from('crm_history').select('detail').eq('enquiry_id', id)
     .eq('event', 'stage_changed').contains('detail', { to: 'lost' }).single())
   assert.equal(loss.detail.reason, 'Client postponed')
@@ -207,7 +207,14 @@ const reopenedEnquiry = await closureFields()
 assert.equal(reopenedEnquiry.status, 'new')
 assert.equal(reopenedEnquiry.closed_at, null)
 assert.equal(reopenedEnquiry.follow_up_on, null)
-ok(await save(owner, unassignedData, unassigned, reopenedEnquiry.updated_at))
+assert.equal((await save(owner, unassignedData, unassigned, reopenedEnquiry.updated_at)).error?.code, '22023')
+assert.equal((await save(owner, { ...unassignedData, follow_up_on: null, phone: '12' }, unassigned, reopenedEnquiry.updated_at)).error?.code, '22023')
+ok(await save(owner, { ...unassignedData, follow_up_on: null }, unassigned, reopenedEnquiry.updated_at))
+assert(ok(await owner.from('crm_history').select('event').eq('enquiry_id', unassigned)).some(({ event }) => event === 'details_edited'))
+// Existing overdue follow-ups can still be viewed and edited around.
+ok(await service.from('crm_enquiries').update({ follow_up_on: '2000-01-01' }).eq('id', unassigned))
+ok(await save(owner, { ...unassignedData, follow_up_on: '2000-01-01', title: 'Unassigned test' }, unassigned, (await closureFields()).updated_at))
+assert.equal((await closureFields()).follow_up_on, '2000-01-01')
 assert((await owner.rpc('crm_manage_record', { p_org: org, p_kind: 'client', p_id: converted.client_id, p_action: 'delete' })).error?.code === '22023')
 assert((await owner.rpc('crm_create_project', { ...existing, p_workspace: foreignWorkspace, p_request: randomUUID() })).error)
 const guest = ok(await service.from('stakeholders').insert({
@@ -593,6 +600,11 @@ assert.equal((await submitWebhook(web.token, randomUUID())).status, 403)
 
 const liveOptions = ok(await anon.rpc('crm_public_website_form', { p_token: form.token }))
 assert.equal(liveOptions.fields.phone, true)
+assert.equal(liveOptions.studioName, ok(await owner.from('organizations').select('name').eq('id', org).single()).name)
+assert.equal((await settings('form', 'pause')).enabled, false)
+assert.equal(ok(await anon.rpc('crm_public_website_form', { p_token: form.token })), null)
+assert.equal((await settings('form', 'resume')).token, form.token)
+assert.equal((await settings('form', 'resume')).firstPublished, undefined)
 assert.equal('destination' in liveOptions.fields, false)
 assert.equal(ok(await outsider.rpc('crm_website_form_settings_for_studio', { p_org: org })), null)
 const patchForm = (p_patch) => owner.rpc('crm_save_website_form_settings', { p_workspace: workspace, p_patch })
@@ -610,7 +622,14 @@ const configuredFields = { name: 'Configured form lead', email: 'configured@exam
   projectType: Object.keys(liveOptions.disciplines)[0], location: 'Bengaluru' }
 assert.equal((await submitForm(configuredId, configuredFields)).status, 200)
 const routed = ok(await owner.from('crm_enquiries')
-  .select('id,workspace_id,assigned_member_id,phone,requirements,project_type,intake_project_type,intake_location').eq('intake_id', configuredId).single())
+  .select('id,workspace_id,assigned_member_id,phone,requirements,project_type,intake_project_type,intake_location,follow_up_on').eq('intake_id', configuredId).single())
+const expectedWebsiteFollowUp = new Date()
+let workingDays = 0
+while (workingDays < 2) {
+  expectedWebsiteFollowUp.setUTCDate(expectedWebsiteFollowUp.getUTCDate() + 1)
+  if (![0, 6].includes(expectedWebsiteFollowUp.getUTCDay())) workingDays++
+}
+assert.equal(routed.follow_up_on, expectedWebsiteFollowUp.toISOString().slice(0, 10))
 assert.equal(routed.workspace_id, second)
 assert.equal(routed.assigned_member_id, assignee)
 assert.equal(routed.phone, null)
@@ -636,6 +655,17 @@ ok(await patchForm({ phone: true, message: true, destination: workspace, emailLe
 const invalidFormPhone = await submitForm(randomUUID(), { name: 'Invalid phone', email: 'invalidphone@example.test', phone: '+914321' })
 assert.equal(invalidFormPhone.status, 400)
 assert.match((await invalidFormPhone.json()).message, /valid phone number/)
+assert.equal((await submitForm(randomUUID(), { ...configuredFields, phone: 'abc' })).status, 400)
+
+const searchFixture = ok(await save(owner, {
+  name: 'Search fixture', email: 'qa.visitor@example.test', phone: '+1 (415) 555-9999', requirements: 'Café fit-out',
+}))
+for (const p_search of ['qa.visitor', '9999', '4155559999', 'fit-out', 'fit out']) {
+  const results = ok(await owner.rpc('crm_list', {
+    p_org: org, p_workspace: workspace, p_tab: 'enquiries', p_search, p_status: 'new', p_assignee: '', p_due: null, p_page: 0,
+  }))
+  assert(results.rows.some(({ id }) => id === searchFixture), 'Could not find enquiry using ' + p_search)
+}
 
 const clientCreationOrg = await createOrg()
 const clientCreationWorkspace = await createWorkspace(clientCreationOrg, 'Client creation tests')
@@ -1066,6 +1096,7 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await firstEnquiry.getByLabel('Project location (optional)', { exact: true }).fill('Jayanagar, Bengaluru')
     await firstEnquiry.getByRole('button', { name: 'Save details', exact: true }).click()
     await firstEnquiry.getByText('Jayanagar, Bengaluru', { exact: true }).waitFor()
+    await createdActivity.getByText(/updated the enquiry details\./).waitFor()
     await firstEnquiry.getByText('Link to client', { exact: true }).click()
     await firstEnquiry.getByRole('button', { name: 'Create client', exact: true }).click()
     await clientModal.getByText('Individual', { exact: true }).click()
@@ -1108,10 +1139,11 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await page.getByRole('button', { name: 'Open enquiry search', exact: true }).click()
     const compactSearch = page.getByRole('searchbox', { name: 'Search enquiries', exact: true })
     assert(await compactSearch.evaluate((input) => input === document.activeElement))
-    await compactSearch.fill('Does not match')
+    await compactSearch.pressSequentially('Does not match')
     await page.keyboard.press('Escape')
     await page.getByText('No enquiries match these filters.', { exact: true }).waitFor()
-    await page.getByRole('button', { name: 'Clear filters', exact: true }).click()
+    await page.getByRole('button', { name: 'Remove Search: Does not match', exact: true }).click()
+    await page.waitForURL((address) => !address.searchParams.has('q'))
     await page.setViewportSize({ width: 1440, height: 1000 })
     await page.goto(base + '/crm?org=' + org)
     await page.waitForURL((address) => address.pathname === '/crm/enquiries')
@@ -1225,6 +1257,9 @@ if (process.env.PLAYWRIGHT_MODULE) {
     assert.equal(await panel.getByRole('link', { name: 'View shared portfolio' }).getAttribute('href'), 'https://example.test/work')
     await panel.getByRole('region', { name: 'Activity', exact: true }).getByText('Reason: Timing', { exact: true }).waitFor()
     await panel.getByRole('button', { name: 'Reopen', exact: true }).click()
+    const reopenDialog = page.getByRole('dialog', { name: 'Reopen this enquiry?', exact: true })
+    await reopenDialog.getByText('The previous follow-up will be restored.', { exact: false }).waitFor()
+    await reopenDialog.getByRole('button', { name: 'Reopen enquiry', exact: true }).click()
     await panel.getByRole('region', { name: 'Activity', exact: true }).getByText(/reopened the enquiry at Contacted\./).waitFor()
     await panel.getByRole('button', { name: 'Start project brief', exact: true }).waitFor()
     await panel.getByRole('button', { name: 'Close', exact: true }).click()
@@ -1490,12 +1525,14 @@ for (let attempt = 0; attempt < 6; attempt++) {
   }))
   assert.equal(limited.status, attempt < 5 ? 200 : 429)
 }
-await settings('form', 'revoke')
+await settings('form', 'pause')
 const revoked = await handler(new Request(config.API_URL + '/functions/v1/crm-intake', {
   method: 'POST', body: JSON.stringify({ token: form.token, submissionId: randomUUID(), name: 'Form lead', email: 'formlead@example.test', phone: '+14155552671', requirements: 'Landscape' }),
 }))
 assert.equal(revoked.status, 403)
-assert.equal((await settings('form', 'rotate')).firstPublished, undefined)
+const resumed = await settings('form', 'resume')
+assert.equal(resumed.token, form.token)
+assert.equal(resumed.firstPublished, undefined)
 await settings('form', 'revoke')
 console.log('PASS CRM scope, private files, conversion, client profiles, note permissions, paginated activity, reminder delivery, scoped access, website form settings, routed intake, enquiry emails and webhook retries' +
   (process.env.PLAYWRIGHT_MODULE ? ', and desktop/iPad browser handoff' : ''))

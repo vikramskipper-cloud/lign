@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router'
 import { env } from '@/env'
+import { studioLogo } from '@/features/organization/preferences'
 import { PhoneField } from '@/ui/PhoneField'
 import { Field } from './EnquiryFields'
 import { CrmSelect } from './controls'
@@ -57,7 +58,12 @@ function EnquiryForm({ form, token }: { form: PublicWebsiteForm; token: string }
     finally { flight.current = false; setBusy(false) }
   }
 
+  const logo = studioLogo(form.logoPath)
   return <>
+    {form.studioName && <div className="crm-public-brand">
+      {logo && <img src={logo} alt="" width={40} height={40} />}
+      <span>{form.studioName}</span>
+    </div>}
     <h1>{sent ? 'Enquiry received' : 'Project enquiry'}</h1>
     {sent ? <p role="status">{form.thanks}</p> : <>
       <p>Tell the studio what you’re planning and how to reach you.</p>

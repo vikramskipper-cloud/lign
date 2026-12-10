@@ -13,19 +13,13 @@ import type { WorkspaceRow } from '@/shell/queries'
 import { Avatar, CrmSelect } from './controls'
 import { Field } from './EnquiryFields'
 import { PhoneField } from '@/ui/PhoneField'
-import { studioToday } from './enquiryPresentation'
+import { followUpDate, studioToday } from './enquiryPresentation'
 import { enquirySources, findEnquiryMatch, validateEnquiryPerson, useEnquiryAssignees, useEnquiryPeople, type EnquiryClient, type EnquiryContact, type EnquirySource } from './enquiryFormQueries'
 import { crmError, crmRpc, type Client, type ClientKind } from './queries'
 
 type Linked = { id: string; name: string; kind: ClientKind }
 type Person = { name: string; email: string; phone: string; company: string }
 const blankPerson: Person = { name: '', email: '', phone: '', company: '' }
-function followUpDate(today: string, days: number) {
-  const date = new Date(today + 'T00:00:00Z')
-  date.setUTCDate(date.getUTCDate() + days)
-  return date.toISOString().slice(0, 10)
-}
-
 const presets = [{ label: 'Tomorrow', days: 1 }, { label: 'In 3 days', days: 3 }, { label: 'Next week', days: 7 }]
 const discard = { title: 'Discard this enquiry?', description: 'The details you entered will be lost.', confirmLabel: 'Discard', tone: 'danger' as const }
 
@@ -149,9 +143,9 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
   const companyName = person.company.trim()
   const isCompany = existing ? client?.kind === 'company' : Boolean(companyName)
   const clientLabel = existing ? client?.name ?? '' : companyName || person.name.trim()
-  const titleSuggestion = isCompany ? (typeLabel && clientLabel ? `${typeLabel} · ${clientLabel}` : '') : clientLabel
+  const titleSuggestion = isCompany && typeLabel && clientLabel ? `${typeLabel} · ${clientLabel}` : clientLabel
   const suggestedTitle = titleSuggestion.slice(0, 120).trimEnd()
-  const suggestionSource = isCompany ? 'project type and company' : 'contact name'
+  const suggestionSource = isCompany ? (typeLabel ? 'project type and company' : 'company name') : 'contact name'
   const titleValue = title ?? suggestedTitle
   const timeZone = studio.data?.regional.timeZone || defaultRegional.timeZone
   const today = studioToday(timeZone)
@@ -381,8 +375,8 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
           options={enquirySources.map(([value, label]) => ({ value, label }))} onChange={setSource} /></div>
       </div>
       <div className="crm-field">
-        <label htmlFor={formId + '-title'}>Title</label>
-        <input id={formId + '-title'} value={titleValue} required maxLength={120}
+        <label htmlFor={formId + '-title'}>Title <span aria-hidden="true">*</span></label>
+        <input id={formId + '-title'} aria-label="Title" value={titleValue} required maxLength={120}
           placeholder="e.g. Northgate café fit-out" onChange={(event) => setTitle(event.target.value)}
           readOnly={busy} aria-describedby={formId + '-title-help'} />
         <small id={formId + '-title-help'}>

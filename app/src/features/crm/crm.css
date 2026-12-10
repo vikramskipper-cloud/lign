@@ -35,6 +35,8 @@
 .crm-related li { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-width: 0; min-height: 36px; overflow-wrap: anywhere; }
 .crm-error { color: #b42318; }
 .crm-public { max-width: 620px; margin: 0 auto; padding: 32px 20px; color: var(--ink); font-family: var(--font-ui); }
+.crm-public-brand { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.crm-public-brand img { object-fit: contain; border-radius: 8px; }
 .crm-public-panel { padding: 24px; }
 .crm-public h1 { margin: 0 0 12px; font-size: 30px; font-weight: 650; letter-spacing: -.035em; }
 .crm-public p { margin: 0 0 16px; color: var(--text-2); }
@@ -369,6 +371,8 @@
 }
 .crm-enquiry-search-trigger[data-filtered='true'] { color: var(--violet-text); border-color: var(--violet); }
 .crm-enquiry-search-panel .crm-search { width: 220px; }
+.crm-enquiry-search-chip { margin-top: 8px; overflow-wrap: anywhere; }
+.crm-enquiry-search-chip .filter-chips > button { max-width: 100%; white-space: normal; }
 @container enquiry-toolbar (width < 890px) {
   .crm-enquiry-toolbar .crm-enquiry-search { display: none; }
   .crm-enquiry-toolbar .crm-enquiry-search-trigger { display: inline-grid; }

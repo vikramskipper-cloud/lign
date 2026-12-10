@@ -84,11 +84,11 @@ function FormCards({ form, workspaces, refresh, onBack }: {
     })
 
   async function toggleForm(enabled: boolean) {
-    if (!enabled && !await confirm({ title: 'Turn off the website form?', description: 'The published link and embed will stop accepting enquiries.',
+    if (!enabled && !await confirm({ title: 'Turn off the website form?', description: 'Your link and embed will pause until you turn the form back on.',
       confirmLabel: 'Turn off form', tone: 'danger' })) return
     await change(async () => {
       await crmRpc('crm_save_website_form_settings', { p_workspace: anchor, p_patch: {} })
-      return crmRpc<{ firstPublished?: boolean }>('crm_manage_intake', { p_workspace: anchor, p_channel: 'form', p_action: enabled ? 'rotate' : 'revoke' })
+      return crmRpc<{ firstPublished?: boolean }>('crm_manage_intake', { p_workspace: anchor, p_channel: 'form', p_action: enabled ? 'resume' : 'pause' })
     }, ({ firstPublished }) => {
       if (firstPublished) toast.success('Website form is live', { action: { label: 'Back to enquiries', onClick: onBack } })
       else toast.success('Saved')
