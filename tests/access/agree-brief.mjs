@@ -88,6 +88,7 @@ export async function ensureAcceptedProposal(
   projectId,
   participantId,
   internalReviewer = lead,
+  { proposalFields = {}, onFirstShare } = {},
 ) {
   const ok = (r) => {
     if (r.error) throw r.error
@@ -144,6 +145,7 @@ export async function ensureAcceptedProposal(
     ],
     referenceIds: [card],
     requirementIds: [],
+    ...proposalFields,
   }
   let state = ok(
     await lead.rpc('get_project_proposal', { p_project_id: projectId }),
@@ -172,6 +174,7 @@ export async function ensureAcceptedProposal(
       ),
     )
   }
+  if (onFirstShare) await onFirstShare()
   state = ok(
     await approver.rpc('get_project_proposal', { p_project_id: projectId }),
   )

@@ -36,7 +36,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [lost, showLost] = useState(false)
-  const [convert, showConvert] = useState(convertInitially)
+  const [convert, showConvert] = useState(convertInitially && !enquiry.converted_at)
   const [createClient, showCreateClient] = useState(false)
   const [clientSearch, setClientSearch] = useState('')
   const [contactOpen, setContactOpen] = useState(false)
@@ -52,18 +52,16 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
   const assignedUser = enquiry.assigned_user_id ?? members.data?.find(({ memberId }) => memberId === enquiry.assigned_member_id)?.userId ?? ''
   const clients = useCrmList(org, 'clients', { ...emptyCrmFilters, search: useDeferredValue(clientSearch.trim()), enabled: !enquiry.client_id && !enquiry.converted_at })
   const history = useQuery({
-    queryKey: ['crm', 'enquiry-activity', enquiry.id, enquiry.client_id, enquiry.project_id, enquiry.converted_by],
+    queryKey: ['crm', 'enquiry-activity', enquiry.id, enquiry.client_id],
     queryFn: async () => {
-      const [events, linkedClient, project, author] = await Promise.all([
+      const [events, linkedClient] = await Promise.all([
         supabase.from('crm_history').select('id,event,detail,created_at,actor_id').eq('enquiry_id', enquiry.id).order('id', { ascending: false }),
         enquiry.client_id ? supabase.from('crm_clients').select('name').eq('id', enquiry.client_id).maybeSingle() : null,
-        enquiry.project_id ? supabase.from('projects').select('name').eq('id', enquiry.project_id).maybeSingle() : null,
-        enquiry.converted_by ? supabase.from('profiles').select('display_name').eq('id', enquiry.converted_by).maybeSingle() : null,
       ])
       if (events.error) throw events.error
       const actors = [...new Set(events.data.flatMap((entry) => entry.actor_id ? [entry.actor_id] : []))]
       const people = actors.length ? (await supabase.from('profiles').select('id,display_name').in('id', actors)).data : []
-      return { events: events.data, clientName: linkedClient?.data?.name, projectName: project?.data?.name, author: author?.data?.display_name,
+      return { events: events.data, clientName: linkedClient?.data?.name,
         people: new Map(people?.map((person) => [person.id, person.display_name])) }
     },
   })
@@ -140,13 +138,12 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
         </form>}
       </>}
       footer={open || enquiry.status === 'won' || enquiry.status === 'lost' ? <>
-        {open && <><button type="button" disabled={busy || dirty} onClick={() => showLost(true)}>Mark as lost</button>
-          <button type="button" data-modal-primary disabled={!destination || busy || dirty} onClick={() => showConvert(true)}>Convert to project</button></>}
-        {enquiry.status === 'won' && enquiry.converted_at && <span className="crm-converted">Converted {new Date(enquiry.converted_at).toLocaleDateString()}{history.data?.author ? ' by ' + history.data.author : ''}</span>}
-        {enquiry.status === 'won' && projectLink && <Link className="management-button management-primary" to={projectLink}>Open project →</Link>}
+        {open && <button type="button" disabled={busy || dirty} onClick={() => showLost(true)}>Mark as lost</button>}
+        {projectLink && <Link className="management-button management-primary" to={projectLink}>Open project →</Link>}
         {enquiry.status === 'lost' && <button type="button" disabled={busy || dirty} onClick={() => stageTo('contacted')}>Reopen</button>}
-        {enquiry.status === 'won' && !enquiry.converted_at && <button type="button" data-modal-primary disabled={!destination || busy || dirty} onClick={() => showConvert(true)}>Convert to project</button>}
+        {enquiry.status !== 'lost' && !enquiry.converted_at && <button type="button" data-modal-primary disabled={!destination || busy || dirty} onClick={() => showConvert(true)}>Start project brief</button>}
       </> : undefined}>
+      {open && enquiry.proposal_managed && projectLink && <p className="crm-muted">The client’s acceptance of the project proposal marks this enquiry as won.</p>}
       {error && <p className="crm-error" role="alert">{error}</p>}
       {enquiry.status === 'lost' && enquiry.lost_reason && <p className="crm-lost-reason">Lost · {enquiry.lost_reason}</p>}
       <section className="management-card crm-contact-card">
@@ -167,13 +164,13 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
         <div><span>Workspace</span><CrmSelect label="Workspace" value={enquiry.workspace_id ?? ''} disabled={busy || Boolean(enquiry.converted_at)}
           options={[{ value: '', label: 'Unassigned' }, ...workspaces.map((item) => ({ value: item.id, label: item.name }))]}
           onChange={(id) => { if (id !== (enquiry.workspace_id ?? '')) void update({ assigned_user_id: assignedUser || null }, id || null) }} /></div>
-        <div><span>Assignee</span><CrmSelect label="Assignee" value={assignedUser} disabled={busy || Boolean(enquiry.converted_at)}
+        <div><span>Assignee</span><CrmSelect label="Assignee" value={assignedUser} disabled={busy}
           options={[{ value: '', label: 'Unassigned' }, ...(assignees.data ?? []).map((item) => ({ value: item.id, label: item.name }))]}
           onChange={(assigned_user_id) => void update({ assigned_user_id: assigned_user_id || null })} /></div>
         {open && <div><label htmlFor="crm-follow-up-date">Follow-up date</label><div className="crm-date-actions">
-          <input id="crm-follow-up-date" type="date" value={enquiry.follow_up_on ?? ''} disabled={busy || Boolean(enquiry.converted_at)}
+          <input id="crm-follow-up-date" type="date" value={enquiry.follow_up_on ?? ''} disabled={busy || !open}
             onChange={(event) => void update({ follow_up_on: event.target.value })} />
-          {!enquiry.converted_at && <span><button className="auth-link" type="button" disabled={busy} onClick={() => quickDate(1)}>Tomorrow</button>
+          {open && <span><button className="auth-link" type="button" disabled={busy} onClick={() => quickDate(1)}>Tomorrow</button>
             <button className="auth-link" type="button" disabled={busy} onClick={() => quickDate(7)}>Next week</button></span>}
         </div></div>}
         <div><label htmlFor="crm-estimate">Estimated value</label><div className="crm-value-input">
@@ -222,7 +219,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
           </div>
           const message = entry.event === 'stage_changed' ? 'changed the stage to ' + (stageNames[entry.detail.to] ?? entry.detail.to)
             : entry.event === 'follow_up_cleared' ? 'cleared the scheduled follow-up when the enquiry closed'
-            : entry.event === 'converted' ? 'converted the enquiry to ' + entry.detail.projectName : 'removed the converted project'
+            : entry.event === 'converted' ? (enquiry.proposal_managed ? 'started the project brief for ' : 'converted the enquiry to ') + entry.detail.projectName : 'removed the linked project'
           return <div className="crm-activity" key={entry.id}><Avatar name={actor} /><p>{actor || 'LIGN'} {message}. <small>{relative(entry.created_at)}</small></p></div>
         })}
       </section>

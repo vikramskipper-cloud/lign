@@ -56,7 +56,7 @@ function BoardCardDetails({ item, projectName, quiet }: { item: Enquiry; project
       </div>
       <span className="crm-board-assignee" title={item.assignee_name ?? 'Unassigned'}><Avatar name={item.assignee_name} /></span>
     </div>
-    {item.status === 'won' && <EnquiryProjectLink item={item} name={projectName} />}
+    <EnquiryProjectLink item={item} name={projectName} />
   </>
 }
 

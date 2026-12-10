@@ -230,7 +230,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
               void Promise.all(['crm', 'workspace', 'project-portfolio', 'home', 'overview-hub', 'studio-overview']
                 .map((key) => cache.invalidateQueries({ queryKey: [key] })))
               if (enquiry) {
-                toast.success('Project created from enquiry', { action: {
+                toast.success('Project brief started', { action: {
                   label: 'Open project', onClick: () => navigate('/workspace/' + workspaceId + '/project/' + id + '/overview'),
                 } })
               } else toast.success('Project created.')
@@ -299,7 +299,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
         }}
       >
         <DialogHeader>
-          <DialogTitle>{enquiry ? 'Convert to project' : 'New project'}</DialogTitle>
+          <DialogTitle>{enquiry ? 'Start project brief' : 'New project'}</DialogTitle>
           <DialogDescription>{enquiry ? 'Choose a client and review what to copy into the draft Brief.' : "Start a project. You'll set up the brief next."}</DialogDescription>
         </DialogHeader>
         <form className="modal-form" onSubmit={submit}>
@@ -457,7 +457,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
               {createdProjectId ? 'Open brief' : 'Cancel'}
             </button>
             <button type="submit" disabled={!name.trim() || !discipline || busy || profile.isPending || studio.isPending || profile.isError || studio.isError || (!createdProjectId && members.isError)} aria-busy={busy}>
-              {busy ? (createdProjectId ? 'Setting up brief…' : 'Creating…') : createdProjectId ? 'Retry brief setup' : 'Create project'}
+              {busy ? (createdProjectId ? 'Setting up brief…' : 'Creating…') : createdProjectId ? 'Retry brief setup' : enquiry ? 'Start project brief' : 'Create project'}
             </button>
           </DialogFooter>
         </form>

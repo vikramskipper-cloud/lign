@@ -273,13 +273,13 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
       <button type="button" className="management-button" onClick={() => setLimit(limit + 1)}>Load more enquiries</button>
     </div>}
     {lost && <LostReason busy={moving} onClose={() => setLost(undefined)} onSubmit={(reason) => void move(lost, 'lost', reason)} />}
-    {won && <Modal size="sm" title="Convert to project?" subtitle="Create a project from this enquiry or mark it as won for now."
+    {won && <Modal size="sm" title="How was this enquiry won?" subtitle="Record acceptance received outside LIGN, or start a project brief and let the client accept the project proposal."
       onClose={() => setWon(undefined)} dismissDisabled={moving} footer={<>
-        <button type="button" disabled={moving} onClick={() => void move(won, 'won')}>Just mark won</button>
+        <button type="button" disabled={moving} onClick={() => void move(won, 'won')}>Record as won</button>
         {convert && won.status !== 'lost' && <button type="button" data-modal-primary disabled={moving}
-          onClick={() => { setWon(undefined); convert(won.id) }}>Convert</button>}
+          onClick={() => { setWon(undefined); convert(won.id) }}>Start project brief</button>}
       </>}>
-      {won.status === 'lost' && <p>Reopen this enquiry before converting it to a project.</p>}
+      {won.status === 'lost' && <p>Reopen this enquiry before starting a project brief.</p>}
     </Modal>}
     {followingUp && <LogFollowUp enquiry={followingUp} onClose={() => setFollowingUp(undefined)} />}
   </>

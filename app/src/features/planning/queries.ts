@@ -56,6 +56,7 @@ export interface ProposalDocument {
   title: string
   summary: string
   scope: string
+  studioFee?: { amount: string | number; currency: string; milestones?: string }
   budget: string
   timing: string
   assumptions: string
@@ -204,6 +205,7 @@ export function usePlanningAction(projectId: string) {
       if (input.rpc.includes('project_proposal'))
         jobs.push(
           qc.invalidateQueries({ queryKey: ['project-setup'] }),
+          qc.invalidateQueries({ queryKey: ['crm'] }),
           qc.invalidateQueries({ queryKey: ['project-design-plan', projectId] }),
           qc.invalidateQueries({ queryKey: ['project-milestones'] }),
           qc.invalidateQueries({

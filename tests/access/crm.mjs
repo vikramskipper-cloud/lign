@@ -109,13 +109,14 @@ assert.equal(ok(await owner.from('crm_enquiries').select('id').eq('id', enquiry)
 await setModule(true, 'all_members')
 const project = ok(await owner.rpc('crm_create_project', args))
 assert.equal(ok(await owner.rpc('crm_create_project', args)), project)
-assert((await owner.rpc('crm_create_project', { ...args, p_request: randomUUID() })).error?.code === '22023')
+assert.equal(ok(await owner.rpc('crm_create_project', { ...args, p_request: randomUUID() })), project)
 const converted = ok(await owner.from('crm_enquiries').select('*').eq('id', enquiry).single())
-assert.equal(converted.status, 'won')
-assert.equal(converted.follow_up_on, null)
-assert(converted.closed_at)
-const cleared = ok(await owner.from('crm_history').select('detail').eq('enquiry_id', enquiry).eq('event', 'follow_up_cleared').single())
-assert.equal(cleared.detail.previousDate, enquiryData.follow_up_on)
+assert.equal(converted.status, 'contacted')
+assert.equal(converted.follow_up_on, enquiryData.follow_up_on)
+assert.equal(converted.closed_at, null)
+assert.equal(converted.proposal_managed, true)
+assert.equal(ok(await owner.rpc('lign_project_ready_for_design', { p_project_id: project })), false)
+assert.equal((await save(owner, { ...enquiryData, status: 'won' }, enquiry, converted.updated_at)).error?.code, '22023')
 assert.equal(converted.project_id, project)
 assert(converted.converted_at)
 assert.equal(converted.converted_by, fixture.people.owner.userId)
@@ -294,11 +295,44 @@ assert.equal(ok(await service.rpc('crm_reminder_is_current', { p_outbox: queuedR
 assert((await timeline(owner, 'decisions')).rows.some((row) => row.type === 'brief.agreed'))
 ok(await owner.rpc('assign_workspace_architect', { p_workspace_id: workspace, p_user_id: fixture.people.senior.userId, p_role: 'admin' }))
 try {
-  await ensureAcceptedProposal(owner, outsider, project, participant, memberApi)
+  const studioFee = { amount: 1500.25, currency: 'GBP', milestones: '50% at appointment' }
+  await ensureAcceptedProposal(owner, outsider, project, participant, memberApi, {
+    proposalFields: { studioFee },
+    onFirstShare: async () => {
+      const stage = async () => ok(await owner.from('crm_enquiries').select('status').eq('id', enquiry).single()).status
+      assert.equal(await stage(), 'proposal_sent')
+      const viewed = ok(await outsider.rpc('get_project_proposal', { p_project_id: project }))
+      const first = viewed.currentRevisionId
+      assert.deepEqual(ok(await outsider.rpc('get_proposal_revision', { p_revision_id: first })).document.studioFee, studioFee)
+      assert.equal(ok(await owner.rpc('lign_project_ready_for_design', { p_project_id: project })), false)
+      ok(await outsider.rpc('respond_project_proposal', {
+        p_project_id: project, p_revision_id: first, p_decision: 'changes_requested', p_note: 'Confirm the payment date',
+      }))
+      assert.equal(await stage(), 'proposal_sent')
+      assert.equal(ok(await owner.rpc('lign_project_ready_for_design', { p_project_id: project })), false)
+      for (const action of ['submit', 'request_acceptance']) {
+        const state = ok(await owner.rpc('get_project_proposal', { p_project_id: project }))
+        const api = action === 'submit' ? owner : memberApi
+        ok(await api.rpc('transition_project_proposal', {
+          p_project_id: project, p_expected_version: state.working.edit_version, p_action: action,
+        }))
+      }
+      assert.equal((await outsider.rpc('respond_project_proposal', {
+        p_project_id: project, p_revision_id: first, p_decision: 'accepted',
+      })).error?.code, 'PT409')
+    },
+  })
 } finally {
   ok(await owner.rpc('assign_workspace_architect', { p_workspace_id: workspace, p_user_id: fixture.people.senior.userId, p_role: 'member' }))
 }
-assert((await timeline(owner, 'decisions')).rows.some((row) => row.type === 'proposal.accepted' && row.label === 'Design proposal V1'))
+assert((await timeline(owner, 'decisions')).rows.some((row) => row.type === 'proposal.accepted' && row.label === 'Design proposal V2'))
+assert.equal(ok(await owner.rpc('lign_project_ready_for_design', { p_project_id: project })), true)
+const wonAfterAcceptance = ok(await owner.from('crm_enquiries').select('status,closed_at,follow_up_on').eq('id', enquiry).single())
+assert.equal(wonAfterAcceptance.status, 'won')
+assert(wonAfterAcceptance.closed_at)
+assert.equal(wonAfterAcceptance.follow_up_on, null)
+const cleared = ok(await owner.from('crm_history').select('detail').eq('enquiry_id', enquiry).eq('event', 'follow_up_cleared').single())
+assert.equal(cleared.detail.previousDate, enquiryData.follow_up_on)
 
 const duplicateContact = await owner.rpc('crm_change_contact', { p_client: clientId, p_contact: null, p_action: 'save',
   p_data: { name: 'Duplicate', email: fixture.people.junior.email.toUpperCase() } })
@@ -806,8 +840,8 @@ if (process.env.PLAYWRIGHT_MODULE) {
     assert.equal(await clientModal.getByRole('textbox', { name: 'Full name', exact: true }).inputValue(), 'First client')
     await clientModal.getByRole('button', { name: 'Create client', exact: true }).click()
     await firstEnquiry.getByRole('link', { name: 'Client: First client →', exact: true }).waitFor()
-    await firstEnquiry.getByRole('button', { name: 'Convert to project', exact: true }).click()
-    const presetType = page.getByRole('dialog', { name: 'Convert to project' })
+    await firstEnquiry.getByRole('button', { name: 'Start project brief', exact: true }).click()
+    const presetType = page.getByRole('dialog', { name: 'Start project brief' })
     await presetType.getByLabel('Project type', { exact: true }).waitFor()
     assert.equal(await presetType.getByRole('button', { name: 'Project type', exact: true }).innerText(), 'Architecture')
     const projectName = presetType.getByLabel('Project name', { exact: true })
@@ -946,18 +980,18 @@ if (process.env.PLAYWRIGHT_MODULE) {
     const panel = page.getByRole('dialog', { name: 'Embedded prospect', exact: true })
     await panel.getByText('Called to confirm the design scope.', { exact: true }).waitFor()
     await panel.getByRole('button', { name: 'Reopen', exact: true }).click()
-    await panel.getByRole('button', { name: 'Convert to project', exact: true }).waitFor()
+    await panel.getByRole('button', { name: 'Start project brief', exact: true }).waitFor()
     await panel.getByRole('button', { name: 'Close', exact: true }).click()
     await column('contacted').getByRole('button', { name: 'Embedded prospect', exact: true }).waitFor()
     await moveFromMenu('Unassigned test', 'Won')
-    const wonDialog = page.getByRole('dialog', { name: 'Convert to project?', exact: true })
-    await wonDialog.getByRole('button', { name: 'Just mark won', exact: true }).click()
+    const wonDialog = page.getByRole('dialog', { name: 'How was this enquiry won?', exact: true })
+    await wonDialog.getByRole('button', { name: 'Record as won', exact: true }).click()
     await wonDialog.waitFor({ state: 'hidden' })
     await page.getByRole('button', { name: /^Expand Won/ }).click()
     await column('won').getByRole('button', { name: 'Unassigned test', exact: true }).waitFor()
     await moveFromMenu('Embedded prospect', 'Won')
-    await wonDialog.getByRole('button', { name: 'Convert', exact: true }).click()
-    const conversion = page.getByRole('dialog', { name: 'Convert to project', exact: true })
+    await wonDialog.getByRole('button', { name: 'Start project brief', exact: true }).click()
+    const conversion = page.getByRole('dialog', { name: 'Start project brief', exact: true })
     assert.equal(await conversion.getByLabel('Project name').inputValue(), 'Embedded prospect')
     await conversion.getByLabel('Project name').fill('Landscape MVP')
     await conversion.getByRole('button', { name: 'Project type', exact: true }).getByText('Landscape design', { exact: true }).waitFor()
@@ -969,7 +1003,7 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await conversion.getByRole('button', { name: /Copy enquiry estimate/ }).click()
     assert.match(await budget.inputValue(), /^GBP\s25,000\.00$/)
     const copiedEstimate = await budget.inputValue()
-    await conversion.getByRole('button', { name: 'Create project', exact: true }).click()
+    await conversion.getByRole('button', { name: 'Start project brief', exact: true }).click()
     await page.waitForURL((address) => address.pathname.endsWith('/brief'), { timeout: 60_000 })
     const convertedProjectId = new URL(page.url()).pathname.split('/').at(-2)
     const convertedBrief = ok(await owner.rpc('get_project_brief', { p_project_id: convertedProjectId })).brief.document
