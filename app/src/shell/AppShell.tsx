@@ -4,7 +4,7 @@ import { Building2, FolderOpen, FolderSymlink, Inbox, House, Library, Menu, Mess
 import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
 import { isModuleEnabled, useCrmModule } from '@/features/crm/module'
-import { dateKey, useFollowUps } from '@/features/crm/enquiryPresentation'
+import { useEnquiryToday, useFollowUps } from '@/features/crm/enquiryPresentation'
 import { useInternalChats } from '@/features/messages/chatQueries'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useSharedProjects } from '@/features/shared-projects/queries'
@@ -84,7 +84,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const org = context.organizationId
   const crm = useCrmModule(context.isMember ? org : undefined)
   const canCrm = isModuleEnabled(crm.data, 'crm') && crm.data?.allowed === true
-  const dueEnquiries = useFollowUps(canCrm ? org : undefined, dateKey()).data ?? 0
+  const enquiryToday = useEnquiryToday(canCrm ? org : undefined)
+  const dueEnquiries = useFollowUps(canCrm ? org : undefined, enquiryToday).data ?? 0
   const onCrm = pathname === '/crm' || pathname.startsWith('/crm/')
   const overview = context.isMember ? `/overview${org ? '?org=' + org : ''}` : '/shared-projects'
   const directory = projectId || pathname.startsWith('/workspace/')

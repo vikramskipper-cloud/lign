@@ -120,13 +120,28 @@ export function ProjectLayout() {
   const [editOpen, setEditOpen] = useState(false),
     [inviteOpen, setInviteOpen] = useState(false),
     [status, setStatus] = useState<ProjectStatusAction | null>(null),
-    [reopenReason, setReopenReason] = useState('')
+    [reopenReason, setReopenReason] = useState(''),
+    [loseEnquiry, setLoseEnquiry] = useState(false),
+    [lostReason, setLostReason] = useState('')
   useEffect(() => {
     setEditOpen(false)
     setInviteOpen(false)
     setStatus(null)
     setReopenReason('')
+    setLoseEnquiry(false)
+    setLostReason('')
   }, [proj_id])
+  const exitingProject = status === 'closed' || status === 'archived'
+  const linkedEnquiry = useQuery({
+    queryKey: ['crm', 'project-open-enquiry', user?.id, proj_id],
+    enabled: Boolean(proj_id && exitingProject && isStudioMember),
+    staleTime: 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('crm_project_open_enquiry', { p_project: proj_id })
+      if (error) throw error
+      return data as { id: string; title: string } | null
+    },
+  })
   const updateStatus = useMutation({
     mutationFn: async () => {
       if (!status || !proj_id) return
@@ -134,6 +149,14 @@ export function ProjectLayout() {
         const { error } = await supabase.rpc('reopen_project', {
           p_project_id: proj_id,
           p_reason: reopenReason.trim(),
+        })
+        if (error) throw error
+        return
+      }
+      if (exitingProject && loseEnquiry) {
+        if (!linkedEnquiry.data) throw new Error('The linked enquiry changed. Reopen this dialog and review its stage.')
+        const { error } = await supabase.rpc('crm_close_project_and_lose_enquiry', {
+          p_project: proj_id, p_enquiry: linkedEnquiry.data.id, p_status: status, p_reason: lostReason.trim(),
         })
         if (error) throw error
         return
@@ -177,6 +200,8 @@ export function ProjectLayout() {
           'project-portfolio',
           'project-portfolio-details',
           'shared-projects',
+          'crm',
+          'notification',
         ].map((key) => qc.invalidateQueries({ queryKey: [key] })),
       ])
     },
@@ -275,6 +300,8 @@ export function ProjectLayout() {
         context={context}
         onStatus={(action) => {
           setReopenReason('')
+          setLoseEnquiry(false)
+          setLostReason('')
           setStatus(action)
         }}
         projectsPath={projectsPath}
@@ -348,6 +375,18 @@ export function ProjectLayout() {
                 />
               </DialogBody>
             )}
+            {exitingProject && linkedEnquiry.data && (
+              <DialogBody>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={loseEnquiry} onChange={(event) => setLoseEnquiry(event.target.checked)} />
+                  Mark the linked enquiry as lost
+                </label>
+                {loseEnquiry && <label className="grid gap-2">
+                  Reason for marking {linkedEnquiry.data.title} as lost
+                  <input required maxLength={500} value={lostReason} onChange={(event) => setLostReason(event.target.value)} />
+                </label>}
+              </DialogBody>
+            )}
             <DialogFooter>
               <button
                 data-modal-cancel
@@ -362,7 +401,8 @@ export function ProjectLayout() {
                 data-modal-primary
                 type="submit"
                 className="project-primary"
-                disabled={updateStatus.isPending || (status === 'reopen' && !reopenReason.trim())}
+                disabled={updateStatus.isPending || (status === 'reopen' && !reopenReason.trim())
+                  || (exitingProject && isStudioMember && linkedEnquiry.isLoading) || (loseEnquiry && !lostReason.trim())}
               >
                 {updateStatus.isPending ? 'Saving…' : status === 'reopen' ? 'Reopen project' : 'Confirm'}
               </button>

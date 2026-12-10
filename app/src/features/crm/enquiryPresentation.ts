@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { defaultRegional, useStudioPreferences } from '@/features/organization/preferences'
 import { useSession } from '@/auth/SessionProvider'
-import { crmRpc, emptyCrmFilters, fetchCrmList, type Enquiry, type EnquiryValue, type Stage } from './queries'
+import { crmRpc, stages, emptyCrmFilters, fetchCrmList, type Enquiry, type EnquiryValue, type Stage } from './queries'
 
 export function useFollowUps(org: string | undefined, day: string, workspace = '') {
   const { user } = useSession()
@@ -48,7 +50,11 @@ export function saveEnquiryChanges(enquiry: Enquiry, changes: Record<string, unk
   })
 }
 
-export const openStages: Stage[] = ['new', 'contacted', 'proposal_sent']
+export const openStages = stages.map(([stage]) => stage).filter((stage) => stage !== 'won' && stage !== 'lost')
+
+export function stageFollowsProject(enquiry: Enquiry) {
+  return Boolean(enquiry.proposal_managed && enquiry.project_id && isOpen(enquiry.status))
+}
 export function studioToday(timeZone: string) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
@@ -62,11 +68,27 @@ export function followUpDate(today: string, days: number) {
   return date.toISOString().slice(0, 10)
 }
 
-export function dateKey(date = new Date()) {
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
+export function useEnquiryToday(org?: string) {
+  const preferences = useStudioPreferences(org)
+  const timeZone = preferences.data?.regional.timeZone ?? defaultRegional.timeZone
+  const [, setMinute] = useState(0)
+  useEffect(() => {
+    const timer = window.setInterval(() => setMinute((minute) => minute + 1), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  return studioToday(timeZone)
 }
 
-export const isOpen = (stage: Stage) => openStages.includes(stage)
+export function followUpStatus(date: string | null, today: string) {
+  return !date ? 'none' : date < today ? 'overdue' : date === today ? 'due_today' : 'upcoming'
+}
+
+export function followUpDateLabel(date: string) {
+  return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+    .format(new Date(date + 'T12:00:00Z'))
+}
+
+export const isOpen = (stage: Stage) => openStages.some((openStage) => openStage === stage)
 
 export function formatCompactEnquiryValue({ amount, currency }: EnquiryValue) {
   const options: Intl.NumberFormatOptions = currency

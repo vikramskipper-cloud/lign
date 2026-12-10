@@ -121,13 +121,14 @@
 }
 .crm-board-column {
   --stage-dot: #6659ed;
-  display: flex; flex-direction: column; flex: 1 1 0; min-width: 240px; max-width: 360px; min-height: 120px;
+  display: flex; flex-direction: column; flex: 1 1 0; min-width: 218px; max-width: 360px; min-height: 120px;
   max-height: max(120px, calc(100vh - 230px)); padding: 8px; overflow: hidden;
   background: var(--paper-2); border: 1px solid transparent; border-radius: 14px; scroll-snap-align: start;
 }
-.crm-board[data-show-closed='true'] { gap: clamp(4px, calc((100cqw - 1100px) / 4), 12px); }
-.crm-board[data-show-closed='true'] .crm-board-column { min-width: 220px; }
+.crm-board[data-show-closed='true'] { gap: clamp(4px, calc((100cqw - 1080px) / 5), 12px); }
+.crm-board[data-show-closed='true'] .crm-board-column { min-width: 180px; }
 .crm-board-column[data-stage='contacted'] { --stage-dot: #8a8886; }
+.crm-board-column[data-stage='scoping'] { --stage-dot: #584ec6; }
 .crm-board-column[data-stage='proposal_sent'] { --stage-dot: #b45309; }
 .crm-board-column[data-stage='won'] { --stage-dot: #2c6b43; }
 .crm-board-column[data-stage='lost'] { --stage-dot: #b9b7be; }
@@ -193,16 +194,11 @@
 .crm-off { display: grid; justify-items: center; padding-top: 56px; }
 .crm-off .crm-empty { width: min(100%, 450px); text-align: center; }
 .crm-off .crm-empty-icon { margin-inline: auto; }
-.crm-drawer-tools { display: flex; align-items: center; justify-content: space-between; }
-.crm-drawer-tools .crm-select { width: auto; border-radius: 999px; min-width: 105px; }
 .crm-contact-card { display: grid; gap: 4px; padding: 14px; overflow-wrap: anywhere; }
 .crm-contact-card h3, .crm-drawer-section h3 { margin-bottom: 4px; color: var(--ink); font-size: 14px; font-weight: 650; }
 .crm-contact-card summary, .crm-drawer-section summary { cursor: pointer; color: var(--violet-text); font-weight: 600; }
 .crm-contact-card details[open] > :not(summary) { margin-top: 8px; }
 .crm-notes { width: 100%; min-width: 0; }
-.crm-date-actions span, .crm-value-input { display: flex; gap: 7px; }
-.crm-date-actions button { font-size: 12px; }
-.crm-value-input > :last-child { max-width: 65px; }
 .crm-lost-reason { padding: 8px 12px; background: #fbf0dc; color: #94570a; border-radius: 8px; }
 .crm-activity { display: flex; align-items: center; gap: 8px; min-height: 38px; }
 .crm-activity small { display: block; }
@@ -323,7 +319,6 @@
   .crm-grid-header { display: none; }
   .crm-tools { margin-left: 0; }
 }
-.crm-modal .crm-drawer-tools { justify-content: flex-start; gap: 8px; padding-top: 6px; }
 .crm-inline-title { display: flex; align-items: center; gap: 6px; padding-top: 8px; }
 .crm-inline-title label { flex: 1; min-width: 0; }
 .crm-drawer-section details, .crm-drawer-section > form { margin-top: 10px; }
@@ -655,65 +650,8 @@
   [data-new-enquiry='true'] { animation: none; background-color: #f7f6fe; }
 }
 
-/* Keep enquiry sections at their natural height inside the scrolling drawer body. */
-.crm-enquiry-content {
-  flex: none;
-  display: grid;
-  gap: 20px;
-  min-width: 0;
-}
-.crm-enquiry-drawer .modal-title { font-size: 22px; overflow-wrap: anywhere; }
-.crm-enquiry-drawer .crm-drawer-tools { flex-wrap: wrap; outline: none; }
-.crm-enquiry-drawer .crm-drawer-tools .crm-stage { font-size: 13px; font-weight: 600; }
 .crm-enquiry-drawer .modal-footer .crm-enquiry-loss-action { margin-inline-end: auto; }
-.crm-enquiry-card { display: grid; gap: 12px; padding: 16px; }
-.crm-enquiry-card > h3 { font-weight: 650; }
-.crm-enquiry-contact { justify-items: start; gap: 10px; overflow-wrap: anywhere; }
-.crm-enquiry-contact summary { cursor: pointer; color: var(--violet-text); font-weight: 600; }
-.crm-enquiry-contact details { max-width: 100%; }
-.crm-enquiry-contact details[open] > :not(summary) { margin-top: 8px; }
-.crm-enquiry-identity { display: flex; gap: 12px; align-items: center; min-width: 0; }
-.crm-enquiry-identity .crm-avatar { flex: none; width: 36px; height: 36px; }
-.crm-enquiry-identity strong { font-size: 15px; font-weight: 650; }
-.crm-enquiry-identity p { color: var(--text-2); }
-.crm-enquiry-contact-links { display: flex; flex-wrap: wrap; gap: 4px 16px; min-width: 0; }
-.crm-enquiry-contact-links a { min-width: 0; }
-.crm-enquiry-contact-links .auth-link::after, .crm-enquiry-client-link.auth-link::after { content: none; }
-.crm-enquiry-facts, .crm-enquiry-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 16px;
-}
-.crm-enquiry-facts:empty { display: none; }
-.crm-enquiry-facts > div, .crm-enquiry-fields > div {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  min-width: 0;
-}
-.crm-enquiry-facts > div > :first-child, .crm-enquiry-fields > div > :first-child {
-  color: var(--text-2);
-  font-size: 13px;
-  font-weight: 600;
-}
-.crm-enquiry-fields input {
-  width: 100%;
-  min-width: 0;
-  padding: 8px 11px;
-  border: 1px solid var(--input-line);
-  border-radius: 10px;
-  background: var(--white);
-}
-.crm-enquiry-fields .crm-date-actions span { flex-wrap: wrap; }
 .crm-enquiry-handoff { font-size: 13px; color: var(--text-2); }
-.crm-enquiry-content > .crm-drawer-section { margin-top: 0; }
-.crm-enquiry-content > details summary { margin: -8px 0; padding-block: 8px; }
-.crm-enquiry-activity .crm-activity { align-items: flex-start; }
-.crm-enquiry-activity .crm-avatar { flex: none; margin-top: 4px; }
-.crm-enquiry-activity .crm-activity p { overflow-wrap: anywhere; }
-@media (max-width: 520px) {
-  .crm-enquiry-facts, .crm-enquiry-fields { grid-template-columns: minmax(0, 1fr); }
-}
 
 .crm-enquiry-next, .crm-board-contact-summary {
   display: grid;
@@ -723,3 +661,10 @@
 }
 .crm-board-contact-summary { font-size: 12px; }
 .crm-enquiry-next small { font-size: 12px; }
+
+.crm-stage[data-stage='scoping'] { background: var(--lilac); color: var(--violet-text); }
+.crm-stage-with-project { display: inline-flex; align-items: center; gap: 6px; }
+.crm-project-stage-indicator { display: inline-flex; flex: none; color: var(--muted); align-items: center; }
+.crm-project-chip { display: inline-flex; align-items: center; gap: 5px; width: fit-content; max-width: 100%;
+  border-radius: 999px; padding: 3px 8px; color: var(--violet-text); background: var(--lilac); font-size: 12px; font-weight: 600; }
+.crm-project-chip svg { flex: none; }

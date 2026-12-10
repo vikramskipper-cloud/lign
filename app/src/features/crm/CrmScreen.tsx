@@ -13,7 +13,7 @@ import { PageSummary } from '@/ui/PageSummary'
 import { toast } from 'sonner'
 import { MoreActions } from './controls'
 import { useWebsiteForm, websiteFormLink } from './intakeQueries'
-import { dateKey, formatCompactEnquiryValue, useFollowUps, useOpenEnquirySummary } from './enquiryPresentation'
+import { formatCompactEnquiryValue, useEnquiryToday, useFollowUps, useOpenEnquirySummary } from './enquiryPresentation'
 import { useScopedClientList } from './clientList'
 import { CrmEditor } from './CrmEditor'
 import { CreateClientModal } from './CreateClientModal'
@@ -34,7 +34,8 @@ const NewProject = lazy(() => import('@/features/projects/NewProjectDialog').the
 function EnquirySummary({ org, workspace, liveFormPath }: { org: string; workspace: string; liveFormPath?: string }) {
   const { user } = useSession()
   const { data: summary } = useOpenEnquirySummary(org, workspace)
-  const { data: due } = useFollowUps(org, dateKey(), workspace)
+  const today = useEnquiryToday(org)
+  const { data: due } = useFollowUps(org, today, workspace)
   const { data: closed } = useQuery({
     queryKey: ['crm', user?.id, org, 'closed-summary', workspace],
     enabled: Boolean(user && summary?.open === 0),
@@ -120,6 +121,7 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
   const cache = useQueryClient()
   const clearHighlight = useCallback((id: string) => setHighlightEnquiry((current) => current === id ? '' : current), [])
   const formPage = tab === 'enquiries' && recordId === 'form'
+  const fullEnquiry = tab === 'enquiries' && Boolean(recordId) && !formPage && params.get('layout') === 'full'
   const form = useWebsiteForm(tab === 'enquiries' ? org : undefined)
   const enquiries = useQuery({
     queryKey: ['crm', user?.id, org, 'enquiry-exists'],
@@ -141,11 +143,18 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
   function route(view: CrmTab, id?: string, replace = false) {
     const next = new URLSearchParams(params)
     next.delete('record')
+    next.delete('layout')
     if (view === 'enquiries' && tab === 'clients') {
       next.delete('type')
       next.delete('sort')
     }
     navigate('/crm/' + view + (id ? '/' + id : '') + '?' + next, { replace })
+  }
+  function expandEnquiry(id: string) {
+    const next = new URLSearchParams(params)
+    next.delete('record')
+    next.set('layout', 'full')
+    navigate('/crm/enquiries/' + id + '?' + next)
   }
   const close = () => { setConvertingEnquiry(undefined); route(tab, undefined, true) }
   const openRecord = (id: string, view: CrmTab) => { setEditor(undefined); route(view, id) }
@@ -188,7 +197,7 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
   return <div className="management-page crm-page">
     {client ? <ClientRelationships key={client.id} client={client} options={workspaces} openRecord={openRecord}
       admin={scope.isAdmin} backToClients={backToClients} edit={() => setEditor(client)} removed={(id) => route(tab, id, true)}
-      newEnquiry={() => createClientEnquiry(client)} newProject={projectWorkspace ? () => setProject(true) : undefined} /> : <>
+      newEnquiry={() => createClientEnquiry(client)} newProject={projectWorkspace ? () => setProject(true) : undefined} /> : !fullEnquiry && <>
       <header className="management-heading">
         <div><h1>{tab === 'clients' ? 'Clients' : 'Enquiries'}</h1>
           {tab === 'clients'
@@ -212,7 +221,7 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
     </>}
     {enquiry && <EnquiryDrawer key={enquiry.id} enquiry={enquiry} org={org} workspaces={workspaces} workspace={workspace} managed={managed}
       convertInitially={convertingEnquiry === enquiry.id && Boolean(projectWorkspace)}
-      admin={scope.isAdmin} close={close} />}
+      admin={scope.isAdmin} close={close} fullPage={fullEnquiry} expand={() => expandEnquiry(enquiry.id)} />}
     {selected && !record.data && <Drawer width={460} title="CRM record" className="lign-warm" onClose={close}>
       <p role="status">{record.isPending ? 'Loading record…' : 'This record is unavailable.'}</p>
     </Drawer>}

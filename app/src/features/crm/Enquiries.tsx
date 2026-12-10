@@ -11,11 +11,11 @@ import { enquirySources, useEnquiryAssignees } from './enquiryFormQueries'
 import { Modal } from '@/ui/dialog'
 import { EnquiryBoard, EnquiryMeta, EnquiryProjectLink, sourceIcons } from './EnquiryBoard'
 import { FilterChips, FilterMenu } from '@/ui/FilterMenu'
-import { Avatar, Segments, StagePill, followUpLabel } from './controls'
-import { contactOutcomeLabel, dateKey, formatEnquiryListValue, isOpen, openStages, saveEnquiryChanges, useFollowUps, useOpenEnquirySummary } from './enquiryPresentation'
+import { Avatar, ProjectStageIndicator, Segments, StagePill, followUpLabel } from './controls'
+import { contactOutcomeLabel, followUpStatus, formatEnquiryListValue, isOpen, openStages, saveEnquiryChanges, stageFollowsProject, useEnquiryToday, useFollowUps, useOpenEnquirySummary } from './enquiryPresentation'
 import { LostReason } from './LostReason'
 import { LogContact } from './LogContact'
-import { ReopenEnquiry } from './ReopenEnquiry'
+import { FollowUpDialog } from './FollowUpDialog'
 import { crmError, fetchCrmList, stages, type Enquiry, type Stage } from './queries'
 
 const stageOptions = stages.map(([value, label]) => ({ value, label }))
@@ -31,6 +31,7 @@ const emptyStage: Record<Stage | 'open', string> = {
   open: 'No open enquiries yet.',
   new: 'No new enquiries yet.',
   contacted: 'No contacted enquiries yet.',
+  scoping: 'No enquiries in scoping yet.',
   proposal_sent: 'No enquiries with proposals sent yet.',
   won: 'No won enquiries yet.',
   lost: 'No lost enquiries yet.',
@@ -65,7 +66,7 @@ function EnquiriesFirstRun({ create, connect, formConnected }: {
   </section>
 }
 
-function EnquiryTiming({ item }: { item: Enquiry }) {
+function EnquiryTiming({ item, today }: { item: Enquiry; today: string }) {
   if (!isOpen(item.status)) return <span className="crm-enquiry-closed">
     {item.closed_at
       ? <time dateTime={item.closed_at}>{new Date(item.closed_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</time>
@@ -75,8 +76,8 @@ function EnquiryTiming({ item }: { item: Enquiry }) {
 
   return <span className="crm-enquiry-next">
     {item.follow_up_on && item.next_follow_up_action && <span>{item.next_follow_up_action}</span>}
-    <small className={item.follow_up_on && item.follow_up_on <= dateKey() ? 'crm-overdue' : 'crm-muted'}>
-      {item.follow_up_on ? followUpLabel(item.follow_up_on, true) : item.last_contact_outcome ? 'No follow-up planned' : '—'}
+    <small className={['overdue', 'due_today'].includes(followUpStatus(item.follow_up_on, today)) ? 'crm-overdue' : 'crm-muted'}>
+      {item.follow_up_on ? followUpLabel(item.follow_up_on, today) : 'No follow-up planned'}
     </small>
     {item.last_contact_outcome && <small className="crm-muted">{contactOutcomeLabel(item.last_contact_outcome)}</small>}
   </span>
@@ -121,7 +122,7 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
   })
   const board = view === 'board'
   const due = !board && !closed && params.get('due') === '1'
-  const day = dateKey()
+  const day = useEnquiryToday(org)
   useEffect(() => {
     if (search === activeSearch) return
     const timer = window.setTimeout(() => {
@@ -202,18 +203,18 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
     setFilters({ q: '', stage: '', due: '', assignee: '', source: '' })
   }
   function requestMove(item: Enquiry, status: Stage) {
-    if (moving || item.converted_at || item.status === 'lost' || item.status === status) return
+    if (moving || item.converted_at && !(status === 'lost' && stageFollowsProject(item)) || item.status === 'lost' || item.status === status) return
     if (status === 'lost') setLost(item)
     else if (status === 'won') setWon(item)
     else void move(item, status)
   }
 
-  async function move(item: Enquiry, status: Stage, reason?: string) {
+  async function move(item: Enquiry, status: Stage, reason?: string, closeProject = false) {
     if (moving) return
     setMoving(true)
     try {
-      await saveEnquiryChanges(item, { status, lost_reason: reason ?? '' })
-      await cache.invalidateQueries({ queryKey: ['crm'] })
+      await saveEnquiryChanges(item, { status, lost_reason: reason ?? '', close_linked_project: closeProject })
+      await Promise.all(['crm', 'notification', 'project', 'projects', 'project-portfolio', 'home'].map((key) => cache.invalidateQueries({ queryKey: [key] })))
       setLost(undefined)
       setWon(undefined)
     } catch (error) { toast.error(crmError(error, 'Could not change the enquiry stage.')) }
@@ -280,7 +281,7 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
       : matches.isError ? <p className="crm-empty management-card" role="alert">Could not load enquiries. <button type="button" className="auth-link" onClick={() => void matches.refetch()}>Retry</button></p>
       : !rows.length && all.isPending ? <p className="crm-empty management-card" role="status">Loading enquiries…</p>
       : !rows.length && all.isError && !all.data ? <p className="crm-empty management-card" role="alert">Could not load enquiries. <button type="button" className="auth-link" onClick={() => void all.refetch()}>Retry</button></p>
-      : board ? <EnquiryBoard groups={matches.data ?? []} showClosed={showClosed} expandedClosed={expandedClosed}
+      : board ? <EnquiryBoard today={day} groups={matches.data ?? []} showClosed={showClosed} expandedClosed={expandedClosed}
         toggleClosed={(status) => setExpandedClosed((current) => current.includes(status) ? current.filter((item) => item !== status) : [...current, status])}
         projects={projects.data} highlighted={highlighted} moving={moving} create={create} open={open}
         move={requestMove} reopen={setReopening} logContact={setContactEnquiry} />
@@ -293,10 +294,11 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
           <div>
             <button type="button" className="crm-row-name" aria-label={item.title} onClick={(event) => { event.stopPropagation(); open(item.id) }}><EnquiryMeta item={item} /></button>
           </div>
-          <div className="crm-stage-cell"><StagePill stage={item.status} />
+          <div className="crm-stage-cell"><span className="crm-stage-with-project"><StagePill stage={item.status} />
+              {stageFollowsProject(item) && <ProjectStageIndicator />}</span>
             <EnquiryProjectLink item={item} name={item.project_id ? projects.data?.get(item.project_id) : undefined} />
           </div>
-          <Assignee name={item.assignee_name} /><EnquiryTiming item={item} />
+          <Assignee name={item.assignee_name} /><EnquiryTiming today={day} item={item} />
           <span className="crm-money" data-empty={item.estimated_value == null}>{formatEnquiryListValue(item.estimated_value, item.currency) ?? '—'}</span>
           <span className="crm-muted">{relative(item.created_at)}</span>
         </div>)}
@@ -305,7 +307,7 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
       (!board || showClosed || isOpen(group.status) || expandedClosed.includes(group.status))) && <div className="crm-pagination">
       <button type="button" className="management-button" onClick={() => setLimit(limit + 1)}>Load more enquiries</button>
     </div>}
-    {lost && <LostReason busy={moving} onClose={() => setLost(undefined)} onSubmit={(reason) => void move(lost, 'lost', reason)} />}
+    {lost && <LostReason enquiry={lost} busy={moving} onClose={() => setLost(undefined)} onSubmit={(reason, closeProject) => void move(lost, 'lost', reason, closeProject)} />}
     {won && <Modal size="sm" title="How was this enquiry won?" subtitle="Record acceptance received outside LIGN, or start a project brief and let the client accept the project proposal."
       onClose={() => setWon(undefined)} dismissDisabled={moving} footer={<>
         <button type="button" disabled={moving} onClick={() => void move(won, 'won')}>Record as won</button>
@@ -313,7 +315,7 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
           onClick={() => { setWon(undefined); convert(won.id) }}>Start project brief</button>}
       </>}>
     </Modal>}
-    {reopening && <ReopenEnquiry enquiry={reopening} onClose={() => setReopening(undefined)} />}
+    {reopening && <FollowUpDialog reopen enquiry={reopening} onClose={() => setReopening(undefined)} />}
     {contactEnquiry && <LogContact enquiry={contactEnquiry} onClose={() => setContactEnquiry(undefined)} />}
   </>
 }

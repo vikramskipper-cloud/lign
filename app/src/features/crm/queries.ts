@@ -3,7 +3,7 @@ import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
 
 export const stages = [
-  ['new', 'New'], ['contacted', 'Contacted'],
+  ['new', 'New'], ['contacted', 'Contacted'], ['scoping', 'Scoping'],
   ['proposal_sent', 'Proposal sent'], ['won', 'Won'], ['lost', 'Lost'],
 ] as const
 
@@ -57,6 +57,7 @@ export interface Enquiry {
   intake_location?: string | null
   notes: string
   follow_up_on: string | null
+  follow_up_set_by_touchpoint_id?: number | null
   last_follow_up_at?: string | null
   last_contact_outcome?: string | null
   next_follow_up_action?: string | null

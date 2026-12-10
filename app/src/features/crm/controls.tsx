@@ -1,13 +1,13 @@
-import { Ellipsis } from 'lucide-react'
+import { Ellipsis, Lock } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Select } from '@/ui/select'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/ui/dropdown-menu'
 import { profileInitials } from '@/lib/profileInitials'
-import { dateKey } from './enquiryPresentation'
+import { followUpDateLabel, followUpStatus } from './enquiryPresentation'
 import { stages, type Stage } from './queries'
 
-export function Segments<V extends string>({ label, value, options, select }: {
-  label: string; value: V; options: readonly { value: V; label: string; count?: number }[]; select: (value: V) => void
+export function Segments<V extends string>({ label, value, options, select, panelId }: {
+  label: string; value: V; options: readonly { value: V; label: string; count?: number }[]; select: (value: V) => void; panelId?: string
 }) {
   return <div className="crm-segments" role="tablist" aria-label={label} onKeyDown={(event) => {
     const index = options.findIndex((entry) => entry.value === value)
@@ -19,7 +19,7 @@ export function Segments<V extends string>({ label, value, options, select }: {
     select(options[next].value)
     event.currentTarget.querySelectorAll('button')[next]?.focus()
   }}>
-    {options.map((entry) => <button key={entry.value} type="button" role="tab" aria-selected={entry.value === value}
+    {options.map((entry) => <button key={entry.value} type="button" role="tab" id={panelId ? panelId + '-' + entry.value : undefined} aria-controls={panelId} aria-selected={entry.value === value}
       tabIndex={entry.value === value ? 0 : -1} onClick={() => select(entry.value)}>
       {entry.label}{entry.count !== undefined && <small>{entry.count}</small>}
     </button>)}
@@ -45,11 +45,20 @@ export function StagePill({ stage }: { stage: Stage }) {
   return <span className="crm-stage" data-stage={stage}>{stages.find(([value]) => value === stage)?.[1]}</span>
 }
 
-export function followUpLabel(day: string, open: boolean) {
-  const days = (Date.parse(dateKey()) - Date.parse(day)) / 86400000
-  if (open && days === 0) return 'Today'
-  if (open && days > 0) return days + (days === 1 ? ' day overdue' : ' days overdue')
-  return new Date(day + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+export function ProjectStageIndicator() {
+  return <span className="crm-project-stage-indicator" title="Stage follows project">
+    <Lock size={13} aria-hidden="true" /><span className="sr-only">Stage follows project</span>
+  </span>
+}
+
+export function followUpLabel(day: string, today: string) {
+  const status = followUpStatus(day, today)
+  if (status === 'due_today') return 'Today'
+  if (status === 'overdue') {
+    const days = (Date.parse(today) - Date.parse(day)) / 86400000
+    return days + (days === 1 ? ' day overdue' : ' days overdue')
+  }
+  return followUpDateLabel(day)
 }
 
 export function CrmSwitch({ label, checked, onChange, disabled, hint, accessibleLabel }: {

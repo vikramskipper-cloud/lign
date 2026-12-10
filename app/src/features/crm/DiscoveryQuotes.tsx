@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowRight, FileText } from 'lucide-react'
 import { toast } from 'sonner'
 import { DialogClose, Modal, useConfirm } from '@/ui/dialog'
 import { relative } from '@/lib/formatDate'
@@ -18,17 +19,23 @@ const statuses = {
   expired: 'Expired',
 }
 
-export function DiscoveryQuotes({ enquiry }: { enquiry: Enquiry }) {
-  const cache = useQueryClient()
-  const confirm = useConfirm()
-  const [compose, setCompose] = useState(false)
-  const [withdrawing, setWithdrawing] = useState(false)
-  const [error, setError] = useState('')
-  const query = useQuery({
+export function useDiscoveryQuoteList(enquiry: Enquiry) {
+  return useQuery({
     queryKey: ['crm', 'discovery-quotes', enquiry.id],
     queryFn: () => crmRpc<DiscoveryQuote[]>('crm_discovery_quote_list', { p_enquiry: enquiry.id }),
     refetchInterval: (query) => query.state.data?.[0]?.status === 'pending' ? 15000 : false,
   })
+}
+
+export function DiscoveryQuotes({ enquiry, query, compose, setCompose, showRow }: {
+  enquiry: Enquiry; query: ReturnType<typeof useDiscoveryQuoteList>; compose: boolean
+  setCompose: (open: boolean) => void; showRow: boolean
+}) {
+  const cache = useQueryClient()
+  const confirm = useConfirm()
+  const [showQuote, setShowQuote] = useState(false)
+  const [withdrawing, setWithdrawing] = useState(false)
+  const [error, setError] = useState('')
   const latest = query.data?.[0]
 
   async function withdraw(quote: DiscoveryQuote) {
@@ -52,47 +59,43 @@ export function DiscoveryQuotes({ enquiry }: { enquiry: Enquiry }) {
 
   const enquiryOpen = isOpen(enquiry.status)
   const canCompose = query.isSuccess && enquiryOpen && latest?.status !== 'accepted'
-  if (!enquiryOpen && !latest && !query.isError) return null
-  return <section className="management-card crm-contact-card">
-    <h3>Discovery quote</h3>
-    {query.isLoading && <p role="status">Loading quote history…</p>}
-    {query.isError && <p role="alert">Could not load quotes. <button className="auth-link" onClick={() => void query.refetch()}>Retry</button></p>}
-    {error && <p className="crm-error" role="alert">{error}</p>}
-    {latest ? <div className="grid gap-3">
-      <div>
-        <strong>{latest.title}</strong>
-        <p className="crm-muted">V{latest.version} · {discoveryFee(latest.fee, latest.currency)} · {statuses[latest.status]}</p>
-        <p className="crm-muted">
-          {latest.recipient} · {latest.delivery === 'queued' ? 'Email queued' : latest.delivery === 'failed' ? 'Email delivery failed' : 'Email sent'}
-          {latest.responded_at && ' · Responded ' + relative(latest.responded_at)}
-        </p>
-      </div>
-      {latest.response && <p className="whitespace-pre-wrap break-words">{latest.response}</p>}
-      {latest.status === 'accepted' && <p className="crm-muted">Discovery can begin. Start the project brief when you’re ready.</p>}
-      <details>
-        <summary>Quote history</summary>
-        <div className="mt-3 grid gap-3">
+  const showAction = enquiry.status === 'contacted' || enquiry.status === 'scoping' || enquiry.status === 'proposal_sent'
+  const latestLabel = latest?.status === 'pending' ? (latest.delivery === 'queued' ? 'Quote queued' : latest.delivery === 'failed' ? 'Delivery failed' : 'Quote sent')
+    : latest ? 'Quote ' + statuses[latest.status].toLowerCase() : ''
+  return <>
+    {showRow && (latest || showAction) && <div className="crm-nd-quote">
+      <span><FileText size={16} aria-hidden="true" />Discovery quote</span>
+      {latest ? <button type="button" className="auth-link" onClick={() => setShowQuote(true)}>
+        {latestLabel} · {discoveryFee(latest.fee, latest.currency)} · {new Date(latest.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+        <ArrowRight size={13} aria-hidden="true" />
+      </button> : query.isError ? <button type="button" className="auth-link" onClick={() => void query.refetch()}>Retry</button>
+        : canCompose ? <button type="button" className="auth-link" onClick={() => setCompose(true)}>Prepare quote <ArrowRight size={13} aria-hidden="true" /></button>
+          : <span role="status" className="crm-muted">Loading…</span>}
+    </div>}
+    {showQuote && latest && <Modal title="Discovery quote" subtitle={latest.title} onClose={() => setShowQuote(false)} footer={<>
+      <DialogClose type="button">Close</DialogClose>
+      {latest.status === 'pending' && <button type="button" disabled={withdrawing} onClick={() => void withdraw(latest)}>Withdraw quote</button>}
+      {canCompose && <button type="button" data-modal-primary disabled={withdrawing} onClick={() => { setShowQuote(false); setCompose(true) }}>Prepare revised quote</button>}
+    </>}>
+      <div className="crm-fields">
+        <p>V{latest.version} · {discoveryFee(latest.fee, latest.currency)} · {statuses[latest.status]}</p>
+        <p className="crm-muted">{latest.recipient} · {latest.delivery === 'queued' ? 'Email queued' : latest.delivery === 'failed' ? 'Email delivery failed' : 'Email sent'}
+          {latest.responded_at && ' · Responded ' + relative(latest.responded_at)}</p>
+        {latest.response && <p className="whitespace-pre-wrap break-words">{latest.response}</p>}
+        <details><summary>Quote history</summary><div className="mt-3 grid gap-3">
           {query.data?.map((quote) => <details key={quote.id}>
             <summary>V{quote.version} · {statuses[quote.status]} · {new Date(quote.created_at).toLocaleDateString()}</summary>
             <div className="mt-2 grid gap-2">
-              <p>{quote.recipient}</p>
-              <DiscoveryQuoteTerms terms={quote} />
+              <p>{quote.recipient}</p><DiscoveryQuoteTerms terms={quote} />
               {quote.response && <p className="whitespace-pre-wrap break-words"><strong>Response</strong> {quote.response}</p>}
             </div>
           </details>)}
-        </div>
-      </details>
-    </div> : canCompose && <p>Quote a site visit, feasibility study or other discovery work before the formal proposal.</p>}
-    {(canCompose || latest?.status === 'pending') && <div className="mt-2 flex flex-wrap gap-3">
-      {canCompose && <button type="button" className="auth-link" disabled={withdrawing} onClick={() => setCompose(true)}>
-        {latest ? 'Prepare revised quote' : 'Prepare quote'}
-      </button>}
-      {latest?.status === 'pending' && <button type="button" className="auth-link" disabled={withdrawing} onClick={() => void withdraw(latest)}>
-        Withdraw quote
-      </button>}
-    </div>}
-    {compose && <QuoteComposer enquiry={enquiry} previous={latest} onClose={() => setCompose(false)} />}
-  </section>
+        </div></details>
+        {error && <p className="crm-error" role="alert">{error}</p>}
+      </div>
+    </Modal>}
+    {compose && canCompose && <QuoteComposer enquiry={enquiry} previous={latest} onClose={() => setCompose(false)} />}
+  </>
 }
 
 function QuoteComposer({ enquiry, previous, onClose }: { enquiry: Enquiry; previous?: DiscoveryQuote; onClose: () => void }) {

@@ -1,84 +1,147 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { CalendarDays, Mail, MapPin, MessageCircle, Phone, StickyNote } from 'lucide-react'
 import { defaultRegional, useStudioPreferences } from '@/features/organization/preferences'
 import { DatePicker } from '@/ui/DatePicker'
 import { DialogClose, Modal } from '@/ui/dialog'
 import { CrmSelect } from './controls'
-import { contactOutcomes, studioToday } from './enquiryPresentation'
+import { contactOutcomes, followUpDate, studioToday } from './enquiryPresentation'
 import { crmError, crmRpc, type Enquiry } from './queries'
 import { Field } from './EnquiryFields'
 
-export function LogContact({ enquiry, onClose }: { enquiry: Enquiry; onClose: () => void }) {
+export const contactKinds = [
+  { value: 'call', label: 'Call', icon: Phone },
+  { value: 'whatsapp', label: 'WhatsApp', icon: MessageCircle },
+  { value: 'email', label: 'Email', icon: Mail },
+  { value: 'meeting', label: 'Meeting', icon: CalendarDays },
+  { value: 'site_visit', label: 'Site visit', icon: MapPin },
+  { value: 'note', label: 'Note', icon: StickyNote },
+] as const
+
+export type ContactKind = typeof contactKinds[number]['value']
+export type Touchpoint = {
+  id: number
+  created_at?: string
+  detail: { kind?: ContactKind; occurredAt?: string; outcome?: string; followUp?: string; nextDate?: string; nextAction?: string; note?: string; portfolioUrl?: string }
+}
+
+const contactOptions = contactKinds.map(({ value, label, icon: Icon }) => ({ value, label, icon: <Icon size={16} /> }))
+const reachedOutcomes = ['spoke', 'callback_requested', 'portfolio_requested', 'details_received']
+const followUpChoices = [{ label: 'Tomorrow', days: 1 }, { label: 'In 3 days', days: 3 }, { label: 'Next week', days: 7 }]
+
+export function LogContact({ enquiry, touchpoint, initialKind = 'call', onClose }: {
+  enquiry: Enquiry; touchpoint?: Touchpoint; initialKind?: ContactKind; onClose: () => void
+}) {
   const id = useId()
   const cache = useQueryClient()
+  const flight = useRef(false)
   const studio = useStudioPreferences(enquiry.organization_id)
-  const today = studioToday(studio.data?.regional.timeZone ?? defaultRegional.timeZone)
-  const [outcome, setOutcome] = useState('')
-  const initialFollowUp = enquiry.follow_up_on ? 'keep' : 'none'
+  const zone = studio.data?.regional.timeZone ?? defaultRegional.timeZone
+  const today = studioToday(zone)
+  const [kind, setKind] = useState(touchpoint?.detail.kind ?? initialKind)
+  const [outcome, setOutcome] = useState(touchpoint?.detail.outcome ?? '')
+  const initialFollowUp = touchpoint?.detail.followUp ?? (enquiry.follow_up_on ? 'keep' : 'none')
+  const canKeep = touchpoint ? initialFollowUp === 'keep' : Boolean(enquiry.follow_up_on)
   const [followUp, setFollowUp] = useState(initialFollowUp)
-  const [date, setDate] = useState('')
+  const [date, setDate] = useState(touchpoint?.detail.nextDate ?? '')
+  const [contactDate, setContactDate] = useState('')
+  const [contactTime, setContactTime] = useState('')
+  const [advanceStage, setAdvanceStage] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const isNote = kind === 'note'
   const schedule = followUp === 'schedule'
+  const showSuggestion = !touchpoint && !isNote && enquiry.status === 'new' && reachedOutcomes.includes(outcome)
+  const contactTypes = touchpoint ? contactOptions.filter(({ value }) => (value === 'note') === isNote) : contactOptions
+  const originalWhen = touchpoint?.detail.occurredAt ?? touchpoint?.created_at
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!outcome || busy || (schedule && !date)) return
+    if (flight.current || (!isNote && (!outcome || schedule && !date))) return
+    flight.current = true
     const values = new FormData(event.currentTarget)
+    const draft = {
+      kind, outcome, note: values.get('note'), portfolioUrl: values.get('portfolio'), followUp,
+      nextDate: schedule ? date : null, nextAction: schedule ? values.get('action') : null,
+      advanceStage, ...(contactDate ? { date: contactDate, time: contactTime } : {}),
+    }
     setBusy(true)
     setError('')
     try {
-      await crmRpc('crm_log_contact', {
-        p_enquiry: enquiry.id,
-        p_expected: enquiry.updated_at,
-        p_outcome: outcome,
-        p_note: values.get('note'),
-        p_portfolio_url: values.get('portfolio'),
-        p_follow_up: followUp,
-        p_next_date: schedule ? date : null,
-        p_next_action: schedule ? values.get('action') : null,
-      })
-      await cache.invalidateQueries({ queryKey: ['crm'] })
+      if (touchpoint) {
+        await crmRpc('crm_change_touchpoint', {
+          p_enquiry: enquiry.id, p_expected: enquiry.updated_at, p_touchpoint: touchpoint.id, p_change: 'edit', p_data: draft,
+        })
+      } else {
+        await crmRpc('crm_log_enquiry_touchpoint', { p_enquiry: enquiry.id, p_expected: enquiry.updated_at, p_data: draft })
+      }
+      await Promise.all(['crm', 'notification'].map((key) => cache.invalidateQueries({ queryKey: [key] })))
       onClose()
     } catch (failure) {
-      setError(crmError(failure, 'Could not log contact.'))
-    } finally {
-      setBusy(false)
-    }
+      setError(crmError(failure, touchpoint ? 'Could not update the entry.' : 'Could not log the entry.'))
+    } finally { flight.current = false; setBusy(false) }
   }
 
-  return <Modal size="md" title="Log contact" subtitle={enquiry.title} onClose={onClose} dismissDisabled={busy}
-    dirty={outcome || followUp !== initialFollowUp || date ? true : undefined}
-    className="lign-warm crm-modal" footer={<>
+  return <Modal size="md" title={touchpoint ? (isNote ? 'Edit note' : 'Edit contact') : (isNote ? 'Add note' : 'Log contact')}
+    subtitle={enquiry.title} onClose={onClose} dismissDisabled={busy} className="lign-warm crm-modal" footer={<>
       <DialogClose type="button" data-modal-cancel disabled={busy}>Cancel</DialogClose>
-      <button type="submit" data-modal-primary form={id} disabled={busy || !outcome || (schedule && !date)}>Save contact</button>
+      <button type="submit" data-modal-primary form={id} disabled={busy || !isNote && (!outcome || schedule && !date)}>
+        {isNote ? 'Save note' : touchpoint ? 'Save contact' : 'Log contact'}
+      </button>
     </>}>
     <form id={id} className="crm-fields" onSubmit={save}>
-      <div className="crm-field">
-        <label htmlFor={id + '-outcome'}>Contact outcome</label>
-        <CrmSelect id={id + '-outcome'} label="Contact outcome" value={outcome} options={contactOutcomes} placeholder="Choose an outcome" onChange={setOutcome} disabled={busy} />
-      </div>
-      <Field label="Note (optional)"><textarea name="note" rows={3} maxLength={1000}
-        placeholder="e.g. Asked for hospitality projects and a call on Thursday" readOnly={busy} /></Field>
-      {outcome === 'portfolio_shared' && <Field label="Portfolio link (optional)">
-        <input name="portfolio" type="url" placeholder="https://yourstudio.com/work" maxLength={2000} readOnly={busy} />
-      </Field>}
-      <fieldset className="crm-fields" disabled={busy}>
-        <legend className="mb-2 text-sm font-semibold">Next follow-up</legend>
-        {enquiry.follow_up_on && <label className="flex items-center gap-2"><input type="radio" name="follow-up" value="keep"
-          checked={followUp === 'keep'} onChange={() => setFollowUp('keep')} /> Keep scheduled follow-up</label>}
-        <label className="flex items-center gap-2"><input type="radio" name="follow-up" value="schedule"
-          checked={schedule} onChange={() => setFollowUp('schedule')} /> Schedule a follow-up</label>
-        <label className="flex items-center gap-2"><input type="radio" name="follow-up" value="none"
-          checked={followUp === 'none'} onChange={() => setFollowUp('none')} /> No follow-up planned</label>
-      </fieldset>
-      {schedule && <div className="crm-field-pair">
-        <Field label="Next action"><input name="action" placeholder="e.g. Call back" maxLength={160} required readOnly={busy} /></Field>
+      <div className="crm-field-pair">
         <div className="crm-field">
-          <label htmlFor={id + '-date'}>Follow-up</label>
-          <DatePicker id={id + '-date'} label="Follow-up" value={date} today={today} disablePast onChange={setDate} disabled={busy} />
+          <label htmlFor={id + '-kind'}>Type</label>
+          <CrmSelect id={id + '-kind'} label="Type" showSelectedIcon value={kind} options={contactTypes} onChange={setKind} disabled={busy} />
         </div>
-      </div>}
+        <div className="crm-field">
+          <label htmlFor={id + '-when'}>When</label>
+          <DatePicker id={id + '-when'} label="Contact date" value={contactDate} today={today} disableFuture placeholder={originalWhen
+            ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: zone }).format(new Date(originalWhen)) : 'Now'}
+            onChange={(next) => {
+              setContactDate(next)
+              if (next && !contactTime) setContactTime(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: zone }).format(originalWhen ? new Date(originalWhen) : new Date()))
+            }} disabled={busy} />
+        </div>
+      </div>
+      {contactDate && <Field label="Time (HH:MM)"><input value={contactTime} onChange={(event) => setContactTime(event.target.value)}
+        placeholder="14:30" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" required readOnly={busy} /></Field>}
+      {!isNote && <fieldset className="crm-nt-options" aria-label="Contact outcome">
+        <legend>Contact outcome</legend>
+        <div>{contactOutcomes.map(({ value, label }) => <label key={value} data-selected={outcome === value}>
+          <input type="radio" name="outcome" value={value} checked={outcome === value} disabled={busy} onChange={() => setOutcome(value)} />{value === 'spoke' ? 'Reached' : label}
+        </label>)}</div>
+      </fieldset>}
+      <Field label={isNote ? 'Note' : 'What happened?'}><textarea name="note" defaultValue={touchpoint?.detail.note} rows={3}
+        required={isNote} maxLength={isNote ? 10000 : 1000} readOnly={busy} /></Field>
+      {!isNote && outcome === 'portfolio_shared' && <Field label="Portfolio link (optional)">
+        <input name="portfolio" defaultValue={touchpoint?.detail.portfolioUrl} type="url" placeholder="https://yourstudio.com/work" readOnly={busy} />
+      </Field>}
+      {!isNote && <>
+        <fieldset className="crm-nt-options" aria-label="Next follow-up">
+          <legend>Next follow-up</legend>
+          <div>
+            {canKeep && <label data-selected={followUp === 'keep'}><input type="radio" name="follow-up" checked={followUp === 'keep'} onChange={() => setFollowUp('keep')} /> Keep scheduled</label>}
+            <label data-selected={schedule}><input type="radio" name="follow-up" checked={schedule} onChange={() => setFollowUp('schedule')} /> Schedule a follow-up</label>
+            <label data-selected={followUp === 'none'}><input type="radio" name="follow-up" checked={followUp === 'none'} onChange={() => setFollowUp('none')} /> No follow-up</label>
+          </div>
+        </fieldset>
+        {schedule && <>
+          <div className="crm-field-pair">
+            <Field label="Next step"><input name="action" defaultValue={touchpoint?.detail.nextAction} placeholder="e.g. Call back" maxLength={160} required readOnly={busy} /></Field>
+            <div className="crm-field">
+              <label htmlFor={id + '-date'}>Follow-up</label>
+              <DatePicker id={id + '-date'} label="Follow-up" value={date} today={today} disablePast onChange={setDate} disabled={busy} />
+            </div>
+          </div>
+          <div className="crm-nd-presets">{followUpChoices.map(({ label, days }) =>
+            <button type="button" key={label} className="management-button" aria-pressed={date === followUpDate(today, days)}
+              disabled={busy} onClick={() => setDate(followUpDate(today, days))}>{label}</button>)}</div>
+        </>}
+        {showSuggestion && <label className="crm-nd-suggestion"><input type="checkbox" checked={advanceStage}
+          onChange={(event) => setAdvanceStage(event.currentTarget.checked)} /> Move to Contacted</label>}
+      </>}
       {error && <p role="alert" className="crm-error">{error}</p>}
     </form>
   </Modal>

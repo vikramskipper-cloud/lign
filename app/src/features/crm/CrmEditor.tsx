@@ -64,8 +64,8 @@ export function References({ enquiry, admin }: { enquiry: Enquiry; admin: boolea
     window.location.assign(data.signedUrl)
   }
 
-  return <section className="crm-drawer-section">
-    <div className="crm-section-header"><h3>References</h3>
+  return <section className="crm-nd-references" aria-label="References">
+    <div className="crm-section-header"><h4>References</h4>
       <button type="button" className="management-button" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Uploading…' : 'Add reference'}</button>
     </div>
     <input ref={input} type="file" hidden aria-label="Upload reference" accept="application/pdf,image/png,image/jpeg,image/webp"
