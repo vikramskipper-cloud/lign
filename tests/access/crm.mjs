@@ -562,8 +562,10 @@ assert((await owner.from('crm_intake_links').select('*')).error)
 
 // Exercise the same Edge handler under Node against the local Supabase database.
 const source = readFileSync(new URL('../../supabase/functions/crm-intake/index.ts', import.meta.url), 'utf8')
-const { code } = await require('esbuild').transform(source.replace(/npm:@supabase\/supabase-js@[\d.]+/,
-  pathToFileURL(require.resolve('@supabase/supabase-js')).href), { loader: 'ts', format: 'esm' })
+const intakeSource = source.replace(/npm:@supabase\/supabase-js@[\d.]+/,
+  pathToFileURL(require.resolve('@supabase/supabase-js')).href).replace(/npm:libphonenumber-js@[\d.]+\/max/,
+  pathToFileURL(require.resolve('libphonenumber-js/max')).href)
+const { code } = await require('esbuild').transform(intakeSource, { loader: 'ts', format: 'esm' })
 let handler
 globalThis.Deno = {
   serve: (fn) => { handler = fn },
@@ -631,6 +633,9 @@ assert.deepEqual(ok(await owner.from('crm_enquiries').select('workspace_id,assig
   { workspace_id: null, assigned_member_id: null })
 assert.equal((await submitForm(randomUUID(), { name: 'Missing email', phone: '123456' })).status, 400)
 ok(await patchForm({ phone: true, message: true, destination: workspace, emailLeadership: true }))
+const invalidFormPhone = await submitForm(randomUUID(), { name: 'Invalid phone', email: 'invalidphone@example.test', phone: '+914321' })
+assert.equal(invalidFormPhone.status, 400)
+assert.match((await invalidFormPhone.json()).message, /valid phone number/)
 
 const clientCreationOrg = await createOrg()
 const clientCreationWorkspace = await createWorkspace(clientCreationOrg, 'Client creation tests')
@@ -935,7 +940,13 @@ if (process.env.PLAYWRIGHT_MODULE) {
     const phone = newEnquiry.getByRole('textbox', { name: 'Phone', exact: true })
     await phone.fill('123')
     await phone.press('Tab')
-    await newEnquiry.getByText('Enter a valid phone number with 7 to 15 digits.', { exact: true }).waitFor()
+    await newEnquiry.getByText('Enter a valid phone number for the selected country.', { exact: true }).waitFor()
+    assert(await add.isDisabled())
+    await newEnquiry.getByRole('button', { name: 'Phone country code', exact: true }).click()
+    await newEnquiry.getByRole('option', { name: 'India (+91)', exact: true }).click()
+    await phone.fill('9876543210')
+    assert(await add.isEnabled())
+    await phone.fill('98765432100')
     assert(await add.isDisabled())
     await phone.fill('')
     assert(await add.isEnabled())
@@ -1450,12 +1461,12 @@ if (process.env.PLAYWRIGHT_MODULE) {
   } finally { landing.close(); await browser.close() }
 } else {
   const response = await handler(new Request(config.API_URL + '/functions/v1/crm-intake', {
-    method: 'POST', body: JSON.stringify({ token: form.token, submissionId: randomUUID(), name: 'Form lead', email: 'formlead@example.test', phone: '1234567890', requirements: 'Landscape' }),
+    method: 'POST', body: JSON.stringify({ token: form.token, submissionId: randomUUID(), name: 'Form lead', email: 'formlead@example.test', phone: '+14155552671', requirements: 'Landscape' }),
   }))
   assert.equal(response.status, 200)
 }
 const freshForm = await handler(new Request(config.API_URL + '/functions/v1/crm-intake', {
-  method: 'POST', body: JSON.stringify({ token: form.token, submissionId: randomUUID(), name: 'Unconverted prospect', email: 'unconverted@example.test', phone: '1234567890', requirements: 'Intake notification check' }),
+  method: 'POST', body: JSON.stringify({ token: form.token, submissionId: randomUUID(), name: 'Unconverted prospect', email: 'unconverted@example.test', phone: '+14155552671', requirements: 'Intake notification check' }),
 }))
 assert.equal(freshForm.status, 200)
 const lastForm = ok(await owner.from('crm_enquiries').select('id,source,client_id').eq('organization_id', org).eq('name', 'Unconverted prospect').single())
@@ -1471,13 +1482,13 @@ await setModule(true, 'all_members')
 for (let attempt = 0; attempt < 6; attempt++) {
   const limited = await handler(new Request(config.API_URL + '/functions/v1/crm-intake', {
     method: 'POST', headers: { 'cf-connecting-ip': '192.0.2.81' },
-    body: JSON.stringify({ token: form.token, submissionId: randomUUID(), name: 'Rate test', email: 'ratetest@example.test', phone: '1234567890', requirements: 'Test' }),
+    body: JSON.stringify({ token: form.token, submissionId: randomUUID(), name: 'Rate test', email: 'ratetest@example.test', phone: '+14155552671', requirements: 'Test' }),
   }))
   assert.equal(limited.status, attempt < 5 ? 200 : 429)
 }
 await settings('form', 'revoke')
 const revoked = await handler(new Request(config.API_URL + '/functions/v1/crm-intake', {
-  method: 'POST', body: JSON.stringify({ token: form.token, submissionId: randomUUID(), name: 'Form lead', email: 'formlead@example.test', phone: '1234567890', requirements: 'Landscape' }),
+  method: 'POST', body: JSON.stringify({ token: form.token, submissionId: randomUUID(), name: 'Form lead', email: 'formlead@example.test', phone: '+14155552671', requirements: 'Landscape' }),
 }))
 assert.equal(revoked.status, 403)
 assert.equal((await settings('form', 'rotate')).firstPublished, undefined)

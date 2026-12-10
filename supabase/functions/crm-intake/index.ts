@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.109.0'
+import { parsePhoneNumberFromString } from 'npm:libphonenumber-js@1.13.18/max'
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -63,6 +64,17 @@ Deno.serve(async (request) => {
         .map((byte) => byte.toString(16).padStart(2, '0')).join('')
     : null
   const service = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } })
+  if (!webhook && data.phone) {
+    const phone = parsePhoneNumberFromString(data.phone, { extract: false })
+    if (phone?.isValid() && (!phone.ext || /^\d{1,6}$/.test(phone.ext))) {
+      data.phone = phone.number + (phone.ext ? ' ext. ' + phone.ext : '')
+    } else {
+      // Forms with Phone switched off already ignore the phone field.
+      const { data: form, error } = await service.rpc('crm_public_website_form', { p_token: token })
+      if (error) return respond(503, { message: 'Could not validate the enquiry. Try again.' })
+      if (form?.fields?.phone) return respond(400, { message: 'Enter a valid phone number with its country code.' })
+    }
+  }
   const { data: id, error } = await service.rpc('crm_submit_intake', {
     p_channel: webhook ? 'webhook' : 'form', p_token: token, p_idempotency: idempotency, p_data: data, p_fingerprint: hash,
   })

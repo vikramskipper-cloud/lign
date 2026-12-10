@@ -1,3 +1,5 @@
+import { PhoneField } from '@/ui/PhoneField'
+
 export interface ClientDetails {
   clientCompany: string
   clientContactName: string
@@ -14,8 +16,9 @@ export default function ClientDetailsFields({value,onChange,disabled=false}:{val
         ['clientCompany','Client company','text',200],
         ['clientContactName','Client contact name','text',200],
         ['clientEmail','Client contact email','email',254],
-        ['clientPhone','Client contact phone','tel',40],
       ] as const).map(([key,label,type,max])=><label key={key} className="block text-sm">{label}<input className="auth-field mt-1 w-full" type={type} maxLength={max} value={value[key]} onChange={e=>onChange({...value,[key]:e.target.value})} /></label>)}
+      <PhoneField label="Client contact phone" fieldClassName="text-sm" inputClassName="auth-field mt-1"
+        value={value.clientPhone} disabled={disabled} onChange={(clientPhone) => onChange({ ...value, clientPhone })} />
     </div>
   </fieldset>
 }

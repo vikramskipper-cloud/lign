@@ -15,7 +15,8 @@ import { projectLabels } from '@/features/access/peopleModel'
 import type { WorkspaceRow } from '@/shell/queries'
 import { Field } from './EnquiryFields'
 import { useStudioPreferences } from '@/features/organization/preferences'
-import { displayContactPhone, normalizeContactPhone } from './contactPhone'
+import { displayContactPhone } from './contactPhone'
+import { PhoneField } from '@/ui/PhoneField'
 import { ClientTimeline, ClientWaiting } from './ClientActivity'
 import { domainOf, readClientProjectSnapshots, shortActivityTime } from './clientList'
 import { crmError, crmRpc, type Client, type CrmTab } from './queries'
@@ -94,7 +95,7 @@ export function ClientRelationships({ client, options, openRecord, admin, edit, 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    void change(contact?.id, 'save', { ...Object.fromEntries(form), is_primary: primary, phone: normalizeContactPhone(String(form.get('phone') ?? ''), regional) })
+    void change(contact?.id, 'save', { ...Object.fromEntries(form), is_primary: primary })
   }
   async function moveContact() {
     if (!duplicate || busy || !await confirm({
@@ -248,7 +249,8 @@ export function ClientRelationships({ client, options, openRecord, admin, edit, 
         <Field label="Name"><input ref={nameInput} name="name" required maxLength={254} defaultValue={contact?.name} /></Field>
         <div className="crm-field-pair">
           <Field label="Email"><input name="email" type="email" defaultValue={contact?.email ?? ''} /></Field>
-          <Field label="Phone"><input name="phone" type="tel" maxLength={40} defaultValue={contact?.phone ? displayContactPhone(contact.phone) : ''} /></Field>
+          <PhoneField label="Phone" fieldClassName="crm-field" name="phone" defaultValue={contact?.phone ?? ''}
+            regional={regional} preserveExisting />
         </div>
         <Field label="Role or title"><input name="title" maxLength={120} defaultValue={contact?.title ?? ''} /></Field>
         <CrmSwitch label="Primary contact" hint="The main person for this client" checked={primary} onChange={setPrimary} disabled={busy || contact?.is_primary} />

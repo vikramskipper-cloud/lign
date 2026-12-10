@@ -24,6 +24,7 @@ type SelectProps<V extends string> = {
   id?: string
   name?: string
   placeholder?: string
+  triggerLabel?: string
   disabled?: boolean
   describedBy?: string
   className?: string
@@ -63,7 +64,7 @@ export function SelectOptionRow({ option, selected, highlighted, ...props }: {
 }
 
 export function Select<V extends string>({
-  label, value, options, onChange, id, name, placeholder, disabled, describedBy, className,
+  label, value, options, onChange, id, name, placeholder, triggerLabel, disabled, describedBy, className,
   searchable: alwaysSearch, searchLabel, searchPlaceholder, emptyMessage = 'No matches.', onSearchChange, onOpenChange, initiallyOpen = false, open: controlledOpen,
   showSelectedIcon = false,
 }: SelectProps<V>) {
@@ -162,7 +163,7 @@ export function Select<V extends string>({
     <Popover.Root open={open} onOpenChange={setPopup}>
       <Popover.Trigger asChild>
         <button type="button" id={id} className={cn('select-trigger', className)} aria-label={label}
-          aria-description={selected?.label} aria-describedby={describedBy} aria-haspopup="listbox"
+          aria-description={selected?.label} aria-describedby={describedBy} title={triggerLabel ? selected?.label : undefined} aria-haspopup="listbox"
           aria-controls={open ? listId : undefined} disabled={disabled}
           data-placeholder={!selected || undefined}
           onKeyDown={(event) => {
@@ -171,7 +172,7 @@ export function Select<V extends string>({
             setPopup(true)
           }}>
           {showSelectedIcon && selected?.icon && <span className="select-leading">{selected.icon}</span>}
-          <span className="select-value">{selected?.label ?? placeholder ?? label}</span>
+          <span className="select-value">{triggerLabel ?? selected?.label ?? placeholder ?? label}</span>
           <ChevronDown size={16} className="select-chevron" aria-hidden="true" />
         </button>
       </Popover.Trigger>

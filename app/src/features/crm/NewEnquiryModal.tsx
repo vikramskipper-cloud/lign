@@ -12,7 +12,7 @@ import { DialogClose, Modal, useConfirm } from '@/ui/dialog'
 import type { WorkspaceRow } from '@/shell/queries'
 import { Avatar, CrmSelect } from './controls'
 import { Field } from './EnquiryFields'
-import { normalizeContactPhone } from './contactPhone'
+import { PhoneField } from '@/ui/PhoneField'
 import { studioToday } from './enquiryPresentation'
 import { enquirySources, findEnquiryMatch, validateEnquiryPerson, useEnquiryAssignees, useEnquiryPeople, type EnquiryClient, type EnquiryContact, type EnquirySource } from './enquiryFormQueries'
 import { crmError, crmRpc, type Client, type ClientKind } from './queries'
@@ -121,6 +121,7 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
   const [contactId, setContactId] = useState('')
   const [contactName, setContactName] = useState('')
   const [person, setPerson] = useState<Person>(blankPerson)
+  const [phoneValid, setPhoneValid] = useState(true)
   const [visited, setVisited] = useState<Partial<Record<keyof Person, boolean>>>({})
   const [title, setTitle] = useState<string>()
   const [projectType, setProjectType] = useState('')
@@ -159,7 +160,7 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
   const currencySymbol = new Intl.NumberFormat(displayLocale, { style: 'currency', currency, currencyDisplay: 'narrowSymbol' })
     .formatToParts(0).find(({ type }) => type === 'currency')?.value ?? currency
   const displayedValue = value && !editingValue ? new Intl.NumberFormat(displayLocale, { maximumFractionDigits: 2 }).format(Number(value)) : value
-  const personErrors = validateEnquiryPerson(person)
+  const personErrors = validateEnquiryPerson(person, phoneValid)
   const canSave = Boolean((existing ? client : !Object.values(personErrors).some(Boolean)) && titleValue.trim() && !busy && (!value || studio.isSuccess && Number.isFinite(Number(value))))
   const dirty = Boolean(search || person.name || person.email || person.phone || person.company || client?.id !== retained.current.client
     || contactId || title !== undefined || projectType || source !== retained.current.source || needs || value
@@ -233,7 +234,7 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
     setPerson((current) => ({ ...current, [key]: text }))
   }
 
-  function personErrorProps(field: 'name' | 'email' | 'phone') {
+  function personErrorProps(field: 'name' | 'email') {
     const showError = visited[field] && personErrors[field]
     return {
       onBlur: () => setVisited((current) => ({ ...current, [field]: true })),
@@ -242,7 +243,7 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
     }
   }
 
-  function personError(field: 'name' | 'email' | 'phone') {
+  function personError(field: 'name' | 'email') {
     return visited[field] && personErrors[field] &&
       <p id={formId + '-error-' + field} className="crm-error crm-enquiry-field-error" role="alert">{personErrors[field]}</p>
   }
@@ -277,7 +278,7 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
         p_org: org, p_request: request.current, p_data: {
           ...(existing ? { client_id: client?.id, contact_id: contactId || null } : {
             name: person.name, email: person.email, company: person.company,
-            phone: normalizeContactPhone(person.phone, studio.data?.regional),
+            phone: person.phone,
           }),
           title: titleValue.trim(), project_type: projectType, requirements: needs,
           estimated_value: value, follow_up_on: followUp, source, assigned_user_id: currentAssignee || null,
@@ -289,6 +290,7 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
         clearClient()
         setExisting(false)
         setPerson(blankPerson)
+        setPhoneValid(true)
         setVisited({})
         requestAnimationFrame(() => {
           form.current?.parentElement?.scrollTo(0, 0)
@@ -358,11 +360,11 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
                   onChange={(event) => updatePerson('email', event.target.value)} readOnly={busy} {...personErrorProps('email')} /></Field>
                 {personError('email')}
               </div>
-              <div className="crm-enquiry-field-group">
-                <Field label="Phone"><input type="tel" maxLength={40} value={person.phone}
-                  onChange={(event) => updatePerson('phone', event.target.value)} readOnly={busy} {...personErrorProps('phone')} /></Field>
-                {personError('phone')}
-              </div>
+              <PhoneField label="Phone" fieldClassName="crm-field" value={person.phone}
+                regional={studio.data?.regional} readOnly={busy} onChange={(value, valid) => {
+                  updatePerson('phone', value)
+                  setPhoneValid(valid)
+                }} />
             </div>
             {matchSuggestion('email')}
           </div>

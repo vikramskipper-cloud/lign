@@ -1,3 +1,4 @@
+import { PHONE_ERROR } from '@/lib/phoneNumbers'
 import { useQuery } from '@tanstack/react-query'
 import { EMAIL_RE } from '@/features/projects/newProject'
 import { useSession } from '@/auth/SessionProvider'
@@ -11,22 +12,18 @@ export const enquirySourceLabels: Record<string, string> = {
   ...Object.fromEntries(enquirySources), form: 'Website form', manual: 'Manual',
 }
 
-const phoneFormat = /^\+?[0-9\s().-]+(?:\s*(?:ext\.?|x|#)\s*[0-9]+)?$/i
-
-export function validateEnquiryPerson(person: { name: string; email: string; phone: string }) {
+export function validateEnquiryPerson(person: { name: string; email: string; phone: string }, validPhone: boolean) {
   const name = person.name.trim()
   const email = person.email.trim()
   const phone = person.phone.trim()
-  const digits = phone.replace(/(?:ext\.?|x|#)\s*[0-9]+$/i, '').replace(/\D/g, '')
-  const validEmail = EMAIL_RE.test(email)
-  const validPhone = phoneFormat.test(phone) && digits.length >= 7 && digits.length <= 15
   const nameParts = name.split(/\s+/u).filter((part) => /\p{L}/u.test(part))
+  const validEmail = EMAIL_RE.test(email)
   return {
     name: nameParts.length === 0 || /[0-9]/.test(name) ? 'Enter the person’s name using letters.'
-      : nameParts.length === 1 && !validEmail && !validPhone ? 'Enter a full name, or add an email or phone for someone with one name.'
+      : nameParts.length === 1 && !validEmail && !(phone && validPhone) ? 'Enter a full name, or add an email or phone for someone with one name.'
       : undefined,
     email: email && !validEmail ? 'Enter a valid email address.' : undefined,
-    phone: phone && !validPhone ? 'Enter a valid phone number with 7 to 15 digits.' : undefined,
+    phone: phone && !validPhone ? PHONE_ERROR : undefined,
   }
 }
 

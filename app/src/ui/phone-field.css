@@ -1,0 +1,13 @@
+.phone-field { display: grid; gap: 6px; min-width: 0; }
+.phone-field > label { font-size: 14px; font-weight: 600; }
+.phone-field-controls {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+.phone-field-controls .select-trigger { min-width: 0; min-height: 44px; padding-inline: 8px; gap: 3px; }
+.phone-field-controls .select-chevron { width: 12px; flex: none; }
+.phone-field-controls input[type='tel'] { width: 100%; min-width: 0; }
+.phone-field-error { display: block; color: var(--danger, #b42318); font-size: 13px; }

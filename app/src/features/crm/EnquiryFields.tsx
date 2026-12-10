@@ -1,3 +1,5 @@
+import { PhoneField } from '@/ui/PhoneField'
+import { useStudioPreferences } from '@/features/organization/preferences'
 import type { ReactNode } from 'react'
 import type { Enquiry } from './queries'
 
@@ -6,12 +8,14 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 }
 
 export function EnquiryFields({ enquiry, disabled }: { enquiry?: Partial<Enquiry>; disabled?: boolean }) {
+  const regional = useStudioPreferences(enquiry?.organization_id).data?.regional
   return <>
     <Field label="Client name"><input name="name" required maxLength={120} defaultValue={enquiry?.name ?? ''} disabled={disabled} /></Field>
     <Field label="Company (optional)"><input name="company" maxLength={160} defaultValue={enquiry?.company ?? ''} disabled={disabled} /></Field>
     <div className="crm-field-pair">
       <Field label="Email"><input name="email" type="email" maxLength={254} defaultValue={enquiry?.email ?? ''} disabled={disabled} /></Field>
-      <Field label="Phone"><input name="phone" type="tel" maxLength={40} defaultValue={enquiry?.phone ?? ''} disabled={disabled} /></Field>
+      <PhoneField label="Phone" fieldClassName="crm-field" name="phone" defaultValue={enquiry?.phone ?? ''}
+        regional={regional} disabled={disabled} preserveExisting />
     </div>
     <Field label="Project location (optional)"><input name="location" maxLength={160}
       placeholder="e.g. Indiranagar, Bengaluru" defaultValue={enquiry?.intake_location ?? ''} disabled={disabled} /></Field>

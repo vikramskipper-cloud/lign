@@ -4,7 +4,8 @@ import { Building2, UserRound } from 'lucide-react'
 import { toast } from 'sonner'
 import { useSession } from '@/auth/SessionProvider'
 import { useStudioPreferences } from '@/features/organization/preferences'
-import { normalizeContactPhone } from './contactPhone'
+import { PhoneField } from '@/ui/PhoneField'
+import { defaultPhoneCountry, validContactPhone } from '@/lib/phoneNumbers'
 import { EMAIL_RE } from '@/features/projects/newProject'
 import { supabase } from '@/lib/supabase'
 import { DialogClose, Modal } from '@/ui/dialog'
@@ -44,6 +45,7 @@ export function CreateClientModal({ org, origin, onClose, onClient }: {
 }) {
   const regional = useStudioPreferences(org).data?.regional
   const formId = useId()
+  const phoneRef = useRef<HTMLInputElement>(null)
   const nameRef = useRef<HTMLInputElement>(null)
   const busyRef = useRef(false)
   const cache = useQueryClient()
@@ -103,7 +105,7 @@ export function CreateClientModal({ org, origin, onClose, onClient }: {
   async function finish(existing?: Duplicate) {
     if (busyRef.current) return
     if (!existing) {
-      if (!name) return
+      if (!name || !phoneRef.current?.reportValidity()) return
       if (email && !EMAIL_RE.test(email)) {
         setEmailError('Enter a valid email address.')
         return
@@ -125,7 +127,7 @@ export function CreateClientModal({ org, origin, onClose, onClient }: {
         return
       }
 
-      const data = { kind: fields.kind, name, contact_name: company ? fields.contactName.trim() : null, email, phone: normalizeContactPhone(fields.phone, regional) }
+      const data = { kind: fields.kind, name, contact_name: company ? fields.contactName.trim() : null, email, phone: validContactPhone(fields.phone, defaultPhoneCountry(regional)) ?? '' }
       const id = await crmRpc<string>('crm_create_client', {
         p_org: org, p_workspace: (origin.kind === 'directory' ? origin.workspace : origin.enquiry.workspace_id) || null,
         p_data: data, p_enquiry: origin.kind === 'enquiry' ? origin.enquiry.id : null,
@@ -155,10 +157,8 @@ export function CreateClientModal({ org, origin, onClose, onClient }: {
         aria-describedby={emailError ? formId + '-email-error' : undefined} onChange={(event) => change('email', event.target.value)} />
       {emailError && <small id={formId + '-email-error'} className="crm-error" role="alert">{emailError}</small>}
     </label>
-    <label className="crm-field">
-      <span className="crm-new-client-phone-label">Phone <small>Optional</small></span>
-      <input type="tel" readOnly={busy} autoComplete="tel" value={fields.phone} maxLength={40} onChange={(event) => change('phone', event.target.value)} />
-    </label>
+    <PhoneField label="Phone" fieldClassName="crm-field" value={fields.phone} regional={regional}
+      inputRef={phoneRef} readOnly={busy} onChange={(value) => change('phone', value)} />
   </div>
 
   return <Modal size="md" title="New client"

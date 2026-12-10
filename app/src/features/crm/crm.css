@@ -498,9 +498,8 @@
   letter-spacing: .12em;
   text-transform: uppercase;
 }
-.crm-new-client-contact-fields { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; align-items: start; }
-.crm-new-client-phone-label { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-.crm-new-client-phone-label small, .crm-new-client-help { margin: 0; font-size: 13px; color: var(--muted); }
+.crm-new-client-contact-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.crm-new-client-help { margin: 0; font-size: 13px; color: var(--muted); }
 .crm-new-client-modal .crm-field input { height: 44px; border-radius: 10px; border-color: #d9d5d3; }
 .crm-new-client-modal .crm-field input:focus { border-color: var(--violet); outline: 0; box-shadow: 0 0 0 3px var(--lilac); }
 .crm-new-client-modal .crm-field input[aria-invalid='true'] { border-color: var(--danger, #b42318); }

@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router'
 import { env } from '@/env'
+import { PhoneField } from '@/ui/PhoneField'
 import { Field } from './EnquiryFields'
 import { CrmSelect } from './controls'
 import { crmRpc } from './queries'
@@ -63,7 +64,7 @@ function EnquiryForm({ form, token }: { form: PublicWebsiteForm; token: string }
       <form className="crm-fields" onSubmit={submit}>
         <Field label="Name"><input name="name" autoComplete="name" required maxLength={120} disabled={busy} /></Field>
         <Field label="Email"><input name="email" type="email" autoComplete="email" required maxLength={254} disabled={busy} /></Field>
-        {fields.phone && <Field label="Phone"><input name="phone" type="tel" autoComplete="tel" maxLength={40} disabled={busy} /></Field>}
+        {fields.phone && <PhoneField label="Phone" fieldClassName="crm-field" name="phone" disabled={busy} />}
         {fields.company && <Field label="Company"><input name="company" autoComplete="organization" maxLength={160} disabled={busy} /></Field>}
         {fields.projectType && Object.keys(form.disciplines).length > 0 && <div className="crm-field"><span>Project type</span>
           <CrmSelect label="Project type" name="projectType" value={projectType} onChange={setProjectType} disabled={busy} options={[

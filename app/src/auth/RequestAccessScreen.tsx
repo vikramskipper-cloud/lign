@@ -1,3 +1,5 @@
+import { PhoneField } from '@/ui/PhoneField'
+import { PHONE_ERROR, validContactPhone } from '@/lib/phoneNumbers'
 import * as React from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
@@ -122,9 +124,10 @@ export function RequestAccessScreen() {
     if (!company.trim()) return fail('company', 'Tell us your company name.')
     if (company.trim().length > 120) return fail('company', 'Company name is too long (120 characters max).')
     if (!phone.trim()) return fail('phone', 'Enter your phone number.')
+    const validatedPhone = phone.startsWith('+') ? validContactPhone(phone) : null
+    if (!validatedPhone) return fail('phone', PHONE_ERROR)
     if (!companyRole.trim()) return fail('companyRole', 'What is your role?')
     if (companyRole.trim().length > 120) return fail('companyRole', 'Role is too long (120 characters max).')
-    if (phone.trim().length > 40) return fail('phone', 'That phone number is too long.')
     if (!teamSize) return fail('teamSize', 'Pick a team size.')
 
     inFlight.current = true
@@ -132,7 +135,7 @@ export function RequestAccessScreen() {
     setInvalidField(null)
 
     submit.mutate(
-      { name, email, phone, company, companyRole, teamSize },
+      { name, email, phone: validatedPhone, company, companyRole, teamSize },
       {
         onSuccess: () => {
           const addressed = email.trim().toLowerCase()
@@ -304,26 +307,12 @@ export function RequestAccessScreen() {
         </div>
 
         <div style={{ marginTop: 16 }}>
-          <label htmlFor="ra-phone" style={LABEL}>
-            Phone
-          </label>
-          <input
-            id="ra-phone"
-            ref={phoneRef}
-            className="auth-field"
-            type="tel"
-            autoComplete="tel"
-            maxLength={40}
-            placeholder="+44 7700 900000"
-            value={phone}
-            disabled={busy}
-            aria-invalid={invalidField === 'phone' || undefined}
-            aria-describedby={describedBy('phone')}
-            onChange={(e) => {
-              setPhone(e.target.value)
+          <PhoneField id="ra-phone" label="Phone" inputRef={phoneRef} inputClassName="auth-field"
+            value={phone} disabled={busy} required aria-invalid={invalidField === 'phone' || undefined}
+            aria-describedby={describedBy('phone')} onChange={(value) => {
+              setPhone(value)
               if (error) setError(null)
-            }}
-          />
+            }} />
         </div>
 
         <div style={{ marginTop: 16 }}>
