@@ -133,7 +133,34 @@ const repeatVersion = ok(await owner.from('crm_enquiries').select('updated_at').
 const third = ok(await owner.rpc('crm_create_project', { ...args, p_workspace: second, p_enquiry: repeated,
   p_expected: repeatVersion, p_name: 'Another Riverside Project', p_code: 'RF2', p_request: randomUUID() }))
 assert.equal(ok(await service.from('projects').select('client_id').eq('id', third).single()).client_id, converted.client_id)
-const closureFields = () => owner.from('crm_enquiries').select('follow_up_on,closed_at,updated_at').eq('id', unassigned).single().then(ok)
+const reopenOrg = await createOrg()
+const reopenWorkspace = await createWorkspace(reopenOrg, 'Reopen checks')
+const saveStage = (id, stage, expected = null, reason = null) => owner.rpc('crm_save_enquiry', {
+  p_workspace: reopenWorkspace, p_id: id, p_expected: expected,
+  p_data: { name: 'Reopen fixture', status: stage, lost_reason: reason, follow_up_on: '2099-12-20' },
+})
+const stageFields = (id) => owner.from('crm_enquiries').select('status,lost_reason,closed_at,updated_at,follow_up_on').eq('id', id).single().then(ok)
+for (const stage of ['new', 'contacted', 'proposal_sent']) {
+  const id = ok(await saveStage(null, stage))
+  const before = await stageFields(id)
+  assert.equal((await saveStage(id, 'lost', before.updated_at)).error?.code, '22023')
+  ok(await saveStage(id, 'lost', before.updated_at, 'Client postponed'))
+  const lostState = await stageFields(id)
+  assert.equal(lostState.lost_reason, 'Client postponed')
+  ok(await saveStage(id, 'reopen', lostState.updated_at))
+  const reopened = await stageFields(id)
+  assert.equal(reopened.status, stage)
+  assert.equal(reopened.lost_reason, null)
+  assert.equal(reopened.closed_at, null)
+  assert.equal(reopened.follow_up_on, null)
+  const loss = ok(await owner.from('crm_history').select('detail').eq('enquiry_id', id)
+    .eq('event', 'stage_changed').contains('detail', { to: 'lost' }).single())
+  assert.equal(loss.detail.reason, 'Client postponed')
+}
+const legacyLost = ok(await saveStage(null, 'lost', null, 'No earlier stage was recorded'))
+ok(await saveStage(legacyLost, 'reopen', (await stageFields(legacyLost)).updated_at))
+assert.equal((await stageFields(legacyLost)).status, 'new')
+const closureFields = () => owner.from('crm_enquiries').select('status,follow_up_on,closed_at,updated_at').eq('id', unassigned).single().then(ok)
 const unassignedVersion = (await closureFields()).updated_at
 const unassignedData = { ...enquiryData, name: 'Unassigned test', assigned_member_id: '', estimated_value: 1200000, currency: 'INR' }
 ok(await save(owner, { ...unassignedData, status: 'lost', lost_reason: 'Timing' }, unassigned, unassignedVersion))
@@ -144,8 +171,9 @@ ok(await save(owner, { ...unassignedData, status: 'lost', lost_reason: 'Timing',
 const editedLost = await closureFields()
 assert.equal(editedLost.closed_at, lostEnquiry.closed_at)
 assert.equal(editedLost.follow_up_on, null)
-ok(await save(owner, { ...unassignedData, status: 'new', follow_up_on: null }, unassigned, editedLost.updated_at))
+ok(await save(owner, { ...unassignedData, status: 'reopen', follow_up_on: null }, unassigned, editedLost.updated_at))
 const reopenedEnquiry = await closureFields()
+assert.equal(reopenedEnquiry.status, 'new')
 assert.equal(reopenedEnquiry.closed_at, null)
 assert.equal(reopenedEnquiry.follow_up_on, null)
 ok(await save(owner, unassignedData, unassigned, reopenedEnquiry.updated_at))
@@ -1132,6 +1160,7 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await prospectCard.getByText('Call back', { exact: true }).waitFor()
     await prospectCard.dragTo(column('lost'), { sourcePosition: { x: 5, y: 5 }, targetPosition: { x: 28, y: 44 } })
     const lostDialog = page.getByRole('dialog', { name: 'Mark enquiry as lost?' })
+    assert(await lostDialog.getByRole('button', { name: 'Mark as lost', exact: true }).isDisabled())
     await lostDialog.getByLabel('Timing').check()
     const [lostSave] = await Promise.all([
       page.waitForResponse((response) => response.url().endsWith('/rpc/crm_save_enquiry')),
@@ -1146,7 +1175,9 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await panel.getByText('Called to confirm the design scope.', { exact: true }).waitFor()
     await panel.getByRole('region', { name: 'Activity', exact: true }).getByText('Enquiry received via website form.', { exact: true }).waitFor()
     assert.equal(await panel.getByRole('link', { name: 'View shared portfolio' }).getAttribute('href'), 'https://example.test/work')
+    await panel.getByRole('region', { name: 'Activity', exact: true }).getByText('Reason: Timing', { exact: true }).waitFor()
     await panel.getByRole('button', { name: 'Reopen', exact: true }).click()
+    await panel.getByRole('region', { name: 'Activity', exact: true }).getByText(/reopened the enquiry at Contacted\./).waitFor()
     await panel.getByRole('button', { name: 'Start project brief', exact: true }).waitFor()
     await panel.getByRole('button', { name: 'Close', exact: true }).click()
     await column('contacted').getByRole('button', { name: 'Embedded prospect', exact: true }).waitFor()

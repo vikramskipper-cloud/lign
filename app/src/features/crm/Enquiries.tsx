@@ -177,13 +177,13 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
   const clearMenu = () => setFilters({ assignee: '', source: '' })
   const clear = () => setFilters({ q: '', stage: '', due: '', assignee: '', source: '' })
   function requestMove(item: Enquiry, status: Stage) {
-    if (moving || item.converted_at || item.status === status) return
+    if (moving || item.converted_at || item.status === 'lost' || item.status === status) return
     if (status === 'lost') setLost(item)
     else if (status === 'won') setWon(item)
     else void move(item, status)
   }
 
-  async function move(item: Enquiry, status: Stage, reason?: string) {
+  async function move(item: Enquiry, status: Stage | 'reopen', reason?: string) {
     if (moving) return
     setMoving(true)
     try {
@@ -255,7 +255,7 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
       : board ? <EnquiryBoard groups={matches.data ?? []} showClosed={showClosed} expandedClosed={expandedClosed}
         toggleClosed={(status) => setExpandedClosed((current) => current.includes(status) ? current.filter((item) => item !== status) : [...current, status])}
         projects={projects.data} highlighted={highlighted} moving={moving} create={create} open={open}
-        move={requestMove} logContact={setContactEnquiry} />
+        move={requestMove} reopen={(item) => void move(item, 'reopen')} logContact={setContactEnquiry} />
       : !rows.length ? <div className="management-card crm-empty-row">
         <p>{hasFilters ? 'No enquiries match these filters.' : emptyStage[stage]}</p>
         {hasFilters && <button type="button" className="auth-link" onClick={clear}>Clear filters</button>}
@@ -281,10 +281,9 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
     {won && <Modal size="sm" title="How was this enquiry won?" subtitle="Record acceptance received outside LIGN, or start a project brief and let the client accept the project proposal."
       onClose={() => setWon(undefined)} dismissDisabled={moving} footer={<>
         <button type="button" disabled={moving} onClick={() => void move(won, 'won')}>Record as won</button>
-        {convert && won.status !== 'lost' && <button type="button" data-modal-primary disabled={moving}
+        {convert && <button type="button" data-modal-primary disabled={moving}
           onClick={() => { setWon(undefined); convert(won.id) }}>Start project brief</button>}
       </>}>
-      {won.status === 'lost' && <p>Reopen this enquiry before starting a project brief.</p>}
     </Modal>}
     {contactEnquiry && <LogContact enquiry={contactEnquiry} onClose={() => setContactEnquiry(undefined)} />}
   </>

@@ -123,7 +123,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
     <Drawer open={!convert} width={600} title={enquiry.title} onClose={close} dirty={dirty} dismissDisabled={busy} initialFocusRef={headerFocus} className="lign-warm crm-modal crm-enquiry-drawer"
       headerActions={<>
         <div className="crm-drawer-tools" ref={headerFocus} tabIndex={-1}>
-          {enquiry.converted_at ? <StagePill stage={enquiry.status} /> : <CrmSelect label="Stage" value={enquiry.status}
+          {enquiry.converted_at || enquiry.status === 'lost' ? <StagePill stage={enquiry.status} /> : <CrmSelect label="Stage" value={enquiry.status}
             options={optionsFor(stages)} onChange={stageTo} disabled={busy} />}
           <button type="button" className="crm-icon-button" aria-label="Edit enquiry title" disabled={busy} onClick={() => {
             setTitle(enquiry.title); setEditingTitle(true)
@@ -153,7 +153,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
       footer={open || enquiry.status === 'won' || enquiry.status === 'lost' ? <>
         {open && <button type="button" className="crm-enquiry-loss-action" disabled={busy || dirty} onClick={() => showLost(true)}>Mark as lost</button>}
         {projectLink && <Link data-modal-primary to={projectLink}>Open project →</Link>}
-        {enquiry.status === 'lost' && <button type="button" disabled={busy || dirty} onClick={() => stageTo('contacted')}>Reopen</button>}
+        {enquiry.status === 'lost' && <button type="button" disabled={busy || dirty} onClick={() => void update({ status: 'reopen' })}>Reopen</button>}
         {enquiry.status !== 'lost' && !enquiry.converted_at && <button type="button" data-modal-primary disabled={!destination || busy || dirty} onClick={() => showConvert(true)}>Start project brief</button>}
       </> : undefined}>
       <div className="crm-enquiry-content">
@@ -273,6 +273,19 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
                 {entry.detail.note && <p className="whitespace-pre-wrap break-words">{entry.detail.note}</p>}
               </div>
             </div>
+            if (entry.event === 'stage_changed' && (entry.detail.to === 'lost' || entry.detail.from === 'lost')) {
+              const nextStage = stageNames[entry.detail.to] ?? entry.detail.to
+              const closing = entry.detail.to === 'lost'
+              return <div className="crm-activity" key={entry.id}>
+                <Avatar name={actor} />
+                <div>
+                  <p>{actor || 'LIGN'} {closing ? 'marked the enquiry as lost.' : `reopened the enquiry at ${nextStage}.`}
+                    <small>{relative(entry.created_at)}</small>
+                  </p>
+                  {closing && entry.detail.reason && <p className="whitespace-pre-wrap break-words">Reason: {entry.detail.reason}</p>}
+                </div>
+              </div>
+            }
             const quoteMessages: Record<string, string> = {
               discovery_quote_queued: 'queued discovery quote V' + entry.detail.version + ' for email',
               discovery_quote_withdrawn: 'withdrew discovery quote V' + entry.detail.version,

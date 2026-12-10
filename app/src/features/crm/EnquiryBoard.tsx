@@ -67,10 +67,10 @@ function BoardCardDetails({ item, projectName, quiet }: { item: Enquiry; project
 
 type Group = { status: Stage; rows: Enquiry[]; total: number; values?: EnquiryValue[] }
 
-export function EnquiryBoard({ groups, showClosed, expandedClosed, toggleClosed, projects, highlighted, moving, create, open, move, logContact }: {
+export function EnquiryBoard({ groups, showClosed, expandedClosed, toggleClosed, projects, highlighted, moving, create, open, move, reopen, logContact }: {
   groups: Group[]; showClosed: boolean; expandedClosed: Stage[]; toggleClosed: (stage: Stage) => void
   projects?: Map<string, string>; highlighted?: string; moving: boolean
-  create: () => void; open: (id: string) => void; move: (item: Enquiry, stage: Stage) => void; logContact: (item: Enquiry) => void
+  create: () => void; open: (id: string) => void; move: (item: Enquiry, stage: Stage) => void; reopen: (item: Enquiry) => void; logContact: (item: Enquiry) => void
 }) {
   const [dragging, setDragging] = useState<string>()
   const [dropStage, setDropStage] = useState<Stage>()
@@ -117,7 +117,8 @@ export function EnquiryBoard({ groups, showClosed, expandedClosed, toggleClosed,
           <div className="crm-board-cards">
             {!group?.rows.length && <div className="crm-board-empty">No enquiries</div>}
             {group?.rows.map((item) => {
-              const canMove = !item.converted_at && !moving
+              const canReopen = item.status === 'lost' && !moving
+              const canMove = item.status !== 'lost' && !item.converted_at && !moving
               const canLog = isOpen(item.status) && !moving
               const quiet = (item.status === 'contacted' || item.status === 'proposal_sent') &&
                 Date.now() - Date.parse(item.last_follow_up_at ?? item.updated_at) >= 7 * dayMs
@@ -131,7 +132,7 @@ export function EnquiryBoard({ groups, showClosed, expandedClosed, toggleClosed,
                 <div className="crm-board-card-heading">
                   <button type="button" className="crm-row-name" aria-label={item.title}
                     onClick={(event) => { event.stopPropagation(); open(item.id) }}><EnquiryMeta item={item} iconOnly /></button>
-                  {(canMove || canLog) && <div className="crm-board-card-menu" onClick={(event) => event.stopPropagation()}>
+                  {(canMove || canLog || canReopen) && <div className="crm-board-card-menu" onClick={(event) => event.stopPropagation()}>
                     <MoreActions label={`Actions for ${item.title}`}>
                       {canMove && <DropdownMenuSub>
                         <DropdownMenuSubTrigger>Move to</DropdownMenuSubTrigger>
@@ -142,6 +143,7 @@ export function EnquiryBoard({ groups, showClosed, expandedClosed, toggleClosed,
                           </DropdownMenuSubContent>
                         </DropdownMenuPortal>
                       </DropdownMenuSub>}
+                      {canReopen && <DropdownMenuItem onSelect={() => reopen(item)}>Reopen</DropdownMenuItem>}
                       {canLog && <DropdownMenuItem onSelect={() => logContact(item)}>Log contact</DropdownMenuItem>}
                     </MoreActions>
                   </div>}
