@@ -13,18 +13,25 @@ import type { WorkspaceRow } from '@/shell/queries'
 import { Avatar, CrmSelect } from './controls'
 import { Field } from './EnquiryFields'
 import { normalizeContactPhone } from './contactPhone'
-import { dateKey } from './enquiryPresentation'
 import { enquirySources, findEnquiryMatch, validateEnquiryPerson, useEnquiryAssignees, useEnquiryPeople, type EnquiryClient, type EnquiryContact, type EnquirySource } from './enquiryFormQueries'
 import { crmError, crmRpc, type Client, type ClientKind } from './queries'
 
 type Linked = { id: string; name: string; kind: ClientKind }
 type Person = { name: string; email: string; phone: string; company: string }
 const blankPerson: Person = { name: '', email: '', phone: '', company: '' }
-function followUpDate(days: number) {
-  const date = new Date()
-  date.setDate(date.getDate() + days)
-  return dateKey(date)
+function studioToday(timeZone: string) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date())
+  return ['year', 'month', 'day'].map((part) => parts.find(({ type }) => type === part)?.value).join('-')
 }
+
+function followUpDate(today: string, days: number) {
+  const date = new Date(today + 'T00:00:00Z')
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
 const presets = [{ label: 'Tomorrow', days: 1 }, { label: 'In 3 days', days: 3 }, { label: 'Next week', days: 7 }]
 const discard = { title: 'Discard this enquiry?', description: 'The details you entered will be lost.', confirmLabel: 'Discard', tone: 'danger' as const }
 
@@ -146,6 +153,8 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
   const clientLabel = existing ? client?.name : person.company.trim() || person.name.trim()
   const suggestedTitle = typeLabel && clientLabel ? `${typeLabel} · ${clientLabel}`.slice(0, 120).trimEnd() : ''
   const titleValue = title ?? suggestedTitle
+  const timeZone = studio.data?.regional.timeZone || defaultRegional.timeZone
+  const today = studioToday(timeZone)
   const currency = studio.data?.regional.currency || defaultRegional.currency
   const displayLocale = currency === 'INR' ? 'en-IN' : undefined
   const currencySymbol = new Intl.NumberFormat(displayLocale, { style: 'currency', currency, currencyDisplay: 'narrowSymbol' })
@@ -256,6 +265,10 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!canSave || running.current) return
+    if (followUp && followUp < studioToday(timeZone)) {
+      setError('Choose today or a future date for the follow-up.')
+      return
+    }
     const another = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('data-another') === 'true'
     running.current = true
     setBusy(true)
@@ -384,10 +397,10 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
             onChange={(event) => { const next = event.target.value.replace(/,/g, ''); if (/^\d{0,15}(?:\.\d{0,2})?$/.test(next)) setValue(next) }} readOnly={busy} /></span></Field>
         <div className="crm-field">
           <label htmlFor={formId + '-follow-up'}>Follow-up</label>
-          <DatePicker id={formId + '-follow-up'} label="Follow-up" value={followUp} disabled={busy}
+          <DatePicker id={formId + '-follow-up'} label="Follow-up" value={followUp} today={today} disablePast disabled={busy}
             onChange={(date) => { setPreset(undefined); setFollowUp(date) }} />
           <div className="crm-enquiry-presets">{presets.map(({ label, days }) => {
-            const date = followUpDate(days)
+            const date = followUpDate(today, days)
             return <button type="button" key={days} disabled={busy} aria-pressed={followUp === date}
               onClick={() => { setFollowUp(date); setPreset(days) }}>{label}</button>
           })}</div>

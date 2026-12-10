@@ -30,12 +30,14 @@ function startOfWeek(day: Date) {
   return addDays(day, -((day.getDay() + 6) % 7))
 }
 
-export function DatePicker({ id, label, value, onChange, disabled }: {
+export function DatePicker({ id, label, value, onChange, disabled, today = dayKey(new Date()), disablePast = false }: {
   id?: string
   label: string
   value: string
   onChange: (date: string) => void
   disabled?: boolean
+  today?: string
+  disablePast?: boolean
 }) {
   const container = useDialogPortalContainer()
   const heading = useId()
@@ -43,7 +45,7 @@ export function DatePicker({ id, label, value, onChange, disabled }: {
   const focusedDay = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(() => new Date())
-  const today = dayKey(new Date())
+  const todayDate = new Date(today + 'T12:00:00')
   const chosen = value ? new Date(value + 'T00:00:00') : null
   const monthStart = new Date(active.getFullYear(), active.getMonth(), 1)
   const first = startOfWeek(monthStart)
@@ -53,8 +55,12 @@ export function DatePicker({ id, label, value, onChange, disabled }: {
     (_, week) => Array.from({ length: 7 }, (_, weekday) => addDays(first, week * 7 + weekday)))
   const activeKey = dayKey(active)
 
+  function earliestAvailable(day: Date) {
+    return disablePast && dayKey(day) < today ? todayDate : day
+  }
+
   function focus(day: Date) {
-    setActive(day)
+    setActive(earliestAvailable(day))
     requestAnimationFrame(() => focusedDay.current?.focus({ preventScroll: true }))
   }
 
@@ -77,7 +83,7 @@ export function DatePicker({ id, label, value, onChange, disabled }: {
 
   return <div className="date-picker" data-has-value={Boolean(chosen)}>
     <Popover.Root open={open} onOpenChange={(next) => {
-      if (next) setActive(chosen ?? new Date())
+      if (next) setActive(chosen && (!disablePast || value >= today) ? chosen : todayDate)
       setOpen(next)
     }}>
       <Popover.Trigger asChild>
@@ -95,7 +101,9 @@ export function DatePicker({ id, label, value, onChange, disabled }: {
             focusedDay.current?.focus({ preventScroll: true })
           }}>
           <div className="date-picker-month">
-            <button type="button" aria-label="Previous month" onClick={() => setActive(addMonths(active, -1))}><ChevronLeft size={16} aria-hidden="true" /></button>
+            <button type="button" aria-label="Previous month"
+              disabled={disablePast && dayKey(monthStart).slice(0, 7) <= today.slice(0, 7)}
+              onClick={() => setActive(earliestAvailable(addMonths(active, -1)))}><ChevronLeft size={16} aria-hidden="true" /></button>
             <strong id={heading} aria-live="polite">{monthName.format(active)}</strong>
             <button type="button" aria-label="Next month" onClick={() => setActive(addMonths(active, 1))}><ChevronRight size={16} aria-hidden="true" /></button>
           </div>
@@ -103,9 +111,10 @@ export function DatePicker({ id, label, value, onChange, disabled }: {
             <thead><tr>{weeks[0].map((day) => <th key={dayKey(day)} scope="col" aria-label={longWeekday.format(day)}>{shortWeekday.format(day)}</th>)}</tr></thead>
             <tbody>{weeks.map((week) => <tr key={dayKey(week[0])}>{week.map((day) => {
               const key = dayKey(day)
-              const isActive = key === activeKey
+              const isPast = disablePast && key < today
+              const isActive = key === activeKey && !isPast
               return <td key={key} aria-selected={value === key}>
-                <button type="button" tabIndex={isActive ? 0 : -1} ref={isActive ? focusedDay : undefined}
+                <button type="button" tabIndex={isActive ? 0 : -1} ref={isActive ? focusedDay : undefined} disabled={isPast}
                   aria-label={longDate.format(day)} aria-current={key === today ? 'date' : undefined}
                   data-adjacent={day.getMonth() !== active.getMonth() || undefined}
                   onKeyDown={(event) => navigate(event, day)} onClick={() => { onChange(key); setOpen(false) }}>
