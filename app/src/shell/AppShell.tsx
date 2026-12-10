@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { Building2, FolderOpen, Inbox, House, Library, Menu, MessageCircle, Search, Settings, Users } from 'lucide-react'
+import { Building2, FolderOpen, FolderSymlink, Inbox, House, Library, Menu, MessageCircle, Search, Settings, Users } from 'lucide-react'
 import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
 import { isModuleEnabled, useCrmModule } from '@/features/crm/module'
@@ -29,12 +29,12 @@ const navigation = [
   { key: 'overview', label: 'Overview', route: '/overview', icon: House },
   { key: 'messages', label: 'Messages', route: '/messages', icon: MessageCircle },
   { key: 'projects', label: 'Projects', route: '/projects', icon: FolderOpen, group: 'Design' },
+  { key: 'shared-projects', label: 'Shared projects', route: '/shared-projects', icon: FolderSymlink, group: 'Design' },
   { key: 'library', label: 'Library', route: '/library', icon: Library, group: 'Design' },
   { key: 'enquiries', label: 'Enquiries', route: '/crm/enquiries', icon: Inbox, group: 'CRM', visibility: 'crm' },
   { key: 'clients', label: 'Clients', route: '/crm/clients', icon: Building2, group: 'CRM', visibility: 'crm' },
   { key: 'people', label: 'People', route: '/people', icon: Users, group: 'Studio' },
   { key: 'settings', label: 'Settings', route: '/settings', icon: Settings, pinned: true },
-  { key: 'shared-projects', label: 'Shared projects', route: '/shared-projects', icon: FolderOpen, visibility: 'shared' },
 ] as const
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -114,9 +114,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const visible: (ShellEntry & { pinned?: boolean })[] = navigation
-    .filter((item) => 'visibility' in item && item.visibility === 'shared'
-      ? !context.isMember || Boolean(shared.data?.length)
-      : context.isMember && (!('visibility' in item) || item.visibility !== 'crm' || canCrm))
+    .filter((item) => item.key === 'shared-projects' ||
+      (context.isMember && (!('visibility' in item) || canCrm)))
     .map(({ key, label, route, icon: Icon, ...item }) => ({
       key, label, route, pinned: 'pinned' in item, group: 'group' in item ? item.group : undefined,
       to: key === 'overview' ? overview : key === 'projects' ? directory : route + (key !== 'shared-projects' && org ? '?org=' + org : ''),
@@ -128,6 +127,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     : pathname.endsWith('/library') ? 'library'
     : onOverview ? 'overview'
     : /\/(?:people|access)$/.test(pathname) && !projectId && !pathname.startsWith('/workspace/') ? 'people'
+    : projectId && !context.isMember ? 'shared-projects'
     : pathname.startsWith('/workspace/') ? 'projects'
     : entries.find((item) => pathname === item.route || pathname.startsWith(item.route + '/'))?.key ?? ''
   const closeMenu = () => setNavOpen(false)
