@@ -12,6 +12,7 @@ import {
 import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
 import { Link } from 'react-router'
+import { FilterChips, FilterMenu } from '@/ui/FilterMenu'
 import { PageSummary } from '@/ui/PageSummary'
 import { type PlanningFile } from '@/features/planning/queries'
 import { useLibraryCatalog, type Collection, type LibraryView } from './queries'
@@ -142,6 +143,11 @@ export function LibraryCatalog({
   ]
   const filtered = Boolean(search || kind !== 'all' || tag),
     clear = () => onFilters('', 'all', '')
+  const clearMenu = () => onFilters(search, 'all', '')
+  const chips = [
+    ...(kind !== 'all' ? [{ label: 'Category: ' + (libraryKinds.find(({ id }) => id === kind)?.label ?? kind), remove: () => onFilters(search, 'all', tag) }] : []),
+    ...(tag ? [{ label: 'Tag: ' + tag, remove: () => onFilters(search, kind, '') }] : []),
+  ]
   const empty =
     view === 'published'
       ? [
@@ -203,6 +209,7 @@ export function LibraryCatalog({
             </button>
           ))}
         </div>
+        <FilterChips chips={chips} />
         <div className="library-search-controls">
           <label className="library-search">
             <Search size={16} aria-hidden="true" />
@@ -215,28 +222,12 @@ export function LibraryCatalog({
               onChange={(e) => onFilters(e.target.value, kind, tag)}
             />
           </label>
-          <select
-            aria-label="Category"
-            value={kind}
-            onChange={(e) => onFilters(search, e.target.value, tag)}
-          >
-            <option value="all">All categories</option>
-            {libraryCategories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label}
-              </option>
-            ))}
-          </select>
+          <FilterMenu chips={chips} clear={clearMenu} sections={[
+            { label: 'Category', value: kind, onChange: (value) => onFilters(search, value, tag),
+              options: libraryKinds.map(({ id, label, icon: Icon }) => ({ value: id, label, icon: <Icon size={15} /> })) },
+          ]} />
         </div>
       </div>
-      {filtered && (
-        <div className="library-active-filters">
-          {tag && <span className="library-tag">Tag: {tag}</span>}
-          <button className="library-text" onClick={clear}>
-            Clear filters
-          </button>
-        </div>
-      )}
       {query.isLoading || search.trim() !== debounced ? (
         <p role="status">Finding collections…</p>
       ) : query.isError ? (

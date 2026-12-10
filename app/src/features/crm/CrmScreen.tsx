@@ -205,7 +205,7 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
           </MoreActions>}
         </div>
       </header>
-      {tab === 'enquiries' ? <Enquiries org={org} workspaces={workspaces} workspace={workspace} all={enquiries} highlighted={highlightEnquiry} clearHighlight={clearHighlight} create={create} connect={openForm} formConnected={Boolean(formUrl)}
+      {tab === 'enquiries' ? <Enquiries org={org} workspace={workspace} all={enquiries} highlighted={highlightEnquiry} clearHighlight={clearHighlight} create={create} connect={openForm} formConnected={Boolean(formUrl)}
         open={(id) => { setConvertingEnquiry(undefined); route(tab, id) }}
         convert={projectWorkspace ? (id) => { setConvertingEnquiry(id); route(tab, id) } : undefined} />
         : <Clients org={org} admin={scope.isAdmin} workspaces={workspaces} workspace={workspace} create={create} newEnquiry={createClientEnquiry} open={(id) => route(tab, id)} edit={(row) => setEditor(row)} />}

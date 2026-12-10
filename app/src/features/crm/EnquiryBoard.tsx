@@ -1,4 +1,4 @@
-import { ChevronLeft, Globe, Mail, PencilLine, Phone, Plus, Users } from 'lucide-react'
+import { ChevronLeft, Globe, Mail, MessageCircle, PencilLine, Phone, Plus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { DropdownMenuItem, DropdownMenuPortal, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from '@/ui/dropdown-menu'
@@ -8,7 +8,7 @@ import { dateKey, formatCompactEnquiryValue, formatEnquiryListValue, isOpen } fr
 import { stages, type Enquiry, type EnquiryValue, type Stage } from './queries'
 
 const dragType = 'application/lign-enquiry'
-const sourceIcons = { call: Phone, email: Mail, referral: Users, walk_in: Users, website: Globe, form: Globe } as const
+export const sourceIcons = { call: Phone, email: Mail, whatsapp: MessageCircle, referral: Users, walk_in: Users, website: Globe, form: Globe, other: PencilLine } as const
 const dayMs = 86400000
 
 export function EnquiryMeta({ item, iconOnly = false }: { item: Enquiry; iconOnly?: boolean }) {

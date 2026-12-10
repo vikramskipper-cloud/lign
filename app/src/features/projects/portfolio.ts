@@ -30,6 +30,7 @@ type PortfolioPage = {
   total: number
   pages: number
   page: number
+  filters?: { leads: { id: string; name: string }[]; types: string[] }
 }
 
 type ProjectDetails = {
@@ -46,11 +47,12 @@ export function usePortfolioProjects(
   status: ProjectStatusFilter,
   search: string,
   page: number,
+  filters?: { lead: string; type: string },
 ) {
   const { user } = useSession()
   const scope = [user?.id, orgId, workspaceId, status, search]
   return useQuery<PortfolioPage>({
-    queryKey: ['project-portfolio', ...scope, page],
+    queryKey: ['project-portfolio', ...scope, filters?.lead, filters?.type, page],
     enabled: Boolean(user && orgId),
     placeholderData: (previous, query) =>
       scope.every((part, index) => part === query?.queryKey[index + 1])
@@ -59,12 +61,13 @@ export function usePortfolioProjects(
     refetchInterval: 30_000,
     queryFn: async ({ signal }): Promise<PortfolioPage> => {
       const { data, error } = await supabase
-        .rpc('list_studio_projects', {
+        .rpc(filters ? 'list_studio_projects_filtered' : 'list_studio_projects', {
           p_org_id: orgId,
           p_workspace_id: workspaceId || null,
           p_status: status,
           p_search: search,
           p_page: page,
+          ...(filters ? { p_lead: filters.lead || null, p_type: filters.type || null } : {}),
         })
         .abortSignal(signal)
       if (error) throw error

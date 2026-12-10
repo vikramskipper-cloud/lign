@@ -84,16 +84,17 @@ export function crmError(error: unknown, fallback: string) {
 }
 
 export type CrmFilters = {
-  workspace: string; search: string; status: string; assignee: string; due: string | null; page: number; enabled?: boolean
+  workspace: string; search: string; status: string; assignee: string; due: string | null; page: number; sources?: string[]; enabled?: boolean
 }
 export const emptyCrmFilters: CrmFilters = { workspace: '', search: '', status: '', assignee: '', due: null, page: 0 }
 
 export type EnquiryValue = { currency: string | null; amount: number }
 
 export function fetchCrmList(org: string, tab: CrmTab, filters: CrmFilters) {
-  return crmRpc<{ rows: (Enquiry | Client)[]; total: number; values?: EnquiryValue[] }>('crm_list', {
+  return crmRpc<{ rows: (Enquiry | Client)[]; total: number; values?: EnquiryValue[] }>(filters.sources?.length ? 'crm_list_filtered' : 'crm_list', {
     p_org: org, p_workspace: filters.workspace || null, p_tab: tab, p_search: filters.search,
     p_status: filters.status, p_assignee: filters.assignee, p_due: filters.due, p_page: filters.page,
+    ...(filters.sources?.length ? { p_sources: filters.sources } : {}),
   })
 }
 

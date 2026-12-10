@@ -1,24 +1,26 @@
 import { useDeferredValue, useEffect, useId, useState } from 'react'
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
-import { Check, Columns3, Globe, List, PencilLine, Search, SlidersHorizontal } from 'lucide-react'
+import { Check, CircleDashed, Columns3, Globe, List, PencilLine, Search, Users } from 'lucide-react'
 import * as Popover from '@radix-ui/react-popover'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { useSession } from '@/auth/SessionProvider'
 import { relative } from '@/lib/formatDate'
 import { supabase } from '@/lib/supabase'
-import { useEnquiryAssignees } from './enquiryFormQueries'
+import { enquirySources, useEnquiryAssignees } from './enquiryFormQueries'
 import { Modal } from '@/ui/dialog'
-import { EnquiryBoard, EnquiryMeta, EnquiryProjectLink } from './EnquiryBoard'
-import type { WorkspaceRow } from '@/shell/queries'
-import { Avatar, CrmSelect, Segments, StagePill, followUpLabel } from './controls'
+import { EnquiryBoard, EnquiryMeta, EnquiryProjectLink, sourceIcons } from './EnquiryBoard'
+import { FilterChips, FilterMenu } from '@/ui/FilterMenu'
+import { Avatar, Segments, StagePill, followUpLabel } from './controls'
 import { dateKey, formatEnquiryListValue, isOpen, openStages, saveEnquiryChanges, useFollowUps, useOpenEnquirySummary } from './enquiryPresentation'
 import { LostReason } from './LostReason'
 import { crmError, crmRpc, fetchCrmList, stages, type Enquiry, type Stage } from './queries'
 
-const workspaceOptions = (workspaces: WorkspaceRow[]) => [{ value: '', label: 'All workspaces' }, ...workspaces.map((w) => ({ value: w.id, label: w.name }))]
 const stageOptions = stages.map(([value, label]) => ({ value, label }))
-const defaultAssignees = [{ value: '', label: 'All assignees' }, { value: 'mine', label: 'Assigned to me' }, { value: 'unassigned', label: 'Unassigned' }]
+const sourceOptions = enquirySources.map(([value, label]) => {
+  const Icon = sourceIcons[value]
+  return { value, label, icon: <Icon size={14} /> }
+})
 const storageKey = 'lign.crm.enquiries.view'
 function readShowClosed(key: string) {
   try { return localStorage.getItem(key) === 'true' } catch { return false }
@@ -78,8 +80,8 @@ function Assignee({ name }: { name?: string | null }) {
   return name ? <span className="crm-assignee"><Avatar name={name} /><span>{name.trim().split(/\s+/)[0]}</span></span> : <span className="crm-muted">Unassigned</span>
 }
 
-export function Enquiries({ org, workspaces, workspace, all, open, create, connect, formConnected, highlighted, clearHighlight, convert }: {
-  org: string; workspaces: WorkspaceRow[]; workspace: string
+export function Enquiries({ org, workspace, all, open, create, connect, formConnected, highlighted, clearHighlight, convert }: {
+  org: string; workspace: string
   all: Pick<UseQueryResult<{ total: number }>, 'data' | 'isPending' | 'isError' | 'refetch'>
   open: (id: string) => void; convert?: (id: string) => void; create: () => void; connect?: () => void; formConnected: boolean; highlighted?: string; clearHighlight: (id: string) => void
 }) {
@@ -89,7 +91,11 @@ export function Enquiries({ org, workspaces, workspace, all, open, create, conne
   const stage = stages.find(([value]) => value === params.get('stage'))?.[0] ?? 'open'
   const closed = stage === 'won' || stage === 'lost'
   const search = params.get('q') ?? ''
-  const assignee = params.get('assignee') ?? ''
+  const rawAssignee = params.get('assignee') ?? ''
+  const assignee = rawAssignee === 'mine' ? 'me' : rawAssignee
+  const sources = (params.get('source') ?? '').split(',')
+  const selectedSources = sourceOptions.filter(({ value }) => sources.includes(value))
+  const sourceParam = selectedSources.map(({ value }) => value).join(',')
   const [limit, setLimit] = useState(1)
   const [lost, setLost] = useState<Enquiry>()
   const [moving, setMoving] = useState(false)
@@ -109,14 +115,21 @@ export function Enquiries({ org, workspaces, workspace, all, open, create, conne
   const dueCount = useFollowUps(org, day, workspace)
   const stats = useOpenEnquirySummary(org, workspace)
   const assignees = useEnquiryAssignees(org)
-  const assigneeOptions = (assignees.data ?? []).map((member) => ({ value: member.id, label: member.name }))
+  const currentName = assignees.data?.find(({ id }) => id === user?.id)?.name ?? user?.email
+  const assigneeOptions = [
+    { value: '', label: 'Anyone', icon: <Users size={14} /> },
+    { value: 'me', label: 'Me', icon: <Avatar name={currentName} /> },
+    { value: 'unassigned', label: 'Unassigned', icon: <CircleDashed size={16} /> },
+    ...(assignees.data ?? []).filter(({ id }) => id !== user?.id).map(({ id, name }) =>
+      ({ value: id, label: name, icon: <Avatar name={name} /> })),
+  ]
   const matches = useQuery({
-    queryKey: ['crm', org, 'enquiry-view', workspace, deferredSearch, board ? 'all' : stage, due, assignee, view, limit, day],
+    queryKey: ['crm', user?.id, org, 'enquiry-view', workspace, deferredSearch, board ? 'all' : stage, due, assignee, sourceParam, view, limit, day],
     queryFn: async () => {
       const statuses = board ? stages.map(([status]) => status) : stage === 'open' ? openStages : [stage]
       return Promise.all(statuses.map(async (status) => {
         const pages = await Promise.all(Array.from({ length: limit }, (_, page) => fetchCrmList(org, 'enquiries', {
-          workspace, search: deferredSearch, status, assignee, due: due ? day : null, page,
+          workspace, search: deferredSearch, status, assignee, sources: selectedSources.map(({ value }) => value), due: due ? day : null, page,
         })))
         return { status, total: pages[0].total, values: pages[0].values, rows: pages.flatMap((page) => page.rows as Enquiry[]) }
       }))
@@ -138,8 +151,13 @@ export function Enquiries({ org, workspaces, workspace, all, open, create, conne
       return new Map(data.map((row) => [row.id, row.name]))
     },
   })
-  const filters = Number(Boolean(workspace)) + Number(Boolean(assignee))
-  const hasFilters = Boolean(filters || deferredSearch || due)
+  const filterChips = [
+    ...(assignee ? [{ label: 'Assignee: ' + (assigneeOptions.find(({ value }) => value === assignee)?.label ?? 'Selected member'),
+      remove: () => setFilters({ assignee: '' }) }] : []),
+    ...selectedSources.map(({ value, label }) => ({ label: 'Source: ' + label,
+      remove: () => setFilters({ source: selectedSources.filter((source) => source.value !== value).map((source) => source.value).join(',') }) })),
+  ]
+  const hasFilters = Boolean(filterChips.length || deferredSearch || due)
   const firstRun = all.data?.total === 0 && !rows.length
   const showToolbar = Boolean(all.data?.total || rows.length)
   function setFilters(changes: Record<string, string>) {
@@ -151,7 +169,8 @@ export function Enquiries({ org, workspaces, workspace, all, open, create, conne
     setParams(next, { replace: true, preventScrollReset: true })
     setLimit(1)
   }
-  const clear = () => setFilters({ q: '', stage: '', due: '', assignee: '', workspace: '', ws: '' })
+  const clearMenu = () => setFilters({ assignee: '', source: '' })
+  const clear = () => setFilters({ q: '', stage: '', due: '', assignee: '', source: '' })
   function requestMove(item: Enquiry, status: Stage) {
     if (moving || item.converted_at || item.status === status) return
     if (status === 'lost') setLost(item)
@@ -190,6 +209,7 @@ export function Enquiries({ org, workspaces, workspace, all, open, create, conne
         </div>}
         {!board && !closed && !!(dueCount.data || due) && <button type="button" className="management-button crm-due-chip" aria-pressed={due}
           onClick={() => setFilters({ due: due ? '' : '1' })}>Follow-ups due {dueCount.data ?? 0}</button>}
+        <FilterChips chips={filterChips} />
         <div className="crm-tools">
           <input className="crm-search crm-enquiry-search" aria-label="Search enquiries" type="search" placeholder="Search enquiries" value={search}
             onChange={(event) => setFilters({ q: event.target.value })} />
@@ -206,17 +226,13 @@ export function Enquiries({ org, workspaces, workspace, all, open, create, conne
               </Popover.Content>
             </Popover.Portal>
           </Popover.Root>
-          <Popover.Root>
-            <Popover.Trigger asChild><button type="button" className="management-button crm-filter" data-filtered={filters > 0}><SlidersHorizontal size={14} />Filter{filters > 0 && ' · ' + filters}</button></Popover.Trigger>
-            <Popover.Portal><Popover.Content className="lign-warm shell-menu crm-filter-panel" align="end" sideOffset={6} collisionPadding={12}>
-              {workspaces.length > 1 && <div className="crm-field"><span>Workspace</span><CrmSelect label="Workspace" value={workspace} options={workspaceOptions(workspaces)}
-                onChange={(value) => setFilters({ workspace: value, ws: '', assignee: '' })} /></div>}
-              <div className="crm-field"><span>Assignee</span><CrmSelect label="Assignee" value={assignee}
-                options={[...defaultAssignees, ...assigneeOptions]}
-                onChange={(value) => setFilters({ assignee: value })} /></div>
-              {filters > 0 && <button type="button" className="auth-link" onClick={() => setFilters({ workspace: '', ws: '', assignee: '' })}>Clear</button>}
-            </Popover.Content></Popover.Portal>
-          </Popover.Root>
+          <FilterMenu chips={filterChips} clear={clearMenu} sections={[
+            { label: 'Assignee', options: assigneeOptions, searchAfter: 3, showSearch: (assignees.data?.length ?? 0) > 8,
+              value: assignee, onChange: (value) => setFilters({ assignee: value }) },
+            { label: 'Source', options: sourceOptions, value: selectedSources.map(({ value }) => value),
+              onChange: (value) => setFilters({ source: sourceOptions.filter((option) =>
+                option.value === value ? !sources.includes(value) : sources.includes(option.value)).map((option) => option.value).join(',') }) },
+          ]} />
           <div className="crm-view" role="group" aria-label="Enquiry view">
             {([{ key: 'list', label: 'List', Icon: List }, { key: 'board', label: 'Board', Icon: Columns3 }] as const).map(({ key, label, Icon }) => <button type="button" key={key}
               className="crm-icon-button" aria-label={label} aria-pressed={view === key} onClick={() => {

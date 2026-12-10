@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react'
 import { Link, useNavigate } from 'react-router'
 import * as Tabs from '@radix-ui/react-tabs'
-import { Archive, CheckCircle2, Filter, Mail, MailOpen, Settings, X } from 'lucide-react'
+import { Archive, CheckCircle2, Mail, MailOpen, Settings, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Dialog, DialogContent, DialogTitle } from '@/ui/dialog'
+import { FilterChips, FilterMenu } from '@/ui/FilterMenu'
 import { relative } from '@/lib/formatDate'
 import { AssetCardThumb } from '@/features/files/AssetCardThumb'
 import { fetchDrawer, useDrawerActions, useDrawerFeed } from './drawerQueries'
@@ -44,7 +45,6 @@ export default function NotificationsDrawer({ org, unreadCount, archivedInitiall
   const [archived, setArchived] = useState(archivedInitially)
   const [tabChoice, setTab] = useState<Tab | undefined>(archivedInitially ? 'all' : undefined)
   const tab = tabChoice ?? (unreadCount ? 'unread' : 'all')
-  const [filterOpen, setFilterOpen] = useState(false)
   const [project, setProject] = useState('')
   const [type, setType] = useState<DrawerType | ''>('')
   const [highlighted, setHighlighted] = useState<DrawerNotification>()
@@ -63,7 +63,13 @@ export default function NotificationsDrawer({ org, unreadCount, archivedInitiall
     if (tabChoice === undefined && (unreadCount !== undefined || query.data)) setTab(unread > 0 ? 'unread' : 'all')
   }, [tabChoice, unread, unreadCount, query.data])
   const filtered = Boolean(archived || project || type)
-  const count = Number(archived) + Number(Boolean(project)) + Number(Boolean(type))
+  const projectOptions = (query.data?.pages[0]?.projects ?? []).map(({ id, name }) => ({ value: id, label: name }))
+  const typeOptions = notificationTypes.map(([value, label]) => ({ value, label }))
+  const filterChips = [
+    ...(project ? [{ label: 'Project: ' + (projectOptions.find(({ value }) => value === project)?.label ?? 'Selected project'), remove: () => setProject('') }] : []),
+    ...(type ? [{ label: 'Type: ' + (typeOptions.find(({ value }) => value === type)?.label ?? 'Selected type'), remove: () => setType('') }] : []),
+    ...(archived ? [{ label: 'Archived', remove: () => setArchived(false) }] : []),
+  ]
   const clear = () => {
     setArchived(false)
     setProject('')
@@ -143,31 +149,17 @@ export default function NotificationsDrawer({ org, unreadCount, archivedInitiall
               <Tabs.Trigger value="unread">Unread <span className="notification-count" data-has-count={unread > 0}>{unread}</span></Tabs.Trigger>
               <Tabs.Trigger value="all">All</Tabs.Trigger>
             </Tabs.List>
-            <button type="button" className="notification-pill" aria-expanded={filterOpen} aria-controls="notification-filters" onClick={() => setFilterOpen((open) => !open)}>
-              <Filter size={14} aria-hidden="true" /> Filter{count ? ` · ${count}` : ''}
-            </button>
+            <FilterMenu chips={filterChips} clear={clear} sections={[
+              { label: 'Project', value: project, options: [{ value: '', label: 'All projects' }, ...projectOptions], searchAfter: 1, onChange: setProject },
+              { label: 'Type', value: type, options: [{ value: '', label: 'All types' }, ...typeOptions], onChange: (value) => setType(value as DrawerType | '') },
+              { label: 'Archive', value: archived ? ['archived'] : [], options: [{ value: 'archived', label: 'Show archived' }],
+                onChange: () => {
+                  setArchived(!archived)
+                  if (!archived) setTab('all')
+                } },
+            ]} />
           </div>
-          <div id="notification-filters" className="notification-filters" hidden={!filterOpen}>
-            <label>Project
-              <select aria-label="Project" value={project} onChange={(event) => setProject(event.target.value)}>
-                <option value="">All projects</option>
-                {query.data?.pages[0]?.projects.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
-              </select>
-            </label>
-            <label>Type
-              <select aria-label="Type" value={type} onChange={(event) => setType(event.target.value as DrawerType | '')}>
-                <option value="">All types</option>
-                {notificationTypes.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-              </select>
-            </label>
-            <label className="notification-archive-filter">
-              <input type="checkbox" checked={archived} onChange={(event) => {
-                setArchived(event.target.checked)
-                if (event.target.checked) setTab('all')
-              }} /> Show archived
-            </label>
-            {filtered && <button className="notification-text-button" onClick={clear}>Clear filters</button>}
-          </div>
+          <FilterChips chips={filterChips} />
           <Tabs.Content key={tab} value={tab} ref={scroll} className="notification-scroll" aria-busy={query.isPending || undefined}>
             {query.isPending ? <p className="notification-status" role="status">Loading notifications…</p>
               : query.isError && !distinct.length ? <p className="notification-status" role="alert">Could not load notifications. <button className="notification-text-button" onClick={() => void query.refetch()}>Retry</button></p>

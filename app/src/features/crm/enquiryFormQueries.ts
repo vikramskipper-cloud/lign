@@ -4,7 +4,7 @@ import { useSession } from '@/auth/SessionProvider'
 import { crmRpc, type ClientKind } from './queries'
 
 export const enquirySources = [
-  ['call', 'Call'], ['email', 'Email'], ['referral', 'Referral'], ['walk_in', 'Walk-in'], ['website', 'Website'], ['other', 'Other'],
+  ['call', 'Call'], ['email', 'Email'], ['whatsapp', 'WhatsApp'], ['referral', 'Referral'], ['walk_in', 'Walk-in'], ['website', 'Website'], ['other', 'Other'],
 ] as const
 export type EnquirySource = typeof enquirySources[number][0]
 export const enquirySourceLabels: Record<string, string> = {

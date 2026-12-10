@@ -134,6 +134,29 @@ assert.equal(
   'brief',
 )
 
+const leadMember = ok(await service.from('workspace_members').select('id')
+  .eq('workspace_id', fixture.wsA).eq('user_id', fixture.people.owner.userId).single()).id
+ok(await owner.rpc('add_project_participant', {
+  p_project_id: held.id, p_workspace_member_id: leadMember, p_stakeholder_id: null, p_role: 'lead',
+}))
+ok(await service.from('project_briefs').insert({
+  project_id: held.id, workspace_id: fixture.wsA, created_by: fixture.people.owner.userId,
+  document: { disciplines: ['architecture'], fields: [], items: [], references: [] },
+}))
+const filteredArgs = {
+  p_org_id: fixture.orgId, p_workspace_id: fixture.wsA, p_search: label,
+  p_status: 'all', p_page: 9, p_lead: fixture.people.owner.userId, p_type: 'architecture',
+}
+const filtered = ok(await owner.rpc('list_studio_projects_filtered', filteredArgs))
+assert.equal(filtered.total, 1)
+assert.equal(filtered.page, 1)
+assert.equal(filtered.counts.on_hold, 1)
+assert.deepEqual(filtered.rows.map(({ id }) => id), [held.id])
+assert(filtered.filters.leads.some(({ id }) => id === fixture.people.owner.userId))
+assert(filtered.filters.types.includes('architecture'))
+assert.equal(ok(await owner.rpc('list_studio_projects_filtered', { ...filteredArgs, p_type: 'interiors' })).total, 0)
+assert.equal(ok(await outsider.rpc('list_studio_projects_filtered', filteredArgs)).total, 0)
+
 const allStudio = await list(owner, { p_workspace_id: null, p_search: '' })
 assert(allStudio.total >= 19)
 console.log(

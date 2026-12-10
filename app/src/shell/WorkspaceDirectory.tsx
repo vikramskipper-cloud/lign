@@ -24,6 +24,8 @@ import { humanizeError } from '@/features/shared/errors'
 import { qk } from '@/lib/queryKeys'
 import { useConfirm } from '@/ui/dialog'
 import { PageSummary } from '@/ui/PageSummary'
+import { FilterChips, FilterMenu } from '@/ui/FilterMenu'
+import { studioDisciplines, useOrganizationDesignProfile } from '@/features/organization/designProfile'
 import '@/features/organization/navigation.css'
 
 const OrganizationNewProject = lazy(
@@ -40,6 +42,10 @@ export function Component() {
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
   const scope = params.get('workspace') ?? params.get('ws') ?? ''
   const search = params.get('q') ?? ''
+  const rawLead = params.get('lead') ?? ''
+  const lead = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(rawLead) ? rawLead.toLowerCase() : ''
+  const projectType = params.get('type') ?? ''
+  const design = useOrganizationDesignProfile(orgId)
   const [settledSearch, setSettledSearch] = useState(search.trim())
   useEffect(() => {
     const debounce = window.setTimeout(
@@ -64,6 +70,7 @@ export function Component() {
     status,
     settledSearch,
     page,
+    { lead, type: projectType },
   )
   const rows = portfolio.data?.rows ?? []
   const details = usePortfolioProjectDetails(
@@ -78,19 +85,22 @@ export function Component() {
     if (orgId) rememberProjectsPath(orgId, projectsPath)
   }, [orgId, projectsPath])
 
-  const setFilter = (key: string, value: string) =>
+  const updateFilters = (changes: Record<string, string>) =>
     setParams(
       (old) => {
         const next = new URLSearchParams(old)
         next.delete('ws')
         if (scope) next.set('workspace', scope)
-        if (key !== 'page') next.delete('page')
-        if (value) next.set(key, value)
-        else next.delete(key)
+        if (!Object.hasOwn(changes, 'page')) next.delete('page')
+        for (const [key, value] of Object.entries(changes)) {
+          if (value) next.set(key, value)
+          else next.delete(key)
+        }
         return next
       },
-      { replace: key === 'q' },
+      { replace: Object.hasOwn(changes, 'q') },
     )
+  const setFilter = (key: string, value: string) => updateFilters({ [key]: value })
   const restore = useMutation({
     mutationFn: async (project: PortfolioProject) => {
       const { data, error } = await supabase.rpc('restore_archived_project', {
@@ -173,6 +183,14 @@ export function Component() {
       Boolean(counts?.archived),
   )
   const showArchive = status === 'archived'
+  const facets = portfolio.data?.filters
+  const typeLabels = new Map(studioDisciplines(design.data).catalog.map(({ id, label }) => [id, label]))
+  const leadOptions = [{ value: '', label: 'Any lead' }, ...(facets?.leads ?? []).map(({ id, name }) => ({ value: id, label: name }))]
+  const typeOptions = [{ value: '', label: 'Any project type' }, ...(facets?.types ?? []).map((id) => ({ value: id, label: typeLabels.get(id) ?? id }))]
+  const filterChips = [
+    ...(lead ? [{ label: 'Lead: ' + (leadOptions.find(({ value }) => value === lead)?.label ?? 'Selected lead'), remove: () => setFilter('lead', '') }] : []),
+    ...(projectType ? [{ label: 'Project type: ' + (typeLabels.get(projectType) ?? projectType), remove: () => setFilter('type', '') }] : []),
+  ]
 
   return (
     <div className="management-page">
@@ -237,6 +255,7 @@ export function Component() {
             </button>
           ))}
         </div>
+        <FilterChips chips={filterChips} />
         <div className="project-search-controls">
           <label className="project-search">
             <span className="sr-only">Search name or code</span>
@@ -248,6 +267,10 @@ export function Component() {
               onChange={(event) => setFilter('q', event.target.value)}
             />
           </label>
+          <FilterMenu chips={filterChips} clear={() => updateFilters({ lead: '', type: '' })} sections={[
+            { label: 'Lead', value: lead, options: leadOptions, searchAfter: 1, onChange: (value) => setFilter('lead', value) },
+            { label: 'Project type', value: projectType, options: typeOptions, onChange: (value) => setFilter('type', value) },
+          ]} />
         </div>
       </div>
       {manageable.isError && (

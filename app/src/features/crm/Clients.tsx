@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { Building2, Check, ChevronDown, SlidersHorizontal, X } from 'lucide-react'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/ui/dropdown-menu'
+import { Building2, Check, ChevronDown } from 'lucide-react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/ui/dropdown-menu'
+import { FilterChips, FilterMenu } from '@/ui/FilterMenu'
 import { absolute } from '@/lib/formatDate'
 import type { WorkspaceRow } from '@/shell/queries'
 import { Avatar } from './controls'
@@ -44,7 +45,6 @@ export function Clients({ org, admin, open, edit, create, newEnquiry, workspaces
   const [debounced, setDebounced] = useState('')
   const [page, setPage] = useState(0)
   const [accessClient, setAccessClient] = useState<Client>()
-  const typeTrigger = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(search.trim()), 300)
     return () => window.clearTimeout(timer)
@@ -73,30 +73,18 @@ export function Clients({ org, admin, open, edit, create, newEnquiry, workspaces
   }
   const setKind = (value: ClientKind | 'all') => updateParam('type', value === 'all' ? undefined : value)
 
+  const clearType = () => setKind('all')
+  const chips = kind === 'all' ? [] : [{ label: 'Type: ' + typeLabel, remove: clearType }]
   return <>
     <div className="crm-toolbar crm-client-toolbar">
+      <FilterChips chips={chips} />
       <div className="crm-tools">
         <input className="crm-search crm-client-search" aria-label="Search clients or contacts" type="search" placeholder="Search clients or contacts" value={search}
           onChange={(event) => { setSearch(event.target.value); setPage(0) }}
           onKeyDown={(event) => { if (event.key === 'Escape' && search) { event.preventDefault(); clearSearch() } }} />
-        <div className="crm-client-type" data-filtered={kind !== 'all'}>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild><button type="button" ref={typeTrigger} className="management-button crm-client-type-trigger">
-              <SlidersHorizontal size={14} aria-hidden="true" />{kind === 'all' ? 'Filter' : 'Type: ' + typeLabel}
-            </button></DropdownMenuTrigger>
-            <DropdownMenuContent className="lign-warm shell-menu crm-client-type-menu" align="end">
-              <DropdownMenuLabel className="shell-menu-label">Type</DropdownMenuLabel>
-              <DropdownMenuRadioGroup value={kind}>
-                {clientTypes.map((option) => <DropdownMenuRadioItem key={option.value} value={option.value} onSelect={() => setKind(option.value)}>
-                  {option.label}{option.value === kind && <Check size={14} className="shell-menu-check" aria-hidden="true" />}
-                </DropdownMenuRadioItem>)}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          {kind !== 'all' && <button type="button" className="crm-client-type-clear" aria-label="Remove type filter" onClick={() => { setKind('all'); typeTrigger.current?.focus() }}>
-            <X size={14} aria-hidden="true" />
-          </button>}
-        </div>
+        <FilterMenu chips={chips} clear={clearType} sections={[
+          { label: 'Type', options: [...clientTypes], value: kind, onChange: (value) => setKind(value as ClientKind | 'all') },
+        ]} />
         <DropdownMenu>
           <DropdownMenuTrigger asChild><button type="button" className="management-button crm-client-sort">
             Sort: {sortLabel}<ChevronDown size={14} aria-hidden="true" />
