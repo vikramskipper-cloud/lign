@@ -1,4 +1,4 @@
-import { getCountries, parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/max'
+import { getCountries, parseIncompletePhoneNumber, parsePhoneNumberFromString, validatePhoneNumberLength, type CountryCode } from 'libphonenumber-js/max'
 
 export const PHONE_ERROR = 'Enter a valid phone number for the selected country.'
 export type PhoneRegion = { timeZone?: string; currency?: string }
@@ -23,6 +23,18 @@ export function defaultPhoneCountry(regional?: PhoneRegion): CountryCode {
 
 export function parseContactPhone(value: string, country?: CountryCode) {
   return parsePhoneNumberFromString(value.trim(), { defaultCountry: country, extract: false })
+}
+
+export function isPhoneInputTooLong(value: string, country: CountryCode) {
+  const parsed = parseContactPhone(value, country)
+  const digits = parseIncompletePhoneNumber(value)
+  const international = digits.startsWith('+')
+  const isIndian = international ? digits.startsWith('+91') : country === 'IN'
+  // With +91 shown separately, collect the ten-digit contact number without the trunk prefix.
+  const nationalDigits = parsed?.nationalNumber ?? (international ? digits.slice(3) : digits.replace(/^0/, ''))
+  return (isIndian && nationalDigits.length > 10)
+    || (parsed?.ext?.length ?? 0) > 6
+    || validatePhoneNumberLength(value, country) === 'TOO_LONG'
 }
 
 export function validContactPhone(value: string, country?: CountryCode) {
