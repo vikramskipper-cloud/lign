@@ -13,7 +13,7 @@ import { PageSummary } from '@/ui/PageSummary'
 import { toast } from 'sonner'
 import { MoreActions } from './controls'
 import { useWebsiteForm, websiteFormLink } from './intakeQueries'
-import { dateKey, useFollowUps, useOpenEnquirySummary } from './enquiryPresentation'
+import { dateKey, formatCompactEnquiryValue, useFollowUps, useOpenEnquirySummary } from './enquiryPresentation'
 import { useScopedClientList } from './clientList'
 import { CrmEditor } from './CrmEditor'
 import { CreateClientModal } from './CreateClientModal'
@@ -32,13 +32,29 @@ const NewEnquiryModal = lazy(() => import('./NewEnquiryModal').then((module) => 
 const NewProject = lazy(() => import('@/features/projects/NewProjectDialog').then((module) => ({ default: module.NewProjectDialog })))
 
 function EnquirySummary({ org, workspace, liveFormPath }: { org: string; workspace: string; liveFormPath?: string }) {
+  const { user } = useSession()
   const { data: summary } = useOpenEnquirySummary(org, workspace)
   const { data: due } = useFollowUps(org, dateKey(), workspace)
+  const { data: closed } = useQuery({
+    queryKey: ['crm', user?.id, org, 'closed-summary', workspace],
+    enabled: Boolean(user && summary?.open === 0),
+    queryFn: async () => {
+      const [won, lost] = await Promise.all((['won', 'lost'] as const).map((status) =>
+        fetchCrmList(org, 'enquiries', { ...emptyCrmFilters, workspace, status })))
+      return { won: won.total, wonValue: won.values?.map(formatCompactEnquiryValue).join(' / '), lost: lost.total }
+    },
+  })
   const open = summary?.open ?? 0
+  const closedParts = open === 0 && closed ? [
+    closed.won > 0 ? `${closed.won} won` : null,
+    closed.wonValue || null,
+    closed.lost > 0 ? `${closed.lost} lost` : null,
+  ] : []
   return <PageSummary parts={[
     open > 0 ? `${open} open` : null,
     open > 0 && due != null ? <span className={due > 0 ? 'crm-summary-attention' : undefined}>{due} follow-ups due</span> : null,
     summary?.pipeline ? `${summary.pipeline} in pipeline` : null,
+    ...closedParts,
     liveFormPath ? <Link className="crm-form-connected" to={liveFormPath} aria-label="Website form live">Form live</Link> : null,
   ]} />
 }

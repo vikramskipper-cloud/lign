@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { DropdownMenuItem, DropdownMenuPortal, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from '@/ui/dropdown-menu'
 import { Avatar, MoreActions } from './controls'
 import { enquirySourceLabels } from './enquiryFormQueries'
-import { dateKey, formatEnquiryListValue, isOpen } from './enquiryPresentation'
+import { dateKey, formatCompactEnquiryValue, formatEnquiryListValue, isOpen } from './enquiryPresentation'
 import { stages, type Enquiry, type EnquiryValue, type Stage } from './queries'
 
 const dragType = 'application/lign-enquiry'
@@ -26,15 +26,6 @@ export function EnquiryMeta({ item, iconOnly = false }: { item: Enquiry; iconOnl
   </>
 }
 
-function compactValue({ amount, currency }: EnquiryValue) {
-  const options: Intl.NumberFormatOptions = currency
-    ? { style: 'currency', currency, currencyDisplay: 'narrowSymbol' }
-    : {}
-  return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : undefined, {
-    ...options, notation: 'compact', minimumFractionDigits: amount >= 1000 ? 1 : 0, maximumFractionDigits: 1,
-  }).format(amount)
-}
-
 function FollowUp({ date }: { date: string }) {
   const overdue = (Date.parse(dateKey()) - Date.parse(date)) / dayMs
   const formatted = new Date(date + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')
@@ -45,23 +36,28 @@ function FollowUp({ date }: { date: string }) {
 
 export function EnquiryProjectLink({ item, name }: { item: Enquiry; name?: string }) {
   if (!item.project_id || !item.project_workspace_id) return null
-  return <Link className="auth-link" to={`/workspace/${item.project_workspace_id}/project/${item.project_id}/overview`}
+  return <Link className="auth-link crm-enquiry-project-link" to={`/workspace/${item.project_workspace_id}/project/${item.project_id}/overview`}
+    title={name}
     onClick={(event) => event.stopPropagation()}>{name ?? 'Project'} →</Link>
 }
 
-function BoardCardDetails({ item, projectName }: { item: Enquiry; projectName?: string }) {
-  if (item.status === 'lost') return <div className="crm-board-details">
-    <span>Lost{item.lost_reason && ' · ' + item.lost_reason}</span>
-  </div>
-  if (item.status === 'won') return <div className="crm-board-details">
-    <span>Won{item.closed_at && ' ' + new Date(item.closed_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
-    <EnquiryProjectLink item={item} name={projectName} />
-  </div>
-  if (item.estimated_value == null && !item.follow_up_on) return null
-  return <div className="crm-board-details">
-    <span className="crm-board-value">{formatEnquiryListValue(item.estimated_value, item.currency)}</span>
-    {item.follow_up_on && <FollowUp date={item.follow_up_on} />}
-  </div>
+function BoardCardDetails({ item, projectName, quiet }: { item: Enquiry; projectName?: string; quiet: boolean }) {
+  const value = formatEnquiryListValue(item.estimated_value, item.currency)
+  return <>
+    <div className="crm-board-details">
+      <div className="crm-board-card-status">
+        {quiet && <span className="crm-board-quiet" title="Gone quiet"><span className="sr-only">Gone quiet</span></span>}
+        {item.status === 'lost' ? <span title={item.lost_reason ?? undefined}>Lost{item.lost_reason && ' · ' + item.lost_reason}</span>
+          : item.status === 'won' ? <span>Won{item.closed_at && ' ' + new Date(item.closed_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+          : <>
+            {value && <span className="crm-board-value" title={value}>{value}</span>}
+            {item.follow_up_on && <FollowUp date={item.follow_up_on} />}
+          </>}
+      </div>
+      <span className="crm-board-assignee" title={item.assignee_name ?? 'Unassigned'}><Avatar name={item.assignee_name} /></span>
+    </div>
+    {item.status === 'won' && <EnquiryProjectLink item={item} name={projectName} />}
+  </>
 }
 
 type Group = { status: Stage; rows: Enquiry[]; total: number; values?: EnquiryValue[] }
@@ -75,12 +71,12 @@ export function EnquiryBoard({ groups, showClosed, expandedClosed, toggleClosed,
   const [dropStage, setDropStage] = useState<Stage>()
   function stopDrag() { setDragging(undefined); setDropStage(undefined) }
 
-  return <div className="crm-board" aria-label="Enquiries by stage" data-dragging={Boolean(dragging)}>
+  return <div className="crm-board" aria-label="Enquiries by stage" data-show-closed={showClosed} data-dragging={Boolean(dragging)}>
     {stages.map(([status, label]) => {
       const group = groups.find((entry) => entry.status === status)
       const closed = !isOpen(status)
       const collapsed = closed && !showClosed && !expandedClosed.includes(status)
-      const totalValue = group?.values?.map(compactValue).join(' · ')
+      const totalValue = group?.values?.map(formatCompactEnquiryValue).join(' · ')
       return <section className="crm-board-column" key={status} data-stage={status} data-collapsed={collapsed} data-drop={dropStage === status}
         onDragOver={(event) => {
           if (event.dataTransfer.types.includes(dragType)) {
@@ -145,11 +141,7 @@ export function EnquiryBoard({ groups, showClosed, expandedClosed, toggleClosed,
                     </MoreActions>
                   </div>}
                 </div>
-                <BoardCardDetails item={item} projectName={item.project_id ? projects?.get(item.project_id) : undefined} />
-                <footer className="crm-board-card-footer">
-                  {quiet && <span className="crm-board-quiet" title="Gone quiet"><span className="sr-only">Gone quiet</span></span>}
-                  <span className="crm-board-assignee" title={item.assignee_name ?? 'Unassigned'}><Avatar name={item.assignee_name} /></span>
-                </footer>
+                <BoardCardDetails item={item} quiet={quiet} projectName={item.project_id ? projects?.get(item.project_id) : undefined} />
               </article>
             })}
           </div>

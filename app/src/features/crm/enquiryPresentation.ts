@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { useSession } from '@/auth/SessionProvider'
-import { crmRpc, emptyCrmFilters, fetchCrmList, type Enquiry, type Stage } from './queries'
+import { crmRpc, emptyCrmFilters, fetchCrmList, type Enquiry, type EnquiryValue, type Stage } from './queries'
 
 export function useFollowUps(org: string | undefined, day: string, workspace = '') {
   const { user } = useSession()
@@ -54,6 +54,15 @@ export function dateKey(date = new Date()) {
 }
 
 export const isOpen = (stage: Stage) => openStages.includes(stage)
+
+export function formatCompactEnquiryValue({ amount, currency }: EnquiryValue) {
+  const options: Intl.NumberFormatOptions = currency
+    ? { style: 'currency', currency, currencyDisplay: 'narrowSymbol' }
+    : {}
+  return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : undefined, {
+    ...options, notation: 'compact', minimumFractionDigits: amount >= 1000 ? 1 : 0, maximumFractionDigits: 1,
+  }).format(amount)
+}
 
 export function formatEnquiryListValue(amount: number | null, currency: string | null) {
   if (amount == null) return null

@@ -865,15 +865,34 @@ if (process.env.PLAYWRIGHT_MODULE) {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
     await page.setViewportSize({ width: 1440, height: 1000 })
     await page.getByRole('button', { name: 'Board', exact: true }).click()
-    await page.getByRole('button', { name: 'Show closed', exact: true }).waitFor()
+    const showClosed = page.getByRole('button', { name: 'Show closed', exact: true })
+    await showClosed.waitFor()
     assert.equal(await page.getByRole('tablist', { name: 'Enquiry stages' }).count(), 0)
     const column = (stage) => page.locator(`.crm-board-column[data-stage="${stage}"]`)
     await column('new').getByRole('heading').waitFor()
-    assert.equal(Math.round((await column('new').boundingBox()).width), 280)
+    const newWidth = (await column('new').boundingBox()).width
+    assert(newWidth > 280 && newWidth <= 360)
     assert.equal(Math.round((await column('won').boundingBox()).width), 56)
-    await page.getByRole('button', { name: 'Show closed', exact: true }).click()
-    await column('won').getByRole('link', { name: 'Riverside Fit-out →', exact: true }).waitFor()
-    await page.getByRole('button', { name: 'Show closed', exact: true }).click()
+    const board = page.locator('.crm-board')
+    const headers = () => board.locator('.crm-board-header').evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height))
+    assert.deepEqual(await headers(), [36, 36, 36])
+    await showClosed.click()
+    const wonLink = column('won').getByRole('link', { name: 'Riverside Fit-out →', exact: true })
+    await wonLink.waitFor()
+    assert.equal(await wonLink.evaluate((link) => getComputedStyle(link, '::after').content), 'none')
+    assert.equal(await wonLink.evaluate((link) => link.previousElementSibling.querySelector('.crm-avatar') !== null), true)
+    assert.deepEqual(await headers(), [36, 36, 36, 36, 36])
+    const widths = await board.locator('.crm-board-column').evaluateAll((columns) => columns.map((node) => node.getBoundingClientRect().width))
+    assert(widths.every((width) => width >= 220 && Math.abs(width - widths[0]) < 1))
+    assert(await board.evaluate((node) => node.scrollWidth <= node.clientWidth))
+    await page.setViewportSize({ width: 1100, height: 900 })
+    assert(await board.evaluate((node) => node.scrollWidth > node.clientWidth))
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await page.reload()
+    await showClosed.and(page.locator('[aria-pressed="true"]')).waitFor()
+    assert.equal(await page.evaluate((id) => localStorage.getItem('lign.crm.enquiries.showClosed.' + id), fixture.people.owner.userId), 'true')
+    await showClosed.click()
     await page.getByRole('button', { name: /^Expand Won/ }).waitFor()
     const prospectCard = page.locator('.crm-board-card').filter({ has: page.getByRole('button', { name: 'Embedded prospect', exact: true }) })
     async function moveFromMenu(title, stage) {
@@ -935,6 +954,17 @@ if (process.env.PLAYWRIGHT_MODULE) {
     const convertedBrief = ok(await owner.rpc('get_project_brief', { p_project_id: convertedProjectId })).brief.document
     assert.deepEqual(convertedBrief.disciplines, ['landscaping'])
     assert.equal(convertedBrief.fields.find(({ id }) => id === 'budget').answer, copiedEstimate)
+    const closedWorkspace = await createWorkspace(otherOrg, 'Closed enquiries')
+    for (const [name, value] of [['Won studio A', 400000], ['Won studio B', 600000]]) {
+      ok(await owner.rpc('crm_save_enquiry', {
+        p_workspace: closedWorkspace, p_id: null,
+        p_data: { name, status: 'won', estimated_value: value, currency: 'USD' },
+      }))
+    }
+    await page.goto(base + '/crm/enquiries?org=' + otherOrg + '&workspace=' + closedWorkspace)
+    const closedSummary = page.locator('.management-heading .page-summary')
+    await closedSummary.getByText('2 won', { exact: true }).waitFor()
+    await closedSummary.getByText('$1.0M', { exact: true }).waitFor()
     await page.setViewportSize({ width: 820, height: 1000 })
     const addClientForList = (name, kind, website) => owner.rpc('crm_save_client', {
       p_workspace: null, p_id: null, p_data: { organization_id: org, name, kind, website },

@@ -1,9 +1,10 @@
 import { useDeferredValue, useEffect, useId, useState } from 'react'
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
-import { Columns3, Globe, List, PencilLine, Search, SlidersHorizontal } from 'lucide-react'
+import { Check, Columns3, Globe, List, PencilLine, Search, SlidersHorizontal } from 'lucide-react'
 import * as Popover from '@radix-ui/react-popover'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
+import { useSession } from '@/auth/SessionProvider'
 import { relative } from '@/lib/formatDate'
 import { supabase } from '@/lib/supabase'
 import { useEnquiryAssignees } from './enquiryFormQueries'
@@ -19,6 +20,9 @@ const workspaceOptions = (workspaces: WorkspaceRow[]) => [{ value: '', label: 'A
 const stageOptions = stages.map(([value, label]) => ({ value, label }))
 const defaultAssignees = [{ value: '', label: 'All assignees' }, { value: 'mine', label: 'Assigned to me' }, { value: 'unassigned', label: 'Unassigned' }]
 const storageKey = 'lign.crm.enquiries.view'
+function readShowClosed(key: string) {
+  try { return localStorage.getItem(key) === 'true' } catch { return false }
+}
 const emptyStage: Record<Stage | 'open', string> = {
   open: 'No open enquiries yet.',
   new: 'No new enquiries yet.',
@@ -80,6 +84,7 @@ export function Enquiries({ org, workspaces, workspace, all, open, create, conne
   open: (id: string) => void; convert?: (id: string) => void; create: () => void; connect?: () => void; formConnected: boolean; highlighted?: string; clearHighlight: (id: string) => void
 }) {
   const cache = useQueryClient()
+  const { user } = useSession()
   const [params, setParams] = useSearchParams()
   const stage = stages.find(([value]) => value === params.get('stage'))?.[0] ?? 'open'
   const closed = stage === 'won' || stage === 'lost'
@@ -90,7 +95,9 @@ export function Enquiries({ org, workspaces, workspace, all, open, create, conne
   const [moving, setMoving] = useState(false)
   const [won, setWon] = useState<Enquiry>()
   const [followingUp, setFollowingUp] = useState<Enquiry>()
-  const [showClosed, setShowClosed] = useState(false)
+  const closedKey = 'lign.crm.enquiries.showClosed.' + (user?.id ?? 'anonymous')
+  const [closedPreference, setClosedPreference] = useState(() => ({ key: closedKey, value: readShowClosed(closedKey) }))
+  const showClosed = closedPreference.key === closedKey ? closedPreference.value : readShowClosed(closedKey)
   const [expandedClosed, setExpandedClosed] = useState<Stage[]>([])
   const [view, setView] = useState(() => {
     try { return localStorage.getItem(storageKey) === 'board' ? 'board' : 'list' } catch { return 'list' }
@@ -170,8 +177,11 @@ export function Enquiries({ org, workspaces, workspace, all, open, create, conne
     {showToolbar && <div className="crm-enquiry-toolbar-container" data-board={board}>
       <div className="crm-toolbar crm-enquiry-toolbar">
         {board ? <button type="button" className="management-button crm-show-closed" aria-pressed={showClosed} onClick={() => {
-          setShowClosed(!showClosed); setExpandedClosed([])
-        }}>Show closed</button> : <div className="crm-enquiry-stage-strip">
+          const next = !showClosed
+          setClosedPreference({ key: closedKey, value: next })
+          setExpandedClosed([])
+          try { localStorage.setItem(closedKey, String(next)) } catch { /* Keep the current choice. */ }
+        }}>{showClosed && <Check size={14} aria-hidden="true" />}Show closed</button> : <div className="crm-enquiry-stage-strip">
           <Segments label="Enquiry stages" value={stage} select={(value) => setFilters({
             stage: value === 'open' ? '' : value,
             ...(value === 'won' || value === 'lost' ? { due: '' } : {}),
