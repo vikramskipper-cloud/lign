@@ -40,6 +40,7 @@ export interface Enquiry {
   created_at: string
   converted_by: string | null
   converted_at: string | null
+  closed_at: string | null
   created_by: string | null
   status: Stage
   name: string

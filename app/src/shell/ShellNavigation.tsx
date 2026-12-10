@@ -132,7 +132,7 @@ export function ShellRail({ entries, active, unread, dueEnquiries, settings, mob
       {entry.key === 'enquiries' && dueEnquiries > 0 && (
         <span className="app-global-count" aria-hidden="true">{dueEnquiries > 99 ? '99+' : dueEnquiries}</span>
       )}
-      {!mobile && display === 'collapsed' && <span className="rail-tooltip" role="tooltip" aria-hidden="true">{entry.label}</span>}
+      {!mobile && <span className="rail-tooltip" role="tooltip" aria-hidden="true">{entry.label}</span>}
     </Link>
   )
   return (
@@ -176,7 +176,7 @@ export function ShellRail({ entries, active, unread, dueEnquiries, settings, mob
             <button type="button" aria-label="Sidebar display">
               <span className="rail-icon"><PanelLeft size={20} aria-hidden="true" /></span>
               <span className="rail-label">Sidebar display</span>
-              {!mobile && display === 'collapsed' && <span className="rail-tooltip" role="tooltip" aria-hidden="true">Sidebar display</span>}
+              {!mobile && <span className="rail-tooltip" role="tooltip" aria-hidden="true">Sidebar display</span>}
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent className="lign-warm shell-menu shell-rail-menu" side={mobile ? 'top' : 'right'} sideOffset={8} align="end">

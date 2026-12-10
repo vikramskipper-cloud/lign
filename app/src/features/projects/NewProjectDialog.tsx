@@ -99,7 +99,9 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
   const originMembers = useWorkspaceMemberOptions(enquiry?.assigned_member_id ? enquiry.workspace_id ?? undefined : undefined)
   const create = useCreateProject(workspaceId)
 
-  const initialName = enquiry ? (enquiry.title || enquiry.name).slice(0, 120) : ''
+  const enquiryTitle = enquiry?.title.trim() || enquiry?.name.trim() || ''
+  const projectTitle = enquiryTitle.replace(/\s*(?:[-–—]\s*|\s+)enquiry$/iu, '').trim() || enquiryTitle
+  const initialName = projectTitle.slice(0, 120)
   const [name, setName] = useState(initialName)
   const [showClient, setShowClient] = useState(Boolean(enquiry))
   const [clientId, setClientId] = useState(enquiry?.client_id ?? initialClient ?? '')
@@ -289,6 +291,12 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
         discardConfirmation={discardProject}
         dismissDisabled={busy}
         initialFocusRef={nameRef}
+        onOpenAutoFocus={(event) => {
+          if (projectTitle === enquiryTitle || !nameRef.current) return
+          event.preventDefault()
+          nameRef.current.focus({ preventScroll: true })
+          nameRef.current.select()
+        }}
       >
         <DialogHeader>
           <DialogTitle>{enquiry ? 'Convert to project' : 'New project'}</DialogTitle>

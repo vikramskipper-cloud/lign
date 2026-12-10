@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useState } from 'react'
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
-import { Columns3, Globe, List, PencilLine, Search, SlidersHorizontal } from 'lucide-react'
+import { Columns3, Globe, List, Mail, PencilLine, Phone, Search, SlidersHorizontal, Users } from 'lucide-react'
 import * as Popover from '@radix-ui/react-popover'
 import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase'
 import { enquirySourceLabels, useEnquiryAssignees } from './enquiryFormQueries'
 import type { WorkspaceRow } from '@/shell/queries'
 import { Avatar, CrmSelect, Segments, StagePill, followUpLabel } from './controls'
-import { dateKey, formatEnquiryEstimate, isOpen, openStages, saveEnquiryChanges, useFollowUps } from './enquiryPresentation'
+import { dateKey, formatEnquiryListValue, isOpen, openStages, saveEnquiryChanges, useFollowUps } from './enquiryPresentation'
 import { LostReason } from './LostReason'
 import { crmError, emptyCrmFilters, fetchCrmList, stages, type Enquiry, type Stage } from './queries'
 
@@ -55,13 +55,27 @@ function EnquiriesFirstRun({ create, connect, formConnected }: {
   </section>
 }
 
+const sourceIcons = { call: Phone, email: Mail, referral: Users, walk_in: Users, website: Globe, form: Globe } as const
+
 function EnquiryMeta({ item }: { item: Enquiry }) {
-  return <><strong>{item.title}</strong><small>{item.name}{item.company && item.company !== item.name ? ' · ' + item.company : ''}</small></>
+  const source = enquirySourceLabels[item.source]
+  const Icon = sourceIcons[item.source as keyof typeof sourceIcons] ?? PencilLine
+  return <><strong className="crm-enquiry-title">{item.title}</strong><small className="crm-enquiry-meta">
+    <span>{item.name}{item.company && item.company !== item.name ? ' · ' + item.company : ''}</span>
+    {source && <span className="crm-enquiry-source">· <Icon size={12} aria-hidden="true" /> {source}</span>}
+  </small></>
 }
 
-function FollowUp({ item }: { item: Enquiry }) {
-  return <span className={item.follow_up_on && item.follow_up_on <= dateKey() && isOpen(item.status) ? 'crm-overdue' : undefined}>
-    {item.follow_up_on ? followUpLabel(item.follow_up_on, isOpen(item.status)) : '—'}
+function EnquiryTiming({ item }: { item: Enquiry }) {
+  if (!isOpen(item.status)) return <span className="crm-enquiry-closed">
+    {item.closed_at
+      ? <time dateTime={item.closed_at}>{new Date(item.closed_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</time>
+      : '—'}
+    {item.status === 'lost' && item.lost_reason && <small title={item.lost_reason}>{item.lost_reason}</small>}
+  </span>
+
+  return <span className={item.follow_up_on && item.follow_up_on <= dateKey() ? 'crm-overdue' : undefined}>
+    {item.follow_up_on ? followUpLabel(item.follow_up_on, true) : '—'}
   </span>
 }
 
@@ -77,7 +91,8 @@ export function Enquiries({ org, workspaces, workspace, all, open, create, conne
   const cache = useQueryClient()
   const [params, setParams] = useSearchParams()
   const stage = stages.find(([value]) => value === params.get('stage'))?.[0] ?? 'open'
-  const due = params.get('due') === '1'
+  const closed = stage === 'won' || stage === 'lost'
+  const due = !closed && params.get('due') === '1'
   const search = params.get('q') ?? ''
   const assignee = params.get('assignee') ?? ''
   const [limit, setLimit] = useState(1)
@@ -156,10 +171,13 @@ export function Enquiries({ org, workspaces, workspace, all, open, create, conne
     {showToolbar && <div className="crm-enquiry-toolbar-container">
       <div className="crm-toolbar crm-enquiry-toolbar">
         <div className="crm-enquiry-stage-strip">
-          <Segments label="Enquiry stages" value={stage} select={(value) => setFilters({ stage: value === 'open' ? '' : value })}
+          <Segments label="Enquiry stages" value={stage} select={(value) => setFilters({
+            stage: value === 'open' ? '' : value,
+            ...(value === 'won' || value === 'lost' ? { due: '' } : {}),
+          })}
             options={[{ value: 'open', label: 'Open', count: stats.data || undefined }, ...stageOptions]} />
         </div>
-        {!!(dueCount.data || due) && <button type="button" className="management-button crm-due-chip" aria-pressed={due}
+        {!closed && !!(dueCount.data || due) && <button type="button" className="management-button crm-due-chip" aria-pressed={due}
           onClick={() => setFilters({ due: due ? '' : '1' })}>Follow-ups due {dueCount.data ?? 0}</button>}
         <div className="crm-tools">
           <input className="crm-search crm-enquiry-search" aria-label="Search enquiries" type="search" placeholder="Search enquiries" value={search}
@@ -216,24 +234,23 @@ export function Enquiries({ org, workspaces, workspace, all, open, create, conne
             event.dataTransfer.setData('application/lign-enquiry', item.id); event.dataTransfer.effectAllowed = 'move'
           }} onDragEnd={() => setDropStage(undefined)}>
             <button type="button" className="crm-row-name" aria-label={item.title} onClick={() => open(item.id)}><EnquiryMeta item={item} /></button>
-            <div className="crm-board-meta"><Assignee name={item.assignee_name} /><FollowUp item={item} /></div>
+            <div className="crm-board-meta"><Assignee name={item.assignee_name} /><EnquiryTiming item={item} /></div>
             <CrmSelect label={'Stage for ' + item.title} value={item.status} options={stageOptions} disabled={Boolean(item.converted_at) || moving}
               onChange={(next) => void move(item, next)} />
           </article>)}
         </section>
       })}</div> : <div className="management-card crm-grid-card">
-        <div className="crm-grid crm-enquiry-grid crm-grid-header" aria-hidden="true"><span>Enquiry</span><span>Stage</span><span>Assignee</span><span>Follow-up</span><span>Value</span><span>Received</span></div>
+        <div className="crm-grid crm-enquiry-grid crm-grid-header" aria-hidden="true"><span>Enquiry</span><span>Stage</span><span>Assignee</span><span>{closed ? (stage === 'won' ? 'Won' : 'Lost') : 'Next follow-up'}</span><span>Value</span><span>Received</span></div>
         {rows.map((item) => <div key={item.id} data-new-enquiry={highlighted === item.id} className="crm-grid crm-enquiry-grid crm-click-row" onClick={() => open(item.id)}>
-          <div className="crm-row-identity">
+          <div>
             <button type="button" className="crm-row-name" aria-label={item.title} onClick={(event) => { event.stopPropagation(); open(item.id) }}><EnquiryMeta item={item} /></button>
-            {item.source && <span className="crm-source">{enquirySourceLabels[item.source] ?? item.source}</span>}
           </div>
           <div className="crm-stage-cell"><StagePill stage={item.status} />{item.project_id && item.project_workspace_id &&
             <Link className="auth-link" to={'/workspace/' + item.project_workspace_id + '/project/' + item.project_id + '/overview'} onClick={(event) => event.stopPropagation()}>
-              → {projects.data?.get(item.project_id) ?? 'Project'}
+              {projects.data?.get(item.project_id) ?? 'Project'} →
             </Link>}</div>
-          <Assignee name={item.assignee_name} /><FollowUp item={item} />
-          <span className="crm-money">{formatEnquiryEstimate(item.estimated_value, item.currency) ?? '—'}</span>
+          <Assignee name={item.assignee_name} /><EnquiryTiming item={item} />
+          <span className="crm-money" data-empty={item.estimated_value == null}>{formatEnquiryListValue(item.estimated_value, item.currency) ?? '—'}</span>
           <span className="crm-muted">{relative(item.created_at)}</span>
         </div>)}
       </div>}

@@ -169,12 +169,12 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
         <div><span>Assignee</span><CrmSelect label="Assignee" value={assignedUser} disabled={busy || Boolean(enquiry.converted_at)}
           options={[{ value: '', label: 'Unassigned' }, ...(assignees.data ?? []).map((item) => ({ value: item.id, label: item.name }))]}
           onChange={(assigned_user_id) => void update({ assigned_user_id: assigned_user_id || null })} /></div>
-        <div><label htmlFor="crm-follow-up-date">Follow-up date</label><div className="crm-date-actions">
+        {open && <div><label htmlFor="crm-follow-up-date">Follow-up date</label><div className="crm-date-actions">
           <input id="crm-follow-up-date" type="date" value={enquiry.follow_up_on ?? ''} disabled={busy || Boolean(enquiry.converted_at)}
             onChange={(event) => void update({ follow_up_on: event.target.value })} />
           {!enquiry.converted_at && <span><button className="auth-link" type="button" disabled={busy} onClick={() => quickDate(1)}>Tomorrow</button>
             <button className="auth-link" type="button" disabled={busy} onClick={() => quickDate(7)}>Next week</button></span>}
-        </div></div>
+        </div></div>}
         <div><label htmlFor="crm-estimate">Estimated value</label><div className="crm-value-input">
           <input id="crm-estimate" type="number" min="0" step="0.01" placeholder="Amount" value={amount ?? enquiry.estimated_value ?? ''} readOnly={busy}
             onChange={(event) => setAmount(event.target.value)} onBlur={(event) => {
@@ -214,6 +214,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
             <Avatar name="LIGN" /><p>{entry.detail.body} <small>{relative(entry.created_at)}</small></p>
           </div>
           const message = entry.event === 'stage_changed' ? 'changed the stage to ' + (stageNames[entry.detail.to] ?? entry.detail.to)
+            : entry.event === 'follow_up_cleared' ? 'cleared the scheduled follow-up when the enquiry closed'
             : entry.event === 'converted' ? 'converted the enquiry to ' + entry.detail.projectName : 'removed the converted project'
           return <div className="crm-activity" key={entry.id}><Avatar name={actor} /><p>{actor || 'LIGN'} {message}. <small>{relative(entry.created_at)}</small></p></div>
         })}

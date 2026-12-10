@@ -32,6 +32,15 @@ export function dateKey(date = new Date()) {
 
 export const isOpen = (stage: Stage) => openStages.includes(stage)
 
+export function formatEnquiryListValue(amount: number | null, currency: string | null) {
+  if (amount == null) return null
+  const options: Intl.NumberFormatOptions = { maximumFractionDigits: 0 }
+  if (currency && /^[A-Z]{3}$/.test(currency)) {
+    Object.assign(options, { style: 'currency', currency, currencyDisplay: 'narrowSymbol' })
+  }
+  return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : undefined, options).format(amount)
+}
+
 export function formatEnquiryEstimate(amount: number | null, currency: string | null) {
   if (amount == null) return null
   const options: Intl.NumberFormatOptions = currency && /^[A-Z]{3}$/.test(currency)
