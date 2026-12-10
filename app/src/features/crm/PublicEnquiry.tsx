@@ -70,7 +70,7 @@ function EnquiryForm({ form, token }: { form: PublicWebsiteForm; token: string }
             { value: '', label: 'Select a project type' },
             ...Object.entries(form.disciplines).sort(([, a], [, b]) => a.localeCompare(b)).map(([value, label]) => ({ value, label })),
           ]} /></div>}
-        {fields.location && <Field label="Location"><input name="location" maxLength={160} disabled={busy} /></Field>}
+        {fields.location && <Field label="Project location"><input name="location" maxLength={160} placeholder="e.g. Indiranagar, Bengaluru" disabled={busy} /></Field>}
         {fields.budget && <Field label="Budget range"><input name="budget" maxLength={120} disabled={busy} /></Field>}
         {fields.timeline && <Field label="Timeline"><input name="timeline" maxLength={200} disabled={busy} /></Field>}
         {fields.message && <Field label="Message"><textarea name="requirements" rows={4} maxLength={5000} disabled={busy} /></Field>}

@@ -173,7 +173,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
           <h3 id="enquiry-details-title">Enquiry details</h3>
           <div className="crm-enquiry-facts">
             {discipline && <div><span>Project type</span><span>{discipline}</span></div>}
-            {enquiry.intake_location && <div><span>Location</span><span>{enquiry.intake_location}</span></div>}
+            {enquiry.intake_location && <div><span>Project location</span><span>{enquiry.intake_location}</span></div>}
           </div>
           <div className="crm-enquiry-fields">
             <div><span>Source</span><CrmSelect label="Source" value={enquiry.source} options={sources} disabled={busy || enquiry.intake_channel === 'form'} onChange={(source) => void update({ source })} /></div>

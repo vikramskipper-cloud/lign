@@ -24,6 +24,7 @@ export const CORE_FIELDS = [
   field('audience', 'Who are we designing for?', 'Users, customers, occupants or the intended audience.'),
   field('deliverables', 'What should we deliver?', 'List the drawings, models, schedules, specifications, samples or handover information expected.'),
   field('scope', 'What is included and excluded?', 'Define the boundaries of the work and any existing work to retain.'),
+  field('site_address', 'Site address', 'Confirm the full site address, including the unit or plot number if applicable.'),
   field('budget', 'What budget or cost constraints apply?', 'Include the currency, what the budget covers, and anything not yet agreed.'),
   field('schedule', 'What timing or milestones matter?', 'Target dates, dependencies and any deadlines that are still assumptions.'),
   field('success', 'How will we judge success?', 'Describe the outcomes, references or checks the client and team should agree on.'),

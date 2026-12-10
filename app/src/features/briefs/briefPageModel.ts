@@ -2,7 +2,7 @@ import { BRIEF_TEMPLATES, type BriefField } from './model'
 import type { ProjectBriefData } from './queries'
 export const questionSections = [
   { id: 'goals', label: 'Goals', ids: ['objective', 'deliverables'] },
-  { id: 'scope', label: 'Scope', ids: ['scope'] },
+  { id: 'scope', label: 'Scope', ids: ['scope', 'site_address'] },
   { id: 'decision-makers', label: 'Decision makers', ids: ['stakeholders'] },
   {
     id: 'budget-timing',

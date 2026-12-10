@@ -13,6 +13,8 @@ export function EnquiryFields({ enquiry, disabled }: { enquiry?: Partial<Enquiry
       <Field label="Email"><input name="email" type="email" maxLength={254} defaultValue={enquiry?.email ?? ''} disabled={disabled} /></Field>
       <Field label="Phone"><input name="phone" type="tel" maxLength={40} defaultValue={enquiry?.phone ?? ''} disabled={disabled} /></Field>
     </div>
+    <Field label="Project location (optional)"><input name="location" maxLength={160}
+      placeholder="e.g. Indiranagar, Bengaluru" defaultValue={enquiry?.intake_location ?? ''} disabled={disabled} /></Field>
     <Field label="Project requirements"><textarea name="requirements" rows={4} maxLength={5000} defaultValue={enquiry?.requirements ?? ''} disabled={disabled} /></Field>
     <div className="crm-field-pair">
       <Field label="Estimated budget"><input name="budget" maxLength={120} placeholder="e.g. £40,000–£60,000" defaultValue={enquiry?.budget ?? ''} disabled={disabled} /></Field>

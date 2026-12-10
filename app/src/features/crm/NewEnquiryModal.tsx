@@ -140,6 +140,7 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
   const [workspace, setWorkspace] = useState('')
   const [details, setDetails] = useState(false)
   const [timeline, setTimeline] = useState('')
+  const [location, setLocation] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [contentBelow, setContentBelow] = useState(false)
@@ -168,7 +169,7 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
   const canSave = Boolean((existing ? client : !Object.values(personErrors).some(Boolean)) && titleValue.trim() && !busy && (!value || studio.isSuccess && Number.isFinite(Number(value))))
   const dirty = Boolean(search || person.name || person.email || person.phone || person.company || client?.id !== retained.current.client
     || contactId || title !== undefined || projectType || source !== retained.current.source || needs || value
-    || followUp !== retained.current.followUp || assignee !== retained.current.assignee || workspace || timeline)
+    || followUp !== retained.current.followUp || assignee !== retained.current.assignee || workspace || timeline || location)
   useEffect(() => { hasDraft.current = dirty }, [dirty])
   const duplicateInput = JSON.stringify([person.company.trim(), person.name.trim(), person.email.trim().toLowerCase()])
   const duplicateQuery = useDebounced(duplicateInput)
@@ -286,7 +287,7 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
           }),
           title: titleValue.trim(), project_type: projectType, requirements: needs,
           estimated_value: value, follow_up_on: followUp, source, assigned_user_id: currentAssignee || null,
-          workspace_id: workspace, timeline,
+          workspace_id: workspace, timeline, location,
         },
       })
       if (another) {
@@ -300,7 +301,7 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
           name.current?.focus({ preventScroll: true })
         })
         setTitle(undefined); setProjectType(''); setNeeds(''); setValue(''); setEditingValue(false)
-        setWorkspace(''); setTimeline(''); setDetails(false)
+        setWorkspace(''); setTimeline(''); setLocation(''); setDetails(false)
         const nextFollowUp = preset === undefined ? '' : followUp
         setFollowUp(nextFollowUp)
         retained.current = { source, assignee, followUp: nextFollowUp }
@@ -420,6 +421,8 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
         <div className="crm-fields">
           <div className="crm-field"><label htmlFor={formId + '-workspace'}>Workspace</label><CrmSelect id={formId + '-workspace'} label="Workspace" value={workspace} disabled={busy}
             options={[{ value: '', label: 'Decide later' }, ...workspaces.map(({ id, name }) => ({ value: id, label: name }))]} onChange={setWorkspace} /></div>
+          <Field label="Project location (optional)"><input value={location} maxLength={160}
+            placeholder="e.g. Indiranagar, Bengaluru" onChange={(event) => setLocation(event.target.value)} readOnly={busy} /></Field>
           <Field label="Timeline"><input value={timeline} maxLength={200} placeholder="e.g. Open by September" onChange={(event) => setTimeline(event.target.value)} readOnly={busy} /></Field>
         </div>
       </details>

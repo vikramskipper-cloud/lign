@@ -676,6 +676,7 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await embedded.getByRole('option', { name: 'Landscape design', exact: true }).click()
     await embedded.getByLabel('Budget range').fill('25k–30k')
     await embedded.getByLabel('Message', { exact: true }).fill('A landscape plan')
+    await embedded.getByLabel('Project location', { exact: true }).fill('Indiranagar, Bengaluru')
     await embedded.getByRole('button', { name: 'Send enquiry' }).click()
     await embedded.getByRole('heading', { name: 'Enquiry received' }).waitFor()
     // Model an enquiry submitted before stable discipline IDs were saved.
@@ -944,6 +945,8 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await newEnquiry.getByRole('button', { name: 'Clear follow-up date', exact: true }).click()
     assert.equal(await dateTrigger.innerText(), 'Pick a date')
     await newEnquiry.getByRole('button', { name: 'In 3 days', exact: true }).click()
+    await newEnquiry.getByText('More details', { exact: true }).click()
+    await newEnquiry.getByLabel('Project location (optional)', { exact: true }).fill('Koramangala, Bengaluru')
     await Promise.all([
       page.waitForResponse((response) => response.url().includes('crm_create_enquiry') && response.ok()),
       newEnquiry.getByRole('button', { name: 'Save and add another', exact: true }).click(),
@@ -957,6 +960,11 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await newEnquiry.getByRole('button', { name: 'Cancel', exact: true }).click()
     await page.getByRole('button', { name: 'First manual enquiry', exact: true }).click()
     const firstEnquiry = page.getByRole('dialog', { name: 'First manual enquiry' })
+    await firstEnquiry.getByText('Koramangala, Bengaluru', { exact: true }).waitFor()
+    await firstEnquiry.getByText('Contact and project requirements', { exact: true }).click()
+    await firstEnquiry.getByLabel('Project location (optional)', { exact: true }).fill('Jayanagar, Bengaluru')
+    await firstEnquiry.getByRole('button', { name: 'Save details', exact: true }).click()
+    await firstEnquiry.getByText('Jayanagar, Bengaluru', { exact: true }).waitFor()
     await firstEnquiry.getByText('Link to client', { exact: true }).click()
     await firstEnquiry.getByRole('button', { name: 'Create client', exact: true }).click()
     await clientModal.getByText('Individual', { exact: true }).click()
@@ -1132,6 +1140,11 @@ if (process.env.PLAYWRIGHT_MODULE) {
     const convertedBrief = ok(await owner.rpc('get_project_brief', { p_project_id: convertedProjectId })).brief.document
     assert.deepEqual(convertedBrief.disciplines, ['landscaping'])
     assert.equal(convertedBrief.fields.find(({ id }) => id === 'budget').answer, copiedEstimate)
+    assert.equal(convertedBrief.fields.find(({ id }) => id === 'site_address').answer, 'Indiranagar, Bengaluru')
+    const siteAddress = page.getByRole('region', { name: 'Scope', exact: true }).getByRole('textbox', { name: 'Site address', exact: true })
+    await siteAddress.waitFor()
+    assert.equal(await siteAddress.inputValue(), 'Indiranagar, Bengaluru')
+    assert(await siteAddress.isEditable())
     const closedWorkspace = await createWorkspace(otherOrg, 'Closed enquiries')
     for (const [name, value] of [['Won studio A', 400000], ['Won studio B', 600000]]) {
       ok(await owner.rpc('crm_save_enquiry', {

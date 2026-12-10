@@ -214,7 +214,12 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
               const budget = briefBudget.trim()
               const briefCurrency = (budget === estimate ? enquiry?.currency : null) ?? studio.data?.regional.currency
               const document = newBriefDocument([type], studio.data?.questions, briefCurrency)
-              const answers: Record<string, string> = { scope: briefScope.trim(), schedule: briefTimeline.trim(), budget }
+              const answers: Record<string, string> = {
+                scope: briefScope.trim(),
+                site_address: enquiry?.intake_location?.trim() ?? '',
+                schedule: briefTimeline.trim(),
+                budget,
+              }
               document.fields = document.fields.map((field) => ({ ...field, answer: answers[field.id] ?? field.answer }))
               const id = await crmRpc<string>('crm_create_project', {
                 p_workspace: workspaceId, p_name: name.trim(), p_code: allocated.code,
