@@ -11,7 +11,7 @@ import { studioDisciplines, useOrganizationDesignProfile } from '@/features/orga
 import { useWorkspaceMemberOptions } from '@/features/projects/newProject'
 import { useProjectWorkspace } from '@/features/projects/projectWorkspace'
 import type { WorkspaceRow } from '@/shell/queries'
-import { Avatar, CrmSelect, MoreActions } from './controls'
+import { Avatar, CrmSelect, MoreActions, StagePill } from './controls'
 import { References } from './CrmEditor'
 import { CreateClientModal } from './CreateClientModal'
 import { EnquiryFields } from './EnquiryFields'
@@ -31,6 +31,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
   enquiry: Enquiry; org: string; workspace: string; workspaces: WorkspaceRow[]; managed: string[]; admin: boolean; close: () => void
   convertInitially?: boolean
 }) {
+  const headerFocus = useRef<HTMLDivElement>(null)
   const cache = useQueryClient()
   const confirm = useConfirm()
   const { user } = useSession()
@@ -109,13 +110,14 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
   }
 
   return <>
-    <Drawer open={!convert} width={460} title={enquiry.title} onClose={close} dirty={dirty} dismissDisabled={busy} className="lign-warm crm-modal"
+    <Drawer open={!convert} width={600} title={enquiry.title} onClose={close} dirty={dirty} dismissDisabled={busy} initialFocusRef={headerFocus} className="lign-warm crm-modal crm-enquiry-drawer"
       headerActions={<>
-        <div className="crm-drawer-tools">
+        <div className="crm-drawer-tools" ref={headerFocus} tabIndex={-1}>
+          {enquiry.converted_at ? <StagePill stage={enquiry.status} /> : <CrmSelect label="Stage" value={enquiry.status}
+            options={optionsFor(stages)} onChange={stageTo} disabled={busy} />}
           <button type="button" className="crm-icon-button" aria-label="Edit enquiry title" disabled={busy} onClick={() => {
             setTitle(enquiry.title); setEditingTitle(true)
           }}><Pencil size={14} aria-hidden="true" /></button>
-          <CrmSelect label="Stage" value={enquiry.status} options={optionsFor(stages)} onChange={stageTo} disabled={busy || Boolean(enquiry.converted_at)} />
           {(admin || enquiry.created_by === user?.id) && <MoreActions label="Enquiry actions"><DropdownMenuItem disabled={busy} onSelect={async () => {
             if (!await confirm({ title: 'Delete enquiry?', description: 'This permanently removes the enquiry.', confirmLabel: 'Delete enquiry', tone: 'danger' })) return
             setBusy(true)
@@ -139,98 +141,114 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
         </form>}
       </>}
       footer={open || enquiry.status === 'won' || enquiry.status === 'lost' ? <>
-        {open && <button type="button" disabled={busy || dirty} onClick={() => showLost(true)}>Mark as lost</button>}
-        {projectLink && <Link className="management-button management-primary" to={projectLink}>Open project →</Link>}
+        {open && <button type="button" className="crm-enquiry-loss-action" disabled={busy || dirty} onClick={() => showLost(true)}>Mark as lost</button>}
+        {projectLink && <Link data-modal-primary to={projectLink}>Open project →</Link>}
         {enquiry.status === 'lost' && <button type="button" disabled={busy || dirty} onClick={() => stageTo('contacted')}>Reopen</button>}
         {enquiry.status !== 'lost' && !enquiry.converted_at && <button type="button" data-modal-primary disabled={!destination || busy || dirty} onClick={() => showConvert(true)}>Start project brief</button>}
       </> : undefined}>
-      {open && enquiry.proposal_managed && projectLink && <p className="crm-muted">The client’s acceptance of the project proposal marks this enquiry as won.</p>}
-      {error && <p className="crm-error" role="alert">{error}</p>}
-      {enquiry.status === 'lost' && enquiry.lost_reason && <p className="crm-lost-reason">Lost · {enquiry.lost_reason}</p>}
-      <DiscoveryQuotes enquiry={enquiry} />
-      <section className="management-card crm-contact-card">
-        <h3>Contact</h3><strong>{enquiry.name}</strong>{enquiry.company && <span>{enquiry.company}</span>}
-        {enquiry.email && <a className="auth-link" href={'mailto:' + enquiry.email}>{enquiry.email}</a>}
-        {enquiry.phone && <a className="auth-link" href={'tel:' + enquiry.phone}>{enquiry.phone}</a>}
-        {enquiry.client_id ? <Link className="auth-link" to={'/crm/clients/' + enquiry.client_id + '?org=' + org}>Client{history.data?.clientName ? ': ' + history.data.clientName : ''} →</Link>
-          : !enquiry.converted_at && <details><summary>Link to client</summary>
-            <InvitePicker label="Existing client" value="" choices={((clients.data?.rows ?? []) as Client[]).map((client) => ({ id: client.id, name: client.name, context: client.email ?? undefined }))}
-              onChange={(client_id) => void update({ client_id })} onSearchChange={setClientSearch} disabled={busy} />
-            <button className="auth-link" type="button" disabled={busy} onClick={() => showCreateClient(true)}>Create client</button>
-          </details>}
-      </section>
-      <section className="management-card crm-drawer-fields" aria-label="Enquiry details">
-        {discipline && <div><span>Project type</span><span>{discipline}</span></div>}
-        {enquiry.intake_location && <div><span>Location</span><span>{enquiry.intake_location}</span></div>}
-        <div><span>Source</span><CrmSelect label="Source" value={enquiry.source} options={sources} disabled={busy || enquiry.intake_channel === 'form'} onChange={(source) => void update({ source })} /></div>
-        <div><span>Workspace</span><CrmSelect label="Workspace" value={enquiry.workspace_id ?? ''} disabled={busy || Boolean(enquiry.converted_at)}
-          options={[{ value: '', label: 'Unassigned' }, ...workspaces.map((item) => ({ value: item.id, label: item.name }))]}
-          onChange={(id) => { if (id !== (enquiry.workspace_id ?? '')) void update({ assigned_user_id: assignedUser || null }, id || null) }} /></div>
-        <div><span>Assignee</span><CrmSelect label="Assignee" value={assignedUser} disabled={busy}
-          options={[{ value: '', label: 'Unassigned' }, ...(assignees.data ?? []).map((item) => ({ value: item.id, label: item.name }))]}
-          onChange={(assigned_user_id) => void update({ assigned_user_id: assigned_user_id || null })} /></div>
-        {open && <div><label htmlFor="crm-follow-up-date">Follow-up date</label><div className="crm-date-actions">
-          <input id="crm-follow-up-date" type="date" value={enquiry.follow_up_on ?? ''} disabled={busy || !open}
-            onChange={(event) => void update({ follow_up_on: event.target.value })} />
-          {open && <span><button className="auth-link" type="button" disabled={busy} onClick={() => quickDate(1)}>Tomorrow</button>
-            <button className="auth-link" type="button" disabled={busy} onClick={() => quickDate(7)}>Next week</button></span>}
-        </div></div>}
-        <div><label htmlFor="crm-estimate">Estimated value</label><div className="crm-value-input">
-          <input id="crm-estimate" type="number" min="0" step="0.01" placeholder="Amount" value={amount ?? enquiry.estimated_value ?? ''} readOnly={busy}
-            onChange={(event) => setAmount(event.target.value)} onBlur={(event) => {
-              if (event.relatedTarget instanceof HTMLElement && event.relatedTarget.id === 'crm-currency') return
-              void saveValue(event.target.value, currency ?? enquiry.currency ?? '')
-            }} />
-          <input id="crm-currency" aria-label="Currency" placeholder="USD" maxLength={3} value={currency ?? enquiry.currency ?? ''} readOnly={busy}
-            onChange={(event) => setCurrency(event.target.value.toUpperCase())} onBlur={(event) => {
-              if (event.relatedTarget instanceof HTMLElement && event.relatedTarget.id === 'crm-estimate') return
-              void saveValue(amount ?? String(enquiry.estimated_value ?? ''), event.target.value)
-            }} />
-        </div></div>
-      </section>
-      <details className="crm-drawer-section" open={contactOpen} onToggle={(event) => setContactOpen(event.currentTarget.open)}>
-        <summary>Contact and project requirements</summary>
-        <form className="crm-fields" onSubmit={async (event) => {
-          event.preventDefault()
-          const form = new FormData(event.currentTarget)
-          if (await update(Object.fromEntries(form))) setContactOpen(false)
-        }}>
-          <EnquiryFields enquiry={enquiry} />
-          <button type="submit" className="management-button" disabled={busy}>Save details</button>
-        </form>
-      </details>
-      <label className="crm-field">Notes<textarea rows={4} maxLength={10000} value={notes ?? enquiry.notes} readOnly={busy}
-        onChange={(event) => setNotes(event.target.value)} onBlur={async () => {
-          if (notes !== undefined && notes !== enquiry.notes && await update({ notes })) setNotes(undefined)
-        }} /></label>
-      {enquiry.workspace_id && <References enquiry={enquiry} admin={managed.includes(enquiry.workspace_id)} />}
-      <section className="crm-drawer-section">
-        <h3>Activity</h3>
-        {history.isError && <p role="alert">Could not load activity. <button type="button" className="auth-link" onClick={() => void history.refetch()}>Retry</button></p>}
-        {history.data?.events.length === 0 && <p>No activity yet.</p>}
-        {history.data?.events.map((entry) => {
-          const actor = entry.actor_id ? history.data.people.get(entry.actor_id) : null
-          if (entry.event === 'budget_note') return <div className="crm-activity" key={entry.id}>
-            <Avatar name="LIGN" /><p>{entry.detail.body} <small>{relative(entry.created_at)}</small></p>
-          </div>
-          if (entry.event === 'follow_up_logged') return <div className="crm-activity" key={entry.id}>
-            <Avatar name={actor} /><div>
-              <p>{actor || 'LIGN'} logged a follow-up. <small>{relative(entry.created_at)}</small></p>
-              {entry.detail.note && <p className="whitespace-pre-wrap break-words">{entry.detail.note}</p>}
+      <div className="crm-enquiry-content">
+        {error && <p className="crm-error" role="alert">{error}</p>}
+        {enquiry.status === 'lost' && enquiry.lost_reason && <p className="crm-lost-reason">Lost · {enquiry.lost_reason}</p>}
+        <section className="management-card crm-enquiry-card crm-enquiry-contact" aria-labelledby="enquiry-contact-title">
+          <h3 id="enquiry-contact-title">Contact</h3>
+          <div className="crm-enquiry-identity">
+            <Avatar name={enquiry.name} />
+            <div>
+              <strong>{enquiry.name}</strong>
+              {enquiry.company && <p>{enquiry.company}</p>}
             </div>
           </div>
-          const quoteMessages: Record<string, string> = {
-            discovery_quote_queued: 'queued discovery quote V' + entry.detail.version + ' for email',
-            discovery_quote_withdrawn: 'withdrew discovery quote V' + entry.detail.version,
-            discovery_quote_accepted: 'accepted discovery quote V' + entry.detail.version,
-            discovery_quote_changes_requested: 'requested changes to discovery quote V' + entry.detail.version,
-          }
-          const message = quoteMessages[entry.event] ?? (entry.event === 'stage_changed' ? 'changed the stage to ' + (stageNames[entry.detail.to] ?? entry.detail.to)
-            : entry.event === 'follow_up_cleared' ? 'cleared the scheduled follow-up when the enquiry closed'
-            : entry.event === 'converted' ? (enquiry.proposal_managed ? 'started the project brief for ' : 'converted the enquiry to ') + entry.detail.projectName : 'removed the linked project')
-          return <div className="crm-activity" key={entry.id}><Avatar name={actor} /><p>{actor || (entry.event === 'discovery_quote_accepted' || entry.event === 'discovery_quote_changes_requested' ? 'The recipient' : 'LIGN')} {message}. <small>{relative(entry.created_at)}</small></p></div>
-        })}
-      </section>
+          {(enquiry.email || enquiry.phone) && <div className="crm-enquiry-contact-links">
+            {enquiry.email && <a className="auth-link" href={'mailto:' + enquiry.email}>{enquiry.email}</a>}
+            {enquiry.phone && <a className="auth-link" href={'tel:' + enquiry.phone}>{enquiry.phone}</a>}
+          </div>}
+          {enquiry.client_id ? <Link className="auth-link crm-enquiry-client-link" to={'/crm/clients/' + enquiry.client_id + '?org=' + org}>Client{history.data?.clientName ? ': ' + history.data.clientName : ''} →</Link>
+            : !enquiry.converted_at && <details><summary>Link to client</summary>
+              <InvitePicker label="Existing client" value="" choices={((clients.data?.rows ?? []) as Client[]).map((client) => ({ id: client.id, name: client.name, context: client.email ?? undefined }))}
+                onChange={(client_id) => void update({ client_id })} onSearchChange={setClientSearch} disabled={busy} />
+              <button className="auth-link" type="button" disabled={busy} onClick={() => showCreateClient(true)}>Create client</button>
+            </details>}
+        </section>
+        <section className="management-card crm-enquiry-card" aria-labelledby="enquiry-details-title">
+          <h3 id="enquiry-details-title">Enquiry details</h3>
+          <div className="crm-enquiry-facts">
+            {discipline && <div><span>Project type</span><span>{discipline}</span></div>}
+            {enquiry.intake_location && <div><span>Location</span><span>{enquiry.intake_location}</span></div>}
+          </div>
+          <div className="crm-enquiry-fields">
+            <div><span>Source</span><CrmSelect label="Source" value={enquiry.source} options={sources} disabled={busy || enquiry.intake_channel === 'form'} onChange={(source) => void update({ source })} /></div>
+            <div><span>Workspace</span><CrmSelect label="Workspace" value={enquiry.workspace_id ?? ''} disabled={busy || Boolean(enquiry.converted_at)}
+              options={[{ value: '', label: 'Unassigned' }, ...workspaces.map((item) => ({ value: item.id, label: item.name }))]}
+              onChange={(id) => { if (id !== (enquiry.workspace_id ?? '')) void update({ assigned_user_id: assignedUser || null }, id || null) }} /></div>
+            <div><span>Assignee</span><CrmSelect label="Assignee" value={assignedUser} disabled={busy}
+              options={[{ value: '', label: 'Unassigned' }, ...(assignees.data ?? []).map((item) => ({ value: item.id, label: item.name }))]}
+              onChange={(assigned_user_id) => void update({ assigned_user_id: assigned_user_id || null })} /></div>
+            {open && <div><label htmlFor="crm-follow-up-date">Follow-up date</label><div className="crm-date-actions">
+              <input id="crm-follow-up-date" type="date" value={enquiry.follow_up_on ?? ''} disabled={busy}
+                onChange={(event) => void update({ follow_up_on: event.target.value })} />
+              <span><button className="auth-link" type="button" disabled={busy} onClick={() => quickDate(1)}>Tomorrow</button>
+                <button className="auth-link" type="button" disabled={busy} onClick={() => quickDate(7)}>Next week</button></span>
+            </div></div>}
+            <div><label htmlFor="crm-estimate">Estimated value</label><div className="crm-value-input">
+              <input id="crm-estimate" type="number" min="0" step="0.01" placeholder="Amount" value={amount ?? enquiry.estimated_value ?? ''} readOnly={busy}
+                onChange={(event) => setAmount(event.target.value)} onBlur={(event) => {
+                  if (event.relatedTarget instanceof HTMLElement && event.relatedTarget.id === 'crm-currency') return
+                  void saveValue(event.target.value, currency ?? enquiry.currency ?? '')
+                }} />
+              <input id="crm-currency" aria-label="Currency" placeholder="USD" maxLength={3} value={currency ?? enquiry.currency ?? ''} readOnly={busy}
+                onChange={(event) => setCurrency(event.target.value.toUpperCase())} onBlur={(event) => {
+                  if (event.relatedTarget instanceof HTMLElement && event.relatedTarget.id === 'crm-estimate') return
+                  void saveValue(amount ?? String(enquiry.estimated_value ?? ''), event.target.value)
+                }} />
+            </div></div>
+          </div>
+        </section>
+        {open && enquiry.proposal_managed && projectLink && <p className="crm-enquiry-handoff">The client’s acceptance of the project proposal marks this enquiry as won.</p>}
+        <DiscoveryQuotes enquiry={enquiry} />
+        <details className="management-card crm-enquiry-card crm-drawer-section" open={contactOpen} onToggle={(event) => setContactOpen(event.currentTarget.open)}>
+          <summary>Contact and project requirements</summary>
+          <form className="crm-fields" onSubmit={async (event) => {
+            event.preventDefault()
+            const form = new FormData(event.currentTarget)
+            if (await update(Object.fromEntries(form))) setContactOpen(false)
+          }}>
+            <EnquiryFields enquiry={enquiry} />
+            <button type="submit" className="management-button" disabled={busy}>Save details</button>
+          </form>
+        </details>
+        <label className="crm-field">Notes<textarea rows={3} maxLength={10000} value={notes ?? enquiry.notes} readOnly={busy}
+          onChange={(event) => setNotes(event.target.value)} onBlur={async () => {
+            if (notes !== undefined && notes !== enquiry.notes && await update({ notes })) setNotes(undefined)
+          }} /></label>
+        {enquiry.workspace_id && <References enquiry={enquiry} admin={managed.includes(enquiry.workspace_id)} />}
+        <section className="crm-drawer-section crm-enquiry-activity" aria-labelledby="enquiry-activity-title">
+          <h3 id="enquiry-activity-title">Activity</h3>
+          {history.isError && <p role="alert">Could not load activity. <button type="button" className="auth-link" onClick={() => void history.refetch()}>Retry</button></p>}
+          {history.data?.events.length === 0 && <p>No activity yet.</p>}
+          {history.data?.events.map((entry) => {
+            const actor = entry.actor_id ? history.data.people.get(entry.actor_id) : null
+            if (entry.event === 'budget_note') return <div className="crm-activity" key={entry.id}>
+              <Avatar name="LIGN" /><p>{entry.detail.body} <small>{relative(entry.created_at)}</small></p>
+            </div>
+            if (entry.event === 'follow_up_logged') return <div className="crm-activity" key={entry.id}>
+              <Avatar name={actor} /><div>
+                <p>{actor || 'LIGN'} logged a follow-up. <small>{relative(entry.created_at)}</small></p>
+                {entry.detail.note && <p className="whitespace-pre-wrap break-words">{entry.detail.note}</p>}
+              </div>
+            </div>
+            const quoteMessages: Record<string, string> = {
+              discovery_quote_queued: 'queued discovery quote V' + entry.detail.version + ' for email',
+              discovery_quote_withdrawn: 'withdrew discovery quote V' + entry.detail.version,
+              discovery_quote_accepted: 'accepted discovery quote V' + entry.detail.version,
+              discovery_quote_changes_requested: 'requested changes to discovery quote V' + entry.detail.version,
+            }
+            const message = quoteMessages[entry.event] ?? (entry.event === 'stage_changed' ? 'changed the stage to ' + (stageNames[entry.detail.to] ?? entry.detail.to)
+              : entry.event === 'follow_up_cleared' ? 'cleared the scheduled follow-up when the enquiry closed'
+              : entry.event === 'converted' ? (enquiry.proposal_managed ? 'started the project brief for ' : 'converted the enquiry to ') + entry.detail.projectName : 'removed the linked project')
+            return <div className="crm-activity" key={entry.id}><Avatar name={actor} /><p>{actor || (entry.event === 'discovery_quote_accepted' || entry.event === 'discovery_quote_changes_requested' ? 'The recipient' : 'LIGN')} {message}. <small>{relative(entry.created_at)}</small></p></div>
+          })}
+        </section>
+      </div>
     </Drawer>
     {createClient && <CreateClientModal org={org} origin={{ kind: 'enquiry', enquiry }} onClose={() => showCreateClient(false)}
       onClient={() => showCreateClient(false)} />}

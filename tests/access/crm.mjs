@@ -648,6 +648,19 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await quotePage.reload()
     await quotePage.getByText('Discovery can begin. Start the project brief when you’re ready.', { exact: true }).waitFor()
     await quotePage.getByRole('button', { name: 'Start project brief', exact: true }).waitFor()
+    await quotePage.setViewportSize({ width: 820, height: 820 })
+    const enquiryDrawer = quotePage.getByRole('dialog', { name: 'Browser quote pilot' })
+    const contactCard = enquiryDrawer.getByRole('region', { name: 'Contact', exact: true })
+    const visibleContact = await contactCard.evaluate((card) => {
+      const link = card.querySelector('a[href^="mailto:"]')
+      return link !== null && link.getBoundingClientRect().bottom <= card.getBoundingClientRect().bottom
+    })
+    assert.equal(visibleContact, true, 'Drawer must show the contact email without clipping')
+    const action = enquiryDrawer.getByRole('button', { name: 'Start project brief', exact: true })
+    const footerTop = (await action.boundingBox()).y
+    await enquiryDrawer.getByRole('heading', { name: 'Activity', exact: true }).scrollIntoViewIfNeeded()
+    assert.equal((await action.boundingBox()).y, footerTop, 'Primary action stays fixed when the drawer body scrolls')
+
     await recipientPage.close()
     await quoteContext.close()
     const prospect = await publicContext.newPage()

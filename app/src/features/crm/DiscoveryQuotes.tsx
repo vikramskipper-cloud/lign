@@ -50,7 +50,9 @@ export function DiscoveryQuotes({ enquiry }: { enquiry: Enquiry }) {
     }
   }
 
-  const canCompose = query.isSuccess && isOpen(enquiry.status) && latest?.status !== 'accepted'
+  const enquiryOpen = isOpen(enquiry.status)
+  const canCompose = query.isSuccess && enquiryOpen && latest?.status !== 'accepted'
+  if (!enquiryOpen && !latest && !query.isError) return null
   return <section className="management-card crm-contact-card">
     <h3>Discovery quote</h3>
     {query.isLoading && <p role="status">Loading quote history…</p>}
