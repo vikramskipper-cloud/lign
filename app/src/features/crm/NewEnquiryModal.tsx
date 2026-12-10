@@ -145,7 +145,7 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
   const clientLabel = existing ? client?.name ?? '' : companyName || person.name.trim()
   const titleSuggestion = isCompany && typeLabel && clientLabel ? `${typeLabel} · ${clientLabel}` : clientLabel
   const suggestedTitle = titleSuggestion.slice(0, 120).trimEnd()
-  const suggestionSource = isCompany ? (typeLabel ? 'project type and company' : 'company name') : 'contact name'
+  const suggestionSource = existing ? 'client name' : isCompany ? 'company name' : 'contact name'
   const titleValue = title ?? suggestedTitle
   const timeZone = studio.data?.regional.timeZone || defaultRegional.timeZone
   const today = studioToday(timeZone)

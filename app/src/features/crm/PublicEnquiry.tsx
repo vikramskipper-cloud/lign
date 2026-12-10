@@ -7,7 +7,7 @@ import { PhoneField } from '@/ui/PhoneField'
 import { Field } from './EnquiryFields'
 import { CrmSelect } from './controls'
 import { crmRpc } from './queries'
-import type { PublicWebsiteForm } from './intakeQueries'
+import type { LiveWebsiteForm, PublicWebsiteForm } from './intakeQueries'
 import '@/features/organization/navigation.css'
 import './crm.css'
 
@@ -17,20 +17,35 @@ export function Component() {
   const form = useQuery({
     enabled: valid,
     queryKey: ['public-enquiry-form', token],
-    queryFn: () => crmRpc<PublicWebsiteForm | null>('crm_public_website_form', { p_token: token }),
+    queryFn: () => crmRpc<PublicWebsiteForm | null>('crm_public_website_form_state', { p_token: token }),
     retry: false,
   })
   return <main className="lign-warm crm-public">
     <div className="management-card crm-public-panel">
       {!valid || form.isSuccess && !form.data ? <><h1>Project enquiry</h1><p role="alert">This enquiry link is unavailable.</p></>
         : form.isError ? <><h1>Project enquiry</h1><p role="alert">Could not load the form. <button type="button" className="auth-link" onClick={() => void form.refetch()}>Retry</button></p></>
-        : form.data && token ? <EnquiryForm key={token} form={form.data} token={token} />
+        : form.data?.status === 'paused' ? <PausedForm form={form.data} />
+        : form.data && token ? <EnquiryForm key={token} form={form.data} token={token} onUnavailable={() => void form.refetch()} />
         : <p role="status">Loading enquiry form…</p>}
     </div>
   </main>
 }
 
-function EnquiryForm({ form, token }: { form: PublicWebsiteForm; token: string }) {
+function PausedForm({ form }: { form: Extract<PublicWebsiteForm, { status: 'paused' }> }) {
+  const logo = studioLogo(form.logoPath)
+  const website = /^https?:\/\/[^\s/]+/i.test(form.website ?? '') ? form.website : null
+  return <>
+    <div className="crm-public-brand">
+      {logo && <img src={logo} alt="" width={40} height={40} />}
+      <span>{form.studioName}</span>
+    </div>
+    <h1>This form is paused</h1>
+    <p>Please contact {form.studioName} directly.</p>
+    {website && <a className="auth-link" href={website} target="_blank" rel="noreferrer">Visit the studio website</a>}
+  </>
+}
+
+function EnquiryForm({ form, token, onUnavailable }: { form: LiveWebsiteForm; token: string; onUnavailable: () => void }) {
   const [submissionId] = useState(() => crypto.randomUUID())
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -53,7 +68,10 @@ function EnquiryForm({ form, token }: { form: PublicWebsiteForm; token: string }
       })
       const result = await response.json()
       if (response.ok && result.received) setSent(true)
-      else setMessage(result.message ?? 'Could not submit your enquiry. Try again.')
+      else if (response.status === 403) {
+        setMessage(result.message ?? 'Could not submit your enquiry. Try again.')
+        onUnavailable()
+      } else setMessage(result.message ?? 'Could not submit your enquiry. Try again.')
     } catch { setMessage('Could not submit your enquiry. Try again.') }
     finally { flight.current = false; setBusy(false) }
   }

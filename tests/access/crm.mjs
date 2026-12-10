@@ -680,8 +680,17 @@ assert.equal((await submitWebhook(web.token, randomUUID())).status, 403)
 const liveOptions = ok(await anon.rpc('crm_public_website_form', { p_token: form.token }))
 assert.equal(liveOptions.fields.phone, true)
 assert.equal(liveOptions.studioName, ok(await owner.from('organizations').select('name').eq('id', org).single()).name)
+const publicWebsite = 'https://studio.example.test'
+const studioSettings = ok(await service.from('organizations').select('settings').eq('id', org).single()).settings
+ok(await service.from('organizations').update({ settings: { ...studioSettings, website: publicWebsite } }).eq('id', org))
 assert.equal((await settings('form', 'pause')).enabled, false)
 assert.equal(ok(await anon.rpc('crm_public_website_form', { p_token: form.token })), null)
+const pausedForm = ok(await anon.rpc('crm_public_website_form_state', { p_token: form.token }))
+assert.deepEqual(pausedForm, { status: 'paused', studioName: liveOptions.studioName, logoPath: liveOptions.logoPath, website: publicWebsite })
+assert.equal(ok(await anon.rpc('crm_public_website_form_state', { p_token: '0'.repeat(64) })), null)
+const pausedSettings = ok(await owner.rpc('crm_website_form_settings_for_studio', { p_org: org }))
+assert.equal(pausedSettings.paused, true)
+assert.equal(pausedSettings.token, null)
 assert.equal((await settings('form', 'resume')).token, form.token)
 assert.equal((await settings('form', 'resume')).firstPublished, undefined)
 assert.equal('destination' in liveOptions.fields, false)
@@ -745,6 +754,27 @@ for (const p_search of ['qa.visitor', '9999', '4155559999', 'fit-out', 'fit out'
   }))
   assert(results.rows.some(({ id }) => id === searchFixture), 'Could not find enquiry using ' + p_search)
 }
+
+const legacyPhoneData = { name: 'Legacy phone fixture', phone: '9876512345', estimated_value: '1000', currency: 'USD' }
+const legacyPhoneEnquiry = ok(await save(owner, legacyPhoneData))
+const enquiryPhoneSearch = (p_search) => owner.rpc('crm_list', {
+  p_org: org, p_workspace: workspace, p_tab: 'enquiries', p_search, p_status: 'new', p_assignee: '', p_due: null, p_page: 0,
+}).then(ok)
+for (const query of ['+91', '+91 98765', '+91 98765 12345', '919876512345', '98765']) {
+  assert((await enquiryPhoneSearch(query)).rows.some(({ id }) => id === legacyPhoneEnquiry), 'Missing legacy phone for ' + query)
+}
+assert(!(await enquiryPhoneSearch('+1 98765')).rows.some(({ id }) => id === legacyPhoneEnquiry))
+const legacyRecord = () => owner.from('crm_enquiries').select('phone,updated_at').eq('id', legacyPhoneEnquiry).single().then(ok)
+assert.equal((await legacyRecord()).phone, legacyPhoneData.phone)
+const editedData = { ...legacyPhoneData, title: 'Renamed phone fixture', estimated_value: '1234.56' }
+ok(await save(owner, editedData, legacyPhoneEnquiry, (await legacyRecord()).updated_at))
+ok(await save(owner, editedData, legacyPhoneEnquiry, (await legacyRecord()).updated_at))
+const audit = ok(await owner.from('crm_history').select('detail').eq('enquiry_id', legacyPhoneEnquiry)
+  .eq('event', 'details_edited').single())
+assert.deepEqual(audit.detail.changes, [
+  { field: 'title', before: 'Legacy phone fixture', after: 'Renamed phone fixture' },
+  { field: 'estimated_value', before: { amount: 1000, currency: 'USD' }, after: { amount: 1234.56, currency: 'USD' } },
+])
 
 const clientCreationOrg = await createOrg()
 const clientCreationWorkspace = await createWorkspace(clientCreationOrg, 'Client creation tests')
@@ -1097,6 +1127,7 @@ if (process.env.PLAYWRIGHT_MODULE) {
     const linked = newEnquiry.locator('.crm-enquiry-client-chip')
     await linked.getByText('Directory Studio Ltd', { exact: true }).waitFor()
     assert.equal(await title.inputValue(), 'Architecture · Directory Studio Ltd')
+    await newEnquiry.getByText('Suggested from the client name. You can edit it.', { exact: true }).waitFor()
     await newEnquiry.getByRole('button', { name: 'New person instead', exact: true }).click()
     await personName.and(page.locator(':focus')).waitFor()
     assert.equal(await personName.inputValue(), 'Possible duplicate')
@@ -1117,6 +1148,7 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await newEnquiry.getByRole('option', { name: 'Directory Contact', exact: true }).click()
     await linked.getByText('Directory Contact', { exact: true }).waitFor()
     assert.equal(await title.inputValue(), 'Architecture · Directory Studio Ltd')
+    await newEnquiry.getByText('Suggested from the client name. You can edit it.', { exact: true }).waitFor()
     await newEnquiry.getByRole('button', { name: 'New person instead', exact: true }).click()
     await personName.fill('First client')
     await personEmail.fill('')
@@ -1203,7 +1235,7 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await firstEnquiry.getByLabel('Project location', { exact: true }).press('Enter')
     await firstEnquiry.getByText('Jayanagar, Bengaluru', { exact: true }).waitFor()
     await firstEnquiry.getByRole('tab', { name: 'Activity', exact: true }).click()
-    await createdActivity.getByText(/Updated the enquiry details/).waitFor()
+    await createdActivity.getByText(/changed the project location from “Koramangala, Bengaluru” to “Jayanagar, Bengaluru”/).waitFor()
     await firstEnquiry.getByRole('tab', { name: 'Details', exact: true }).click()
     await firstEnquiry.getByRole('button', { name: 'Link to client', exact: true }).click()
     const existingClientSearch = firstEnquiry.getByRole('combobox', { name: 'Search existing clients', exact: true })
@@ -1232,6 +1264,12 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await websitePage.getByRole('switch', { name: 'Form status', exact: true }).click()
     await page.getByRole('button', { name: 'Turn off form', exact: true }).click()
     await websitePage.getByRole('switch', { name: 'Form status', exact: true, checked: false }).waitFor()
+    await websitePage.getByText('Turn it on to resume your existing link and website embed.', { exact: true }).waitFor()
+    const pausedPage = await publicContext.newPage()
+    await pausedPage.goto(publishedForm.replace(/^https?:\/\/[^/]+/, base))
+    await pausedPage.getByRole('heading', { name: 'This form is paused', exact: true }).waitFor()
+    assert.equal(await pausedPage.getByRole('button', { name: 'Send enquiry', exact: true }).count(), 0)
+    await pausedPage.close()
     await backToEnquiries.click()
     await page.getByRole('button', { name: 'Enquiry actions', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Connect enquiry form', exact: true }).click()

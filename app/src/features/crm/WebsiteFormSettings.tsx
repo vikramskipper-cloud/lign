@@ -113,7 +113,9 @@ function FormCards({ form, workspaces, refresh, onBack }: {
   return <>
     {error && <p className="crm-error" role="alert">{error}</p>}
     <SettingsCard title="Form" description="">
-      <SettingsRow label="Form status" hint={url ? '' : 'Turn it on to get a link and embed code.'}>
+      <SettingsRow label="Form status" hint={url ? '' : form.paused
+        ? 'Turn it on to resume your existing link and website embed.'
+        : 'Turn it on to get a link and embed code.'}>
         <CrmSwitch label={url ? 'Live' : 'Off'} accessibleLabel="Form status" checked={Boolean(url)} disabled={busy} onChange={(enabled) => void toggleForm(enabled)} />
       </SettingsRow>
       {url && <>

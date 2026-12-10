@@ -102,3 +102,8 @@
 .crm-nt-options label[data-selected='true'], .crm-nd-presets button[aria-pressed='true'] { background: var(--lilac); color: var(--violet-text); }
 .crm-nt-options input, .crm-nd-suggestion input { accent-color: var(--violet); }
 .crm-nd-suggestion { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; padding: 8px 10px; border-radius: 9px; background: var(--paper); }
+
+.crm-nd-audit { min-width: 0; overflow-wrap: anywhere; }
+.crm-nd-audit summary { cursor: pointer; }
+.crm-nd-audit ul { margin: 4px 0 0 1rem; list-style: disc; }
+.crm-nd-system > span { overflow-wrap: anywhere; }

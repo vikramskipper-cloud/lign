@@ -3,12 +3,16 @@ import { Circle, Dot } from 'lucide-react'
 import { DropdownMenuItem } from '@/ui/dropdown-menu'
 import { Avatar, MoreActions } from './controls'
 import { contactKinds, type ContactKind, type Touchpoint } from './LogContact'
-import { contactOutcomeLabel, followUpDate, followUpDateLabel, isOpen, studioToday } from './enquiryPresentation'
+import { contactOutcomeLabel, followUpDate, followUpDateLabel, formatEnquiryListValue, isOpen, studioToday } from './enquiryPresentation'
+import { enquirySourceLabels } from './enquiryFormQueries'
 import { stages, type Enquiry, type Stage } from './queries'
+
+type EditableValue = string | number | { amount: number | null; currency: string | null } | null
+type FieldChange = { field: string; before: EditableValue; after: EditableValue }
 
 type ActivityDetail = Touchpoint['detail'] & {
   body?: string; to?: Stage; from?: Stage; reason?: string; closedStage?: Stage
-  change?: string; version?: number; projectName?: string
+  change?: string; version?: number; projectName?: string; changes?: FieldChange[]
 }
 
 export type EnquiryEvent = Omit<Touchpoint, 'detail' | 'created_at'> & {
@@ -69,6 +73,37 @@ function sentence(event: EnquiryEvent, enquiry: Enquiry, author?: string | null)
   }
 }
 
+const fieldLabels: Record<string, string> = {
+  title: 'enquiry title', name: 'contact name', company: 'company', email: 'email address',
+  phone: 'phone number', project_type: 'project type', requirements: 'project requirements',
+  intake_location: 'project location', estimated_value: 'estimated value', budget: 'budget range',
+  timeline: 'timeline', source: 'source', workspace_id: 'workspace', assigned_user_id: 'assignee',
+  client_id: 'linked client', notes: 'notes',
+}
+
+function valueLabel(field: string, value: EditableValue) {
+  if (value === null || value === '') return 'None'
+  if (typeof value === 'object') return formatEnquiryListValue(value.amount, value.currency) ?? 'None'
+  if (field === 'source') return enquirySourceLabels[String(value)] ?? String(value)
+  return String(value)
+}
+
+function changeSentence(change: FieldChange) {
+  const before = valueLabel(change.field, change.before)
+  const after = valueLabel(change.field, change.after)
+  if (change.field === 'title') return `renamed the enquiry from “${before}” to “${after}”`
+  return `changed the ${fieldLabels[change.field] ?? 'enquiry field'} from “${before}” to “${after}”`
+}
+
+function DetailsEdited({ changes, author }: { changes?: FieldChange[]; author: string }) {
+  if (!changes?.length) return <span>{author} updated the enquiry details</span>
+  if (changes.length === 1) return <span>{author} {changeSentence(changes[0])}</span>
+  return <details className="crm-nd-audit">
+    <summary>{author} updated {changes.length} enquiry fields</summary>
+    <ul>{changes.map((change) => <li key={change.field}>{changeSentence(change)}</li>)}</ul>
+  </details>
+}
+
 function ActivityEntry({ event, enquiry, getAuthor, clock, editable, onEdit, onDelete, busy }: {
   event: EnquiryEvent; enquiry: Enquiry; getAuthor: (id: string | null) => string | null | undefined
   clock: Intl.DateTimeFormat; editable: boolean; onEdit: (entry: Touchpoint) => void; onDelete: (entry: Touchpoint) => void; busy: boolean
@@ -79,7 +114,9 @@ function ActivityEntry({ event, enquiry, getAuthor, clock, editable, onEdit, onD
   const isNote = event.event === 'enquiry_note' || event.event === 'budget_note'
   if (!isNote && event.event !== 'contact_logged') return <li className="crm-nd-event crm-nd-system">
     <span className="crm-nd-event-icon"><Dot size={22} aria-hidden="true" /></span>
-    <span>{sentence(event, enquiry, author)}</span>{time}
+    {event.event === 'details_edited'
+      ? <DetailsEdited changes={event.detail.changes} author={author ?? 'LIGN'} />
+      : <span>{sentence(event, enquiry, author)}</span>}{time}
   </li>
 
   const type = contactKinds.find(({ value }) => value === (isNote ? 'note' : event.detail.kind ?? 'call')) ?? contactKinds[0]
