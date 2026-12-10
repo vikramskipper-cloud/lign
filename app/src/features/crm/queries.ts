@@ -56,6 +56,7 @@ export interface Enquiry {
   intake_location?: string | null
   notes: string
   follow_up_on: string | null
+  last_follow_up_at?: string | null
   assigned_member_id: string | null
   assigned_user_id?: string | null
   contact_id?: string | null
@@ -87,8 +88,10 @@ export type CrmFilters = {
 }
 export const emptyCrmFilters: CrmFilters = { workspace: '', search: '', status: '', assignee: '', due: null, page: 0 }
 
+export type EnquiryValue = { currency: string | null; amount: number }
+
 export function fetchCrmList(org: string, tab: CrmTab, filters: CrmFilters) {
-  return crmRpc<{ rows: (Enquiry | Client)[]; total: number }>('crm_list', {
+  return crmRpc<{ rows: (Enquiry | Client)[]; total: number; values?: EnquiryValue[] }>('crm_list', {
     p_org: org, p_workspace: filters.workspace || null, p_tab: tab, p_search: filters.search,
     p_status: filters.status, p_assignee: filters.assignee, p_due: filters.due, p_page: filters.page,
   })

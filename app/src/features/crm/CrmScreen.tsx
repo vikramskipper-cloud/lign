@@ -75,6 +75,7 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
   const [editor, setEditor] = useState<Client>()
   const [newEnquiry, setNewEnquiry] = useState<{ client?: Client }>()
   const [highlightEnquiry, setHighlightEnquiry] = useState('')
+  const [convertingEnquiry, setConvertingEnquiry] = useState<string>()
   const cache = useQueryClient()
   const clearHighlight = useCallback((id: string) => setHighlightEnquiry((current) => current === id ? '' : current), [])
   const formPage = tab === 'enquiries' && recordId === 'form'
@@ -105,7 +106,7 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
     }
     navigate('/crm/' + view + (id ? '/' + id : '') + '?' + next, { replace })
   }
-  const close = () => route(tab, undefined, true)
+  const close = () => { setConvertingEnquiry(undefined); route(tab, undefined, true) }
   const openRecord = (id: string, view: CrmTab) => { setEditor(undefined); route(view, id) }
   const create = () => { if (tab === 'clients') setCreatingClient(true); else setNewEnquiry({}) }
   const createClientEnquiry = (client: Client) => setNewEnquiry({ client })
@@ -162,10 +163,14 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
           </MoreActions>}
         </div>
       </header>
-      {tab === 'enquiries' ? <Enquiries org={org} workspaces={workspaces} workspace={workspace} all={enquiries} highlighted={highlightEnquiry} clearHighlight={clearHighlight} create={create} connect={openForm} formConnected={Boolean(formUrl)} open={(id) => route(tab, id)} />
+      {tab === 'enquiries' ? <Enquiries org={org} workspaces={workspaces} workspace={workspace} all={enquiries} highlighted={highlightEnquiry} clearHighlight={clearHighlight} create={create} connect={openForm} formConnected={Boolean(formUrl)}
+        open={(id) => { setConvertingEnquiry(undefined); route(tab, id) }}
+        convert={projectWorkspace ? (id) => { setConvertingEnquiry(id); route(tab, id) } : undefined} />
         : <Clients org={org} admin={scope.isAdmin} workspaces={workspaces} workspace={workspace} create={create} newEnquiry={createClientEnquiry} open={(id) => route(tab, id)} edit={(row) => setEditor(row)} />}
     </>}
-    {enquiry && <EnquiryDrawer key={enquiry.id} enquiry={enquiry} org={org} workspaces={workspaces} workspace={workspace} managed={managed} admin={scope.isAdmin} close={close} />}
+    {enquiry && <EnquiryDrawer key={enquiry.id} enquiry={enquiry} org={org} workspaces={workspaces} workspace={workspace} managed={managed}
+      convertInitially={convertingEnquiry === enquiry.id && Boolean(projectWorkspace)}
+      admin={scope.isAdmin} close={close} />}
     {selected && !record.data && <Drawer width={460} title="CRM record" className="lign-warm" onClose={close}>
       <p role="status">{record.isPending ? 'Loading record…' : 'This record is unavailable.'}</p>
     </Drawer>}

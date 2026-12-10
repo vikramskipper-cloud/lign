@@ -1,17 +1,19 @@
-import { useDeferredValue, useEffect, useState } from 'react'
+import { useDeferredValue, useEffect, useId, useState } from 'react'
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
-import { Columns3, Globe, List, Mail, PencilLine, Phone, Search, SlidersHorizontal, Users } from 'lucide-react'
+import { Columns3, Globe, List, PencilLine, Search, SlidersHorizontal } from 'lucide-react'
 import * as Popover from '@radix-ui/react-popover'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { relative } from '@/lib/formatDate'
 import { supabase } from '@/lib/supabase'
-import { enquirySourceLabels, useEnquiryAssignees } from './enquiryFormQueries'
+import { useEnquiryAssignees } from './enquiryFormQueries'
+import { Modal } from '@/ui/dialog'
+import { EnquiryBoard, EnquiryMeta, EnquiryProjectLink } from './EnquiryBoard'
 import type { WorkspaceRow } from '@/shell/queries'
 import { Avatar, CrmSelect, Segments, StagePill, followUpLabel } from './controls'
 import { dateKey, formatEnquiryListValue, isOpen, openStages, saveEnquiryChanges, useFollowUps } from './enquiryPresentation'
 import { LostReason } from './LostReason'
-import { crmError, emptyCrmFilters, fetchCrmList, stages, type Enquiry, type Stage } from './queries'
+import { crmError, crmRpc, emptyCrmFilters, fetchCrmList, stages, type Enquiry, type Stage } from './queries'
 
 const workspaceOptions = (workspaces: WorkspaceRow[]) => [{ value: '', label: 'All workspaces' }, ...workspaces.map((w) => ({ value: w.id, label: w.name }))]
 const stageOptions = stages.map(([value, label]) => ({ value, label }))
@@ -55,17 +57,6 @@ function EnquiriesFirstRun({ create, connect, formConnected }: {
   </section>
 }
 
-const sourceIcons = { call: Phone, email: Mail, referral: Users, walk_in: Users, website: Globe, form: Globe } as const
-
-function EnquiryMeta({ item }: { item: Enquiry }) {
-  const source = enquirySourceLabels[item.source]
-  const Icon = sourceIcons[item.source as keyof typeof sourceIcons] ?? PencilLine
-  return <><strong className="crm-enquiry-title">{item.title}</strong><small className="crm-enquiry-meta">
-    <span>{item.name}{item.company && item.company !== item.name ? ' · ' + item.company : ''}</span>
-    {source && <span className="crm-enquiry-source">· <Icon size={12} aria-hidden="true" /> {source}</span>}
-  </small></>
-}
-
 function EnquiryTiming({ item }: { item: Enquiry }) {
   if (!isOpen(item.status)) return <span className="crm-enquiry-closed">
     {item.closed_at
@@ -83,43 +74,47 @@ function Assignee({ name }: { name?: string | null }) {
   return name ? <span className="crm-assignee"><Avatar name={name} /><span>{name.trim().split(/\s+/)[0]}</span></span> : <span className="crm-muted">Unassigned</span>
 }
 
-export function Enquiries({ org, workspaces, workspace, all, open, create, connect, formConnected, highlighted, clearHighlight }: {
+export function Enquiries({ org, workspaces, workspace, all, open, create, connect, formConnected, highlighted, clearHighlight, convert }: {
   org: string; workspaces: WorkspaceRow[]; workspace: string
   all: Pick<UseQueryResult<{ total: number }>, 'data' | 'isPending' | 'isError' | 'refetch'>
-  open: (id: string) => void; create: () => void; connect?: () => void; formConnected: boolean; highlighted?: string; clearHighlight: (id: string) => void
+  open: (id: string) => void; convert?: (id: string) => void; create: () => void; connect?: () => void; formConnected: boolean; highlighted?: string; clearHighlight: (id: string) => void
 }) {
   const cache = useQueryClient()
   const [params, setParams] = useSearchParams()
   const stage = stages.find(([value]) => value === params.get('stage'))?.[0] ?? 'open'
   const closed = stage === 'won' || stage === 'lost'
-  const due = !closed && params.get('due') === '1'
   const search = params.get('q') ?? ''
   const assignee = params.get('assignee') ?? ''
   const [limit, setLimit] = useState(1)
   const [lost, setLost] = useState<Enquiry>()
   const [moving, setMoving] = useState(false)
-  const [dropStage, setDropStage] = useState<Stage>()
+  const [won, setWon] = useState<Enquiry>()
+  const [followingUp, setFollowingUp] = useState<Enquiry>()
+  const [showClosed, setShowClosed] = useState(false)
+  const [expandedClosed, setExpandedClosed] = useState<Stage[]>([])
   const [view, setView] = useState(() => {
     try { return localStorage.getItem(storageKey) === 'board' ? 'board' : 'list' } catch { return 'list' }
   })
+  const board = view === 'board'
+  const due = !board && !closed && params.get('due') === '1'
   const day = dateKey()
   const deferredSearch = useDeferredValue(search.trim())
   const dueCount = useFollowUps(org, day)
   const stats = useQuery({
-    queryKey: ['crm', org, 'open-count'],
+    queryKey: ['crm', org, 'open-count'], enabled: !board,
     queryFn: async () => (await Promise.all(openStages.map((status) => fetchCrmList(org, 'enquiries', { ...emptyCrmFilters, status })))).reduce((sum, result) => sum + result.total, 0),
   })
   const assignees = useEnquiryAssignees(org)
   const assigneeOptions = (assignees.data ?? []).map((member) => ({ value: member.id, label: member.name }))
   const matches = useQuery({
-    queryKey: ['crm', org, 'enquiry-view', workspace, deferredSearch, stage, due, assignee, view, limit, day],
+    queryKey: ['crm', org, 'enquiry-view', workspace, deferredSearch, board ? 'all' : stage, due, assignee, view, limit, day],
     queryFn: async () => {
-      const statuses = stage === 'open' ? openStages : [stage]
+      const statuses = board ? stages.map(([status]) => status) : stage === 'open' ? openStages : [stage]
       return Promise.all(statuses.map(async (status) => {
         const pages = await Promise.all(Array.from({ length: limit }, (_, page) => fetchCrmList(org, 'enquiries', {
           workspace, search: deferredSearch, status, assignee, due: due ? day : null, page,
         })))
-        return { status, total: pages[0].total, rows: pages.flatMap((page) => page.rows as Enquiry[]) }
+        return { status, total: pages[0].total, values: pages[0].values, rows: pages.flatMap((page) => page.rows as Enquiry[]) }
       }))
     },
   })
@@ -153,14 +148,21 @@ export function Enquiries({ org, workspaces, workspace, all, open, create, conne
     setLimit(1)
   }
   const clear = () => setFilters({ q: '', stage: '', due: '', assignee: '', workspace: '', ws: '' })
-  async function move(item: Enquiry, status: Stage, reason?: string) {
+  function requestMove(item: Enquiry, status: Stage) {
     if (moving || item.converted_at || item.status === status) return
-    if (status === 'lost' && !reason) { setLost(item); return }
+    if (status === 'lost') setLost(item)
+    else if (status === 'won') setWon(item)
+    else void move(item, status)
+  }
+
+  async function move(item: Enquiry, status: Stage, reason?: string) {
+    if (moving) return
     setMoving(true)
     try {
       await saveEnquiryChanges(item, { status, lost_reason: reason ?? '' })
       await cache.invalidateQueries({ queryKey: ['crm'] })
       setLost(undefined)
+      setWon(undefined)
     } catch (error) { toast.error(crmError(error, 'Could not change the enquiry stage.')) }
     finally { setMoving(false) }
   }
@@ -168,16 +170,18 @@ export function Enquiries({ org, workspaces, workspace, all, open, create, conne
   if (firstRun) return <EnquiriesFirstRun create={create} connect={connect} formConnected={formConnected} />
 
   return <>
-    {showToolbar && <div className="crm-enquiry-toolbar-container">
+    {showToolbar && <div className="crm-enquiry-toolbar-container" data-board={board}>
       <div className="crm-toolbar crm-enquiry-toolbar">
-        <div className="crm-enquiry-stage-strip">
+        {board ? <button type="button" className="management-button crm-show-closed" aria-pressed={showClosed} onClick={() => {
+          setShowClosed(!showClosed); setExpandedClosed([])
+        }}>Show closed</button> : <div className="crm-enquiry-stage-strip">
           <Segments label="Enquiry stages" value={stage} select={(value) => setFilters({
             stage: value === 'open' ? '' : value,
             ...(value === 'won' || value === 'lost' ? { due: '' } : {}),
           })}
             options={[{ value: 'open', label: 'Open', count: stats.data || undefined }, ...stageOptions]} />
-        </div>
-        {!closed && !!(dueCount.data || due) && <button type="button" className="management-button crm-due-chip" aria-pressed={due}
+        </div>}
+        {!board && !closed && !!(dueCount.data || due) && <button type="button" className="management-button crm-due-chip" aria-pressed={due}
           onClick={() => setFilters({ due: due ? '' : '1' })}>Follow-ups due {dueCount.data ?? 0}</button>}
         <div className="crm-tools">
           <input className="crm-search crm-enquiry-search" aria-label="Search enquiries" type="search" placeholder="Search enquiries" value={search}
@@ -220,43 +224,71 @@ export function Enquiries({ org, workspaces, workspace, all, open, create, conne
       : matches.isError ? <p className="crm-empty management-card" role="alert">Could not load enquiries. <button type="button" className="auth-link" onClick={() => void matches.refetch()}>Retry</button></p>
       : !rows.length && all.isPending ? <p className="crm-empty management-card" role="status">Loading enquiries…</p>
       : !rows.length && all.isError && !all.data ? <p className="crm-empty management-card" role="alert">Could not load enquiries. <button type="button" className="auth-link" onClick={() => void all.refetch()}>Retry</button></p>
+      : board ? <EnquiryBoard groups={matches.data ?? []} showClosed={showClosed} expandedClosed={expandedClosed}
+        toggleClosed={(status) => setExpandedClosed((current) => current.includes(status) ? current.filter((item) => item !== status) : [...current, status])}
+        projects={projects.data} highlighted={highlighted} moving={moving} create={create} open={open}
+        move={requestMove} logFollowUp={setFollowingUp} />
       : !rows.length ? <div className="management-card crm-empty-row">
         <p>{hasFilters ? 'No enquiries match these filters.' : emptyStage[stage]}</p>
         {hasFilters && <button type="button" className="auth-link" onClick={clear}>Clear filters</button>}
-      </div>
-      : view === 'board' ? <div className="crm-board" aria-label="Enquiries by stage">{stages.map(([status, label]) => {
-        const group = matches.data?.find((item) => item.status === status)
-        return <section key={status} data-drop={dropStage === status} onDragOver={(event) => { if (event.dataTransfer.types.includes('application/lign-enquiry')) { event.preventDefault(); setDropStage(status) } }}
-          onDragLeave={(event) => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDropStage(undefined) }}
-          onDrop={(event) => { event.preventDefault(); setDropStage(undefined); const item = rows.find((row) => row.id === event.dataTransfer.getData('application/lign-enquiry')); if (item) void move(item, status) }}>
-          <h2>{label} <small>{group?.total ?? 0}</small></h2>
-          {group?.rows.map((item) => <article key={item.id} data-new-enquiry={highlighted === item.id} draggable={!item.converted_at && !moving} onDragStart={(event) => {
-            event.dataTransfer.setData('application/lign-enquiry', item.id); event.dataTransfer.effectAllowed = 'move'
-          }} onDragEnd={() => setDropStage(undefined)}>
-            <button type="button" className="crm-row-name" aria-label={item.title} onClick={() => open(item.id)}><EnquiryMeta item={item} /></button>
-            <div className="crm-board-meta"><Assignee name={item.assignee_name} /><EnquiryTiming item={item} /></div>
-            <CrmSelect label={'Stage for ' + item.title} value={item.status} options={stageOptions} disabled={Boolean(item.converted_at) || moving}
-              onChange={(next) => void move(item, next)} />
-          </article>)}
-        </section>
-      })}</div> : <div className="management-card crm-grid-card">
+      </div> : <div className="management-card crm-grid-card">
         <div className="crm-grid crm-enquiry-grid crm-grid-header" aria-hidden="true"><span>Enquiry</span><span>Stage</span><span>Assignee</span><span>{closed ? (stage === 'won' ? 'Won' : 'Lost') : 'Next follow-up'}</span><span>Value</span><span>Received</span></div>
         {rows.map((item) => <div key={item.id} data-new-enquiry={highlighted === item.id} className="crm-grid crm-enquiry-grid crm-click-row" onClick={() => open(item.id)}>
           <div>
             <button type="button" className="crm-row-name" aria-label={item.title} onClick={(event) => { event.stopPropagation(); open(item.id) }}><EnquiryMeta item={item} /></button>
           </div>
-          <div className="crm-stage-cell"><StagePill stage={item.status} />{item.project_id && item.project_workspace_id &&
-            <Link className="auth-link" to={'/workspace/' + item.project_workspace_id + '/project/' + item.project_id + '/overview'} onClick={(event) => event.stopPropagation()}>
-              {projects.data?.get(item.project_id) ?? 'Project'} →
-            </Link>}</div>
+          <div className="crm-stage-cell"><StagePill stage={item.status} />
+            <EnquiryProjectLink item={item} name={item.project_id ? projects.data?.get(item.project_id) : undefined} />
+          </div>
           <Assignee name={item.assignee_name} /><EnquiryTiming item={item} />
           <span className="crm-money" data-empty={item.estimated_value == null}>{formatEnquiryListValue(item.estimated_value, item.currency) ?? '—'}</span>
           <span className="crm-muted">{relative(item.created_at)}</span>
         </div>)}
       </div>}
-    {matches.data?.some((group) => group.rows.length < group.total) && <div className="crm-pagination">
+    {matches.data?.some((group) => group.rows.length < group.total &&
+      (!board || showClosed || isOpen(group.status) || expandedClosed.includes(group.status))) && <div className="crm-pagination">
       <button type="button" className="management-button" onClick={() => setLimit(limit + 1)}>Load more enquiries</button>
     </div>}
     {lost && <LostReason busy={moving} onClose={() => setLost(undefined)} onSubmit={(reason) => void move(lost, 'lost', reason)} />}
+    {won && <Modal size="sm" title="Convert to project?" subtitle="Create a project from this enquiry or mark it as won for now."
+      onClose={() => setWon(undefined)} dismissDisabled={moving} footer={<>
+        <button type="button" disabled={moving} onClick={() => void move(won, 'won')}>Just mark won</button>
+        {convert && won.status !== 'lost' && <button type="button" data-modal-primary disabled={moving}
+          onClick={() => { setWon(undefined); convert(won.id) }}>Convert</button>}
+      </>}>
+      {won.status === 'lost' && <p>Reopen this enquiry before converting it to a project.</p>}
+    </Modal>}
+    {followingUp && <LogFollowUp enquiry={followingUp} onClose={() => setFollowingUp(undefined)} />}
   </>
+}
+
+function LogFollowUp({ enquiry, onClose }: { enquiry: Enquiry; onClose: () => void }) {
+  const id = useId()
+  const cache = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  return <Modal size="sm" title="Log follow-up" subtitle={enquiry.title} onClose={onClose} dismissDisabled={busy}
+    footer={<><button type="button" disabled={busy} onClick={onClose}>Cancel</button>
+      <button type="submit" data-modal-primary form={id} disabled={busy}>Save follow-up</button></>}>
+    <form id={id} className="crm-fields" onSubmit={async (event) => {
+      event.preventDefault()
+      if (busy) return
+      const form = new FormData(event.currentTarget)
+      setBusy(true)
+      setError('')
+      try {
+        await crmRpc('crm_log_follow_up', {
+          p_enquiry: enquiry.id, p_expected: enquiry.updated_at,
+          p_follow_up_on: form.get('date') || null, p_note: form.get('note'),
+        })
+        await cache.invalidateQueries({ queryKey: ['crm'] })
+        onClose()
+      } catch (failure) { setError(crmError(failure, 'Could not log the follow-up.')) }
+      finally { setBusy(false) }
+    }}>
+      <label className="crm-field">Note (optional)<textarea name="note" rows={3} maxLength={1000} /></label>
+      <label className="crm-field">Next follow-up<input type="date" name="date" defaultValue={enquiry.follow_up_on ?? ''} /></label>
+      {error && <p role="alert" className="crm-error">{error}</p>}
+    </form>
+  </Modal>
 }

@@ -26,8 +26,9 @@ const optionsFor = <Value extends string,>(values: readonly (readonly [Value, st
 const sources = optionsFor([['form', 'Website form'], ['manual', 'Manual'], ...enquirySources])
 const stageNames = Object.fromEntries(stages)
 
-export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, admin, close }: {
+export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, admin, close, convertInitially = false }: {
   enquiry: Enquiry; org: string; workspace: string; workspaces: WorkspaceRow[]; managed: string[]; admin: boolean; close: () => void
+  convertInitially?: boolean
 }) {
   const cache = useQueryClient()
   const confirm = useConfirm()
@@ -35,7 +36,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [lost, showLost] = useState(false)
-  const [convert, showConvert] = useState(false)
+  const [convert, showConvert] = useState(convertInitially)
   const [createClient, showCreateClient] = useState(false)
   const [clientSearch, setClientSearch] = useState('')
   const [contactOpen, setContactOpen] = useState(false)
@@ -212,6 +213,12 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
           const actor = entry.actor_id ? history.data.people.get(entry.actor_id) : null
           if (entry.event === 'budget_note') return <div className="crm-activity" key={entry.id}>
             <Avatar name="LIGN" /><p>{entry.detail.body} <small>{relative(entry.created_at)}</small></p>
+          </div>
+          if (entry.event === 'follow_up_logged') return <div className="crm-activity" key={entry.id}>
+            <Avatar name={actor} /><div>
+              <p>{actor || 'LIGN'} logged a follow-up. <small>{relative(entry.created_at)}</small></p>
+              {entry.detail.note && <p className="whitespace-pre-wrap break-words">{entry.detail.note}</p>}
+            </div>
           </div>
           const message = entry.event === 'stage_changed' ? 'changed the stage to ' + (stageNames[entry.detail.to] ?? entry.detail.to)
             : entry.event === 'follow_up_cleared' ? 'cleared the scheduled follow-up when the enquiry closed'
