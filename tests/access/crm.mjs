@@ -130,9 +130,40 @@ assert.ok(ok(await owner.rpc('crm_create_project', existing)))
 assert.equal(ok(await owner.rpc('crm_related_projects', { p_client: converted.client_id })).length, 2)
 const repeated = ok(await save(owner, { ...enquiryData, title: 'Same client, new work', email: 'RIVERSIDE@example.com' }))
 const repeatVersion = ok(await owner.from('crm_enquiries').select('updated_at').eq('id', repeated).single()).updated_at
+const match = (api, id) => api.rpc('crm_enquiry_existing_client', { p_enquiry: id })
+assert.deepEqual(ok(await match(owner, repeated)), { id: converted.client_id, name: enquiryData.company })
+assert.equal((await match(outsider, repeated)).error?.code, '42501')
 const third = ok(await owner.rpc('crm_create_project', { ...args, p_workspace: second, p_enquiry: repeated,
   p_expected: repeatVersion, p_name: 'Another Riverside Project', p_code: 'RF2', p_request: randomUUID() }))
 assert.equal(ok(await service.from('projects').select('client_id').eq('id', third).single()).client_id, converted.client_id)
+const clientMatchOrg = await createOrg()
+const clientMatchWorkspace = await createWorkspace(clientMatchOrg, 'Client match checks')
+async function createCompanyEnquiry(company) {
+  const id = ok(await owner.rpc('crm_save_enquiry', {
+    p_workspace: clientMatchWorkspace, p_id: null,
+    p_data: { name: 'Shared contact', company, email: 'shared-contact@example.test' },
+  }))
+  const version = ok(await owner.from('crm_enquiries').select('updated_at').eq('id', id).single()).updated_at
+  return { id, version }
+}
+const companyA = await createCompanyEnquiry('Original Studio')
+assert.equal(ok(await match(owner, companyA.id)), null)
+async function convertCompany(enquiry, code) {
+  const id = ok(await owner.rpc('crm_create_project', {
+    ...args, p_workspace: clientMatchWorkspace, p_enquiry: enquiry.id,
+    p_expected: enquiry.version, p_code: code, p_request: randomUUID(),
+  }))
+  return ok(await service.from('projects').select('client_id').eq('id', id).single()).client_id
+}
+const clientA = await convertCompany(companyA, 'OS')
+const repeatCompany = await createCompanyEnquiry('original studio')
+assert.equal(ok(await match(owner, repeatCompany.id)).id, clientA)
+const companyB = await createCompanyEnquiry('Different Studio')
+assert.equal(ok(await match(owner, companyB.id)), null)
+const clientB = await convertCompany(companyB, 'DS')
+assert.notEqual(clientB, clientA)
+assert.equal(ok(await owner.from('crm_clients').select('name').eq('id', clientB).single()).name, 'Different Studio')
+
 const reopenOrg = await createOrg()
 const reopenWorkspace = await createWorkspace(reopenOrg, 'Reopen checks')
 const saveStage = (id, stage, expected = null, reason = null) => owner.rpc('crm_save_enquiry', {
@@ -1029,6 +1060,8 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await firstEnquiry.getByRole('button', { name: 'Start project brief', exact: true }).click()
     const presetType = page.getByRole('dialog', { name: 'Start project brief' })
     await presetType.getByLabel('Project type', { exact: true }).waitFor()
+    await presetType.getByText('Client · First client', { exact: true }).waitFor()
+    assert.equal(await presetType.getByRole('combobox', { name: 'Search clients' }).count(), 0)
     assert.equal(await presetType.getByRole('button', { name: 'Project type', exact: true }).innerText(), 'Architecture')
     const projectName = presetType.getByLabel('Project name', { exact: true })
     assert.equal(await projectName.inputValue(), 'First manual')
@@ -1191,6 +1224,8 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await wonDialog.getByRole('button', { name: 'Start project brief', exact: true }).click()
     const conversion = page.getByRole('dialog', { name: 'Start project brief', exact: true })
     assert.equal(await conversion.getByLabel('Project name').inputValue(), 'Embedded prospect')
+    assert.equal(await conversion.getByPlaceholder('Search clients', { exact: true }).count(), 0)
+    assert.equal(await conversion.getByText(/^Client ·/).count(), 0)
     await conversion.getByLabel('Project name').fill('Landscape MVP')
     await conversion.getByRole('button', { name: 'Project type', exact: true }).getByText('Landscape design', { exact: true }).waitFor()
     assert.equal(await conversion.getByLabel('Scope in draft Brief').inputValue(), 'A landscape plan')

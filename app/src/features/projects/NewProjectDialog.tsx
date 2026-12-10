@@ -1,6 +1,6 @@
 import { lazy, Suspense, useDeferredValue, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { useQueries, useQueryClient } from '@tanstack/react-query'
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Plus, X } from 'lucide-react'
 import {
@@ -103,7 +103,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
   const projectTitle = enquiryTitle.replace(/\s*(?:[-–—]\s*|\s+)enquiry$/iu, '').trim() || enquiryTitle
   const initialName = projectTitle.slice(0, 120)
   const [name, setName] = useState(initialName)
-  const [showClient, setShowClient] = useState(Boolean(enquiry))
+  const [showClient, setShowClient] = useState(false)
   const [clientId, setClientId] = useState(enquiry?.client_id ?? initialClient ?? '')
   const [clientSearch, setClientSearch] = useState('')
   const [creatingClient, setCreatingClient] = useState(false)
@@ -113,7 +113,12 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
   const [briefTimeline, setBriefTimeline] = useState(enquiry?.timeline ?? '')
   const [briefBudget, setBriefBudget] = useState('')
   const [requestId] = useState(() => crypto.randomUUID())
-  const clients = useClientOptions(workspaceId, true, search, (showClient || Boolean(clientId)) && canCrm, clientId || null)
+  const clients = useClientOptions(workspaceId, true, search, !enquiry && (showClient || Boolean(clientId)) && canCrm, clientId || null)
+  const enquiryClient = useQuery({
+    queryKey: ['crm', user?.id, 'enquiry-existing-client', enquiry?.id, enquiry?.updated_at],
+    enabled: Boolean(user && enquiry && canCrm),
+    queryFn: () => crmRpc<{ id: string; name: string } | null>('crm_enquiry_existing_client', { p_enquiry: enquiry?.id }),
+  })
   const [customCode, setCustomCode] = useState<string | null>(null)
   const [editingCode, setEditingCode] = useState(false)
   const [typeChoice, setTypeChoice] = useState<string | null>(null)
@@ -150,8 +155,10 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
   const effectiveLead = lead ?? enquiryLead?.memberId ?? me?.memberId ?? ''
   const disabled = busy || Boolean(createdProjectId)
   const selectedClient = clients.data?.find(({ id }) => id === clientId)
-  const lockedClient = Boolean(enquiry?.client_id)
   const clientLabel = selectedClient?.name ?? (clientName || (clientId === (enquiry?.client_id ?? initialClient) ? originClientName : undefined)) ?? 'Linked client'
+  const shownClient = enquiry
+    ? enquiryClient.data?.name ?? (enquiry.client_id ? originClientName ?? 'Linked client' : undefined)
+    : clientId ? clientLabel : undefined
   const workspaceOptions = options.some(({ id }) => id === workspaceId)
     ? options : [{ id: workspaceId, name: initial.data?.name ?? 'Current workspace' }, ...options]
   const leadOptions: SelectOption[] = [
@@ -305,11 +312,11 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
       >
         <DialogHeader>
           <DialogTitle>{enquiry ? 'Start project brief' : 'New project'}</DialogTitle>
-          <DialogDescription>{enquiry ? 'Choose a client and review what to copy into the draft Brief.' : "Start a project. You'll set up the brief next."}</DialogDescription>
+          <DialogDescription>{enquiry ? 'Review what to carry into the draft Brief.' : "Start a project. You'll set up the brief next."}</DialogDescription>
         </DialogHeader>
         <form className="modal-form" onSubmit={submit}>
           <DialogBody>
-          {enquiry && <p className="project-modal-note crm-origin">From enquiry · {originClientName || enquiry.company || enquiry.name}</p>}
+          {enquiry && !shownClient && <p className="project-modal-note crm-origin">From enquiry · {originClientName || enquiry.company || enquiry.name}</p>}
             {banner && <p className="project-modal-error" role="alert">{banner}</p>}
             {(orgWorkspaces.length > 1 || options.length > 1) && (
               <div className="project-modal-field">
@@ -410,19 +417,19 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
                 </p>
               )}
             </div>
-            {canCrm && (clientId ? (
+            {canCrm && (shownClient ? (
               <div className="project-client-chip">
-                <span className="project-client-tile" aria-hidden="true">{profileInitials(clientLabel)}</span>
-                <span>{clientLabel}</span>
-                {!lockedClient && <button type="button" aria-label={`Unlink ${clientLabel}`}
+                <span className="project-client-tile" aria-hidden="true">{profileInitials(shownClient)}</span>
+                <span>{enquiry ? 'Client · ' + shownClient : shownClient}</span>
+                {!enquiry && <button type="button" aria-label={`Unlink ${clientLabel}`}
                   disabled={disabled} onClick={() => { chooseClient(''); setShowClient(false) }}>
                   <X size={14} aria-hidden="true" />
                 </button>}
               </div>
-            ) : showClient ? (
+            ) : enquiry ? null : showClient ? (
               <div className="project-modal-field">
                 <InvitePicker label="Client" hideLabel searchLabel="Search clients" placeholder="Search clients"
-                  initiallyOpen={!enquiry} value="" disabled={disabled}
+                  initiallyOpen value="" disabled={disabled}
                   choices={[
                     ...(clients.data ?? []).map(({ id, name, email }) => ({
                       id, name, context: email ?? undefined,
@@ -433,7 +440,6 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
                   onSearchChange={setClientSearch} onChange={chooseClient}
                 />
                 {clients.isError && <button type="button" className="project-modal-text" onClick={() => void clients.refetch()}>Could not load clients. Retry</button>}
-                {enquiry && <p className="project-modal-help">Without a linked client, a client record is created from the enquiry.</p>}
               </div>
             ) : (
               <button type="button" className="project-modal-text project-link-client" disabled={disabled} onClick={() => setShowClient(true)}>
