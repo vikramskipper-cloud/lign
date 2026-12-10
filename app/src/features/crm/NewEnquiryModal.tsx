@@ -143,9 +143,9 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
   const currentAssignee = assignee ?? user?.id ?? ''
   const disciplines = studioDisciplines(profile.data).active
   const typeLabel = disciplines.find(({ id }) => id === projectType)?.label
-  const titleName = existing ? client?.name : person.company.trim() || person.name.trim()
-  const autoTitle = titleName ? (typeLabel ? titleName + ' · ' + typeLabel : titleName + ' enquiry').slice(0, 120) : ''
-  const titleValue = title ?? autoTitle
+  const clientLabel = existing ? client?.name : person.company.trim() || person.name.trim()
+  const suggestedTitle = typeLabel && clientLabel ? `${typeLabel} · ${clientLabel}`.slice(0, 120).trimEnd() : ''
+  const titleValue = title ?? suggestedTitle
   const currency = studio.data?.regional.currency || defaultRegional.currency
   const displayLocale = currency === 'INR' ? 'en-IN' : undefined
   const currencySymbol = new Intl.NumberFormat(displayLocale, { style: 'currency', currency, currencyDisplay: 'narrowSymbol' })
@@ -360,16 +360,21 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
           </div>
         </>}
       </div>
-      <div className="crm-field"><label htmlFor={formId + '-title'}>Title</label>
-        <input id={formId + '-title'} value={titleValue} required maxLength={120} onChange={(event) => setTitle(event.target.value)}
-          readOnly={busy} aria-describedby={title === undefined && autoTitle ? formId + '-title-help' : undefined} />
-        {title === undefined && autoTitle && <small id={formId + '-title-help'}>Auto-filled; edit if you like</small>}
-      </div>
       <div className="crm-field-pair">
         <div className="crm-field"><label htmlFor={formId + '-type'}>Project type</label><CrmSelect id={formId + '-type'} label="Project type" value={projectType} disabled={busy || profile.isPending}
           options={[{ value: '', label: 'Select a type (optional)' }, ...disciplines.map(({ id, label }) => ({ value: id, label }))]} onChange={setProjectType} /></div>
         <div className="crm-field"><label htmlFor={formId + '-source'}>Source</label><CrmSelect id={formId + '-source'} label="Source" value={source} disabled={busy}
           options={enquirySources.map(([value, label]) => ({ value, label }))} onChange={setSource} /></div>
+      </div>
+      <div className="crm-field">
+        <label htmlFor={formId + '-title'}>Title</label>
+        <input id={formId + '-title'} value={titleValue} required maxLength={120}
+          placeholder="e.g. Northgate café fit-out" onChange={(event) => setTitle(event.target.value)}
+          readOnly={busy} aria-describedby={formId + '-title-help'} />
+        <small id={formId + '-title-help'}>
+          {title === undefined && suggestedTitle ? 'Suggested from the project type and client. You can edit it.'
+            : 'Give the work a short name. It will carry into the project.'}
+        </small>
       </div>
       <Field label="What do they need?"><textarea rows={3} maxLength={5000} value={needs} placeholder="e.g. Fit-out for a 1,200 sq ft café, opening in spring"
         onChange={(event) => setNeeds(event.target.value)} readOnly={busy} /></Field>
