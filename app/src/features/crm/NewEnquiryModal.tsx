@@ -150,8 +150,12 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
   const currentAssignee = assignee ?? user?.id ?? ''
   const disciplines = studioDisciplines(profile.data).active
   const typeLabel = disciplines.find(({ id }) => id === projectType)?.label
-  const clientLabel = existing ? client?.name : person.company.trim() || person.name.trim()
-  const suggestedTitle = typeLabel && clientLabel ? `${typeLabel} · ${clientLabel}`.slice(0, 120).trimEnd() : ''
+  const companyName = person.company.trim()
+  const isCompany = existing ? client?.kind === 'company' : Boolean(companyName)
+  const clientLabel = existing ? client?.name ?? '' : companyName || person.name.trim()
+  const titleSuggestion = isCompany ? (typeLabel && clientLabel ? `${typeLabel} · ${clientLabel}` : '') : clientLabel
+  const suggestedTitle = titleSuggestion.slice(0, 120).trimEnd()
+  const suggestionSource = isCompany ? 'project type and company' : 'contact name'
   const titleValue = title ?? suggestedTitle
   const timeZone = studio.data?.regional.timeZone || defaultRegional.timeZone
   const today = studioToday(timeZone)
@@ -385,7 +389,7 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
           placeholder="e.g. Northgate café fit-out" onChange={(event) => setTitle(event.target.value)}
           readOnly={busy} aria-describedby={formId + '-title-help'} />
         <small id={formId + '-title-help'}>
-          {title === undefined && suggestedTitle ? 'Suggested from the project type and client. You can edit it.'
+          {title === undefined && suggestedTitle ? `Suggested from the ${suggestionSource}. You can edit it.`
             : 'Give the work a short name. It will carry into the project.'}
         </small>
       </div>
