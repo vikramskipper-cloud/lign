@@ -39,6 +39,7 @@ import { workspaceProjectCount } from './workspaceProjectCount'
 import { InvitePicker } from '@/features/access/InvitePicker'
 import { profileInitials } from '@/lib/profileInitials'
 import { useCrmModule } from '@/features/crm/module'
+import { formatEnquiryEstimate } from '@/features/crm/enquiryPresentation'
 import { crmError, crmRpc, useClientOptions, type Enquiry } from '@/features/crm/queries'
 import '@/styles/auth-theme.css'
 import './new-project.css'
@@ -131,8 +132,14 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
   const suggested = useSuggestedProjectCode(workspaceId, probe)
   const code = probe === base ? suggested.data?.code ?? base : base
   const { active: optionsForBrief, defaultId } = studioDisciplines(profile.data)
-  const requestedType = typeChoice ?? enquiry?.project_type
+  const intakeLabel = enquiry?.intake_project_type?.trim().toLowerCase()
+  const historicalMatches = !enquiry?.project_type && intakeLabel
+    ? optionsForBrief.filter(({ label }) => label.trim().toLowerCase() === intakeLabel)
+    : []
+  const requestedType = typeChoice ?? enquiry?.project_type ?? (historicalMatches.length === 1 ? historicalMatches[0].id : undefined)
   const type = optionsForBrief.find(({ id }) => id === requestedType)?.id ?? defaultId
+  const estimate = enquiry ? formatEnquiryEstimate(enquiry.estimated_value, enquiry.currency) : null
+  const enquiryBudget = enquiry?.budget?.trim()
   const discipline = optionsForBrief.find((entry) => entry.id === type)
   const me = members.data?.find((member) => member.userId === user?.id)
   const assigneeUserId = originMembers.data?.find((member) => member.memberId === enquiry?.assigned_member_id)?.userId
@@ -202,8 +209,10 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
         for (let attempt = 0; attempt < 3; attempt++) {
           try {
             if (enquiry || (canCrm && clientId)) {
-              const document = newBriefDocument([type], studio.data?.questions, studio.data?.regional.currency)
-              const answers: Record<string, string> = { scope: briefScope.trim(), schedule: briefTimeline.trim(), budget: briefBudget.trim() }
+              const budget = briefBudget.trim()
+              const briefCurrency = (budget === estimate ? enquiry?.currency : null) ?? studio.data?.regional.currency
+              const document = newBriefDocument([type], studio.data?.questions, briefCurrency)
+              const answers: Record<string, string> = { scope: briefScope.trim(), schedule: briefTimeline.trim(), budget }
               document.fields = document.fields.map((field) => ({ ...field, answer: answers[field.id] ?? field.answer }))
               const id = await crmRpc<string>('crm_create_project', {
                 p_workspace: workspaceId, p_name: name.trim(), p_code: allocated.code,
@@ -427,10 +436,11 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
                 <label htmlFor={labelId('timeline')}>Timing in draft Brief</label>
                 <input id={labelId('timeline')} maxLength={200} value={briefTimeline} onChange={(event) => setBriefTimeline(event.target.value)} disabled={disabled} />
               </div>
-              {enquiry.budget && <div className="project-modal-field">
+              {(estimate || enquiryBudget) && <div className="project-modal-field">
                 <label htmlFor={labelId('budget')}>Budget in draft Brief (optional)</label>
-                <input id={labelId('budget')} maxLength={120} placeholder={enquiry.budget} value={briefBudget} onChange={(event) => setBriefBudget(event.target.value)} disabled={disabled} />
-                <button type="button" className="project-modal-text" disabled={disabled} onClick={() => setBriefBudget(enquiry.budget ?? '')}>Copy enquiry budget</button>
+                <input id={labelId('budget')} maxLength={120} placeholder={estimate ?? enquiryBudget} value={briefBudget} onChange={(event) => setBriefBudget(event.target.value)} disabled={disabled} />
+                {estimate && <button type="button" className="project-modal-text" disabled={disabled} onClick={() => setBriefBudget(estimate)}>Copy enquiry estimate ({estimate})</button>}
+                {enquiryBudget && <button type="button" className="project-modal-text" disabled={disabled} onClick={() => setBriefBudget(enquiryBudget.slice(0, 120))}>Copy enquiry budget</button>}
               </div>}
             </>}
           </DialogBody>

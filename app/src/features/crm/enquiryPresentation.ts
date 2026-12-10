@@ -31,3 +31,11 @@ export function dateKey(date = new Date()) {
 }
 
 export const isOpen = (stage: Stage) => openStages.includes(stage)
+
+export function formatEnquiryEstimate(amount: number | null, currency: string | null) {
+  if (amount == null) return null
+  const options: Intl.NumberFormatOptions = currency && /^[A-Z]{3}$/.test(currency)
+    ? { style: 'currency', currency, currencyDisplay: 'code' }
+    : {}
+  return new Intl.NumberFormat(undefined, options).format(amount)
+}

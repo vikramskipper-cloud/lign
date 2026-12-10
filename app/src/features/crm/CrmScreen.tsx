@@ -20,7 +20,7 @@ import { Clients } from './Clients'
 import { ClientRelationships } from './ClientRelationships'
 import { useCrmModule, isModuleEnabled } from './module'
 import { useSaveCrmModule } from './ModuleSettings'
-import type { Client, CrmTab, Enquiry } from './queries'
+import { emptyCrmFilters, fetchCrmList, type Client, type CrmTab, type Enquiry } from './queries'
 import '@/features/organization/navigation.css'
 import './crm.css'
 
@@ -79,6 +79,11 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
   const clearHighlight = useCallback((id: string) => setHighlightEnquiry((current) => current === id ? '' : current), [])
   const formPage = tab === 'enquiries' && recordId === 'form'
   const form = useWebsiteForm(tab === 'enquiries' ? org : undefined)
+  const enquiries = useQuery({
+    queryKey: ['crm', user?.id, org, 'enquiry-exists'],
+    enabled: Boolean(user && org) && tab === 'enquiries' && !formPage,
+    queryFn: () => fetchCrmList(org, 'enquiries', emptyCrmFilters),
+  })
   const [project, setProject] = useState(false)
   const selected = formPage ? '' : recordId ?? params.get('record') ?? ''
   const record = useQuery({
@@ -126,6 +131,7 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
   const formPath = '/crm/enquiries/form?' + enquiryParams
   const formUrl = form.data?.token ? websiteFormLink(form.data.token) : ''
   const openForm = managed.length ? () => navigate(formPath) : undefined
+  const showFormSetup = Boolean(openForm && form.isSuccess && (enquiries.data?.total ?? 0) > 0)
   async function copyForm() {
     if (!formUrl) return
     try { await navigator.clipboard.writeText(formUrl); toast.success('Form link copied') }
@@ -150,13 +156,13 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
           <button type="button" className="management-button management-primary" onClick={create}><Plus size={16} aria-hidden="true" />
             {tab === 'enquiries' ? 'New enquiry' : 'New client'}
           </button>
-          {tab === 'enquiries' && formUrl && <MoreActions label="Enquiry actions">
-            <DropdownMenuItem onSelect={() => navigate(formPath)}>Enquiry form settings</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void copyForm()}>Copy form link</DropdownMenuItem>
+          {tab === 'enquiries' && (formUrl || showFormSetup) && <MoreActions label="Enquiry actions">
+            <DropdownMenuItem onSelect={() => navigate(formPath)}>{formUrl ? 'Enquiry form settings' : 'Connect enquiry form'}</DropdownMenuItem>
+            {formUrl && <DropdownMenuItem onSelect={() => void copyForm()}>Copy form link</DropdownMenuItem>}
           </MoreActions>}
         </div>
       </header>
-      {tab === 'enquiries' ? <Enquiries org={org} workspaces={workspaces} workspace={workspace} highlighted={highlightEnquiry} clearHighlight={clearHighlight} create={create} connect={openForm} formConnected={Boolean(formUrl)} open={(id) => route(tab, id)} />
+      {tab === 'enquiries' ? <Enquiries org={org} workspaces={workspaces} workspace={workspace} all={enquiries} highlighted={highlightEnquiry} clearHighlight={clearHighlight} create={create} connect={openForm} formConnected={Boolean(formUrl)} open={(id) => route(tab, id)} />
         : <Clients org={org} admin={scope.isAdmin} workspaces={workspaces} workspace={workspace} create={create} newEnquiry={createClientEnquiry} open={(id) => route(tab, id)} edit={(row) => setEditor(row)} />}
     </>}
     {enquiry && <EnquiryDrawer key={enquiry.id} enquiry={enquiry} org={org} workspaces={workspaces} workspace={workspace} managed={managed} admin={scope.isAdmin} close={close} />}

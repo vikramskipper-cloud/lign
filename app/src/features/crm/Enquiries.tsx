@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { Columns3, Globe, List, PencilLine, Search, SlidersHorizontal } from 'lucide-react'
 import * as Popover from '@radix-ui/react-popover'
 import { Link, useSearchParams } from 'react-router'
@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase'
 import { enquirySourceLabels, useEnquiryAssignees } from './enquiryFormQueries'
 import type { WorkspaceRow } from '@/shell/queries'
 import { Avatar, CrmSelect, Segments, StagePill, followUpLabel } from './controls'
-import { dateKey, isOpen, openStages, saveEnquiryChanges, useFollowUps } from './enquiryPresentation'
+import { dateKey, formatEnquiryEstimate, isOpen, openStages, saveEnquiryChanges, useFollowUps } from './enquiryPresentation'
 import { LostReason } from './LostReason'
 import { crmError, emptyCrmFilters, fetchCrmList, stages, type Enquiry, type Stage } from './queries'
 
@@ -65,17 +65,13 @@ function FollowUp({ item }: { item: Enquiry }) {
   </span>
 }
 
-function money(amount: number | null, currency: string | null) {
-  if (amount == null) return '—'
-  return Intl.NumberFormat(undefined, currency ? { style: 'currency', currency, currencyDisplay: 'code' } : {}).format(amount)
-}
-
 function Assignee({ name }: { name?: string | null }) {
   return name ? <span className="crm-assignee"><Avatar name={name} /><span>{name.trim().split(/\s+/)[0]}</span></span> : <span className="crm-muted">Unassigned</span>
 }
 
-export function Enquiries({ org, workspaces, workspace, open, create, connect, formConnected, highlighted, clearHighlight }: {
+export function Enquiries({ org, workspaces, workspace, all, open, create, connect, formConnected, highlighted, clearHighlight }: {
   org: string; workspaces: WorkspaceRow[]; workspace: string
+  all: Pick<UseQueryResult<{ total: number }>, 'data' | 'isPending' | 'isError' | 'refetch'>
   open: (id: string) => void; create: () => void; connect?: () => void; formConnected: boolean; highlighted?: string; clearHighlight: (id: string) => void
 }) {
   const cache = useQueryClient()
@@ -128,7 +124,6 @@ export function Enquiries({ org, workspaces, workspace, open, create, connect, f
       return new Map(data.map((row) => [row.id, row.name]))
     },
   })
-  const all = useQuery({ queryKey: ['crm', org, 'enquiry-exists'], queryFn: () => fetchCrmList(org, 'enquiries', emptyCrmFilters) })
   const filters = Number(Boolean(workspace)) + Number(Boolean(assignee))
   const hasFilters = Boolean(filters || deferredSearch || due)
   const firstRun = all.data?.total === 0 && !rows.length
@@ -238,7 +233,7 @@ export function Enquiries({ org, workspaces, workspace, open, create, connect, f
               → {projects.data?.get(item.project_id) ?? 'Project'}
             </Link>}</div>
           <Assignee name={item.assignee_name} /><FollowUp item={item} />
-          <span className="crm-money">{money(item.estimated_value, item.currency)}</span>
+          <span className="crm-money">{formatEnquiryEstimate(item.estimated_value, item.currency) ?? '—'}</span>
           <span className="crm-muted">{relative(item.created_at)}</span>
         </div>)}
       </div>}
