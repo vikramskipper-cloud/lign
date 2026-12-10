@@ -417,7 +417,8 @@ try {
   }
   const invitation = ok(await owner.rpc('invite_project_participant', {
     p_workspace_id: f.wsA, p_project_id: f.pA1,
-    p_email: studioTester.email, p_role: 'observer',
+    p_email: studioTester.email, p_role: 'reviewer',
+    p_professional_label: 'Landscape architect', p_can_submit: true,
   }))[0]
   const externalOnly = await login(studioTester)
   await externalOnly.goto(base + '/invite/' + invitation.out_token)
@@ -444,13 +445,31 @@ try {
     p_workspace_id: first, p_user_id: testUser.id, p_role: 'member',
   }))
   const oneStudio = await login(studioTester)
+  const membershipRequest = (url) => url.pathname.endsWith('/organization_members')
+    && (url.searchParams.get('select') ?? '').includes('organization:organizations!')
+  await oneStudio.route(membershipRequest, (route) => route.fulfill({
+    status: 403, json: { code: 'PGRST301', message: 'Simulated studio membership read failure' },
+  }))
+  for (const path of ['/workspace/' + first + '/overview', '/dashboard']) {
+    await oneStudio.goto(base + path)
+    await oneStudio.getByRole('alert').getByText('Could not check studio access.', { exact: true }).waitFor()
+    assert.equal(new URL(oneStudio.url()).pathname, path)
+  }
+  await oneStudio.unroute(membershipRequest)
+  await oneStudio.getByRole('alert').getByRole('button', { name: 'Retry', exact: true }).click()
+  await oneStudio.waitForURL((url) => url.pathname === '/overview' && url.searchParams.get('org') === org)
   await oneStudio.goto(projects)
   const singleHeader = oneStudio.getByRole('banner')
   await singleHeader.getByText(thisStudio.name, { exact: true }).waitFor()
   await singleHeader.getByRole('button', { name: 'Organisation switcher' }).waitFor()
   await singleHeader.getByRole('button', { name: 'Switch workspace' }).waitFor()
   await oneStudio.getByRole('link', { name: 'Shared projects', exact: true }).click()
+  await oneStudio.getByRole('heading', { name: otherStudio.name, exact: true }).waitFor()
+  await oneStudio.reload()
+  await oneStudio.getByRole('heading', { name: 'Shared projects', exact: true }).waitFor()
+  await oneStudio.getByRole('main').getByRole('link', { name: 'Back to ' + thisStudio.name, exact: true }).waitFor()
   await oneStudio.getByRole('link', { name: outsideProject.name, exact: true }).click()
+  await oneStudio.reload()
   await singleHeader.getByRole('link', { name: 'Back to ' + thisStudio.name, exact: true }).click()
   await oneStudio.waitForURL((url) => url.pathname === '/overview' && url.searchParams.get('org') === org)
   await oneStudio.close()

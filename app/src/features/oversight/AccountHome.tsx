@@ -12,6 +12,12 @@ export function AccountHome() {
   const orgs = useMyOrganizations()
   const access = useWorkspaceAccess(workspaceId)
   if (workspaces.isLoading || orgs.isLoading || access.isLoading) return <LoadingPage label="Loading your workspace" />
+  if (orgs.isError && !orgs.data?.length) return (
+    <div className="management-page" role="alert">
+      <p>Could not check studio access.</p>
+      <button type="button" className="management-button" onClick={() => void orgs.refetch()}>Retry</button>
+    </div>
+  )
   const currentOrg = workspaces.data?.find((w) => w.id === workspaceId)?.organization_id
   const adminOrgs = (orgs.data ?? []).filter((o) => o.role === 'owner' || o.role === 'admin')
   const org = adminOrgs.find((o) => o.id === currentOrg) ?? adminOrgs[0]
