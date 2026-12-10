@@ -137,6 +137,20 @@ export async function handleEmailRequest(request: Request): Promise<Response> {
           }
           job.payload.claim_url = new URL(path, appUrl).toString()
         }
+        if (job.template === 'crm_discovery_quote') {
+          const { data: current, error } = await service.rpc('crm_discovery_quote_email_is_current', { p_outbox: job.id })
+          if (error) throw error
+          if (!current) {
+            await update({ status: 'failed', payload: {}, last_error: 'This discovery quote is no longer current.', locked_until: null, lock_token: null })
+            failed++
+            continue
+          }
+          const token = job.payload.token
+          if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) throw new Error('Invalid discovery quote link')
+          const url = new URL('/discovery-quote', appUrl)
+          url.hash = new URLSearchParams({ quote: token }).toString()
+          job.payload.claim_url = url.toString()
+        }
         if (job.template === 'crm_website_enquiry') {
           const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
           const { enquiry_id: enquiry, org_id: org } = job.payload

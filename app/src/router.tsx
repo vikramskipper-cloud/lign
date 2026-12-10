@@ -166,6 +166,7 @@ const routes: RouteObject[] = [
   { path: '/reset-password', lazy: () => import('@/auth/ResetPasswordScreen').then(({ ResetPasswordScreen }) => ({ Component: ResetPasswordScreen })) },
   // Public and ungated: an applicant has no account yet. Not a sign-up
   // form — it creates no session, only a row an admin triages.
+  { path: '/discovery-quote', lazy: () => import('@/features/crm/PublicDiscoveryQuote') },
   { path: '/enquire/:intake_token', lazy: () => import('@/features/crm/PublicEnquiry') },
   { path: '/request-access', lazy: () => import('@/auth/request-access.route') },
   { path: '/invite/:token', element: <InviteClaimScreen /> },

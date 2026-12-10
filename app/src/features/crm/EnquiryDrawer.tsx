@@ -15,6 +15,7 @@ import { Avatar, CrmSelect, MoreActions } from './controls'
 import { References } from './CrmEditor'
 import { CreateClientModal } from './CreateClientModal'
 import { EnquiryFields } from './EnquiryFields'
+import { DiscoveryQuotes } from './DiscoveryQuotes'
 import { InvitePicker } from '@/features/access/InvitePicker'
 import { LostReason } from './LostReason'
 import { enquirySources, useEnquiryAssignees } from './enquiryFormQueries'
@@ -146,6 +147,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
       {open && enquiry.proposal_managed && projectLink && <p className="crm-muted">The client’s acceptance of the project proposal marks this enquiry as won.</p>}
       {error && <p className="crm-error" role="alert">{error}</p>}
       {enquiry.status === 'lost' && enquiry.lost_reason && <p className="crm-lost-reason">Lost · {enquiry.lost_reason}</p>}
+      <DiscoveryQuotes enquiry={enquiry} />
       <section className="management-card crm-contact-card">
         <h3>Contact</h3><strong>{enquiry.name}</strong>{enquiry.company && <span>{enquiry.company}</span>}
         {enquiry.email && <a className="auth-link" href={'mailto:' + enquiry.email}>{enquiry.email}</a>}
@@ -217,10 +219,16 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
               {entry.detail.note && <p className="whitespace-pre-wrap break-words">{entry.detail.note}</p>}
             </div>
           </div>
-          const message = entry.event === 'stage_changed' ? 'changed the stage to ' + (stageNames[entry.detail.to] ?? entry.detail.to)
+          const quoteMessages: Record<string, string> = {
+            discovery_quote_queued: 'queued discovery quote V' + entry.detail.version + ' for email',
+            discovery_quote_withdrawn: 'withdrew discovery quote V' + entry.detail.version,
+            discovery_quote_accepted: 'accepted discovery quote V' + entry.detail.version,
+            discovery_quote_changes_requested: 'requested changes to discovery quote V' + entry.detail.version,
+          }
+          const message = quoteMessages[entry.event] ?? (entry.event === 'stage_changed' ? 'changed the stage to ' + (stageNames[entry.detail.to] ?? entry.detail.to)
             : entry.event === 'follow_up_cleared' ? 'cleared the scheduled follow-up when the enquiry closed'
-            : entry.event === 'converted' ? (enquiry.proposal_managed ? 'started the project brief for ' : 'converted the enquiry to ') + entry.detail.projectName : 'removed the linked project'
-          return <div className="crm-activity" key={entry.id}><Avatar name={actor} /><p>{actor || 'LIGN'} {message}. <small>{relative(entry.created_at)}</small></p></div>
+            : entry.event === 'converted' ? (enquiry.proposal_managed ? 'started the project brief for ' : 'converted the enquiry to ') + entry.detail.projectName : 'removed the linked project')
+          return <div className="crm-activity" key={entry.id}><Avatar name={actor} /><p>{actor || (entry.event === 'discovery_quote_accepted' || entry.event === 'discovery_quote_changes_requested' ? 'The recipient' : 'LIGN')} {message}. <small>{relative(entry.created_at)}</small></p></div>
         })}
       </section>
     </Drawer>

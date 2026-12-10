@@ -283,6 +283,63 @@ async function deliverTestEmail(id) {
     else globalThis.Deno = originalDeno
   }
 }
+// Use a separate enquiry so the discovery quote can be accepted before any project exists.
+const quoteOrg = await createOrg()
+const quoteWorkspace = await createWorkspace(quoteOrg, 'Discovery')
+async function createQuoteEnquiry(name) {
+  return ok(await owner.rpc('crm_save_enquiry', {
+    p_workspace: quoteWorkspace, p_id: null,
+    p_data: { ...enquiryData, assigned_member_id: '', name, email: 'discovery@example.test' },
+  }))
+}
+const quoteEnquiry = await createQuoteEnquiry('Quote pilot')
+const quoteTerms = {
+  recipient: ' DISCOVERY@example.test ', title: 'Site visit', work: 'Visit and assess the site',
+  deliverable: 'A feasibility memo', fee: '125.25', currency: 'GBP', timing: '3 days', next_step: 'Book a visit',
+}
+const sendQuote = (api, version, request = randomUUID()) => api.rpc('crm_send_discovery_quote', {
+  p_enquiry: quoteEnquiry, p_request: request, p_previous_version: version, p_data: quoteTerms,
+})
+const quoteList = (api) => api.rpc('crm_discovery_quote_list', { p_enquiry: quoteEnquiry })
+const publicQuote = (token) => anon.rpc('crm_public_discovery_quote', { p_token: token }).then(ok)
+const respondQuote = (token, decision, note = '') => anon.rpc('crm_respond_discovery_quote', {
+  p_token: token, p_decision: decision, p_note: note,
+}).then(ok)
+const quoteJob = (id) => service.from('email_outbox').select('id,payload').eq('dedupe_key', 'crm-discovery-quote:' + id).single().then(ok)
+assert.equal((await sendQuote(outsider, 0)).error?.code, '42501')
+assert.equal((await quoteList(outsider)).error?.code, '42501')
+assert.equal(await publicQuote('0'.repeat(64)), null)
+const quoteRequest = randomUUID()
+const firstQuote = ok(await sendQuote(owner, 0, quoteRequest))
+assert.equal(ok(await sendQuote(owner, 0, quoteRequest)), firstQuote)
+assert.equal((await sendQuote(owner, 0)).error?.code, 'PT409')
+const firstJob = await quoteJob(firstQuote)
+const firstToken = firstJob.payload.token
+const delivery = await deliverTestEmail(firstJob.id)
+assert.equal(delivery.personalizations[0].to[0].email, 'discovery@example.test')
+assert(delivery.content[0].value.includes('/discovery-quote#quote=' + firstToken))
+const recipientView = await publicQuote(firstToken)
+assert.equal(recipientView.fee, 125.25)
+assert(!JSON.stringify(recipientView).includes(enquiryData.notes))
+assert(!Object.hasOwn(recipientView, 'recipient'))
+assert(!Object.hasOwn(ok(await quoteList(owner))[0], 'token_hash'))
+const replacement = ok(await sendQuote(owner, 1))
+assert.equal(await publicQuote(firstToken), null)
+assert.equal(await respondQuote(firstToken, 'accepted'), null)
+const replacementToken = (await quoteJob(replacement)).payload.token
+assert.equal(await respondQuote(replacementToken, 'changes_requested', 'Please include the service entrance'), 'changes_requested')
+const finalQuote = ok(await sendQuote(owner, 2))
+const finalToken = (await quoteJob(finalQuote)).payload.token
+assert.equal(await respondQuote(finalToken, 'accepted'), 'accepted')
+assert.equal(await respondQuote(finalToken, 'changes_requested', 'Retry'), 'accepted')
+assert.equal((await sendQuote(owner, 3)).error?.code, '22023')
+const discoveryEnquiry = ok(await owner.from('crm_enquiries').select('status,project_id,updated_at').eq('id', quoteEnquiry).single())
+assert.equal(discoveryEnquiry.status, 'new')
+assert.equal(discoveryEnquiry.project_id, null)
+const quoteProject = ok(await owner.rpc('crm_create_project', { ...args, p_workspace: quoteWorkspace, p_enquiry: quoteEnquiry,
+  p_expected: discoveryEnquiry.updated_at, p_name: 'Discovery pilot project', p_code: 'DPP', p_request: randomUUID() }))
+assert.equal(ok(await owner.rpc('lign_project_ready_for_design', { p_project_id: quoteProject })), false)
+
 const deliveredReminder = await deliverTestEmail(queuedReminder.id)
 assert.match(deliveredReminder.subject, /^Reminder: Project brief V1/)
 assert.equal(deliveredReminder.personalizations[0].to[0].email, fixture.people.junior.email)
@@ -561,6 +618,38 @@ if (process.env.PLAYWRIGHT_MODULE) {
   landing.listen(0, '127.0.0.1')
   await once(landing, 'listening')
   try {
+    const quoteBrowserEnquiry = await createQuoteEnquiry('Browser quote pilot')
+    const quoteContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+    await quoteContext.route('**/*', (route) => new URL(route.request().url()).hostname.endsWith('supabase.co') ? route.abort() : route.continue())
+    const quotePage = await quoteContext.newPage()
+    await signInLocal(quotePage, base, fixture.people.owner.email, fixture.password)
+    await quotePage.goto(base + '/crm/enquiries/' + quoteBrowserEnquiry + '?org=' + quoteOrg)
+    await quotePage.getByRole('button', { name: 'Prepare quote', exact: true }).click()
+    const composer = quotePage.getByRole('dialog', { name: 'Discovery quote', exact: true })
+    await composer.getByLabel('Work', { exact: true }).fill('Take site measurements')
+    await composer.getByLabel('What the client receives').fill('Site notes')
+    await composer.getByLabel('Discovery fee').fill('99.25')
+    await composer.getByLabel('Currency code').fill('GBP')
+    await composer.getByLabel('Timing', { exact: true }).fill('This week')
+    await composer.getByLabel('What happens after acceptance').fill('Book the visit')
+    await composer.getByRole('button', { name: 'Preview quote' }).click()
+    const preview = quotePage.getByRole('dialog', { name: 'Preview discovery quote' })
+    await preview.getByText('Site notes', { exact: true }).waitFor()
+    await preview.getByRole('button', { name: 'Send quote', exact: true }).click()
+    await quotePage.getByText('Discovery quote queued for email', { exact: true }).waitFor()
+    const sentQuote = ok(await owner.rpc('crm_discovery_quote_list', { p_enquiry: quoteBrowserEnquiry }))[0]
+    const sentQuoteToken = (await quoteJob(sentQuote.id)).payload.token
+    const recipientPage = await publicContext.newPage()
+    await recipientPage.goto(base + '/discovery-quote#quote=' + sentQuoteToken)
+    await recipientPage.getByText('Site notes', { exact: true }).waitFor()
+    await recipientPage.getByRole('checkbox', { name: 'I accept the discovery work and fee listed above.' }).check()
+    await recipientPage.getByRole('button', { name: 'Accept quote' }).click()
+    await recipientPage.getByRole('status').filter({ hasText: 'You accepted this discovery quote' }).waitFor()
+    await quotePage.reload()
+    await quotePage.getByText('Discovery can begin. Start the project brief when you’re ready.', { exact: true }).waitFor()
+    await quotePage.getByRole('button', { name: 'Start project brief', exact: true }).waitFor()
+    await recipientPage.close()
+    await quoteContext.close()
     const prospect = await publicContext.newPage()
     await prospect.goto('http://127.0.0.1:' + landing.address().port)
     const embedded = prospect.frameLocator('iframe')

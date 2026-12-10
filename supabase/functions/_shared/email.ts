@@ -53,6 +53,13 @@ export function renderEmail(job: EmailJob, passwordUrl?: string): { subject: str
       html: `<p>Hi ${name},</p><p>Your access request has been approved. Welcome to LIGN!</p><p>Set your password to activate <strong>${escapeHtml(job.payload.company)}</strong>. You will be its organisation owner. Then sign in with ${escapeHtml(job.to_email)} and your new password.</p>${button}`,
     }
   }
+  if (job.template === 'crm_discovery_quote') {
+    const studio = String(job.payload.studio || 'Your studio').replace(/[\r\n]/g, ' ')
+    return {
+      subject: `Discovery quote from ${studio}`,
+      html: `<p>${escapeHtml(studio)} sent you a discovery quote for <strong>${escapeHtml(job.payload.title)}</strong>.</p>${emailAction(job.payload.claim_url, 'View discovery quote')}<p>Use this link to accept the quote or request changes. The link expires in 30 days.</p>`,
+    }
+  }
   if (job.template === 'crm_website_enquiry') {
     return {
       subject: 'New enquiry from your website',
