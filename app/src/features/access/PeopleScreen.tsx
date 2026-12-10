@@ -54,6 +54,7 @@ import {
 import { PeoplePanel, type PeoplePanelIntent } from './PeoplePanel'
 import { PeopleActivity } from './PeopleActivity'
 import { PeopleInviteModal } from './PeopleInviteModal'
+import { PageSummary } from '@/ui/PageSummary'
 import './people.css'
 const empty = {
   team: 'No team members.',
@@ -280,7 +281,10 @@ function PeoplePage() {
       <header className="people-heading">
         <div>
           <h1>People</h1>
-          <p>Your studio team.</p>
+          <PageSummary parts={[
+            counts.team > 0 || counts.invited > 0 ? `${counts.team} ${counts.team === 1 ? 'person' : 'people'}` : null,
+            counts.invited > 0 ? `${counts.invited} pending ${counts.invited === 1 ? 'invite' : 'invites'}` : null,
+          ]} />
         </div>
         {canInvite && (
           <button

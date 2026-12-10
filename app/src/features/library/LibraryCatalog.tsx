@@ -12,6 +12,7 @@ import {
 import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
 import { Link } from 'react-router'
+import { PageSummary } from '@/ui/PageSummary'
 import { type PlanningFile } from '@/features/planning/queries'
 import { useLibraryCatalog, type Collection, type LibraryView } from './queries'
 
@@ -117,6 +118,7 @@ export function LibraryCatalog({
     stage: 'all',
     offset,
   })
+  const reviewCount = admin ? collections.filter((c) => c.canReview).length : 0
   const views: { id: LibraryView; label: string; count: number }[] = [
     {
       id: 'published',
@@ -133,7 +135,7 @@ export function LibraryCatalog({
           {
             id: 'review' as const,
             label: 'To review',
-            count: collections.filter((c) => c.canReview).length,
+            count: reviewCount,
           },
         ]
       : []),
@@ -160,7 +162,10 @@ export function LibraryCatalog({
       <header className="library-heading">
         <div>
           <h1>Library</h1>
-          <p>Reusable files, links and notes for every project.</p>
+          <PageSummary parts={[
+            collections.length > 0 ? `${collections.length} ${collections.length === 1 ? 'collection' : 'collections'}` : null,
+            reviewCount > 0 ? `${reviewCount} to review` : null,
+          ]} />
         </div>
         <button className="library-primary" onClick={onNew}>
           + New collection

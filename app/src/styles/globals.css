@@ -1,5 +1,16 @@
 @import "tailwindcss";
 
+.page-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 :root {
   --paper: #F8F7F4;
   --paper-2: #EFEEE9;

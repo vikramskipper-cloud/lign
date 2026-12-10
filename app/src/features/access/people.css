@@ -27,12 +27,7 @@
   margin: 0;
   letter-spacing: var(--title-tracking);
 }
-.people-heading p {
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--muted);
-  margin: 8px 0 0;
-}
+.people-heading:not(:has(.page-summary)) + .people-toolbar { margin-top: 8px; }
 .people-primary {
   display: inline-flex;
   align-items: center;

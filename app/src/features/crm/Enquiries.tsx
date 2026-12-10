@@ -11,9 +11,9 @@ import { Modal } from '@/ui/dialog'
 import { EnquiryBoard, EnquiryMeta, EnquiryProjectLink } from './EnquiryBoard'
 import type { WorkspaceRow } from '@/shell/queries'
 import { Avatar, CrmSelect, Segments, StagePill, followUpLabel } from './controls'
-import { dateKey, formatEnquiryListValue, isOpen, openStages, saveEnquiryChanges, useFollowUps } from './enquiryPresentation'
+import { dateKey, formatEnquiryListValue, isOpen, openStages, saveEnquiryChanges, useFollowUps, useOpenEnquirySummary } from './enquiryPresentation'
 import { LostReason } from './LostReason'
-import { crmError, crmRpc, emptyCrmFilters, fetchCrmList, stages, type Enquiry, type Stage } from './queries'
+import { crmError, crmRpc, fetchCrmList, stages, type Enquiry, type Stage } from './queries'
 
 const workspaceOptions = (workspaces: WorkspaceRow[]) => [{ value: '', label: 'All workspaces' }, ...workspaces.map((w) => ({ value: w.id, label: w.name }))]
 const stageOptions = stages.map(([value, label]) => ({ value, label }))
@@ -99,11 +99,8 @@ export function Enquiries({ org, workspaces, workspace, all, open, create, conne
   const due = !board && !closed && params.get('due') === '1'
   const day = dateKey()
   const deferredSearch = useDeferredValue(search.trim())
-  const dueCount = useFollowUps(org, day)
-  const stats = useQuery({
-    queryKey: ['crm', org, 'open-count'], enabled: !board,
-    queryFn: async () => (await Promise.all(openStages.map((status) => fetchCrmList(org, 'enquiries', { ...emptyCrmFilters, status })))).reduce((sum, result) => sum + result.total, 0),
-  })
+  const dueCount = useFollowUps(org, day, workspace)
+  const stats = useOpenEnquirySummary(org, workspace)
   const assignees = useEnquiryAssignees(org)
   const assigneeOptions = (assignees.data ?? []).map((member) => ({ value: member.id, label: member.name }))
   const matches = useQuery({
@@ -179,7 +176,7 @@ export function Enquiries({ org, workspaces, workspace, all, open, create, conne
             stage: value === 'open' ? '' : value,
             ...(value === 'won' || value === 'lost' ? { due: '' } : {}),
           })}
-            options={[{ value: 'open', label: 'Open', count: stats.data || undefined }, ...stageOptions]} />
+            options={[{ value: 'open', label: 'Open', count: stats.data?.open || undefined }, ...stageOptions]} />
         </div>}
         {!board && !closed && !!(dueCount.data || due) && <button type="button" className="management-button crm-due-chip" aria-pressed={due}
           onClick={() => setFilters({ due: due ? '' : '1' })}>Follow-ups due {dueCount.data ?? 0}</button>}

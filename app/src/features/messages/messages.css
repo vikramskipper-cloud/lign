@@ -4,9 +4,7 @@
   padding: 28px 24px;
 }
 .messages-page h1 {
-
-
-  margin: 0 0 18px;
+  margin: 0 0 24px;
   font: var(--heading-weight) var(--title-size)/var(--title-leading) var(--font-sans);
   letter-spacing: var(--title-tracking);
 }

@@ -9,9 +9,12 @@ import { useNavigationContext } from '@/shell/navigationContext'
 import { useProjectWorkspace } from '@/features/projects/projectWorkspace'
 import { DropdownMenuItem } from '@/ui/dropdown-menu'
 import { Drawer, useCopyLinkDialog } from '@/ui/dialog'
+import { PageSummary } from '@/ui/PageSummary'
 import { toast } from 'sonner'
 import { MoreActions } from './controls'
 import { useWebsiteForm, websiteFormLink } from './intakeQueries'
+import { dateKey, useFollowUps, useOpenEnquirySummary } from './enquiryPresentation'
+import { useScopedClientList } from './clientList'
 import { CrmEditor } from './CrmEditor'
 import { CreateClientModal } from './CreateClientModal'
 import { Enquiries } from './Enquiries'
@@ -27,6 +30,28 @@ import './crm.css'
 const WebsiteFormSettings = lazy(() => import('./WebsiteFormSettings'))
 const NewEnquiryModal = lazy(() => import('./NewEnquiryModal').then((module) => ({ default: module.NewEnquiryModal })))
 const NewProject = lazy(() => import('@/features/projects/NewProjectDialog').then((module) => ({ default: module.NewProjectDialog })))
+
+function EnquirySummary({ org, workspace, liveFormPath }: { org: string; workspace: string; liveFormPath?: string }) {
+  const { data: summary } = useOpenEnquirySummary(org, workspace)
+  const { data: due } = useFollowUps(org, dateKey(), workspace)
+  const open = summary?.open ?? 0
+  return <PageSummary parts={[
+    open > 0 ? `${open} open` : null,
+    open > 0 && due != null ? <span className={due > 0 ? 'crm-summary-attention' : undefined}>{due} follow-ups due</span> : null,
+    summary?.pipeline ? `${summary.pipeline} in pipeline` : null,
+    liveFormPath ? <Link className="crm-form-connected" to={liveFormPath} aria-label="Website form live">Form live</Link> : null,
+  ]} />
+}
+
+function ClientSummary({ org, workspace }: { org: string; workspace: string }) {
+  const { scoped } = useScopedClientList(org, workspace)
+  if (!scoped.length) return null
+  const working = scoped.filter((row) => workspace ? row.inProgressWorkspaceIds.includes(workspace) : row.inProgress > 0).length
+  return <PageSummary parts={[
+    `${scoped.length} ${scoped.length === 1 ? 'client' : 'clients'}`,
+    `${working} with work in progress`,
+  ]} />
+}
 
 export function Component() {
   const scope = useNavigationContext()
@@ -150,8 +175,9 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
       newEnquiry={() => createClientEnquiry(client)} newProject={projectWorkspace ? () => setProject(true) : undefined} /> : <>
       <header className="management-heading">
         <div><h1>{tab === 'clients' ? 'Clients' : 'Enquiries'}</h1>
-          <p>{tab === 'clients' ? 'Companies and people you work for.' : 'New work coming in, from first contact to won.'}</p>
-          {tab === 'enquiries' && formUrl && <Link className="crm-form-connected" to={formPath}>Website form live</Link>}
+          {tab === 'clients'
+            ? <ClientSummary org={org} workspace={workspace} />
+            : <EnquirySummary org={org} workspace={workspace} liveFormPath={formUrl ? formPath : undefined} />}
         </div>
         <div className="crm-header-actions">
           <button type="button" className="management-button management-primary" onClick={create}><Plus size={16} aria-hidden="true" />

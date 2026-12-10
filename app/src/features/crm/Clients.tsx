@@ -7,7 +7,7 @@ import type { WorkspaceRow } from '@/shell/queries'
 import { Avatar } from './controls'
 import { ClientActions } from './ClientActions'
 import { ClientProjectAccess } from './ClientProjectAccess'
-import { clientMatches, orderClients, shortActivityTime, useClientList, type ClientSort } from './clientList'
+import { clientMatches, orderClients, shortActivityTime, useScopedClientList, type ClientSort } from './clientList'
 import type { Client, ClientKind } from './queries'
 
 const clientTypes = [
@@ -50,8 +50,7 @@ export function Clients({ org, admin, open, edit, create, newEnquiry, workspaces
     return () => window.clearTimeout(timer)
   }, [search])
 
-  const list = useClientList(org)
-  const scoped = (list.data ?? []).filter((row) => !workspace || row.workspaceIds.includes(workspace))
+  const { list, scoped } = useScopedClientList(org, workspace)
   const filtered = scoped.filter((row) =>
     (kind === 'all' || row.client.kind === kind) && clientMatches(row, debounced),
   )

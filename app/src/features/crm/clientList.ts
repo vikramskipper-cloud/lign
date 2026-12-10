@@ -53,6 +53,7 @@ export type ClientListRow = {
   domain?: string
   workspaceIds: string[]
   inProgress: number
+  inProgressWorkspaceIds: string[]
   completed: number
   projectCount: number
   activity: ClientActivity
@@ -108,10 +109,14 @@ function deriveClient(client: ClientRecord, projects: ClientProject[], enquiries
   const contacts = client.crm_client_contacts.flatMap((entry) => entry.crm_contacts ? [entry.crm_contacts] : [])
   const primary = client.crm_client_contacts.find((entry) => entry.is_primary)?.crm_contacts ?? undefined
   let inProgress = 0
+  const inProgressWorkspaces = new Set<string>()
   let completed = 0
-  for (const { id, status } of projects) {
+  for (const { id, status, workspace_id } of projects) {
     if (status === 'closed' || snapshots.get(id)?.archived_from_status === 'closed' || phases.get(id) === 'Delivered') completed++
-    else if (['draft', 'active', 'on_hold'].includes(status)) inProgress++
+    else if (['draft', 'active', 'on_hold'].includes(status)) {
+      inProgress++
+      inProgressWorkspaces.add(workspace_id)
+    }
   }
   const clientActivity = Date.parse(client.updated_at) - Date.parse(client.created_at) < 1000
     ? { label: 'Client added', at: client.created_at } : { label: 'Client updated', at: client.updated_at }
@@ -135,6 +140,7 @@ function deriveClient(client: ClientRecord, projects: ClientProject[], enquiries
   if (!projects.length && client.created_manually) workspaceIds.push(client.workspace_id)
   return { client, contacts, primary, domain: domainOf(client.website),
     workspaceIds: workspaceIds.filter((id): id is string => Boolean(id)), inProgress, completed,
+    inProgressWorkspaceIds: [...inProgressWorkspaces],
     projectCount: projects.length, activity: workActivity ?? clientActivity }
 }
 
@@ -247,4 +253,10 @@ export function useClientList(org: string) {
       })
     },
   })
+}
+
+export function useScopedClientList(org: string, workspace: string) {
+  const list = useClientList(org)
+  const scoped = (list.data ?? []).filter((row) => !workspace || row.workspaceIds.includes(workspace))
+  return { list, scoped }
 }

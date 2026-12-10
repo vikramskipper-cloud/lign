@@ -1,21 +1,44 @@
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { useSession } from '@/auth/SessionProvider'
-import { crmRpc, type Enquiry, type Stage } from './queries'
+import { crmRpc, emptyCrmFilters, fetchCrmList, type Enquiry, type Stage } from './queries'
 
-export function useFollowUps(org: string | undefined, day: string) {
+export function useFollowUps(org: string | undefined, day: string, workspace = '') {
   const { user } = useSession()
   return useQuery({
-    queryKey: ['crm', user?.id, org, 'follow-up-count', day],
+    queryKey: ['crm', user?.id, org, 'follow-up-count', day, workspace],
     enabled: Boolean(org && user),
     queryFn: async () => {
-      const { count, error } = await supabase.from('crm_enquiries').select('id', { head: true, count: 'exact' })
+      const due = supabase.from('crm_enquiries').select('id', { head: true, count: 'exact' })
         .eq('organization_id', org!).in('status', openStages).lte('follow_up_on', day)
+      const { count, error } = await (workspace ? due.eq('workspace_id', workspace) : due)
       if (error) throw error
       return count ?? 0
     },
     staleTime: 60_000,
     refetchInterval: 60_000,
+  })
+}
+
+export function useOpenEnquirySummary(org: string, workspace: string) {
+  const { user } = useSession()
+  return useQuery({
+    queryKey: ['crm', user?.id, org, 'open-summary', workspace],
+    enabled: Boolean(user && org),
+    queryFn: async () => {
+      const pages = await Promise.all(openStages.map((status) =>
+        fetchCrmList(org, 'enquiries', { ...emptyCrmFilters, workspace, status })))
+      const values = new Map<string | null, number>()
+      for (const page of pages) {
+        for (const { currency, amount } of page.values ?? []) {
+          values.set(currency, (values.get(currency) ?? 0) + Number(amount))
+        }
+      }
+      return {
+        open: pages.reduce((sum, page) => sum + page.total, 0),
+        pipeline: Array.from(values, ([currency, amount]) => formatEnquiryListValue(amount, currency)).join(' / '),
+      }
+    },
   })
 }
 

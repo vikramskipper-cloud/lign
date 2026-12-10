@@ -43,7 +43,7 @@
 
 .crm-page { max-width: 1200px; }
 .crm-page .management-heading h1, .management-page.crm-off h1 { margin: 0; font-size: 32px; font-weight: 650; letter-spacing: -.03em; line-height: 1.12; }
-.crm-page .management-heading > div > p { margin-top: 6px; font-size: 14px; color: var(--muted); }
+.crm-page .management-heading > div > p:where(:not(.page-summary)) { margin-top: 6px; font-size: 14px; color: var(--muted); }
 .crm-header-actions .management-button, .crm-filter { display: inline-flex; align-items: center; gap: 7px; }
 .crm-header-actions { justify-content: flex-start; }
 .crm-toolbar { gap: 8px; }
@@ -324,13 +324,11 @@
 
 .crm-page .management-heading .crm-form-connected {
   display: inline-flex;
-  min-height: 24px;
   align-items: center;
   gap: 6px;
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--muted);
+  color: inherit;
 }
+.crm-summary-attention { color: var(--attention); }
 .crm-form-connected:hover { text-decoration: underline; }
 .crm-form-connected::before {
   content: '';

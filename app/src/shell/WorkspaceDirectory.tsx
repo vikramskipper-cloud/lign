@@ -23,6 +23,7 @@ import { supabase } from '@/lib/supabase'
 import { humanizeError } from '@/features/shared/errors'
 import { qk } from '@/lib/queryKeys'
 import { useConfirm } from '@/ui/dialog'
+import { PageSummary } from '@/ui/PageSummary'
 import '@/features/organization/navigation.css'
 
 const OrganizationNewProject = lazy(
@@ -161,6 +162,7 @@ export function Component() {
     ? allowedWorkspaces.some((workspace) => workspace.id === scope)
     : context.isAdmin || allowedWorkspaces.length > 0
   const active = counts?.active ?? 0
+  const onHold = counts?.on_hold ?? 0
   const displayPage = portfolio.data?.page ?? page
   const pageCount = portfolio.data?.pages ?? 1
   const visibleTabs = projectStatuses.filter(
@@ -177,11 +179,10 @@ export function Component() {
       <header className="management-heading">
         <div>
           <h1>Projects</h1>
-          {counts && (
-            <p>
-              {active > 0 ? `${active} active ${active === 1 ? 'project' : 'projects'}` : 'No active projects'}
-            </p>
-          )}
+          {(active > 0 || onHold > 0) && <PageSummary parts={[
+            `${active} in progress`,
+            onHold > 0 ? `${onHold} on hold` : null,
+          ]} />}
         </div>
         <div className="flex flex-wrap justify-end gap-2">
           {canCreateProject && (
