@@ -195,7 +195,12 @@ export function EnquiryActivity({ enquiry, events, getAuthor, userId, admin, bus
   const when = (entry: EnquiryEvent) => entry.detail.occurredAt ?? entry.created_at
   const creation: EnquiryEvent = { id: -1, event: 'created', created_at: enquiry.created_at, actor_id: enquiry.created_by, detail: {} }
   const groups = new Map<string, EnquiryEvent[]>()
+  // Older corrections wrote both entries in the same transaction.
+  const eventKey = (event: EnquiryEvent) => JSON.stringify([event.created_at, event.actor_id])
+  const corrections = new Set(events.filter((event) => event.event === 'stage_corrected').map(eventKey))
   for (const event of [...events, creation].sort((a, b) => Date.parse(when(b)) - Date.parse(when(a)) || b.id - a.id)) {
+    if (event.event === 'stage_changed' && event.detail.to === 'new'
+      && event.detail.from !== 'won' && event.detail.from !== 'lost' && corrections.has(eventKey(event))) continue
     const dateParts = day.formatToParts(new Date(when(event)))
     const key = ['year', 'month', 'day'].map((part) => dateParts.find(({ type }) => type === part)?.value).join('-')
     const group = groups.get(key)

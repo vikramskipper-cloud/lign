@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { DropdownMenuItem, DropdownMenuPortal, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from '@/ui/dropdown-menu'
 import { Avatar, MoreActions, ProjectStageIndicator } from './controls'
-import { contactOutcomeLabel, enquiryContext, enquiryName, enquiryStageAction, enquiryStageActionLabels, followUpDateLabel, followUpStatus, formatCompactEnquiryValue, formatEnquiryListValue, isOpen, stageFollowsProject } from './enquiryPresentation'
-import { stages, type Enquiry, type EnquiryValue, type Stage } from './queries'
+import { contactOutcomeLabel, enquiryContext, enquiryName, enquiryProjectDestination, enquiryStageAction, enquiryStageActionLabels, followUpDateLabel, followUpStatus, formatCompactEnquiryValue, formatEnquiryListValue, isOpen, stageFollowsProject } from './enquiryPresentation'
+import { stages, type Enquiry, type EnquiryProjectSummary, type EnquiryValue, type Stage } from './queries'
 
 const dragType = 'application/lign-enquiry'
 export const sourceIcons = { call: Phone, email: Mail, whatsapp: MessageCircle, referral: Users, walk_in: Users, website: Globe, form: Globe, other: PencilLine } as const
@@ -27,23 +27,20 @@ function FollowUp({ date, today }: { date: string; today: string }) {
   </time>
 }
 
-export function enquiryProjectPath(item: Enquiry, part: 'brief' | 'overview' = 'overview') {
-  return item.project_id && item.project_workspace_id
-    ? `/workspace/${item.project_workspace_id}/project/${item.project_id}/${part}` : null
-}
-export function EnquiryProjectLink({ item, name, compact }: { item: Enquiry; name?: string; compact?: boolean }) {
-  const locked = stageFollowsProject(item)
-  const brief = locked && item.status === 'scoping'
-  const path = enquiryProjectPath(item, brief ? 'brief' : 'overview')
-  if (!path) return null
-  return <Link className={locked ? 'crm-project-chip' : 'auth-link crm-enquiry-project-link'} to={path}
-    title={brief ? 'Brief in progress' : name} aria-label={brief && compact ? 'Brief in progress' : undefined} onClick={(event) => event.stopPropagation()}>
-    {locked ? <><Folder size={13} aria-hidden="true" />{brief ? compact ? 'Brief' : 'Brief in progress' : name ?? 'Open project'}</>
-      : (name ?? 'Project') + ' →'}
+export function EnquiryProjectLink({ item, project, compact }: { item: Enquiry; project?: EnquiryProjectSummary; compact?: boolean }) {
+  const destination = enquiryProjectDestination(item, project?.hasProposal)
+  if (!destination) return null
+  const openStage = destination.step !== 'overview'
+  const label = destination.step === 'brief' ? 'Brief' : 'Proposal'
+  return <Link className={openStage ? 'crm-project-chip' : 'auth-link crm-enquiry-project-link'} to={destination.path}
+    title={openStage ? destination.label : project?.name} aria-label={openStage ? destination.label : undefined}
+    onClick={(event) => event.stopPropagation()}>
+    {openStage ? <><Folder size={13} aria-hidden="true" />{compact ? label : destination.label}</>
+      : (project?.name ?? 'Open project') + ' →'}
   </Link>
 }
 
-function BoardCardDetails({ item, today, projectName, quiet }: { item: Enquiry; today: string; projectName?: string; quiet: boolean }) {
+function BoardCardDetails({ item, today, project, quiet }: { item: Enquiry; today: string; project?: EnquiryProjectSummary; quiet: boolean }) {
   const value = formatEnquiryListValue(item.estimated_value, item.currency)
   return <>
     <div className="crm-board-details">
@@ -63,7 +60,7 @@ function BoardCardDetails({ item, today, projectName, quiet }: { item: Enquiry; 
       {item.last_contact_outcome && <small className="crm-muted">{contactOutcomeLabel(item.last_contact_outcome)}</small>}
       {!item.follow_up_on && <small className="crm-muted">No follow-up planned</small>}
     </div>}
-    <EnquiryProjectLink item={item} name={projectName} />
+    <EnquiryProjectLink item={item} project={project} />
   </>
 }
 
@@ -72,7 +69,7 @@ type Group = { status: Stage; rows: Enquiry[]; total: number; values?: EnquiryVa
 export function EnquiryBoard({ projectTypes, groups, today, showClosed, expandedClosed, toggleClosed, canStartBrief, projects, highlighted, moving, create, open, move, reopen, logContact }: {
   projectTypes: Map<string, string>
   groups: Group[]; today: string; showClosed: boolean; expandedClosed: Stage[]; toggleClosed: (stage: Stage) => void
-  canStartBrief: boolean; projects?: Map<string, string>; highlighted?: string; moving: boolean
+  canStartBrief: boolean; projects?: Map<string, EnquiryProjectSummary>; highlighted?: string; moving: boolean
   create: () => void; open: (id: string) => void; move: (item: Enquiry, stage: Stage) => void; reopen: (item: Enquiry) => void; logContact: (item: Enquiry) => void
 }) {
   const [dragging, setDragging] = useState<string>()
@@ -128,7 +125,8 @@ export function EnquiryBoard({ projectTypes, groups, today, showClosed, expanded
             {group?.rows.map((item) => {
               const canReopen = (item.status === 'lost' || item.status === 'won' && !item.converted_at) && !moving
               const linked = stageFollowsProject(item)
-              const projectPath = enquiryProjectPath(item)
+              const project = item.project_id ? projects?.get(item.project_id) : undefined
+              const destination = enquiryProjectDestination(item, project?.hasProposal)
               const availableMoves = stages.filter(([target]) => enquiryStageAction(item, target, canStartBrief))
               const canMove = !linked && availableMoves.length > 0 && !moving
               const canLog = isOpen(item.status) && !moving
@@ -147,9 +145,9 @@ export function EnquiryBoard({ projectTypes, groups, today, showClosed, expanded
                     onClick={(event) => { event.stopPropagation(); open(item.id) }}><EnquiryMeta item={item} discipline={projectTypes.get(item.project_type ?? '')} /></button>
                   {linked && <ProjectStageIndicator />}
                   {item.stage_review_reason && <span className="crm-source" title={item.stage_review_reason}>Needs review</span>}
-                  {(canMove || canLog || canReopen || projectPath) && <div className="crm-board-card-menu" onClick={(event) => event.stopPropagation()}>
+                  {(canMove || canLog || canReopen || destination) && <div className="crm-board-card-menu" onClick={(event) => event.stopPropagation()}>
                     <MoreActions label={`Actions for ${enquiryName(item)}`}>
-                      {projectPath && <DropdownMenuItem asChild><Link to={projectPath}>Open project</Link></DropdownMenuItem>}
+                      {destination && <DropdownMenuItem asChild><Link to={destination.path}>{destination.label}</Link></DropdownMenuItem>}
                       {linked && <DropdownMenuItem disabled>Move to · Stage follows project</DropdownMenuItem>}
                       {canMove && <DropdownMenuSub>
                         <DropdownMenuSubTrigger>Move to</DropdownMenuSubTrigger>
@@ -166,7 +164,7 @@ export function EnquiryBoard({ projectTypes, groups, today, showClosed, expanded
                     </MoreActions>
                   </div>}
                 </div>
-                <BoardCardDetails item={item} today={today} quiet={quiet} projectName={item.project_id ? projects?.get(item.project_id) : undefined} />
+                <BoardCardDetails item={item} today={today} quiet={quiet} project={project} />
               </article>
             })}
           </div>

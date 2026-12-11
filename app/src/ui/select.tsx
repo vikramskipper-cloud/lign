@@ -37,6 +37,7 @@ type SelectProps<V extends string> = {
   onOpenChange?: (open: boolean) => void
   initiallyOpen?: boolean
   open?: boolean
+  openAtTop?: boolean
   showSelectedIcon?: boolean
 }
 
@@ -67,7 +68,7 @@ export function SelectOptionRow({ option, selected, highlighted, ...props }: {
 export function Select<V extends string>({
   label, value, options, onChange, id, name, placeholder, triggerLabel, disabled, describedBy, className,
   searchable: alwaysSearch, searchLabel, searchPlaceholder, emptyMessage = 'No matches.', onSearchChange, onOpenChange, initiallyOpen = false, open: controlledOpen,
-  showSelectedIcon = false,
+  openAtTop = false, showSelectedIcon = false,
 }: SelectProps<V>) {
   const uid = useId()
   const listId = uid + '-options'
@@ -179,11 +180,16 @@ export function Select<V extends string>({
       </Popover.Trigger>
       <SelectPopup onKeyDown={keys} onOpenAutoFocus={(event) => {
         event.preventDefault()
-        const initial = available.find((option) => option.value === value) ?? available[0]
-        setHighlight(initial?.value)
         const focusTarget = input.current ?? list.current
         focusTarget?.focus({ preventScroll: true })
         const viewport = list.current
+        if (openAtTop) {
+          if (viewport) viewport.scrollTop = 0
+          setHighlight(undefined)
+          return
+        }
+        const initial = available.find((option) => option.value === value) ?? available[0]
+        setHighlight(initial?.value)
         if (!viewport || !initial) return
         const observer = new ResizeObserver(() => {
           if (viewport.scrollHeight <= viewport.clientHeight) return
@@ -204,7 +210,7 @@ export function Select<V extends string>({
             onSearchChange?.(event.target.value)
           }} />}
         <div ref={list} role="listbox" aria-label={label + ' options'} id={listId} tabIndex={searchable ? -1 : 0}
-          aria-activedescendant={!searchable && index >= 0 ? listId + '-' + highlight : undefined} className="select-options">
+          aria-activedescendant={!searchable && index >= 0 ? listId + '-' + highlight : undefined} className="select-options" data-open-at-top={openAtTop || undefined}>
           {visible.map((option, index) => <Fragment key={option.value}>
             {option.group && option.group !== visible[index - 1]?.group &&
               <div className="select-empty" aria-hidden="true">{option.group}</div>}

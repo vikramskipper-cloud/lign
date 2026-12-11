@@ -223,7 +223,11 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
       convertInitially={convertingEnquiry === enquiry.id && Boolean(projectWorkspace)}
       admin={scope.isAdmin} close={close} fullPage={fullEnquiry} expand={() => expandEnquiry(enquiry.id)} />}
     {selected && !record.data && <Drawer width={460} title="CRM record" className="lign-warm" onClose={close}>
-      <p role="status">{record.isPending ? 'Loading record…' : 'This record is unavailable.'}</p>
+      {record.isError ? <p role="alert">
+        Couldn’t load this {tab === 'enquiries' ? 'enquiry' : 'client'}.{' '}
+        <button type="button" className="auth-link" onClick={() => void record.refetch()}>Retry</button>
+      </p> : <p role="status">{record.isPending ? 'Loading record…'
+        : tab === 'enquiries' ? 'This enquiry was merged or removed.' : 'This record is unavailable.'}</p>}
     </Drawer>}
     {creatingClient && <CreateClientModal org={org} origin={{ kind: 'directory', workspace }}
       onClose={() => setCreatingClient(false)} onClient={(id) => { setCreatingClient(false); route('clients', id) }} />}

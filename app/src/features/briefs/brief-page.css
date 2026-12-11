@@ -639,3 +639,18 @@
   display: grid;
   gap: 8px;
 }
+
+.brief-enquiry-context {
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--ink);
+}
+.brief-enquiry-context > div { display: flex; align-items: baseline; gap: 10px; }
+.brief-enquiry-context h2 { font-size: 15px; font-weight: 650; }
+.brief-enquiry-context > div > span { color: var(--muted); font-size: 12px; }
+.brief-enquiry-context dl { display: grid; gap: 8px; margin-top: 12px; }
+.brief-enquiry-context dl > div { display: grid; grid-template-columns: minmax(100px, 1fr) 2fr; gap: 12px; font-size: 13px; }
+.brief-enquiry-context dt { color: var(--muted); }
+.brief-enquiry-context dd { white-space: pre-wrap; overflow-wrap: anywhere; }

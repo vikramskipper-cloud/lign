@@ -7,7 +7,6 @@ import { toast } from 'sonner'
 import { studioDisciplines, useOrganizationDesignProfile } from '@/features/organization/designProfile'
 import { useSession } from '@/auth/SessionProvider'
 import { relative } from '@/lib/formatDate'
-import { supabase } from '@/lib/supabase'
 import { enquirySources, useEnquiryAssignees } from './enquiryFormQueries'
 import { EnquiryBoard, EnquiryMeta, EnquiryProjectLink, sourceIcons } from './EnquiryBoard'
 import { FilterChips, FilterMenu } from '@/ui/FilterMenu'
@@ -17,7 +16,7 @@ import { EnquiryStageNote } from './EnquiryStageNote'
 import { LostReason } from './LostReason'
 import { LogContact } from './LogContact'
 import { FollowUpDialog } from './FollowUpDialog'
-import { crmError, fetchCrmList, stages, type Enquiry, type Stage } from './queries'
+import { crmError, fetchCrmList, useEnquiryProjectSummaries, stages, type Enquiry, type Stage } from './queries'
 
 const stageOptions = stages.map(([value, label]) => ({ value, label }))
 const sourceOptions = enquirySources.map(([value, label]) => {
@@ -172,15 +171,7 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
     const timer = window.setTimeout(() => clearHighlight(visibleHighlight), 2000)
     return () => window.clearTimeout(timer)
   }, [visibleHighlight, clearHighlight])
-  const projectIds = [...new Set(rows.flatMap((item) => item.project_id ? [item.project_id] : []))].sort()
-  const projects = useQuery({
-    queryKey: ['crm', org, 'enquiry-project-names', projectIds], enabled: projectIds.length > 0,
-    queryFn: async () => {
-      const { data, error } = await supabase.from('projects').select('id,name').in('id', projectIds)
-      if (error) throw error
-      return new Map(data.map((row) => [row.id, row.name]))
-    },
-  })
+  const projects = useEnquiryProjectSummaries(org, rows.flatMap((item) => item.project_id ? [item.project_id] : []))
   const filterChips = [
     ...(assignee ? [{ label: 'Assignee: ' + (assigneeOptions.find(({ value }) => value === assignee)?.label ?? 'Selected member'),
       remove: () => setFilters({ assignee: '' }) }] : []),
@@ -315,7 +306,7 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
           <div className="crm-stage-cell"><span className="crm-stage-with-project"><StagePill stage={item.status} />
               {stageFollowsProject(item) && <ProjectStageIndicator />}
               {item.stage_review_reason && <span className="crm-source" title={item.stage_review_reason}>Needs review</span>}</span>
-            <EnquiryProjectLink item={item} compact name={item.project_id ? projects.data?.get(item.project_id) : undefined} />
+            <EnquiryProjectLink item={item} compact project={item.project_id ? projects.data?.get(item.project_id) : undefined} />
           </div>
           <Assignee name={item.assignee_name} /><EnquiryTiming today={day} item={item} />
           <span className="crm-money" data-empty={item.estimated_value == null}>{formatEnquiryListValue(item.estimated_value, item.currency) ?? '—'}</span>

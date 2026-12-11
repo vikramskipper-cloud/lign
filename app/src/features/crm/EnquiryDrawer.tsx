@@ -20,10 +20,10 @@ import { LostReason } from './LostReason'
 import { LogContact, type ContactKind, type Touchpoint } from './LogContact'
 import { FollowUpDialog } from './FollowUpDialog'
 import { enquirySourceLabels, useEnquiryAssignees } from './enquiryFormQueries'
-import { contactOutcomeLabel, enquiryStageAction, followUpDateLabel, followUpStatus, formatEnquiryListValue, isOpen, saveEnquiryChanges, stageFollowsProject, useEnquiryToday } from './enquiryPresentation'
+import { contactOutcomeLabel, enquiryProjectDestination, enquiryStageAction, followUpDateLabel, followUpStatus, formatEnquiryListValue, isOpen, saveEnquiryChanges, stageFollowsProject, useEnquiryToday } from './enquiryPresentation'
 import { EnquiryDetails, InlineText } from './EnquiryDetails'
 import { ContactComposer, EnquiryActivity, type EnquiryEvent } from './EnquiryActivity'
-import { crmError, crmRpc, stages, type Enquiry, type Stage } from './queries'
+import { crmError, crmRpc, stages, useEnquiryProjectSummaries, type Enquiry, type Stage } from './queries'
 import './enquiryDrawer.css'
 
 const NewProject = lazy(() => import('@/features/projects/NewProjectDialog').then((module) => ({ default: module.NewProjectDialog })))
@@ -82,8 +82,9 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
   const discipline = disciplines.catalog.find(({ id }) => id === enquiry.project_type)?.label ?? enquiry.intake_project_type
   const preferred = enquiry.workspace_id && managed.includes(enquiry.workspace_id) ? enquiry.workspace_id : workspace
   const destination = useProjectWorkspace(org, workspaces.filter(({ id }) => managed.includes(id)), preferred)
-  const projectLink = enquiry.project_id && enquiry.project_workspace_id
-    ? '/workspace/' + enquiry.project_workspace_id + '/project/' + enquiry.project_id + '/overview' : ''
+  const projectId = enquiry.project_id
+  const projects = useEnquiryProjectSummaries(org, projectId ? [projectId] : [])
+  const linkedProject = enquiryProjectDestination(enquiry, projectId ? projects.data?.get(projectId)?.hasProposal : false)
 
   async function refresh() {
     await Promise.all(['crm', 'notification', 'project', 'projects', 'project-portfolio', 'home'].map((key) => cache.invalidateQueries({ queryKey: [key] })))
@@ -166,7 +167,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
         {stageFollowsProject(enquiry) && <ProjectStageIndicator />}</span> : <CrmSelect label="Stage" value={enquiry.status}
         options={stageOptions.filter(({ value }) => value === enquiry.status || enquiryStageAction(enquiry, value, Boolean(destination)))} showSelectedIcon className="crm-nd-stage-select" onChange={stageTo} disabled={busy} />}
       <MoreActions label="Enquiry actions">
-        {projectLink && <DropdownMenuItem asChild><Link to={projectLink}>Open project</Link></DropdownMenuItem>}
+        {linkedProject && <DropdownMenuItem asChild><Link to={linkedProject.path}>{linkedProject.label}</Link></DropdownMenuItem>}
         <DropdownMenuItem disabled={!canPrepareQuote || busy} onSelect={() => setComposeQuote(true)}>Prepare discovery quote</DropdownMenuItem>
         <DropdownMenuItem disabled={!enquiry.email} onSelect={() => void copyEmail()}>Copy email</DropdownMenuItem>
         {(admin || enquiry.created_by === user?.id) && <DropdownMenuItem disabled={busy} onSelect={() => void deleteEnquiry()}>Delete enquiry</DropdownMenuItem>}
@@ -188,7 +189,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
     {open && <button type="button" className="crm-enquiry-loss-action" disabled={busy} onClick={() => { setError(''); showLost(true) }}>Mark as lost</button>}
     {enquiry.status === 'won' && enquiry.converted_at && <span className="crm-nd-footer-note">Converted {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(enquiry.converted_at))}</span>}
     {enquiry.status === 'lost' && enquiry.lost_reason && <span className="crm-nd-footer-note">{enquiry.lost_reason}</span>}
-    {projectLink && enquiry.status !== 'lost' && <Link className="management-button" data-modal-primary={!open || undefined} to={projectLink}>Open project <ArrowRight size={14} aria-hidden="true" /></Link>}
+    {linkedProject && enquiry.status !== 'lost' && <Link className="management-button" data-modal-primary={!open || undefined} to={linkedProject.path}>{linkedProject.label} <ArrowRight size={14} aria-hidden="true" /></Link>}
     {(enquiry.status === 'lost' || enquiry.status === 'won' && !enquiry.converted_at) && <button type="button" disabled={busy} data-modal-primary onClick={() => showReopen(true)}>Reopen</button>}
     {open && !enquiry.converted_at && !enquiry.project_id && <button type="button" data-modal-primary disabled={!destination || busy} onClick={() => showConvert(true)}>
       Start project brief <ArrowRight size={15} aria-hidden="true" />
@@ -200,7 +201,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
     {tab === 'activity' ? <>
       <ContactComposer open={open} busy={busy} start={setContactKind} />
       <DiscoveryQuotes enquiry={enquiry} query={quote} compose={composeQuote} setCompose={setComposeQuote} showRow />
-      {open && enquiry.proposal_managed && projectLink && <p className="crm-enquiry-handoff">The client’s acceptance of the project proposal marks this enquiry as won.</p>}
+      {open && enquiry.proposal_managed && linkedProject && <p className="crm-enquiry-handoff">The client’s acceptance of the project proposal marks this enquiry as won.</p>}
       {history.isError && <p role="alert">Could not load activity. <button type="button" className="auth-link" onClick={() => void history.refetch()}>Retry</button></p>}
       <EnquiryActivity enquiry={enquiry} events={history.data?.events ?? []} getAuthor={(id) => id ? history.data?.people.get(id) : undefined}
         userId={user?.id} admin={admin} busy={busy} onEdit={setEditingContact} onDelete={deleteContact} />
@@ -219,7 +220,10 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
         <h1 className="modal-title">{title}</h1>{header}</header>
       {body}<footer className="modal-footer">{footer}</footer>
     </article> : <Drawer open={!convert} width={560} title={title} onClose={close} dismissDisabled={busy}
-      initialFocusRef={headerFocus} className="lign-warm crm-modal crm-enquiry-drawer crm-nd-drawer"
+      initialFocusRef={headerFocus}
+      onEscapeKeyDown={(event) => {
+        if (event.target instanceof Element && event.target.closest('[data-enquiry-estimate-editor]')) event.preventDefault()
+      }} className="lign-warm crm-modal crm-enquiry-drawer crm-nd-drawer"
       headerActions={header} footer={footer}>{body}</Drawer>}
     {reopen && <FollowUpDialog reopen enquiry={enquiry} onClose={() => showReopen(false)} />}
     {planningFollowUp && <FollowUpDialog enquiry={enquiry} onClose={() => setPlanningFollowUp(false)} />}

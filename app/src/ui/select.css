@@ -63,6 +63,7 @@
 }
 .select-search::placeholder { color: #8A8886; }
 .select-options { min-height: 0; overflow-y: auto; scrollbar-gutter: auto; outline: none !important; }
+.select-options[data-open-at-top] { overflow-anchor: none; }
 .select-options .select-option {
   display: flex;
   align-items: center;

@@ -369,7 +369,7 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
       <Field label="What do they need?"><textarea rows={3} maxLength={5000} value={needs} placeholder="e.g. Fit-out for a 1,200 sq ft café, opening in spring"
         onChange={(event) => setNeeds(event.target.value)} readOnly={busy} /></Field>
       <div className="crm-field-pair">
-        <Field label="Estimated value"><span className="crm-enquiry-value"><span aria-hidden="true">{currencySymbol}</span>
+        <Field label="Internal opportunity estimate"><span className="crm-enquiry-value"><span aria-hidden="true">{currencySymbol}</span>
           <input inputMode="decimal" placeholder="0" value={displayedValue} maxLength={19} title={currency} onFocus={() => setEditingValue(true)} onBlur={() => setEditingValue(false)}
             onChange={(event) => { const next = event.target.value.replace(/,/g, ''); if (/^\d{0,15}(?:\.\d{0,2})?$/.test(next)) setValue(next) }} readOnly={busy} /></span></Field>
         <div className="crm-field">

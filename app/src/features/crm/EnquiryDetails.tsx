@@ -1,4 +1,4 @@
-import { useDeferredValue, useId, useRef, useState, type ReactNode } from 'react'
+import { useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Pencil } from 'lucide-react'
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
@@ -106,32 +106,79 @@ function PhoneEditor({ enquiry, save, busy }: { enquiry: Enquiry; save: SaveEnqu
 }
 
 function EstimateEditor({ enquiry, save, busy }: { enquiry: Enquiry; save: SaveEnquiry; busy: boolean }) {
-  const id = useId()
   const regional = useStudioPreferences(enquiry.organization_id).data?.regional
   const currentCurrency = enquiry.currency ?? regional?.currency ?? defaultRegional.currency
   const [draft, setDraft] = useState<{ amount: string; currency: string }>()
-  if (!draft) return <EditValue label="Estimated value" disabled={busy} edit={() => setDraft({
-    amount: enquiry.estimated_value?.toString() ?? '', currency: currentCurrency,
-  })}>{formatEnquiryListValue(enquiry.estimated_value, currentCurrency)}</EditValue>
-  const symbol = new Intl.NumberFormat(undefined, { style: 'currency', currency: draft.currency, currencyDisplay: 'narrowSymbol' })
-    .formatToParts(0).find(({ type }) => type === 'currency')?.value ?? draft.currency
-  return <form className="crm-nd-inline-form" onBlur={saveOnLeave} onKeyDown={(event) => {
-    if (event.key === 'Escape' && !event.defaultPrevented) { event.stopPropagation(); setDraft(undefined) }
-  }} onSubmit={async (event) => {
-    event.preventDefault()
-    if ((draft.amount === (enquiry.estimated_value?.toString() ?? '') && draft.currency === currentCurrency)
-        || await save({ estimated_value: draft.amount, currency: draft.currency })) setDraft(undefined)
-  }}>
-    <div className="crm-nd-amount">
-      <CrmSelect label="Currency" value={draft.currency} options={currencyChoices(draft.currency)} triggerLabel={symbol}
-        onChange={(currency) => setDraft({ ...draft, currency })} disabled={busy} />
-      <input id={id} aria-label="Estimated value" autoFocus inputMode="decimal" placeholder="0" maxLength={19}
-        pattern="[0-9]+([.][0-9]{1,2})?" value={draft.amount} readOnly={busy}
-        onChange={(event) => setDraft({ ...draft, amount: event.target.value })} />
-    </div>
-    <button type="submit" className="auth-link" disabled={busy}>Save estimated value</button>
-    <button type="button" className="auth-link" disabled={busy} onClick={() => setDraft(undefined)}>Cancel</button>
-  </form>
+  const form = useRef<HTMLFormElement>(null)
+  const row = useRef<HTMLDivElement>(null)
+  const saving = useRef(false)
+  const editing = draft !== undefined
+
+  useEffect(() => {
+    if (!editing) return
+    function saveOutside(event: PointerEvent) {
+      const target = event.target
+      if (target instanceof Element && !form.current?.contains(target) && !target.closest('.select-popup')) {
+        form.current?.requestSubmit()
+      }
+    }
+    document.addEventListener('pointerdown', saveOutside, true)
+    return () => document.removeEventListener('pointerdown', saveOutside, true)
+  }, [editing])
+
+  function closeEditor(restoreFocus: boolean) {
+    setDraft(undefined)
+    if (restoreFocus) window.requestAnimationFrame(() => row.current?.querySelector('button')?.focus({ preventScroll: true }))
+  }
+
+  async function commit(restoreFocus: boolean) {
+    if (!draft || busy || saving.current || !form.current?.reportValidity()) return
+    if (draft.amount === (enquiry.estimated_value?.toString() ?? '') && draft.currency === currentCurrency) {
+      closeEditor(restoreFocus)
+      return
+    }
+    saving.current = true
+    try {
+      if (await save({ estimated_value: draft.amount, currency: draft.currency })) closeEditor(restoreFocus)
+    } finally {
+      saving.current = false
+    }
+  }
+
+  const currency = draft?.currency ?? currentCurrency
+  const symbol = new Intl.NumberFormat(undefined, { style: 'currency', currency, currencyDisplay: 'narrowSymbol' })
+    .formatToParts(0).find(({ type }) => type === 'currency')?.value ?? currency
+
+  return <div ref={row}>
+    {!draft ? <EditValue label="Internal opportunity estimate" disabled={busy} edit={() => setDraft({
+      amount: enquiry.estimated_value?.toString() ?? '', currency: currentCurrency,
+    })}>{formatEnquiryListValue(enquiry.estimated_value, currentCurrency)}</EditValue>
+      : <form ref={form} className="crm-nd-inline-form" data-enquiry-estimate-editor
+        onBlur={(event) => {
+          if (event.relatedTarget instanceof HTMLElement && !event.currentTarget.contains(event.relatedTarget)
+            && !event.relatedTarget.closest('.select-popup')) void commit(false)
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || busy || saving.current) return
+          event.preventDefault()
+          event.stopPropagation()
+          closeEditor(true)
+        }}
+        onSubmit={(event) => {
+          event.preventDefault()
+          void commit(Boolean(event.nativeEvent instanceof SubmitEvent && event.nativeEvent.submitter))
+        }}>
+        <div className="crm-nd-amount">
+          <CrmSelect label="Currency" value={draft.currency} options={currencyChoices(draft.currency)} triggerLabel={symbol}
+            onChange={(next) => setDraft({ ...draft, currency: next })} disabled={busy} />
+          <input aria-label="Internal opportunity estimate" autoFocus inputMode="decimal" placeholder="0" maxLength={19}
+            pattern="[0-9]+([.][0-9]{1,2})?" value={draft.amount} readOnly={busy}
+            onChange={(event) => setDraft({ ...draft, amount: event.target.value })} />
+        </div>
+        <button type="submit" className="auth-link" disabled={busy}>Save opportunity estimate</button>
+        <button type="button" className="auth-link" disabled={busy} onClick={() => closeEditor(true)}>Cancel</button>
+      </form>}
+  </div>
 }
 
 export function EnquiryDetails({ enquiry, clientName, workspaces, projectTypes, discipline, assignees, assignedUser, allowUnassigned, canManageFiles, save, busy, createClient }: {
@@ -177,7 +224,7 @@ export function EnquiryDetails({ enquiry, clientName, workspaces, projectTypes, 
       <Row label="Phone"><PhoneEditor enquiry={enquiry} save={save} busy={busy} /></Row>
       <Row label="Client">{enquiry.client_id ? <Link className="crm-nd-client auth-link"
         to={'/crm/clients/' + enquiry.client_id + '?org=' + enquiry.organization_id}>Client{clientName ? ': ' + clientName : ''} →</Link>
-        : !enquiry.converted_at ? <CrmSelect label="Link to client" value="" searchable open={linking}
+        : !enquiry.converted_at ? <CrmSelect label="Link to client" value="" searchable openAtTop open={linking}
           onOpenChange={setLinking} onSearchChange={setClientSearch}
           triggerLabel={linking ? 'Choose an existing client' : 'Link to client'}
           searchLabel="Search existing clients" options={clientOptions} disabled={busy}
@@ -195,8 +242,8 @@ export function EnquiryDetails({ enquiry, clientName, workspaces, projectTypes, 
       <Row label="Project location"><InlineText label="Project location" value={enquiry.intake_location ?? ''} save={(location) => save({ location })}
         max={160} disabled={busy} /></Row>
       <Row label="Timeline"><InlineText label="Timeline" value={enquiry.timeline ?? ''} save={(timeline) => save({ timeline })} max={200} disabled={busy} /></Row>
-      <Row label="Estimated value"><EstimateEditor enquiry={enquiry} save={save} busy={busy} /></Row>
-      {enquiry.budget && <Row label="Budget range"><InlineText label="Budget range" value={enquiry.budget} save={(budget) => save({ budget })} max={120} disabled={busy} /></Row>}
+      <Row label="Internal opportunity estimate"><EstimateEditor enquiry={enquiry} save={save} busy={busy} /></Row>
+      {enquiry.budget && <Row label="Client-stated budget"><InlineText label="Client-stated budget" value={enquiry.budget} save={(budget) => save({ budget })} max={120} disabled={busy} /></Row>}
       {enquiry.workspace_id && <References enquiry={enquiry} admin={canManageFiles} />}
     </section>
     <section aria-label="Enquiry">

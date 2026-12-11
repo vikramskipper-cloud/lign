@@ -39,7 +39,7 @@ import { workspaceProjectCount } from './workspaceProjectCount'
 import { InvitePicker } from '@/features/access/InvitePicker'
 import { profileInitials } from '@/lib/profileInitials'
 import { useCrmModule } from '@/features/crm/module'
-import { formatEnquiryEstimate, suggestEnquiryProjectName } from '@/features/crm/enquiryPresentation'
+import { suggestEnquiryProjectName } from '@/features/crm/enquiryPresentation'
 import { crmError, crmRpc, useClientOptions, type Enquiry } from '@/features/crm/queries'
 import '@/styles/auth-theme.css'
 import './new-project.css'
@@ -107,9 +107,6 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
   const [creatingClient, setCreatingClient] = useState(false)
   const [clientName, setClientName] = useState('')
   const search = useDeferredValue(clientSearch.trim())
-  const [briefScope, setBriefScope] = useState(enquiry?.requirements ?? '')
-  const [briefTimeline, setBriefTimeline] = useState(enquiry?.timeline ?? '')
-  const [briefBudget, setBriefBudget] = useState('')
   const [requestId] = useState(() => crypto.randomUUID())
   const clients = useClientOptions(workspaceId, true, search, !enquiry && (showClient || Boolean(clientId)) && canCrm, clientId || null)
   const enquiryClient = useQuery({
@@ -143,8 +140,6 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
     : []
   const requestedType = typeChoice ?? enquiry?.project_type ?? (historicalMatches.length === 1 ? historicalMatches[0].id : undefined)
   const type = optionsForBrief.find(({ id }) => id === requestedType)?.id ?? defaultId
-  const estimate = enquiry ? formatEnquiryEstimate(enquiry.estimated_value, enquiry.currency) : null
-  const enquiryBudget = enquiry?.budget?.trim()
   const discipline = optionsForBrief.find((entry) => entry.id === type)
   const nameSuggestion = enquiry ? suggestEnquiryProjectName(enquiry, typeChoice || requestedType ? discipline?.label : undefined) : ''
   const me = members.data?.find((member) => member.userId === user?.id)
@@ -218,16 +213,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
         for (let attempt = 0; attempt < 3; attempt++) {
           try {
             if (enquiry || (canCrm && clientId)) {
-              const budget = briefBudget.trim()
-              const briefCurrency = (budget === estimate ? enquiry?.currency : null) ?? studio.data?.regional.currency
-              const document = newBriefDocument([type], studio.data?.questions, briefCurrency)
-              const answers: Record<string, string> = {
-                scope: briefScope.trim(),
-                site_address: enquiry?.intake_location?.trim() ?? '',
-                schedule: briefTimeline.trim(),
-                budget,
-              }
-              document.fields = document.fields.map((field) => ({ ...field, answer: answers[field.id] ?? field.answer }))
+              const document = newBriefDocument([type], studio.data?.questions, studio.data?.regional.currency)
               const id = await crmRpc<string>('crm_create_project', {
                 p_workspace: workspaceId, p_name: name.trim(), p_code: allocated.code,
                 p_lead: effectiveLead && effectiveLead !== me?.memberId ? effectiveLead : null,
@@ -298,21 +284,20 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
       <DialogContent
         size="md"
         className="lign-warm project-modal"
-        dirty={!createdProjectId && Boolean(name || customCode !== null || typeChoice || lead || clientId !== (enquiry?.client_id ?? initialClient ?? '') ||
-          briefScope !== (enquiry?.requirements ?? '') || briefTimeline !== (enquiry?.timeline ?? '') || briefBudget)}
+        dirty={!createdProjectId && Boolean(name || customCode !== null || typeChoice || lead || workspaceId !== initialWorkspace || clientId !== (enquiry?.client_id ?? initialClient ?? ''))}
         discardConfirmation={discardProject}
         dismissDisabled={busy}
         initialFocusRef={nameRef}
       >
         <DialogHeader>
           <DialogTitle>{enquiry ? 'Start project brief' : 'New project'}</DialogTitle>
-          <DialogDescription>{enquiry ? 'Review what to carry into the draft Brief.' : "Start a project. You'll set up the brief next."}</DialogDescription>
+          <DialogDescription>{enquiry ? 'Choose the project details to start a draft Brief.' : "Start a project. You'll set up the brief next."}</DialogDescription>
         </DialogHeader>
         <form className="modal-form" onSubmit={submit}>
           <DialogBody>
-          {enquiry && !shownClient && <p className="project-modal-note crm-origin">From enquiry · {originClientName || enquiry.company || enquiry.name}</p>}
+          {enquiry && <p className="project-modal-note crm-origin">From enquiry · {enquiry.company?.trim() || enquiry.name}</p>}
             {banner && <p className="project-modal-error" role="alert">{banner}</p>}
-            {(orgWorkspaces.length > 1 || options.length > 1) && (
+            {workspaceOptions.length > 1 && (
               <div className="project-modal-field">
                 <label htmlFor={labelId('workspace')}>Workspace</label>
                 <Select id={labelId('workspace')} label="Workspace" className="project-modal-select"
@@ -447,22 +432,11 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
                 <Plus size={14} aria-hidden="true" /> Link an existing client <span>(optional)</span>
               </button>
             ))}
-            {enquiry && <>
-              <div className="project-modal-field">
-                <label htmlFor={labelId('scope')}>Scope in draft Brief</label>
-                <textarea id={labelId('scope')} rows={3} maxLength={5000} value={briefScope} onChange={(event) => setBriefScope(event.target.value)} disabled={disabled} />
-              </div>
-              <div className="project-modal-field">
-                <label htmlFor={labelId('timeline')}>Timing in draft Brief</label>
-                <input id={labelId('timeline')} maxLength={200} value={briefTimeline} onChange={(event) => setBriefTimeline(event.target.value)} disabled={disabled} />
-              </div>
-              {(estimate || enquiryBudget) && <div className="project-modal-field">
-                <label htmlFor={labelId('budget')}>Budget in draft Brief (optional)</label>
-                <input id={labelId('budget')} maxLength={120} placeholder={estimate ?? enquiryBudget} value={briefBudget} onChange={(event) => setBriefBudget(event.target.value)} disabled={disabled} />
-                {estimate && <button type="button" className="project-modal-text" disabled={disabled} onClick={() => setBriefBudget(estimate)}>Copy enquiry estimate ({estimate})</button>}
-                {enquiryBudget && <button type="button" className="project-modal-text" disabled={disabled} onClick={() => setBriefBudget(enquiryBudget.slice(0, 120))}>Copy enquiry budget</button>}
-              </div>}
-            </>}
+            {enquiry && <p className="project-modal-help">
+              {enquiry.status === 'won'
+                ? 'Opens a draft Brief for this won enquiry.'
+                : 'Opens a draft Brief and moves this enquiry to Scoping.'}
+            </p>}
           </DialogBody>
           <DialogFooter>
             <button type="button" data-modal-cancel onClick={close} disabled={busy}>

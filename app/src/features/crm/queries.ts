@@ -143,3 +143,22 @@ export function useConvertedEnquiry(projectId: string, enabled: boolean) {
     },
   })
 }
+
+export type EnquiryProjectSummary = { name: string; hasProposal: boolean }
+
+export function useEnquiryProjectSummaries(org: string, projectIds: string[]) {
+  const { user } = useSession()
+  const ids = [...new Set(projectIds)].sort()
+  return useQuery({
+    queryKey: ['crm', user?.id, org, 'enquiry-project-summaries', ids],
+    enabled: Boolean(user && ids.length),
+    queryFn: async () => {
+      const { data, error } = await supabase.from('projects')
+        .select('id,name,project_proposals(project_id)').in('id', ids)
+      if (error) throw error
+      return new Map<string, EnquiryProjectSummary>(data.map(({ id, name, project_proposals }) => [
+        id, { name, hasProposal: Array.isArray(project_proposals) ? project_proposals.length > 0 : Boolean(project_proposals) },
+      ]))
+    },
+  })
+}

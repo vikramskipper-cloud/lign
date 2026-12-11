@@ -74,6 +74,18 @@ export const openStages = stages.map(([stage]) => stage).filter((stage) => stage
 export function stageFollowsProject(enquiry: Enquiry) {
   return Boolean(enquiry.proposal_managed && enquiry.project_id && isOpen(enquiry.status))
 }
+export function enquiryProjectDestination(enquiry: Enquiry, hasProposal = false) {
+  if (!enquiry.project_id || !enquiry.project_workspace_id) return null
+  const linked = stageFollowsProject(enquiry)
+  const step = !linked ? 'overview'
+    : enquiry.status === 'proposal_sent' || hasProposal ? 'proposal' : 'brief'
+  const label = step === 'proposal' ? 'Open proposal' : step === 'brief' ? 'Open brief' : 'Open project'
+  return {
+    step, label,
+    path: `/workspace/${enquiry.project_workspace_id}/project/${enquiry.project_id}/${step}`,
+  }
+}
+
 export const enquiryStageActionLabels = {
   contact: 'Log contact', brief: 'Start brief', lost: 'Add lost reason', won: 'Record as won', correct: 'Correct stage',
 }

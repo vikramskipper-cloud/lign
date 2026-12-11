@@ -27,6 +27,8 @@ import {
 } from '@/ui/dialog'
 import { Check, Circle, ChevronDown } from 'lucide-react'
 import { BriefQuestion } from './BriefQuestion'
+import { BriefEnquiryContext } from './BriefEnquiryContext'
+import { useMyOrganizations } from '@/shell/orgQueries'
 import {
   briefUrl,
   requirementsUrl,
@@ -265,6 +267,7 @@ function BriefEditor({
   const latest = React.useRef({ document, respondent })
   latest.current = { document, respondent }
   const projectContext = useProjectPage()
+  const studioMember = useMyOrganizations().data?.some(({ id }) => id === projectContext.workspace?.organization_id)
   const navigate = useNavigate()
   const operationalRequirements = useSpaceRequirements(
     projectId,
@@ -986,6 +989,7 @@ function BriefEditor({
             </div>
           )}
         </div>
+        {studioMember && canEditDocument && data.brief?.status === 'draft' && <BriefEnquiryContext projectId={projectId} />}
         {customising && (
           <div className="brief-customise-banner">
             <strong>Editing questions for this project</strong>

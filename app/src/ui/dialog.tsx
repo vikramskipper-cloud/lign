@@ -178,7 +178,7 @@ export const DialogContent = React.forwardRef<HTMLDivElement, SurfaceProps>(
       const unsaved =
         dirty ??
         [...edited.current].some(
-          (field) => values.current.get(field) !== fieldValue(field),
+          (field) => element.current?.contains(field) && values.current.get(field) !== fieldValue(field),
         )
       if (!unsaved) return
       event.preventDefault()
