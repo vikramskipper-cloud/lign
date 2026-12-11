@@ -77,7 +77,13 @@ assert((await memberApi.rpc('crm_manage_intake', { p_workspace: workspace, p_cha
 assert((await memberApi.from('crm_enquiries').update({ status: 'won' }).eq('id', enquiry)).error)
 const assigned = ok(await memberApi.from('crm_enquiries').select('updated_at').eq('id', enquiry).single())
 assert((await save(memberApi, { ...enquiryData, status: 'lost' }, enquiry, assigned.updated_at)).error?.code === '22023')
-ok(await save(memberApi, { ...enquiryData, status: 'contacted' }, enquiry, assigned.updated_at))
+for (const status of ['contacted', 'scoping', 'proposal_sent', 'won']) {
+  const denied = await save(memberApi, { ...enquiryData, status }, enquiry, assigned.updated_at)
+  assert.equal(denied.error?.code, '22023')
+}
+ok(await memberApi.rpc('crm_log_enquiry_touchpoint', {
+  p_enquiry: enquiry, p_expected: assigned.updated_at, p_data: { outcome: 'spoke', followUp: 'keep' },
+}))
 assert((await save(owner, enquiryData, enquiry, assigned.updated_at)).error?.code === 'PT409')
 assert.equal(ok(await owner.from('crm_history').select('event').eq('enquiry_id', enquiry)).some((event) => event.event === 'stage_changed'), true)
 const search = ok(await owner.rpc('crm_list', {
@@ -140,6 +146,13 @@ await logTouchpoint(memberApi, missedWithPlan, {
   outcome: 'no_answer', followUp: 'schedule', nextDate: futureFollowUp, nextAction: 'Try again',
 })
 assert.equal((await assignmentRecord(missedWithPlan)).assigned_user_id, seniorId)
+assert.equal((await assignmentRecord(missedWithPlan)).status, 'new')
+const correction = await queueEntry('Correct stage')
+await logTouchpoint(owner, correction, { outcome: 'spoke', followUp: 'none' })
+const correctionRecord = await assignmentRecord(correction)
+assert.equal((await save(owner, { ...correctionRecord, status: 'new' }, correction, correctionRecord.updated_at)).error?.code, '22023')
+ok(await save(owner, { ...correctionRecord, status: 'new', stage_note: 'Wrong enquiry was selected' }, correction, correctionRecord.updated_at))
+assert.equal((await assignmentRecord(correction)).status, 'new')
 
 const soloEntry = ok(await owner.rpc('crm_create_enquiry', {
   p_org: soloOrg, p_request: randomUUID(), p_data: { name: 'Solo enquiry', title: 'Solo enquiry', assigned_user_id: null },
@@ -237,11 +250,16 @@ const reopenOrg = await createOrg()
 const reopenWorkspace = await createWorkspace(reopenOrg, 'Reopen checks')
 const saveStage = (id, stage, expected = null, reason = null) => owner.rpc('crm_save_enquiry', {
   p_workspace: reopenWorkspace, p_id: id, p_expected: expected,
-  p_data: { name: 'Reopen fixture', status: stage, lost_reason: reason, follow_up_on: '2099-12-20' },
+  p_data: { name: 'Reopen fixture', status: stage, lost_reason: reason, follow_up_on: '2099-12-20',
+    ...(stage === 'reopen' ? { reschedule_on_reopen: false } : {}) },
 })
 const stageFields = (id) => owner.from('crm_enquiries').select('status,lost_reason,closed_at,updated_at,follow_up_on').eq('id', id).single().then(ok)
-for (const stage of ['new', 'contacted', 'scoping', 'proposal_sent']) {
-  const id = ok(await saveStage(null, stage))
+for (const stage of ['contacted', 'scoping', 'proposal_sent', 'won', 'lost']) {
+  assert.equal((await saveStage(null, stage, null, 'Attempt to skip intake')).error?.code, '22023')
+}
+for (const stage of ['new', 'contacted']) {
+  const id = ok(await saveStage(null, 'new'))
+  if (stage === 'contacted') await logTouchpoint(owner, id, { outcome: 'spoke', followUp: 'keep' })
   const before = await stageFields(id)
   assert.equal((await saveStage(id, 'lost', before.updated_at)).error?.code, '22023')
   ok(await saveStage(id, 'lost', before.updated_at, 'Client postponed'))
@@ -257,7 +275,10 @@ for (const stage of ['new', 'contacted', 'scoping', 'proposal_sent']) {
     .eq('event', 'stage_changed').contains('detail', { to: 'lost' }).single())
   assert.equal(loss.detail.reason, 'Client postponed')
 }
-const legacyLost = ok(await saveStage(null, 'lost', null, 'No earlier stage was recorded'))
+const legacyLost = ok(await service.from('crm_enquiries').insert({
+  organization_id: reopenOrg, workspace_id: reopenWorkspace, title: 'Legacy lost enquiry',
+  name: 'Legacy lost enquiry', source: 'manual', status: 'lost', lost_reason: 'No earlier stage was recorded',
+}).select('id').single()).id
 ok(await saveStage(legacyLost, 'reopen', (await stageFields(legacyLost)).updated_at))
 assert.equal((await stageFields(legacyLost)).status, 'new')
 const closureFields = () => owner.from('crm_enquiries').select('status,follow_up_on,closed_at,updated_at').eq('id', unassigned).single().then(ok)
@@ -271,7 +292,7 @@ ok(await save(owner, { ...unassignedData, status: 'lost', lost_reason: 'Timing',
 const editedLost = await closureFields()
 assert.equal(editedLost.closed_at, lostEnquiry.closed_at)
 assert.equal(editedLost.follow_up_on, null)
-ok(await save(owner, { ...unassignedData, status: 'reopen', follow_up_on: null }, unassigned, editedLost.updated_at))
+ok(await save(owner, { ...unassignedData, status: 'reopen', follow_up_on: null, reschedule_on_reopen: false }, unassigned, editedLost.updated_at))
 const reopenedEnquiry = await closureFields()
 assert.equal(reopenedEnquiry.status, 'new')
 assert.equal(reopenedEnquiry.closed_at, null)
@@ -488,7 +509,7 @@ assert.equal(ok(await owner.rpc('crm_can_close_enquiry_project', { p_enquiry: qu
 ok(await moveScoping({ status: 'lost', lost_reason: 'Client delayed' }))
 assert.equal((await scopingState()).status, 'lost')
 assert.notEqual((await projectStatus()).status, 'closed')
-ok(await moveScoping({ status: 'reopen' }))
+ok(await moveScoping({ status: 'reopen', reschedule_on_reopen: false }))
 assert.equal((await scopingState()).status, 'scoping')
 assert.equal((await scopingState()).follow_up_on, null)
 const exit = { p_project: quoteProject, p_enquiry: quoteEnquiry, p_status: 'closed', p_reason: 'Project closed before acceptance' }
@@ -498,9 +519,9 @@ assert.equal((await scopingState()).status, 'scoping')
 ok(await owner.rpc('crm_close_project_and_lose_enquiry', exit))
 assert.equal((await projectStatus()).status, 'closed')
 assert.equal((await scopingState()).lost_reason, exit.p_reason)
-assert.equal((await moveScoping({ status: 'reopen' })).error?.code, '22023')
+assert.equal((await moveScoping({ status: 'reopen', reschedule_on_reopen: false })).error?.code, '22023')
 ok(await owner.rpc('reopen_project', { p_project_id: quoteProject, p_reason: 'Scope discussions resumed' }))
-ok(await moveScoping({ status: 'reopen' }))
+ok(await moveScoping({ status: 'reopen', reschedule_on_reopen: false }))
 ok(await moveScoping({ status: 'lost', lost_reason: 'No longer going ahead', close_linked_project: true }))
 assert.equal((await scopingState()).status, 'lost')
 assert.equal((await projectStatus()).status, 'closed')
@@ -596,6 +617,12 @@ try {
     onFirstShare: async () => {
       const stage = async () => ok(await owner.from('crm_enquiries').select('status').eq('id', enquiry).single()).status
       assert.equal(await stage(), 'proposal_sent')
+      const duringProposal = await assignmentRecord(enquiry)
+      const lostWhilePending = await save(owner, { ...duringProposal, status: 'lost', lost_reason: 'Paused' }, enquiry, duringProposal.updated_at)
+      assert.match(lostWhilePending.error?.message ?? '', /Return the proposal to draft/)
+      assert.equal((await owner.rpc('crm_close_project_and_lose_enquiry', {
+        p_project: project, p_enquiry: enquiry, p_status: 'closed', p_reason: 'Paused',
+      })).error?.code, '22023')
       const viewed = ok(await outsider.rpc('get_project_proposal', { p_project_id: project }))
       const first = viewed.currentRevisionId
       assert.deepEqual(ok(await outsider.rpc('get_proposal_revision', { p_revision_id: first })).document.studioFee, studioFee)
@@ -603,15 +630,27 @@ try {
       ok(await outsider.rpc('respond_project_proposal', {
         p_project_id: project, p_revision_id: first, p_decision: 'changes_requested', p_note: 'Confirm the payment date',
       }))
-      assert.equal(await stage(), 'proposal_sent')
+      assert.equal(await stage(), 'scoping')
       assert.equal(ok(await owner.rpc('lign_project_ready_for_design', { p_project_id: project })), false)
-      for (const action of ['submit', 'request_acceptance']) {
+      const transition = async (action) => {
         const state = ok(await owner.rpc('get_project_proposal', { p_project_id: project }))
-        const api = action === 'submit' ? owner : memberApi
-        ok(await api.rpc('transition_project_proposal', {
+        const api = action === 'request_acceptance' ? memberApi : owner
+        return ok(await api.rpc('transition_project_proposal', {
           p_project_id: project, p_expected_version: state.working.edit_version, p_action: action,
         }))
       }
+      await transition('submit')
+      assert.equal(await stage(), 'scoping')
+      await transition('request_acceptance')
+      assert.equal(await stage(), 'proposal_sent')
+      await transition('return_to_draft')
+      assert.equal(await stage(), 'scoping')
+      const returns = ok(await owner.from('crm_history').select('detail').eq('enquiry_id', enquiry)
+        .eq('event', 'proposal_returned_to_scoping').order('id'))
+      assert.deepEqual(returns.map(({ detail }) => detail.reason), ['Client requested changes', 'Proposal returned to draft'])
+      await transition('submit')
+      await transition('request_acceptance')
+      assert.equal(await stage(), 'proposal_sent')
       assert.equal((await outsider.rpc('respond_project_proposal', {
         p_project_id: project, p_revision_id: first, p_decision: 'accepted',
       })).error?.code, 'PT409')
@@ -620,7 +659,7 @@ try {
 } finally {
   ok(await owner.rpc('assign_workspace_architect', { p_workspace_id: workspace, p_user_id: fixture.people.senior.userId, p_role: 'member' }))
 }
-assert((await timeline(owner, 'decisions')).rows.some((row) => row.type === 'proposal.accepted' && row.label === 'Design proposal V2'))
+assert((await timeline(owner, 'decisions')).rows.some((row) => row.type === 'proposal.accepted' && row.label === 'Design proposal V3'))
 assert.equal(ok(await owner.rpc('lign_project_ready_for_design', { p_project_id: project })), true)
 const wonAfterAcceptance = ok(await owner.from('crm_enquiries').select('status,closed_at,follow_up_on').eq('id', enquiry).single())
 assert.equal(wonAfterAcceptance.status, 'won')
@@ -1013,8 +1052,9 @@ if (process.env.PLAYWRIGHT_MODULE) {
     assert.equal(Math.round((await enquiryDrawer.boundingBox()).width), 560)
     await enquiryDrawer.getByRole('button', { name: 'Stage', exact: true }).click()
     await enquiryDrawer.getByRole('option', { name: 'Won', exact: true }).click()
-    const wonPrompt = quotePage.getByRole('dialog', { name: 'Start the project brief now?', exact: true })
-    await wonPrompt.getByRole('button', { name: 'Just mark won', exact: true }).waitFor()
+    const wonPrompt = quotePage.getByRole('dialog', { name: 'Record acceptance outside LIGN', exact: true })
+    await wonPrompt.getByLabel('Acceptance details', { exact: true }).waitFor()
+    assert(await wonPrompt.getByRole('button', { name: 'Record as won', exact: true }).isDisabled())
     await wonPrompt.getByRole('button', { name: 'Close', exact: true }).first().click()
     await enquiryDrawer.getByRole('button', { name: 'Open full page', exact: true }).click()
     await quotePage.waitForURL((address) => address.searchParams.get('layout') === 'full')
@@ -1345,8 +1385,11 @@ if (process.env.PLAYWRIGHT_MODULE) {
     assert.equal(await firstEnquiry.getByText('Contact and project requirements', { exact: true }).count(), 0)
     await projectDetails.getByRole('button', { name: 'Edit project location', exact: true }).click()
     await firstEnquiry.getByLabel('Project location', { exact: true }).fill('Jayanagar, Bengaluru')
-    await firstEnquiry.getByLabel('Project location', { exact: true }).press('Enter')
-    await firstEnquiry.getByText('Jayanagar, Bengaluru', { exact: true }).waitFor()
+    const [locationSave] = await Promise.all([
+      page.waitForResponse((response) => response.url().endsWith('/rpc/crm_save_enquiry')),
+      firstEnquiry.getByLabel('Project location', { exact: true }).press('Enter'),
+    ])
+    assert(locationSave.ok(), await locationSave.text())
     await firstEnquiry.getByRole('tab', { name: 'Activity', exact: true }).click()
     await createdActivity.getByText(/changed the project location from “Koramangala, Bengaluru” to “Jayanagar, Bengaluru”/).waitFor()
     await firstEnquiry.getByRole('tab', { name: 'Details', exact: true }).click()
@@ -1489,7 +1532,18 @@ if (process.env.PLAYWRIGHT_MODULE) {
       await page.getByRole('menuitem', { name: 'Move to', exact: true }).press('ArrowRight')
       await page.getByRole('menuitem', { name: stage, exact: true }).click()
     }
+    await prospectCard.dragTo(column('proposal_sent'), { sourcePosition: { x: 5, y: 5 } })
+    await column('new').getByRole('button', { name: 'Embedded prospect', exact: true }).waitFor()
     await moveFromMenu('Embedded prospect', 'Contacted')
+    const contactForStage = page.getByRole('dialog', { name: 'Log contact', exact: true })
+    await contactForStage.getByRole('radio', { name: 'No answer', exact: true }).check()
+    await contactForStage.getByRole('button', { name: 'Log contact', exact: true }).click()
+    await contactForStage.waitFor({ state: 'hidden' })
+    await column('new').getByRole('button', { name: 'Embedded prospect', exact: true }).waitFor()
+    await moveFromMenu('Embedded prospect', 'Contacted')
+    await contactForStage.getByRole('radio', { name: 'Reached', exact: true }).check()
+    await contactForStage.getByRole('button', { name: 'Log contact', exact: true }).click()
+    await contactForStage.waitFor({ state: 'hidden' })
     await column('contacted').getByRole('button', { name: 'Embedded prospect', exact: true }).waitFor()
     await prospectCard.getByRole('button', { name: 'Actions for Embedded prospect', exact: true }).press('Enter')
     await page.getByRole('menuitem', { name: 'Log contact', exact: true }).click()
@@ -1535,14 +1589,18 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await panel.getByRole('button', { name: 'Close', exact: true }).click()
     await column('contacted').getByRole('button', { name: 'Embedded prospect', exact: true }).waitFor()
     await moveFromMenu('Unassigned test', 'Won')
-    const wonDialog = page.getByRole('dialog', { name: 'How was this enquiry won?', exact: true })
+    const wonDialog = page.getByRole('dialog', { name: 'Record acceptance outside LIGN', exact: true })
+    await wonDialog.getByLabel('Acceptance details', { exact: true }).fill('Client confirmed the commission by email.')
     await wonDialog.getByRole('button', { name: 'Record as won', exact: true }).click()
     await wonDialog.waitFor({ state: 'hidden' })
     await page.getByRole('button', { name: /^Expand Won/ }).click()
     await column('won').getByRole('button', { name: 'Unassigned test', exact: true }).waitFor()
-    await moveFromMenu('Embedded prospect', 'Won')
-    await wonDialog.getByRole('button', { name: 'Start project brief', exact: true }).click()
+    await prospectCard.dragTo(column('scoping'), { sourcePosition: { x: 5, y: 5 } })
     const conversion = page.getByRole('dialog', { name: 'Start project brief', exact: true })
+    await conversion.waitFor()
+    await conversion.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await column('contacted').getByRole('button', { name: 'Embedded prospect', exact: true }).waitFor()
+    await moveFromMenu('Embedded prospect', 'Scoping')
     assert.equal(await conversion.getByLabel('Project name').inputValue(), '')
     assert(await conversion.getByRole('button', { name: 'Start project brief', exact: true }).isDisabled())
     assert.equal(await conversion.getByPlaceholder('Search clients', { exact: true }).count(), 0)
@@ -1586,9 +1644,11 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await lostDialog.getByRole('button', { name: 'Cancel', exact: true }).click()
     const closedWorkspace = await createWorkspace(otherOrg, 'Closed enquiries')
     for (const [name, value] of [['Won studio A', 400000], ['Won studio B', 600000]]) {
+      const p_data = { name, estimated_value: value, currency: 'USD' }
+      const id = ok(await owner.rpc('crm_save_enquiry', { p_workspace: closedWorkspace, p_id: null, p_data }))
       ok(await owner.rpc('crm_save_enquiry', {
-        p_workspace: closedWorkspace, p_id: null,
-        p_data: { name, status: 'won', estimated_value: value, currency: 'USD' },
+        p_workspace: closedWorkspace, p_id: id, p_expected: (await assignmentRecord(id)).updated_at,
+        p_data: { ...p_data, status: 'won', stage_note: 'Client accepted by email.' },
       }))
     }
     await page.goto(base + '/crm/enquiries?org=' + otherOrg + '&workspace=' + closedWorkspace)
@@ -1609,12 +1669,10 @@ if (process.env.PLAYWRIGHT_MODULE) {
       p_workspace: prospectWorkspace, p_id: null, p_data: { client_id: futureClient, name: 'Extension enquiry', status: 'new' },
     }
     const futureEnquiry = ok(await owner.rpc('crm_save_enquiry', prospectArgs))
-    const futureVersion = ok(await owner.from('crm_enquiries').select('updated_at').eq('id', futureEnquiry).single())
-    ok(await owner.rpc('crm_save_enquiry', {
-      ...prospectArgs, p_id: futureEnquiry, p_expected: futureVersion.updated_at,
-      p_data: { ...prospectArgs.p_data, status: 'contacted' },
-    }))
-    ok(await save(owner, { name: 'Former lead', client_id: pastClient, status: 'lost', lost_reason: 'Timing' }))
+    await logTouchpoint(owner, futureEnquiry, { outcome: 'spoke', followUp: 'none' })
+    const pastData = { name: 'Former lead', client_id: pastClient }
+    const former = ok(await save(owner, pastData))
+    ok(await save(owner, { ...pastData, status: 'lost', lost_reason: 'Timing' }, former, (await assignmentRecord(former)).updated_at))
     const pastProject = ok(await owner.rpc('crm_create_project', {
       ...args, p_enquiry: null, p_client: pastClient, p_request: randomUUID(), p_name: 'Former project', p_code: 'FP',
     }))

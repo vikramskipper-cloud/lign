@@ -133,6 +133,7 @@
 .crm-board-column[data-stage='won'] { --stage-dot: #2c6b43; }
 .crm-board-column[data-stage='lost'] { --stage-dot: #b9b7be; }
 .crm-board-column[data-collapsed='true'] { flex: 0 0 56px; min-width: 0; }
+.crm-board-drop-hint { margin: 0 8px 8px; color: var(--muted); font-size: 12px; }
 .crm-board-column[data-drop='true'] { border-color: var(--violet); background: #f7f6fe; }
 .crm-board-stage-dot { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--stage-dot); }
 .crm-board-header { display: flex; flex: 0 0 36px; align-items: center; gap: 8px; height: 36px; padding-inline: 8px; }
@@ -154,7 +155,7 @@
   flex: none; display: grid; place-items: center; height: 72px; border: 1px dashed #d9d5d3;
   border-radius: 10px; color: #8a8886; font-size: 12px;
 }
-.crm-board[data-dragging='true'] .crm-board-empty { border-color: var(--violet); background: #f7f6fe; }
+.crm-board-column[data-drop-allowed='true'] .crm-board-empty { border-color: var(--violet); background: #f7f6fe; }
 .crm-board-card {
   flex: none; display: grid; gap: 8px; padding: 12px; min-width: 0; cursor: pointer;
   border: 1px solid var(--line); border-radius: 10px; background: var(--white); box-shadow: 0 1px 2px rgba(28,28,30,.04);

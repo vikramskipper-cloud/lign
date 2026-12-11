@@ -80,6 +80,20 @@ export const openStages = stages.map(([stage]) => stage).filter((stage) => stage
 export function stageFollowsProject(enquiry: Enquiry) {
   return Boolean(enquiry.proposal_managed && enquiry.project_id && isOpen(enquiry.status))
 }
+export const enquiryStageActionLabels = {
+  contact: 'Log contact', brief: 'Start brief', lost: 'Add lost reason', won: 'Record as won', correct: 'Correct stage',
+}
+
+export function enquiryStageAction(enquiry: Enquiry, target: Stage, canStartBrief: boolean): keyof typeof enquiryStageActionLabels | undefined {
+  if (!isOpen(enquiry.status)) return
+  if (target === 'lost' && (stageFollowsProject(enquiry) || !enquiry.converted_at && !enquiry.project_id)) return 'lost'
+  if (enquiry.converted_at || enquiry.project_id) return
+  if (target === 'scoping' && canStartBrief && (target !== enquiry.status || enquiry.stage_review_reason)) return 'brief'
+  if (target === enquiry.status) return
+  if (target === 'contacted' && (enquiry.status === 'new' || enquiry.stage_review_reason)) return 'contact'
+  if (target === 'new' && (enquiry.status === 'contacted' || enquiry.stage_review_reason)) return 'correct'
+  if (target === 'won') return 'won'
+}
 export function studioToday(timeZone: string) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone, year: 'numeric', month: '2-digit', day: '2-digit',

@@ -4,9 +4,9 @@ import { crmRpc, type Enquiry } from './queries'
 import { DialogClose, Modal } from '@/ui/dialog'
 
 const reasons = ['Budget', 'Timing', 'Went with someone else', 'No response', 'Other']
-export function LostReason({ enquiry, busy, onClose, onSubmit }: {
+export function LostReason({ enquiry, busy, error, onClose, onSubmit }: {
   enquiry?: Enquiry;
-  busy: boolean; onClose: () => void; onSubmit: (reason: string, closeProject: boolean) => void
+  busy: boolean; error?: string; onClose: () => void; onSubmit: (reason: string, closeProject: boolean) => void
 }) {
   const id = useId()
   const [reason, setReason] = useState('')
@@ -28,6 +28,7 @@ export function LostReason({ enquiry, busy, onClose, onSubmit }: {
         <input type="checkbox" checked={closeProject} disabled={busy} onChange={(event) => setCloseProject(event.target.checked)} />
         Close the linked project too
       </label>}
+      {error && <p role="alert" className="crm-error">{error}</p>}
       {reason === 'Other' && <label className="crm-field">Other reason<input value={other} onChange={(event) => setOther(event.target.value)} maxLength={500} required /></label>}
     </form>
   </Modal>

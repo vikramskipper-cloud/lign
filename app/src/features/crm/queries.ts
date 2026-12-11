@@ -44,6 +44,7 @@ export interface Enquiry {
   closed_at: string | null
   created_by: string | null
   status: Stage
+  stage_review_reason?: string | null
   name: string
   company: string | null
   email: string | null

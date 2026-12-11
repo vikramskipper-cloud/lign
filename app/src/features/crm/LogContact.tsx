@@ -29,8 +29,8 @@ const contactOptions = contactKinds.map(({ value, label, icon: Icon }) => ({ val
 const reachedOutcomes = ['spoke', 'callback_requested', 'portfolio_requested', 'details_received']
 const followUpChoices = [{ label: 'Tomorrow', days: 1 }, { label: 'In 3 days', days: 3 }, { label: 'Next week', days: 7 }]
 
-export function LogContact({ enquiry, touchpoint, initialKind = 'call', onClose }: {
-  enquiry: Enquiry; touchpoint?: Touchpoint; initialKind?: ContactKind; onClose: () => void
+export function LogContact({ enquiry, touchpoint, initialKind = 'call', advanceToContacted = false, onClose }: {
+  enquiry: Enquiry; touchpoint?: Touchpoint; initialKind?: ContactKind; advanceToContacted?: boolean; onClose: () => void
 }) {
   const id = useId()
   const cache = useQueryClient()
@@ -52,7 +52,7 @@ export function LogContact({ enquiry, touchpoint, initialKind = 'call', onClose 
   const [error, setError] = useState('')
   const isNote = kind === 'note'
   const schedule = followUp === 'schedule'
-  const showSuggestion = !touchpoint && !isNote && enquiry.status === 'new' && reachedOutcomes.includes(outcome)
+  const showSuggestion = !touchpoint && !isNote && (enquiry.status === 'new' || enquiry.stage_review_reason) && reachedOutcomes.includes(outcome)
   const contactTypes = touchpoint ? contactOptions.filter(({ value }) => (value === 'note') === isNote) : contactOptions
   const originalWhen = touchpoint?.detail.occurredAt ?? touchpoint?.created_at
   const localClock = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
@@ -82,7 +82,7 @@ export function LogContact({ enquiry, touchpoint, initialKind = 'call', onClose 
     const draft = {
       kind, outcome, note: values.get('note'), portfolioUrl: values.get('portfolio'), followUp,
       nextDate: schedule ? date : null, nextAction: schedule ? values.get('action') : null,
-      advanceStage, ...(occurredAt ? { occurredAt } : {}),
+      advanceStage: advanceToContacted || advanceStage, ...(occurredAt ? { occurredAt } : {}),
     }
     setBusy(true)
     setError('')
@@ -158,9 +158,10 @@ export function LogContact({ enquiry, touchpoint, initialKind = 'call', onClose 
             <button type="button" key={label} className="management-button" aria-pressed={date === followUpDate(today, days)}
               disabled={busy} onClick={() => setDate(followUpDate(today, days))}>{label}</button>)}</div>
         </>}
-        {showSuggestion && <label className="crm-nd-suggestion"><input type="checkbox" checked={advanceStage}
+        {showSuggestion && !advanceToContacted && <label className="crm-nd-suggestion"><input type="checkbox" checked={advanceStage}
           onChange={(event) => setAdvanceStage(event.currentTarget.checked)} /> Move to Contacted</label>}
       </>}
+      {advanceToContacted && <p className="crm-muted">A conversation or client reply moves the enquiry to Contacted.</p>}
       {error && <p role="alert" className="crm-error">{error}</p>}
     </form>
   </Modal>

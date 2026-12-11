@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { ArrowLeft, ArrowRight, Maximize2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { Drawer, Modal, useConfirm, useCopyLinkDialog } from '@/ui/dialog'
+import { Drawer, useConfirm, useCopyLinkDialog } from '@/ui/dialog'
 import { DropdownMenuItem } from '@/ui/dropdown-menu'
 import { useSession } from '@/auth/SessionProvider'
 import { supabase } from '@/lib/supabase'
@@ -15,11 +15,12 @@ import type { WorkspaceRow } from '@/shell/queries'
 import { CrmSelect, MoreActions, ProjectStageIndicator, Segments, StagePill } from './controls'
 import { CreateClientModal } from './CreateClientModal'
 import { DiscoveryQuotes, useDiscoveryQuoteList } from './DiscoveryQuotes'
+import { EnquiryStageNote } from './EnquiryStageNote'
 import { LostReason } from './LostReason'
 import { LogContact, type ContactKind, type Touchpoint } from './LogContact'
 import { FollowUpDialog } from './FollowUpDialog'
 import { enquirySourceLabels, useEnquiryAssignees } from './enquiryFormQueries'
-import { followUpDateLabel, followUpStatus, formatEnquiryListValue, isOpen, saveEnquiryChanges, stageFollowsProject, useEnquiryToday } from './enquiryPresentation'
+import { enquiryStageAction, followUpDateLabel, followUpStatus, formatEnquiryListValue, isOpen, saveEnquiryChanges, stageFollowsProject, useEnquiryToday } from './enquiryPresentation'
 import { EnquiryDetails, InlineText } from './EnquiryDetails'
 import { ContactComposer, EnquiryActivity, type EnquiryEvent } from './EnquiryActivity'
 import { crmError, crmRpc, stages, type Enquiry, type Stage } from './queries'
@@ -43,7 +44,8 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [lost, showLost] = useState(false)
-  const [won, showWon] = useState(false)
+  const [stageNote, showStageNote] = useState<'won' | 'correct'>()
+  const [contactForStage, setContactForStage] = useState(false)
   const [reopen, showReopen] = useState(false)
   const [composeQuote, setComposeQuote] = useState(false)
   const [contactKind, setContactKind] = useState<ContactKind>()
@@ -95,16 +97,20 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
       await saveEnquiryChanges(enquiry, changes, target)
       await refresh()
       return true
-    } catch (failure) { setError(crmError(failure, 'Could not save this enquiry.')) }
-    finally { running.current = false; setBusy(false) }
+    } catch (failure) {
+      if (failure && typeof failure === 'object' && 'code' in failure && failure.code === 'PT409') await refresh()
+      setError(crmError(failure, 'Could not save this enquiry.'))
+    } finally { running.current = false; setBusy(false) }
     return false
   }
 
   function stageTo(next: Stage) {
-    if (next === enquiry.status) return
-    if (next === 'lost') showLost(true)
-    else if (next === 'won') showWon(true)
-    else void update({ status: next, lost_reason: '' })
+    setError('')
+    const action = enquiryStageAction(enquiry, next, Boolean(destination))
+    if (action === 'lost') showLost(true)
+    if (action === 'won' || action === 'correct') showStageNote(action)
+    if (action === 'contact') { setContactForStage(true); setContactKind('call') }
+    if (action === 'brief') showConvert(true)
   }
   async function deleteContact(contact: Touchpoint) {
     const noun = contact.detail.kind === 'note' ? 'note' : 'contact entry'
@@ -157,7 +163,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
     <div className="crm-nd-stage-row" ref={headerFocus} tabIndex={-1}>
       {enquiry.converted_at || !open ? <span className="crm-stage-with-project"><StagePill stage={enquiry.status} />
         {stageFollowsProject(enquiry) && <ProjectStageIndicator />}</span> : <CrmSelect label="Stage" value={enquiry.status}
-        options={stageOptions} showSelectedIcon className="crm-nd-stage-select" onChange={stageTo} disabled={busy} />}
+        options={stageOptions.filter(({ value }) => value === enquiry.status || enquiryStageAction(enquiry, value, Boolean(destination)))} showSelectedIcon className="crm-nd-stage-select" onChange={stageTo} disabled={busy} />}
       <MoreActions label="Enquiry actions">
         {projectLink && <DropdownMenuItem asChild><Link to={projectLink}>Open project</Link></DropdownMenuItem>}
         <DropdownMenuItem disabled={!canPrepareQuote || busy} onSelect={() => setComposeQuote(true)}>Prepare discovery quote</DropdownMenuItem>
@@ -165,6 +171,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
         {(admin || enquiry.created_by === user?.id) && <DropdownMenuItem disabled={busy} onSelect={() => void deleteEnquiry()}>Delete enquiry</DropdownMenuItem>}
       </MoreActions>
     </div>
+    {enquiry.stage_review_reason && <p className="crm-enquiry-handoff" role="status">Stage needs review · {enquiry.stage_review_reason}</p>}
     {open && <div className="crm-nd-banner" data-state={followUp}>
       <span>{banner}{due && action ? ' · ' + action : ''}</span>
       <button type="button" className={due ? 'management-button management-primary' : 'auth-link'} disabled={busy}
@@ -175,12 +182,12 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
     <Segments label="Enquiry views" value={tab} select={setTab} options={tabChoices} panelId={tabId} />
   </>
   const footer = <>
-    {open && <button type="button" className="crm-enquiry-loss-action" disabled={busy} onClick={() => showLost(true)}>Mark as lost</button>}
+    {open && <button type="button" className="crm-enquiry-loss-action" disabled={busy} onClick={() => { setError(''); showLost(true) }}>Mark as lost</button>}
     {enquiry.status === 'won' && enquiry.converted_at && <span className="crm-nd-footer-note">Converted {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(enquiry.converted_at))}</span>}
     {enquiry.status === 'lost' && enquiry.lost_reason && <span className="crm-nd-footer-note">{enquiry.lost_reason}</span>}
     {projectLink && enquiry.status !== 'lost' && <Link className="management-button" data-modal-primary={!open || undefined} to={projectLink}>Open project <ArrowRight size={14} aria-hidden="true" /></Link>}
     {(enquiry.status === 'lost' || enquiry.status === 'won' && !enquiry.converted_at) && <button type="button" disabled={busy} data-modal-primary onClick={() => showReopen(true)}>Reopen</button>}
-    {open && !enquiry.converted_at && <button type="button" data-modal-primary disabled={!destination || busy} onClick={() => showConvert(true)}>
+    {open && !enquiry.converted_at && !enquiry.project_id && <button type="button" data-modal-primary disabled={!destination || busy} onClick={() => showConvert(true)}>
       Start project brief <ArrowRight size={15} aria-hidden="true" />
     </button>}
     {enquiry.status === 'won' && !enquiry.converted_at && <button type="button" disabled={!destination || busy} onClick={() => showConvert(true)}>Start project brief <ArrowRight size={14} /></button>}
@@ -214,20 +221,18 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
     {reopen && <FollowUpDialog reopen enquiry={enquiry} onClose={() => showReopen(false)} />}
     {planningFollowUp && <FollowUpDialog enquiry={enquiry} onClose={() => setPlanningFollowUp(false)} />}
     {editingContact && <LogContact enquiry={enquiry} touchpoint={editingContact} onClose={() => setEditingContact(undefined)} />}
-    {contactKind && <LogContact enquiry={enquiry} initialKind={contactKind} onClose={() => setContactKind(undefined)} />}
+    {contactKind && <LogContact enquiry={enquiry} initialKind={contactKind} advanceToContacted={contactForStage}
+      onClose={() => { setContactForStage(false); setContactKind(undefined) }} />}
     {createClient && <CreateClientModal org={org} origin={{ kind: 'enquiry', enquiry }} onClose={() => showCreateClient(false)}
       onClient={() => showCreateClient(false)} />}
-    {lost && <LostReason enquiry={enquiry} busy={busy} onClose={() => showLost(false)} onSubmit={async (reason, closeProject) => {
+    {lost && <LostReason enquiry={enquiry} busy={busy} error={error} onClose={() => showLost(false)} onSubmit={async (reason, closeProject) => {
       if (await update({ status: 'lost', lost_reason: reason, close_linked_project: closeProject })) showLost(false)
     }} />}
-    {won && <Modal size="sm" title="Start the project brief now?" subtitle="You can also record the win and start the brief later."
-      onClose={() => showWon(false)} dismissDisabled={busy} footer={<>
-        <button type="button" disabled={busy} onClick={async () => {
-          if (await update({ status: 'won', lost_reason: '' })) showWon(false)
-        }}>Just mark won</button>
-        <button type="button" data-modal-primary disabled={busy || !destination} onClick={() => { showWon(false); showConvert(true) }}>Start brief</button>
-      </>} />}
+    {stageNote && <EnquiryStageNote kind={stageNote} busy={busy} error={error} onClose={() => showStageNote(undefined)}
+      onSubmit={async (note) => {
+        if (await update({ status: stageNote === 'won' ? 'won' : 'new', stage_note: note })) showStageNote(undefined)
+      }} />}
     {convert && destination && <Suspense fallback={null}><NewProject open workspaceId={destination} enquiry={enquiry}
-      originClientName={history.data?.clientName} onOpenChange={showConvert} /></Suspense>}
+      originClientName={history.data?.clientName} onOpenChange={showConvert} onCancel={convertInitially ? close : undefined} /></Suspense>}
   </>
 }

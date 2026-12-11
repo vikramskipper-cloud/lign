@@ -57,6 +57,7 @@ interface Props {
   initialClient?: string
   open: boolean
   onOpenChange: (open: boolean) => void
+  onCancel?: () => void
 }
 
 const discardProject = {
@@ -70,7 +71,7 @@ export function NewProjectDialog(props: Props) {
   return props.open ? <ProjectForm {...props} /> : null
 }
 
-function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enquiry, originClientName, initialClient, onOpenChange }: Props) {
+function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enquiry, originClientName, initialClient, onOpenChange, onCancel }: Props) {
   const { user } = useSession()
   const profileName = useProfileName()
   const navigate = useNavigate()
@@ -192,7 +193,8 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
     if (createdProjectId) {
       toast.info('Choose the starting questions in the Brief.')
       openBrief(createdProjectId)
-    } else onOpenChange(false)
+    } else if (onCancel) onCancel()
+    else onOpenChange(false)
   }
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {

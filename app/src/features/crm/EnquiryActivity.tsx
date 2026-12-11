@@ -65,6 +65,9 @@ function sentence(event: EnquiryEvent, enquiry: Enquiry, author?: string | null)
         default: return actor + ' assigned this to ' + detail.assignee
       }
     }
+    case 'won_outside_lign': return (author ?? 'LIGN') + ' recorded acceptance outside LIGN · ' + detail.note
+    case 'stage_corrected': return (author ?? 'LIGN') + ' corrected the stage to New · ' + detail.note
+    case 'proposal_returned_to_scoping': return detail.reason ?? 'Proposal returned to draft'
     case 'stage_changed':
       if (detail.to === 'lost') return 'Marked as lost' + (detail.reason ? ' · ' + detail.reason : '')
       if (detail.to && isOpen(detail.to) && (detail.from === 'lost' || detail.from === 'won')) return 'Reopened at ' + stageLabel(detail.to)

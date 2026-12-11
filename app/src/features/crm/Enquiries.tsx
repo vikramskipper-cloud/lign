@@ -9,11 +9,11 @@ import { useSession } from '@/auth/SessionProvider'
 import { relative } from '@/lib/formatDate'
 import { supabase } from '@/lib/supabase'
 import { enquirySources, useEnquiryAssignees } from './enquiryFormQueries'
-import { Modal } from '@/ui/dialog'
 import { EnquiryBoard, EnquiryMeta, EnquiryProjectLink, sourceIcons } from './EnquiryBoard'
 import { FilterChips, FilterMenu } from '@/ui/FilterMenu'
 import { Avatar, ProjectStageIndicator, Segments, StagePill, followUpLabel } from './controls'
-import { contactOutcomeLabel, enquiryContext, enquiryName, followUpStatus, formatEnquiryListValue, isOpen, openStages, saveEnquiryChanges, stageFollowsProject, useEnquiryToday, useFollowUps, useOpenEnquirySummary } from './enquiryPresentation'
+import { contactOutcomeLabel, enquiryContext, enquiryName, enquiryStageAction, followUpStatus, formatEnquiryListValue, isOpen, openStages, saveEnquiryChanges, stageFollowsProject, useEnquiryToday, useFollowUps, useOpenEnquirySummary } from './enquiryPresentation'
+import { EnquiryStageNote } from './EnquiryStageNote'
 import { LostReason } from './LostReason'
 import { LogContact } from './LogContact'
 import { FollowUpDialog } from './FollowUpDialog'
@@ -116,8 +116,9 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
   const [lost, setLost] = useState<Enquiry>()
   const [reopening, setReopening] = useState<Enquiry>()
   const [moving, setMoving] = useState(false)
-  const [won, setWon] = useState<Enquiry>()
-  const [contactEnquiry, setContactEnquiry] = useState<Enquiry>()
+  const [stageNote, setStageNote] = useState<{ enquiry: Enquiry; kind: 'won' | 'correct' }>()
+  const [stageError, setStageError] = useState('')
+  const [contactEnquiry, setContactEnquiry] = useState<{ enquiry: Enquiry; advance: boolean }>()
   const closedKey = 'lign.crm.enquiries.showClosed.' + (user?.id ?? 'anonymous')
   const [closedPreference, setClosedPreference] = useState(() => ({ key: closedKey, value: readShowClosed(closedKey) }))
   const showClosed = closedPreference.key === closedKey ? closedPreference.value : readShowClosed(closedKey)
@@ -207,21 +208,33 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
     setFilters({ q: '', stage: '', due: '', assignee: '', source: '' })
   }
   function requestMove(item: Enquiry, status: Stage) {
-    if (moving || item.converted_at && !(status === 'lost' && stageFollowsProject(item)) || item.status === 'lost' || item.status === status) return
-    if (status === 'lost') setLost(item)
-    else if (status === 'won') setWon(item)
-    else void move(item, status)
+    if (moving) return
+    setStageError('')
+    const action = enquiryStageAction(item, status, Boolean(convert))
+    if (action === 'lost') setLost(item)
+    if (action === 'won' || action === 'correct') setStageNote({ enquiry: item, kind: action })
+    if (action === 'contact') setContactEnquiry({ enquiry: item, advance: true })
+    if (action === 'brief') convert?.(item.id)
   }
 
-  async function move(item: Enquiry, status: Stage, reason?: string, closeProject = false) {
+  async function move(item: Enquiry, status: Stage, changes: Record<string, unknown>) {
     if (moving) return
     setMoving(true)
+    setStageError('')
     try {
-      await saveEnquiryChanges(item, { status, lost_reason: reason ?? '', close_linked_project: closeProject })
+      await saveEnquiryChanges(item, { ...changes, status })
       await Promise.all(['crm', 'notification', 'project', 'projects', 'project-portfolio', 'home'].map((key) => cache.invalidateQueries({ queryKey: [key] })))
       setLost(undefined)
-      setWon(undefined)
-    } catch (error) { toast.error(crmError(error, 'Could not change the enquiry stage.')) }
+      setStageNote(undefined)
+    } catch (error) {
+      setStageError(crmError(error, 'Could not change the enquiry stage.'))
+      if (error && typeof error === 'object' && 'code' in error && error.code === 'PT409') {
+        await cache.invalidateQueries({ queryKey: ['crm'] })
+        setLost(undefined)
+        setStageNote(undefined)
+        toast.error('The enquiry changed. The board has been refreshed.')
+      }
+    }
     finally { setMoving(false) }
   }
 
@@ -285,10 +298,10 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
       : matches.isError ? <p className="crm-empty management-card" role="alert">Could not load enquiries. <button type="button" className="auth-link" onClick={() => void matches.refetch()}>Retry</button></p>
       : !rows.length && all.isPending ? <p className="crm-empty management-card" role="status">Loading enquiries…</p>
       : !rows.length && all.isError && !all.data ? <p className="crm-empty management-card" role="alert">Could not load enquiries. <button type="button" className="auth-link" onClick={() => void all.refetch()}>Retry</button></p>
-      : board ? <EnquiryBoard projectTypes={projectTypes} today={day} groups={matches.data ?? []} showClosed={showClosed} expandedClosed={expandedClosed}
+      : board ? <EnquiryBoard canStartBrief={Boolean(convert)} projectTypes={projectTypes} today={day} groups={matches.data ?? []} showClosed={showClosed} expandedClosed={expandedClosed}
         toggleClosed={(status) => setExpandedClosed((current) => current.includes(status) ? current.filter((item) => item !== status) : [...current, status])}
         projects={projects.data} highlighted={highlighted} moving={moving} create={create} open={open}
-        move={requestMove} reopen={setReopening} logContact={setContactEnquiry} />
+        move={requestMove} reopen={setReopening} logContact={(enquiry) => setContactEnquiry({ enquiry, advance: false })} />
       : !rows.length ? <div className="management-card crm-empty-row">
         <p>{hasFilters ? 'No enquiries match these filters.' : emptyStage[stage]}</p>
         {hasFilters && <button type="button" className="auth-link" onClick={clear}>Clear filters</button>}
@@ -299,7 +312,8 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
             <button type="button" className="crm-row-name" aria-label={enquiryName(item)} aria-description={enquiryContext(item, projectTypes.get(item.project_type ?? '')) || undefined} onClick={(event) => { event.stopPropagation(); open(item.id) }}><EnquiryMeta item={item} discipline={projectTypes.get(item.project_type ?? '')} /></button>
           </div>
           <div className="crm-stage-cell"><span className="crm-stage-with-project"><StagePill stage={item.status} />
-              {stageFollowsProject(item) && <ProjectStageIndicator />}</span>
+              {stageFollowsProject(item) && <ProjectStageIndicator />}
+              {item.stage_review_reason && <span className="crm-source" title={item.stage_review_reason}>Needs review</span>}</span>
             <EnquiryProjectLink item={item} name={item.project_id ? projects.data?.get(item.project_id) : undefined} />
           </div>
           <Assignee name={item.assignee_name} /><EnquiryTiming today={day} item={item} />
@@ -311,15 +325,11 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
       (!board || showClosed || isOpen(group.status) || expandedClosed.includes(group.status))) && <div className="crm-pagination">
       <button type="button" className="management-button" onClick={() => setLimit(limit + 1)}>Load more enquiries</button>
     </div>}
-    {lost && <LostReason enquiry={lost} busy={moving} onClose={() => setLost(undefined)} onSubmit={(reason, closeProject) => void move(lost, 'lost', reason, closeProject)} />}
-    {won && <Modal size="sm" title="How was this enquiry won?" subtitle="Record acceptance received outside LIGN, or start a project brief and let the client accept the project proposal."
-      onClose={() => setWon(undefined)} dismissDisabled={moving} footer={<>
-        <button type="button" disabled={moving} onClick={() => void move(won, 'won')}>Record as won</button>
-        {convert && <button type="button" data-modal-primary disabled={moving}
-          onClick={() => { setWon(undefined); convert(won.id) }}>Start project brief</button>}
-      </>}>
-    </Modal>}
+    {lost && <LostReason enquiry={lost} busy={moving} error={stageError} onClose={() => setLost(undefined)}
+      onSubmit={(reason, closeProject) => void move(lost, 'lost', { lost_reason: reason, close_linked_project: closeProject })} />}
+    {stageNote && <EnquiryStageNote kind={stageNote.kind} busy={moving} error={stageError} onClose={() => setStageNote(undefined)}
+      onSubmit={(note) => void move(stageNote.enquiry, stageNote.kind === 'won' ? 'won' : 'new', { stage_note: note })} />}
     {reopening && <FollowUpDialog reopen enquiry={reopening} onClose={() => setReopening(undefined)} />}
-    {contactEnquiry && <LogContact enquiry={contactEnquiry} onClose={() => setContactEnquiry(undefined)} />}
+    {contactEnquiry && <LogContact enquiry={contactEnquiry.enquiry} advanceToContacted={contactEnquiry.advance} onClose={() => setContactEnquiry(undefined)} />}
   </>
 }
