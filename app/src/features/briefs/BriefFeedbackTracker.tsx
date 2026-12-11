@@ -1,3 +1,4 @@
+import { absolute } from '@/lib/formatDate'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
@@ -8,7 +9,7 @@ import type { ProjectBriefData } from './queries'
 import type { ReadinessTarget } from './readiness'
 const panel = 'space-y-4 rounded-xl border border-[var(--line)] bg-[var(--white)] p-5',
   help = 'text-xs leading-relaxed text-[var(--muted)]'
-const at = (date: string) => new Date(date).toLocaleString()
+const at = (date: string) => absolute(date)
 function FeedbackRow({
   item,
   canAddress,

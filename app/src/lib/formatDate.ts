@@ -24,18 +24,16 @@ export function relative(ts: string | Date | number | null | undefined): string 
 }
 
 /** Absolute time like "Aug 6, 2026, 2:14 PM" — used as a tooltip title. */
-export function absolute(ts: string | Date | number | null | undefined, regional?: {
-  timeZone: string
-} | null): string {
+export function absolute(ts: string | Date | number | null | undefined): string {
   if (ts == null) return ''
   const date = typeof ts === 'string' || typeof ts === 'number' ? new Date(ts) : ts
   return date.toLocaleString(undefined, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
-    timeZone: regional?.timeZone,
     hour: 'numeric',
     minute: '2-digit',
+    hour12: true,
   })
 }
 

@@ -1,3 +1,4 @@
+import { absolute } from '@/lib/formatDate'
 import { useConfirm } from '@/ui/dialog'
 import { useReferenceDirty } from './ReferenceActivity'
 import { useEffect, useState } from 'react'
@@ -70,7 +71,7 @@ function Discussion({
             <div key={n.id}>
               <p className={help}>
                 {n.author} · {n.is_internal ? 'Internal note · ' : ''}
-                {new Date(n.created_at).toLocaleString()}
+                {absolute(n.created_at)}
               </p>
               <p className="whitespace-pre-wrap break-words text-sm">
                 {n.body}

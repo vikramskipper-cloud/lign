@@ -86,6 +86,8 @@ export function useEnquiryAssignees(org: string) {
   return useQuery({
     enabled: Boolean(user && org),
     queryKey: ['crm', org, user?.id, 'enquiry-assignees'],
-    queryFn: () => crmRpc<{ id: string; name: string }[]>('crm_enquiry_assignees', { p_org: org }),
+    queryFn: () => crmRpc<{ assignees: { id: string; name: string }[]; soleAssigneeId: string | null }>(
+      'crm_enquiry_assignment_options', { p_org: org }),
+    refetchInterval: 30_000,
   })
 }

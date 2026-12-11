@@ -134,9 +134,9 @@ function EstimateEditor({ enquiry, save, busy }: { enquiry: Enquiry; save: SaveE
   </form>
 }
 
-export function EnquiryDetails({ enquiry, clientName, workspaces, projectTypes, discipline, assignees, assignedUser, canManageFiles, save, busy, createClient }: {
+export function EnquiryDetails({ enquiry, clientName, workspaces, projectTypes, discipline, assignees, assignedUser, allowUnassigned, canManageFiles, save, busy, createClient }: {
   enquiry: Enquiry; clientName?: string; workspaces: WorkspaceRow[]; projectTypes: SelectOption[]; discipline?: string | null
-  assignees: { id: string; name: string }[]; assignedUser: string; canManageFiles: boolean
+  assignees: { id: string; name: string }[]; assignedUser: string; allowUnassigned: boolean; canManageFiles: boolean
   save: SaveEnquiry; busy: boolean; createClient: () => void
 }) {
   const [linking, setLinking] = useState(false)
@@ -189,9 +189,9 @@ export function EnquiryDetails({ enquiry, clientName, workspaces, projectTypes, 
       <Row label="Workspace"><InlineSelect label="Workspace" value={enquiry.workspace_id ?? ''} disabled={busy || Boolean(enquiry.converted_at)}
         options={[{ value: '', label: 'Decide later' }, ...workspaces.map(({ id, name }) => ({ value: id, label: name }))]}
         save={(id) => save({ assigned_user_id: assignedUser || null }, id || null)} /></Row>
-      <Row label="Assignee"><InlineSelect label="Assignee" value={assignedUser} disabled={busy}
+      <Row label="Assignee"><InlineSelect label="Assignee" value={assignedUser} disabled={busy || !allowUnassigned}
         display={assignedName ? <span className="crm-nd-icon-label"><Avatar name={assignedName} />{assignedName}</span> : undefined}
-        options={[{ value: '', label: 'Unassigned' }, ...assignees.map(({ id, name }) => ({ value: id, label: name, icon: <Avatar name={name} /> }))]}
+        options={[...(allowUnassigned ? [{ value: '', label: 'Unassigned' }] : []), ...assignees.map(({ id, name }) => ({ value: id, label: name, icon: <Avatar name={name} /> }))]}
         save={(assigned_user_id) => save({ assigned_user_id: assigned_user_id || null })} /></Row>
     </section>
   </div>

@@ -137,7 +137,8 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
   const studio = useStudioPreferences(org)
   const assignees = useEnquiryAssignees(org)
   const contacts = useEnquiryPeople(org, '', client?.id, Boolean(client))
-  const currentAssignee = assignee ?? user?.id ?? ''
+  const soleAssigneeId = assignees.data?.soleAssigneeId
+  const currentAssignee = soleAssigneeId ?? assignee ?? user?.id ?? ''
   const disciplines = studioDisciplines(profile.data).active
   const typeLabel = disciplines.find(({ id }) => id === projectType)?.label
   const companyName = person.company.trim()
@@ -401,8 +402,8 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
           })}</div>
         </div>
       </div>
-      <InvitePicker label="Assigned to" searchLabel="Search studio members" value={currentAssignee} disabled={busy || assignees.isPending} choices={[
-        { id: '', name: 'Unassigned' }, ...(assignees.data ?? []).map((member) => ({
+      <InvitePicker label="Assigned to" searchLabel="Search studio members" value={currentAssignee} disabled={busy || !assignees.data || Boolean(soleAssigneeId)} choices={[
+        ...(!soleAssigneeId ? [{ id: '', name: 'Unassigned' }] : []), ...(assignees.data?.assignees ?? []).map((member) => ({
           id: member.id, name: member.name + (member.id === user?.id ? ' (you)' : ''), icon: <Avatar name={member.name} />,
         })),
       ]} onChange={setAssignee} />

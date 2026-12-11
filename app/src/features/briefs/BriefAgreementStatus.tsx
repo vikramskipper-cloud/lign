@@ -54,6 +54,7 @@ export default function BriefAgreementStatus({
               {new Date(state.at).toLocaleString(undefined, {
                 dateStyle: 'medium',
                 timeStyle: 'short',
+                hour12: true,
               })}
             </time>
           </p>

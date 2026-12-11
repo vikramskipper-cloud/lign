@@ -13,6 +13,7 @@ type FieldChange = { field: string; before: EditableValue; after: EditableValue 
 type ActivityDetail = Touchpoint['detail'] & {
   body?: string; to?: Stage; from?: Stage; reason?: string; closedStage?: Stage
   change?: string; version?: number; projectName?: string; changes?: FieldChange[]
+  assignment?: 'picked_up' | 'assigned' | 'reassigned' | 'returned'; assignee?: string; previousAssignee?: string; assignedBy?: string
 }
 
 export type EnquiryEvent = Omit<Touchpoint, 'detail' | 'created_at'> & {
@@ -55,6 +56,15 @@ function sentence(event: EnquiryEvent, enquiry: Enquiry, author?: string | null)
       return enquiry.intake_channel === 'form' ? 'Enquiry received via website form.'
         : enquiry.intake_channel === 'webhook' ? 'Enquiry received via website integration.'
           : author ? author + ' created the enquiry.' : 'Enquiry created.'
+    case 'assignee_changed': {
+      const actor = detail.assignedBy ?? author ?? 'LIGN'
+      switch (detail.assignment) {
+        case 'picked_up': return actor + ' picked up this enquiry'
+        case 'reassigned': return actor + ' reassigned from ' + detail.previousAssignee + ' to ' + detail.assignee
+        case 'returned': return actor + ' returned this to the team queue'
+        default: return actor + ' assigned this to ' + detail.assignee
+      }
+    }
     case 'stage_changed':
       if (detail.to === 'lost') return 'Marked as lost' + (detail.reason ? ' · ' + detail.reason : '')
       if (detail.to && isOpen(detail.to) && (detail.from === 'lost' || detail.from === 'won')) return 'Reopened at ' + stageLabel(detail.to)
@@ -91,6 +101,10 @@ function valueLabel(field: string, value: EditableValue) {
 function changeSentence(change: FieldChange) {
   const before = valueLabel(change.field, change.before)
   const after = valueLabel(change.field, change.after)
+  if (change.field === 'assigned_user_id') {
+    if (!change.after) return 'returned this to the team queue'
+    return change.before ? `reassigned from ${before} to ${after}` : `assigned this to ${after}`
+  }
   if (change.field === 'title') return `renamed the enquiry from “${before}” to “${after}”`
   return `changed the ${fieldLabels[change.field] ?? 'enquiry field'} from “${before}” to “${after}”`
 }
@@ -150,15 +164,16 @@ function ActivityEntry({ event, enquiry, getAuthor, clock, editable, onEdit, onD
   </li>
 }
 
-export function EnquiryActivity({ enquiry, events, getAuthor, userId, admin, busy, timeZone, onEdit, onDelete }: {
+export function EnquiryActivity({ enquiry, events, getAuthor, userId, admin, busy, onEdit, onDelete }: {
   enquiry: Enquiry; events: EnquiryEvent[]; getAuthor: (id: string | null) => string | null | undefined
-  userId?: string; admin: boolean; busy: boolean; timeZone: string
+  userId?: string; admin: boolean; busy: boolean
   onEdit: (entry: Touchpoint) => void; onDelete: (entry: Touchpoint) => void
 }) {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const today = studioToday(timeZone)
   const yesterday = followUpDate(today, -1)
   const day = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
-  const clock = new Intl.DateTimeFormat(undefined, { timeZone, hour: 'numeric', minute: '2-digit' })
+  const clock = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit', hour12: true })
   const when = (entry: EnquiryEvent) => entry.detail.occurredAt ?? entry.created_at
   const creation: EnquiryEvent = { id: -1, event: 'created', created_at: enquiry.created_at, actor_id: enquiry.created_by, detail: {} }
   const groups = new Map<string, EnquiryEvent[]>()

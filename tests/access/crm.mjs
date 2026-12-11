@@ -42,6 +42,8 @@ const createWorkspace = async (organization, name) => ok(await owner.rpc('create
 }))
 const org = await createOrg()
 const otherOrg = await createOrg()
+const soloOrg = await createOrg()
+const soloWorkspace = await createWorkspace(soloOrg, 'Solo studio')
 const workspace = await createWorkspace(org, 'Architecture')
 const second = await createWorkspace(org, 'Interiors')
 const foreignWorkspace = await createWorkspace(otherOrg, 'Other studio')
@@ -84,6 +86,66 @@ const search = ok(await owner.rpc('crm_list', {
 assert.deepEqual(search.rows.map((row) => row.id), [enquiry])
 assert(search.rows[0].assignee_name)
 
+const ownerId = fixture.people.owner.userId
+const seniorId = fixture.people.senior.userId
+const assignmentOptions = (studio) => owner.rpc('crm_enquiry_assignment_options', { p_org: studio }).then(ok)
+assert.equal((await assignmentOptions(org)).soleAssigneeId, null)
+assert.equal((await assignmentOptions(soloOrg)).soleAssigneeId, ownerId)
+const assignmentRecord = (id) => owner.from('crm_enquiries').select('*').eq('id', id).single().then(ok)
+const assignmentAudit = async (id) => (await owner.from('crm_history').select('detail').eq('enquiry_id', id)
+  .eq('event', 'assignee_changed').order('id').then(ok)).map(({ detail }) => detail)
+const queueEntry = (name) => save(owner, { name }).then(ok)
+const contactedEntry = await queueEntry('Pick up by contact')
+const utcContactTime = '2026-01-01T23:45:00.000Z'
+const logTouchpoint = async (api, p_enquiry, p_data) => ok(await api.rpc('crm_log_enquiry_touchpoint', {
+  p_enquiry, p_expected: (await assignmentRecord(p_enquiry)).updated_at, p_data,
+}))
+await logTouchpoint(memberApi, contactedEntry, { kind: 'note', note: 'Internal note only' })
+await logTouchpoint(memberApi, contactedEntry, { outcome: 'no_answer', followUp: 'none' })
+assert.equal((await assignmentRecord(contactedEntry)).assigned_user_id, null)
+await logTouchpoint(memberApi, contactedEntry, { outcome: 'spoke', followUp: 'none', occurredAt: utcContactTime })
+assert.equal((await assignmentRecord(contactedEntry)).assigned_user_id, seniorId)
+const actualContact = ok(await owner.from('crm_history').select('detail').eq('enquiry_id', contactedEntry)
+  .eq('event', 'contact_logged').eq('detail->>outcome', 'spoke').single())
+assert.equal(new Date(actualContact.detail.occurredAt).toISOString(), utcContactTime)
+await logTouchpoint(owner, contactedEntry, { outcome: 'spoke', followUp: 'none' })
+assert.equal((await assignmentRecord(contactedEntry)).assigned_user_id, seniorId)
+assert.deepEqual((await assignmentAudit(contactedEntry)).map(({ assignment }) => assignment), ['picked_up'])
+const setAssignee = async (assigned_user_id) => {
+  const record = await assignmentRecord(contactedEntry)
+  ok(await save(owner, { ...record, assigned_member_id: null, assigned_user_id }, contactedEntry, record.updated_at))
+}
+await setAssignee(ownerId)
+await setAssignee(null)
+await setAssignee(seniorId)
+const [, reassigned, returned, assignedTo] = await assignmentAudit(contactedEntry)
+assert.equal(reassigned.assignment, 'reassigned')
+assert(reassigned.assignedBy && reassigned.previousAssignee && reassigned.assignee)
+assert.notEqual(reassigned.previousAssignee, reassigned.assignee)
+assert.equal(returned.assignment, 'returned')
+assert.equal(assignedTo.assignment, 'assigned')
+
+const followUpEntry = await queueEntry('Pick up by follow-up')
+const futureFollowUp = '2099-01-02'
+const plan = async (api, date, action) => {
+  const record = await assignmentRecord(followUpEntry)
+  ok(await save(api, { ...record, follow_up_on: date, next_follow_up_action: action }, followUpEntry, record.updated_at))
+}
+await plan(memberApi, futureFollowUp, 'Call back')
+await plan(owner, '2099-01-03', 'Send details')
+assert.equal((await assignmentRecord(followUpEntry)).assigned_user_id, seniorId)
+assert.deepEqual((await assignmentAudit(followUpEntry)).map(({ assignment }) => assignment), ['picked_up'])
+const missedWithPlan = await queueEntry('Missed call with follow-up')
+await logTouchpoint(memberApi, missedWithPlan, {
+  outcome: 'no_answer', followUp: 'schedule', nextDate: futureFollowUp, nextAction: 'Try again',
+})
+assert.equal((await assignmentRecord(missedWithPlan)).assigned_user_id, seniorId)
+
+const soloEntry = ok(await owner.rpc('crm_create_enquiry', {
+  p_org: soloOrg, p_request: randomUUID(), p_data: { name: 'Solo enquiry', title: 'Solo enquiry', assigned_user_id: null },
+}))
+assert.equal((await assignmentRecord(soloEntry)).assigned_user_id, ownerId)
+
 const reference = Buffer.from('%PDF-1.4\nReference fixture\n%%EOF')
 const reservation = ok(await memberApi.rpc('crm_reserve_file', {
   p_enquiry: enquiry, p_name: 'Reference.pdf', p_mime: 'application/pdf', p_bytes: reference.byteLength,
@@ -110,6 +172,13 @@ await setModule(true, 'all_members')
 const project = ok(await owner.rpc('crm_create_project', args))
 assert.equal(ok(await owner.rpc('crm_create_project', args)), project)
 assert.equal(ok(await owner.rpc('crm_create_project', { ...args, p_request: randomUUID() })), project)
+const briefEntry = await queueEntry('Pick up by starting brief')
+const briefEntryPayload = { ...args, p_enquiry: briefEntry, p_expected: (await assignmentRecord(briefEntry)).updated_at,
+  p_name: 'Pickup example', p_code: 'PICK', p_request: randomUUID() }
+ok(await owner.rpc('crm_create_project', briefEntryPayload))
+ok(await owner.rpc('crm_create_project', briefEntryPayload))
+assert.equal((await assignmentRecord(briefEntry)).assigned_user_id, ownerId)
+assert.deepEqual((await assignmentAudit(briefEntry)).map(({ assignment }) => assignment), ['picked_up'])
 const converted = ok(await owner.from('crm_enquiries').select('*').eq('id', enquiry).single())
 assert.equal(converted.status, 'scoping')
 assert.equal(converted.follow_up_on, enquiryData.follow_up_on)
@@ -677,6 +746,35 @@ assert.equal((await submitWebhook(web.token, randomUUID())).status, 200)
 await settings('webhook', 'revoke')
 assert.equal((await submitWebhook(web.token, randomUUID())).status, 403)
 
+const soloForm = ok(await owner.rpc('crm_manage_intake', {
+  p_workspace: soloWorkspace, p_channel: 'form', p_action: 'rotate',
+}))
+ok(await owner.rpc('crm_save_website_form_settings', {
+  p_workspace: soloWorkspace, p_patch: { destination: null, emailAssignee: true, emailLeadership: false },
+}))
+const soloSubmissionId = randomUUID()
+const soloSubmission = await handler(new Request(config.API_URL + '/functions/v1/crm-intake', {
+  method: 'POST', body: JSON.stringify({ token: soloForm.token, submissionId: soloSubmissionId,
+    name: 'Solo website lead', email: 'solo@example.test' }),
+}))
+assert.equal(soloSubmission.status, 200)
+const soloWebsiteId = ok(await owner.from('crm_enquiries').select('id').eq('intake_id', soloSubmissionId).single()).id
+const soloWebsiteRecord = await assignmentRecord(soloWebsiteId)
+assert.equal(soloWebsiteRecord.workspace_id, null)
+assert.equal(soloWebsiteRecord.assigned_user_id, ownerId)
+const soloNotices = ok(await service.from('email_outbox').select('to_email').eq('payload->>enquiry_id', soloWebsiteId))
+assert.deepEqual(soloNotices.map(({ to_email }) => to_email), [fixture.people.owner.email])
+ok(await service.from('organization_members').insert({
+  organization_id: soloOrg, user_id: seniorId, role: 'member', status: 'active', activated_at: new Date().toISOString(),
+}))
+assert.equal((await assignmentOptions(soloOrg)).soleAssigneeId, null)
+const queuedAfterJoin = ok(await owner.rpc('crm_create_enquiry', {
+  p_org: soloOrg, p_request: randomUUID(), p_data: { name: 'Now a team', title: 'Now a team', assigned_user_id: null },
+}))
+assert.equal((await assignmentRecord(queuedAfterJoin)).assigned_user_id, null)
+ok(await service.from('organization_members').delete().eq('organization_id', soloOrg).eq('user_id', seniorId))
+assert.equal((await assignmentRecord(queuedAfterJoin)).assigned_user_id, ownerId)
+
 const liveOptions = ok(await anon.rpc('crm_public_website_form', { p_token: form.token }))
 assert.equal(liveOptions.fields.phone, true)
 assert.equal(liveOptions.studioName, ok(await owner.from('organizations').select('name').eq('id', org).single()).name)
@@ -830,7 +928,7 @@ if (process.env.PLAYWRIGHT_MODULE) {
   const { chromium } = await import(process.env.PLAYWRIGHT_MODULE)
   const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH })
   const publicContext = await browser.newContext({ viewport: { width: 820, height: 1000 } })
-  const studioContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+  const studioContext = await browser.newContext({ viewport: { width: 1440, height: 1000 }, timezoneId: 'Asia/Kolkata' })
   const base = 'http://127.0.0.1:5179'
   for (const context of [publicContext, studioContext]) {
     await context.route('**/*', (route) => new URL(route.request().url()).hostname.endsWith('supabase.co') ? route.abort() : route.continue())
@@ -932,6 +1030,18 @@ if (process.env.PLAYWRIGHT_MODULE) {
       .eq('organization_id', org).eq('email', 'embedded@example.com'))
     await page.bringToFront()
     await signInLocal(page, base, fixture.people.owner.email, fixture.password)
+    await page.goto(base + '/crm/enquiries/' + contactedEntry + '?org=' + org)
+    const pickupDrawer = page.getByRole('dialog', { name: 'Pick up by contact', exact: true })
+    await pickupDrawer.getByText(/picked up this enquiry$/).waitFor()
+    await pickupDrawer.getByText(/reassigned from .+ to .+/).waitFor()
+    await pickupDrawer.getByText(/returned this to the team queue$/).waitFor()
+    const localTime = pickupDrawer.locator('time[datetime^="2026-01-01T23:45"]')
+    assert.equal(await localTime.innerText(), '5:15 AM')
+    await page.goto(base + '/crm/enquiries?org=' + soloOrg)
+    await page.getByRole('button', { name: 'Filter', exact: true }).click()
+    await page.getByRole('radio', { name: 'Anyone', exact: true }).waitFor()
+    assert.equal(await page.getByText('Unassigned', { exact: true }).count(), 0)
+    await page.keyboard.press('Escape')
     await page.goto(base + '/crm/clients?org=' + otherOrg)
     await page.getByRole('heading', { name: 'No clients yet', exact: true }).waitFor()
     assert.equal(await page.locator('.management-heading .page-summary').count(), 0)

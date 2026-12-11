@@ -38,6 +38,7 @@ export function LogContact({ enquiry, touchpoint, initialKind = 'call', onClose 
   const studio = useStudioPreferences(enquiry.organization_id)
   const zone = studio.data?.regional.timeZone ?? defaultRegional.timeZone
   const today = studioToday(zone)
+  const localToday = studioToday(Intl.DateTimeFormat().resolvedOptions().timeZone)
   const [kind, setKind] = useState(touchpoint?.detail.kind ?? initialKind)
   const [outcome, setOutcome] = useState(touchpoint?.detail.outcome ?? '')
   const initialFollowUp = touchpoint?.detail.followUp ?? (enquiry.follow_up_on ? 'keep' : 'none')
@@ -54,16 +55,34 @@ export function LogContact({ enquiry, touchpoint, initialKind = 'call', onClose 
   const showSuggestion = !touchpoint && !isNote && enquiry.status === 'new' && reachedOutcomes.includes(outcome)
   const contactTypes = touchpoint ? contactOptions.filter(({ value }) => (value === 'note') === isNote) : contactOptions
   const originalWhen = touchpoint?.detail.occurredAt ?? touchpoint?.created_at
+  const localClock = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (flight.current || (!isNote && (!outcome || schedule && !date))) return
+    let occurredAt: string | undefined
+    if (contactDate) {
+      const [clock, period] = contactTime.trim().toUpperCase().split(/\s+/)
+      const [hours, minutes] = (clock ?? '').split(':').map(Number)
+      if (!/^(0?[1-9]|1[0-2]):[0-5][0-9]\s+[AP]M$/i.test(contactTime.trim())) {
+        setError('Enter a time like 3:30 PM.')
+        return
+      }
+      const localHour = hours % 12 + (period === 'PM' ? 12 : 0)
+      const timestamp = new Date(contactDate + 'T00:00:00')
+      timestamp.setHours(localHour, minutes, 0, 0)
+      if (timestamp.getHours() !== localHour || timestamp.getMinutes() !== minutes) {
+        setError('Choose a time that exists on that date in your time zone.')
+        return
+      }
+      occurredAt = timestamp.toISOString()
+    }
     flight.current = true
     const values = new FormData(event.currentTarget)
     const draft = {
       kind, outcome, note: values.get('note'), portfolioUrl: values.get('portfolio'), followUp,
       nextDate: schedule ? date : null, nextAction: schedule ? values.get('action') : null,
-      advanceStage, ...(contactDate ? { date: contactDate, time: contactTime } : {}),
+      advanceStage, ...(occurredAt ? { occurredAt } : {}),
     }
     setBusy(true)
     setError('')
@@ -97,16 +116,16 @@ export function LogContact({ enquiry, touchpoint, initialKind = 'call', onClose 
         </div>
         <div className="crm-field">
           <label htmlFor={id + '-when'}>When</label>
-          <DatePicker id={id + '-when'} label="Contact date" value={contactDate} today={today} disableFuture placeholder={originalWhen
-            ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: zone }).format(new Date(originalWhen)) : 'Now'}
+          <DatePicker id={id + '-when'} label="Contact date" value={contactDate} today={localToday} disableFuture placeholder={originalWhen
+            ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', hour12: true }).format(new Date(originalWhen)) : 'Now'}
             onChange={(next) => {
               setContactDate(next)
-              if (next && !contactTime) setContactTime(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: zone }).format(originalWhen ? new Date(originalWhen) : new Date()))
+              if (next && !contactTime) setContactTime(localClock.format(originalWhen ? new Date(originalWhen) : new Date()))
             }} disabled={busy} />
         </div>
       </div>
-      {contactDate && <Field label="Time (HH:MM)"><input value={contactTime} onChange={(event) => setContactTime(event.target.value)}
-        placeholder="14:30" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" required readOnly={busy} /></Field>}
+      {contactDate && <Field label="Local time"><input value={contactTime} onChange={(event) => setContactTime(event.target.value)}
+        placeholder="3:30 PM" required readOnly={busy} /></Field>}
       {!isNote && <fieldset className="crm-nt-options" aria-label="Contact outcome">
         <legend>Contact outcome</legend>
         <div>{contactOutcomes.map(({ value, label }) => <label key={value} data-selected={outcome === value}>

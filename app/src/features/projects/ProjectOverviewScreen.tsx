@@ -471,13 +471,13 @@ export function ProjectOverviewScreen() {
               </div>
               <div>
                 <dt>Created</dt>
-                <dd title={absolute(p.created_at, p.regional_defaults)}>
+                <dd title={absolute(p.created_at)}>
                   {p.regional_defaults ? projectDate(p.created_at, p.regional_defaults) : shortDate(p.created_at)}
                 </dd>
               </div>
               <div>
                 <dt>Last update</dt>
-                <dd title={absolute(p.updated_at, p.regional_defaults)}>{relative(p.updated_at)}</dd>
+                <dd title={absolute(p.updated_at)}>{relative(p.updated_at)}</dd>
               </div>
             </dl>
             {caps['project.edit'] && (

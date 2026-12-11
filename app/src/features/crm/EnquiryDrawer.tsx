@@ -54,7 +54,6 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
   const running = useRef(false)
   const open = isOpen(enquiry.status)
   const regional = useStudioPreferences(org).data?.regional
-  const timeZone = regional?.timeZone ?? defaultRegional.timeZone
   const today = useEnquiryToday(org)
   const members = useWorkspaceMemberOptions(enquiry.workspace_id ?? undefined)
   const assignees = useEnquiryAssignees(org)
@@ -177,7 +176,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
   </>
   const footer = <>
     {open && <button type="button" className="crm-enquiry-loss-action" disabled={busy} onClick={() => showLost(true)}>Mark as lost</button>}
-    {enquiry.status === 'won' && enquiry.converted_at && <span className="crm-nd-footer-note">Converted {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone }).format(new Date(enquiry.converted_at))}</span>}
+    {enquiry.status === 'won' && enquiry.converted_at && <span className="crm-nd-footer-note">Converted {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(enquiry.converted_at))}</span>}
     {enquiry.status === 'lost' && enquiry.lost_reason && <span className="crm-nd-footer-note">{enquiry.lost_reason}</span>}
     {projectLink && enquiry.status !== 'lost' && <Link className="management-button" data-modal-primary={!open || undefined} to={projectLink}>Open project <ArrowRight size={14} aria-hidden="true" /></Link>}
     {(enquiry.status === 'lost' || enquiry.status === 'won' && !enquiry.converted_at) && <button type="button" disabled={busy} data-modal-primary onClick={() => showReopen(true)}>Reopen</button>}
@@ -194,12 +193,13 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
       {open && enquiry.proposal_managed && projectLink && <p className="crm-enquiry-handoff">The client’s acceptance of the project proposal marks this enquiry as won.</p>}
       {history.isError && <p role="alert">Could not load activity. <button type="button" className="auth-link" onClick={() => void history.refetch()}>Retry</button></p>}
       <EnquiryActivity enquiry={enquiry} events={history.data?.events ?? []} getAuthor={(id) => id ? history.data?.people.get(id) : undefined}
-        userId={user?.id} admin={admin} busy={busy} timeZone={timeZone} onEdit={setEditingContact} onDelete={deleteContact} />
+        userId={user?.id} admin={admin} busy={busy} onEdit={setEditingContact} onDelete={deleteContact} />
     </> : <>
       <DiscoveryQuotes enquiry={enquiry} query={quote} compose={composeQuote} setCompose={setComposeQuote} showRow={false} />
       <EnquiryDetails enquiry={enquiry} clientName={history.data?.clientName} workspaces={workspaces} discipline={discipline}
         projectTypes={disciplines.active.map(({ id, label }) => ({ value: id, label }))}
-        assignees={assignees.data ?? []} assignedUser={assignedUser} canManageFiles={managed.includes(enquiry.workspace_id ?? '')}
+        assignees={assignees.data?.assignees ?? []} assignedUser={assignedUser}
+        allowUnassigned={Boolean(assignees.data && !assignees.data.soleAssigneeId)} canManageFiles={managed.includes(enquiry.workspace_id ?? '')}
         save={update} busy={busy} createClient={() => showCreateClient(true)} />
     </>}
   </div>

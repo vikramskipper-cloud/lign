@@ -102,8 +102,10 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
   const [searchDraft, setSearchDraft] = useState({ committed: activeSearch, value: activeSearch })
   if (searchDraft.committed !== activeSearch) setSearchDraft({ committed: activeSearch, value: activeSearch })
   const search = searchDraft.committed === activeSearch ? searchDraft.value : activeSearch
+  const assignees = useEnquiryAssignees(org)
   const rawAssignee = params.get('assignee') ?? ''
-  const assignee = rawAssignee === 'mine' ? 'me' : rawAssignee
+  const soleAssigneeId = assignees.data?.soleAssigneeId
+  const assignee = rawAssignee === 'mine' ? 'me' : rawAssignee === 'unassigned' && soleAssigneeId ? '' : rawAssignee
   const sources = (params.get('source') ?? '').split(',')
   const selectedSources = sourceOptions.filter(({ value }) => sources.includes(value))
   const sourceParam = selectedSources.map(({ value }) => value).join(',')
@@ -138,13 +140,12 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
   }, [activeSearch, search, setParams])
   const dueCount = useFollowUps(org, day, workspace)
   const stats = useOpenEnquirySummary(org, workspace)
-  const assignees = useEnquiryAssignees(org)
-  const currentName = assignees.data?.find(({ id }) => id === user?.id)?.name ?? user?.email
+  const currentName = assignees.data?.assignees.find(({ id }) => id === user?.id)?.name ?? user?.email
   const assigneeOptions = [
     { value: '', label: 'Anyone', icon: <Users size={14} /> },
     { value: 'me', label: 'Me', icon: <Avatar name={currentName} /> },
-    { value: 'unassigned', label: 'Unassigned', icon: <CircleDashed size={16} /> },
-    ...(assignees.data ?? []).filter(({ id }) => id !== user?.id).map(({ id, name }) =>
+    ...(assignees.data && !soleAssigneeId ? [{ value: 'unassigned', label: 'Unassigned', icon: <CircleDashed size={16} /> }] : []),
+    ...(assignees.data?.assignees ?? []).filter(({ id }) => id !== user?.id).map(({ id, name }) =>
       ({ value: id, label: name, icon: <Avatar name={name} /> })),
   ]
   const matches = useQuery({
@@ -258,7 +259,7 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
             </Popover.Portal>
           </Popover.Root>
           <FilterMenu chips={filterChips} clear={clearMenu} sections={[
-            { label: 'Assignee', options: assigneeOptions, searchAfter: 3, showSearch: (assignees.data?.length ?? 0) > 8,
+            { label: 'Assignee', options: assigneeOptions, searchAfter: assignees.data && !soleAssigneeId ? 3 : 2, showSearch: (assignees.data?.assignees.length ?? 0) > 8,
               value: assignee, onChange: (value) => setFilters({ assignee: value }) },
             { label: 'Source', options: sourceOptions, value: selectedSources.map(({ value }) => value),
               onChange: (value) => setFilters({ source: sourceOptions.filter((option) =>

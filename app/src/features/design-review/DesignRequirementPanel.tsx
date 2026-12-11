@@ -1,3 +1,4 @@
+import { absolute } from '@/lib/formatDate'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -271,7 +272,7 @@ export function DesignRequirementPanel({
               </p>
               <p className="review-muted">
                 {checkLabels[entry.status]} ·{' '}
-                {new Date(entry.at).toLocaleString()}
+                {absolute(entry.at)}
               </p>
               <p className="review-muted">
                 {entry.context.areas.map((area) => area.path).join(' · ') ||

@@ -11,6 +11,7 @@ import type { WorkspaceRow } from '@/shell/queries'
 import { Avatar, CrmSelect, CrmSwitch } from './controls'
 import { useWebsiteForm, websiteFields, websiteFormLink, type WebsiteForm, type WebsiteSettings } from './intakeQueries'
 import { crmError, crmRpc } from './queries'
+import { useEnquiryAssignees } from './enquiryFormQueries'
 
 const endpoint = env.supabaseUrl.replace(/\/$/, '') + '/functions/v1/crm-intake/webhook'
 const example = JSON.stringify({
@@ -37,13 +38,13 @@ export default function WebsiteFormSettings({ org, workspaces, back }: { org: st
     <header><h1>Website form</h1><p>Let people enquire from your website. Submissions arrive in Enquiries.</p></header>
     {form.isPending ? <p role="status">Loading form settings…</p>
       : form.isError ? <p role="alert">Could not load form settings. <button type="button" className="auth-link" onClick={() => void form.refetch()}>Retry</button></p>
-      : form.data ? <FormCards key={form.data.anchor} form={form.data} workspaces={workspaces} refresh={form.refetch} onBack={() => void navigate(back, { replace: true })} />
+      : form.data ? <FormCards key={form.data.anchor} form={form.data} org={org} workspaces={workspaces} refresh={form.refetch} onBack={() => void navigate(back, { replace: true })} />
       : <p>Workspace leadership can manage the website form.</p>}
   </div>
 }
 
-function FormCards({ form, workspaces, refresh, onBack }: {
-  form: WebsiteForm; workspaces: WorkspaceRow[]; refresh: () => Promise<unknown>; onBack: () => void
+function FormCards({ form, org, workspaces, refresh, onBack }: {
+  form: WebsiteForm; org: string; workspaces: WorkspaceRow[]; refresh: () => Promise<unknown>; onBack: () => void
 }) {
   const { settings, anchor } = form
   const [draft, setDraft] = useState<string>()
@@ -55,9 +56,11 @@ function FormCards({ form, workspaces, refresh, onBack }: {
   const showCopy = useCopyLinkDialog()
   const dirty = draft !== undefined && draft !== settings.thanks
   useSettingsGuard(dirty, { title: 'Discard unsaved changes?', confirmLabel: 'Discard', cancelLabel: 'Keep editing' })
+  const assignment = useEnquiryAssignees(org)
+  const soleAssignee = assignment.data?.assignees.find(({ id }) => id === assignment.data?.soleAssigneeId)
   const assignees = useQuery({
     queryKey: ['crm-intake-assignees', anchor, settings.destination],
-    enabled: Boolean(settings.destination && workspaces.some((item) => item.id === settings.destination)),
+    enabled: Boolean(assignment.data && !soleAssignee && settings.destination && workspaces.some((item) => item.id === settings.destination)),
     queryFn: () => crmRpc<{ id: string; name: string }[]>('crm_website_form_assignees', { p_workspace: settings.destination }),
   })
 
@@ -153,12 +156,16 @@ function FormCards({ form, workspaces, refresh, onBack }: {
             ? [{ value: settings.destination, label: 'Current workspace', disabled: true }] : []),
         ]} onChange={(destination) => void patch({ destination: destination || null, assignee: null })} />
       </SettingsRow>
-      <SettingsRow label="Assign to" hint={settings.destination ? '' : 'Choose a workspace to assign a team member.'}>
-        <InvitePicker label="Assign to" hideLabel searchLabel="Search team members" value={settings.assignee ?? ''}
+      <SettingsRow label="Assign to" hint={soleAssignee ? 'New enquiries are assigned to you automatically.'
+        : settings.destination ? '' : 'Choose a workspace to assign a team member.'}>
+        {soleAssignee ? <span className="crm-assignee"><Avatar name={soleAssignee.name} />{soleAssignee.name}</span>
+          : assignment.isPending ? <span role="status">Loading team members…</span>
+            : assignment.isError ? <p role="alert">Could not load team members. <button type="button" className="auth-link" onClick={() => void assignment.refetch()}>Retry</button></p>
+              : <InvitePicker label="Assign to" hideLabel searchLabel="Search team members" value={settings.assignee ?? ''}
           disabled={busy || !settings.destination || !assignees.data}
           choices={[{ id: '', name: 'Unassigned' }, ...(assignees.data ?? []).map((member) => ({
             id: member.id, name: member.name, icon: <Avatar name={member.name} />,
-          }))]} onChange={(assignee) => void patch({ assignee: assignee || null })} />
+          }))]} onChange={(assignee) => void patch({ assignee: assignee || null })} />}
         {assignees.isError && <p role="alert">Could not load team members. <button type="button" className="auth-link" onClick={() => void assignees.refetch()}>Retry</button></p>}
       </SettingsRow>
       <SettingsRow label="Notify" hint="">

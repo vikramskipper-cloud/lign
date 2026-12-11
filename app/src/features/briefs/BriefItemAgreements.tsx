@@ -1,3 +1,4 @@
+import { absolute } from '@/lib/formatDate'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSession } from '@/auth/SessionProvider'
@@ -301,7 +302,7 @@ function AgreementRow({
         )}
         {r.decidedBy && (
           <p className={help}>
-            {r.decidedBy} · {new Date(r.decidedAt).toLocaleString()}
+            {r.decidedBy} · {absolute(r.decidedAt)}
           </p>
         )}
         {r.note && <p className="whitespace-pre-wrap text-sm">{r.note}</p>}
@@ -452,7 +453,7 @@ function AgreementRow({
             {r.history.map((h, i) => (
               <p key={i} className={'mt-2 ' + help}>
                 Revision {h.revision} · {h.decision.replaceAll('_', ' ')} ·{' '}
-                {h.actorName} · {new Date(h.at).toLocaleString()}
+                {h.actorName} · {absolute(h.at)}
                 {h.origin === 'carry' ? ' · carried forward' : ''}
                 {h.note ? ` — ${h.note}` : ''}
               </p>

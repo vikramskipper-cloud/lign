@@ -30,6 +30,7 @@ import './messages.css'
 const time = new Intl.DateTimeFormat(undefined, {
   dateStyle: 'medium',
   timeStyle: 'short',
+  hour12: true,
 })
 
 export function Component() {
