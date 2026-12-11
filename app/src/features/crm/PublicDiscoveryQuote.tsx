@@ -20,14 +20,16 @@ export function Component() {
   const query = useQuery({
     queryKey: ['public-discovery-quote', token],
     enabled: valid,
-    queryFn: () => crmRpc<PublicQuote | null>('crm_public_discovery_quote', { p_token: token }),
+    queryFn: () => crmRpc<PublicQuote | { status: 'queued' } | null>('crm_public_discovery_quote', { p_token: token }),
     retry: false,
+    refetchInterval: (query) => query.state.data?.status === 'queued' ? 3000 : false,
   })
 
   return <main className="lign-warm crm-public">
     <div className="management-card crm-public-panel">
       {!valid || query.isSuccess && !query.data ? <Unavailable />
         : query.isError ? <><h1>Discovery quote</h1><p role="alert">Could not load this quote. <button className="auth-link" onClick={() => void query.refetch()}>Retry</button></p></>
+         : query.data?.status === 'queued' ? <><h1>Discovery quote</h1><p role="status">Your quote is being prepared.</p></>
         : query.data ? <QuoteResponse key={token} quote={query.data} token={token} />
         : <p role="status">Loading discovery quote…</p>}
     </div>

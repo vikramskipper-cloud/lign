@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import * as Popover from '@radix-ui/react-popover'
 import { Check, ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/cn'
@@ -9,6 +9,7 @@ export type SelectOption<V extends string = string> = {
   value: V
   label: string
   description?: string
+  group?: string
   detail?: ReactNode
   icon?: ReactNode
   searchText?: string
@@ -204,9 +205,13 @@ export function Select<V extends string>({
           }} />}
         <div ref={list} role="listbox" aria-label={label + ' options'} id={listId} tabIndex={searchable ? -1 : 0}
           aria-activedescendant={!searchable && index >= 0 ? listId + '-' + highlight : undefined} className="select-options">
-          {visible.map((option) => <SelectOptionRow key={option.value} id={listId + '-' + option.value}
+          {visible.map((option, index) => <Fragment key={option.value}>
+            {option.group && option.group !== visible[index - 1]?.group &&
+              <div className="select-empty" aria-hidden="true">{option.group}</div>}
+            <SelectOptionRow id={listId + '-' + option.value}
             option={option} selected={value === option.value} highlighted={highlight === option.value}
-            onClick={() => pick(option)} />)}
+            onClick={() => pick(option)} />
+          </Fragment>)}
         </div>
         {visible.length === 0 && <p role="status" className="select-empty">{emptyMessage}</p>}
       </SelectPopup>

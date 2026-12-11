@@ -14,7 +14,7 @@ import { useProjectWorkspace } from '@/features/projects/projectWorkspace'
 import type { WorkspaceRow } from '@/shell/queries'
 import { CrmSelect, MoreActions, ProjectStageIndicator, Segments, StagePill } from './controls'
 import { CreateClientModal } from './CreateClientModal'
-import { DiscoveryQuotes, useDiscoveryQuoteList } from './DiscoveryQuotes'
+import { canPrepareDiscoveryQuote, DiscoveryQuotes, useDiscoveryQuoteList } from './DiscoveryQuotes'
 import { EnquiryStageNote } from './EnquiryStageNote'
 import { LostReason } from './LostReason'
 import { LogContact, type ContactKind, type Touchpoint } from './LogContact'
@@ -76,7 +76,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
     },
   })
   const quote = useDiscoveryQuoteList(enquiry)
-  const canPrepareQuote = open && quote.isSuccess && quote.data?.[0]?.status !== 'accepted'
+  const canPrepareQuote = open && quote.isSuccess && canPrepareDiscoveryQuote(quote.data)
   const design = useOrganizationDesignProfile(org)
   const disciplines = studioDisciplines(design.data)
   const discipline = disciplines.catalog.find(({ id }) => id === enquiry.project_type)?.label ?? enquiry.intake_project_type

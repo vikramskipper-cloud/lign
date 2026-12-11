@@ -412,7 +412,7 @@ const workerEnv = {
   APP_URL: 'http://127.0.0.1:5179', SENDGRID_API_KEY: 'local-fake-key', EMAIL_FROM: 'sender@example.test',
   EMAIL_WORKER_TOKEN: 'local-worker-test',
 }
-async function deliverTestEmail(id) {
+async function deliverTestEmail(id, succeeds = true) {
   const originalFetch = globalThis.fetch
   const originalDeno = globalThis.Deno
   let delivered
@@ -422,7 +422,7 @@ async function deliverTestEmail(id) {
       const target = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
       if (target.hostname === 'api.sendgrid.com') {
         delivered = JSON.parse(String(init.body))
-        return new Response(null, { status: 202 })
+        return new Response(null, { status: succeeds ? 202 : 503 })
       }
       assert.equal(target.origin, config.API_URL)
       return originalFetch(input, init)
@@ -431,7 +431,7 @@ async function deliverTestEmail(id) {
       method: 'POST', headers: { Authorization: 'Bearer ' + workerEnv.EMAIL_WORKER_TOKEN },
       body: JSON.stringify({ outbox_id: id }),
     }))
-    assert.deepEqual(await sent.json(), { sent: 1, failed: 0 })
+    assert.deepEqual(await sent.json(), succeeds ? { sent: 1, failed: 0 } : { sent: 0, failed: 1 })
     return delivered
   } finally {
     globalThis.fetch = originalFetch
@@ -503,8 +503,8 @@ assert.equal((await listPresets(owner, otherOrg)).error?.code, '42501')
 assert.equal((await savePreset(owner, presetTerms, otherOrg)).error?.code, '42501')
 ok(await owner.rpc('crm_set_module', { p_org: otherOrg, p_enabled: true, p_access: 'owners_admins' }))
 
-const sendQuote = (api, version, request = randomUUID()) => api.rpc('crm_send_discovery_quote', {
-  p_enquiry: quoteEnquiry, p_request: request, p_previous_version: version, p_data: quoteTerms,
+const sendQuote = (api, version, request = randomUUID(), data = {}, enquiry = quoteEnquiry) => api.rpc('crm_send_discovery_quote', {
+  p_enquiry: enquiry, p_request: request, p_previous_version: version, p_data: { ...quoteTerms, ...data },
 })
 const quoteList = (api) => api.rpc('crm_discovery_quote_list', { p_enquiry: quoteEnquiry })
 const publicQuote = (token) => anon.rpc('crm_public_discovery_quote', { p_token: token }).then(ok)
@@ -516,14 +516,22 @@ assert.equal((await sendQuote(outsider, 0)).error?.code, '42501')
 assert.equal((await quoteList(outsider)).error?.code, '42501')
 assert.equal(await publicQuote('0'.repeat(64)), null)
 const quoteRequest = randomUUID()
-const firstQuote = ok(await sendQuote(owner, 0, quoteRequest))
+const provenance = { preset_id: snapshotPreset, preset_version: 1 }
+assert.equal((await sendQuote(owner, 0, randomUUID(), { preset_id: presetId, preset_version: 1 })).error?.code, '42501')
+assert.equal((await sendQuote(owner, 0, randomUUID(), { fee: '0' })).error?.code, '22023')
+const firstQuote = ok(await sendQuote(owner, 0, quoteRequest, provenance))
 assert.equal(ok(await sendQuote(owner, 0, quoteRequest)), firstQuote)
 assert.equal((await sendQuote(owner, 0)).error?.code, 'PT409')
 const firstJob = await quoteJob(firstQuote)
 const firstToken = firstJob.payload.token
+assert.deepEqual(await publicQuote(firstToken), { status: 'queued' })
+assert.equal(await respondQuote(firstToken, 'accepted'), null)
 const delivery = await deliverTestEmail(firstJob.id)
 assert.equal(delivery.personalizations[0].to[0].email, 'discovery@example.test')
 assert(delivery.content[0].value.includes('/discovery-quote#quote=' + firstToken))
+for (const value of [quoteTerms.work, quoteTerms.deliverable, quoteTerms.fee, quoteTerms.timing, quoteTerms.next_step]) {
+  assert(delivery.content[0].value.includes(value))
+}
 const recipientView = await publicQuote(firstToken)
 assert.equal(recipientView.fee, 125.25)
 ok(await savePreset(owner, { ...presetTerms, fee: '235.50' }, quoteOrg, snapshotPreset, 1))
@@ -532,16 +540,37 @@ assert.deepEqual(await publicQuote(firstToken), recipientView)
 assert(!JSON.stringify(recipientView).includes(enquiryData.notes))
 assert(!Object.hasOwn(recipientView, 'recipient'))
 assert(!Object.hasOwn(ok(await quoteList(owner))[0], 'token_hash'))
-const replacement = ok(await sendQuote(owner, 1))
+assert.equal(ok(await quoteList(owner))[0].preset_name, presetTerms.name)
+assert.equal((await sendQuote(owner, 1, randomUUID(), provenance)).error?.details, 'preset_changed')
+assert.equal((await sendQuote(owner, 1, randomUUID(), { recipient: 'new@example.test' })).error?.code, '22023')
+const replacement = ok(await sendQuote(owner, 1, randomUUID(), { ...provenance, keep_preset_terms: true }))
+const replacementJob = await quoteJob(replacement)
+const replacementToken = replacementJob.payload.token
+assert.deepEqual(await publicQuote(firstToken), recipientView)
+assert.deepEqual(await publicQuote(replacementToken), { status: 'queued' })
+ok(await service.from('email_outbox').update({ attempts: 4 }).eq('id', replacementJob.id))
+await deliverTestEmail(replacementJob.id, false)
+assert.equal(await publicQuote(replacementToken), null)
+assert.deepEqual(await publicQuote(firstToken), recipientView)
+assert.equal((await outsider.rpc('crm_retry_discovery_quote', { p_quote: replacement })).error?.code, '42501')
+ok(await owner.rpc('crm_retry_discovery_quote', { p_quote: replacement }))
+assert.equal(ok(await quoteList(owner))[0].id, replacement)
+await deliverTestEmail(replacementJob.id)
 assert.equal(await publicQuote(firstToken), null)
 assert.equal(await respondQuote(firstToken, 'accepted'), null)
-const replacementToken = (await quoteJob(replacement)).payload.token
 assert.equal(await respondQuote(replacementToken, 'changes_requested', 'Please include the service entrance'), 'changes_requested')
-const finalQuote = ok(await sendQuote(owner, 2))
-const finalToken = (await quoteJob(finalQuote)).payload.token
+const finalQuote = ok(await sendQuote(owner, 2, randomUUID(), { source_quote_id: replacement }))
+const finalJob = await quoteJob(finalQuote)
+const finalToken = finalJob.payload.token
+await deliverTestEmail(finalJob.id)
+assert.equal(ok(await quoteList(owner))[0].preset_name, presetTerms.name)
+const queuedAfterFinal = ok(await sendQuote(owner, 3))
+const queuedAfterFinalJob = await quoteJob(queuedAfterFinal)
 assert.equal(await respondQuote(finalToken, 'accepted'), 'accepted')
 assert.equal(await respondQuote(finalToken, 'changes_requested', 'Retry'), 'accepted')
-assert.equal((await sendQuote(owner, 3)).error?.code, '22023')
+assert.equal(await publicQuote(queuedAfterFinalJob.payload.token), null)
+assert.equal(ok(await quoteList(owner))[0].status, 'withdrawn')
+assert.equal((await sendQuote(owner, 4)).error?.code, '22023')
 const discoveryEnquiry = ok(await owner.from('crm_enquiries').select('status,project_id,updated_at').eq('id', quoteEnquiry).single())
 assert.equal(discoveryEnquiry.status, 'new')
 assert.equal(discoveryEnquiry.project_id, null)
@@ -1055,6 +1084,9 @@ if (process.env.PLAYWRIGHT_MODULE) {
   landing.listen(0, '127.0.0.1')
   await once(landing, 'listening')
   try {
+    const browserPresetId = ok(await savePreset(owner, {
+      ...presetTerms, name: 'Browser discovery template', kind: 'template', title: 'Survey quote', next_step: 'Book the visit',
+    }, quoteOrg))
     const quoteBrowserEnquiry = await createQuoteEnquiry('Browser quote pilot')
     const quoteContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
     await quoteContext.route('**/*', (route) => new URL(route.request().url()).hostname.endsWith('supabase.co') ? route.abort() : route.continue())
@@ -1066,19 +1098,31 @@ if (process.env.PLAYWRIGHT_MODULE) {
     await quotePage.getByRole('menuitem', { name: 'Prepare discovery quote', exact: true }).click()
     const composer = quotePage.getByRole('dialog', { name: 'Discovery quote', exact: true })
     assert.equal(await composer.getByLabel('Quote title', { exact: true }).inputValue(), 'Discovery quote')
+    await composer.getByRole('button', { name: 'Start from', exact: true }).click()
+    await quotePage.getByRole('option', { name: 'Browser discovery template' }).click()
+    assert.equal(await composer.getByLabel('Quote title', { exact: true }).inputValue(), 'Survey quote')
+    assert.equal(await composer.getByLabel('Work', { exact: true }).inputValue(), presetTerms.work)
     await composer.getByLabel('Work', { exact: true }).fill('Take site measurements')
     await composer.getByLabel('What the client receives').fill('Site notes')
     await composer.getByLabel('Discovery fee').fill('99.25')
-    await composer.getByLabel('Currency code').fill('GBP')
     await composer.getByLabel('Timing', { exact: true }).fill('This week')
     await composer.getByLabel('What happens after acceptance').fill('Book the visit')
+    ok(await savePreset(owner, {
+      ...presetTerms, name: 'Browser discovery template', kind: 'template', title: 'Updated survey quote', next_step: 'Book the visit',
+    }, quoteOrg, browserPresetId, 1))
+    await composer.getByRole('button', { name: 'Preview quote' }).click()
+    await composer.getByRole('button', { name: 'Keep these terms' }).click()
+    assert.equal(await composer.getByLabel('Quote title', { exact: true }).inputValue(), 'Survey quote')
     await composer.getByRole('button', { name: 'Preview quote' }).click()
     const preview = quotePage.getByRole('dialog', { name: 'Preview discovery quote' })
     await preview.getByText('Site notes', { exact: true }).waitFor()
     await preview.getByRole('button', { name: 'Send quote', exact: true }).click()
     await quotePage.getByText('Discovery quote queued for email', { exact: true }).waitFor()
     const sentQuote = ok(await owner.rpc('crm_discovery_quote_list', { p_enquiry: quoteBrowserEnquiry }))[0]
-    const sentQuoteToken = (await quoteJob(sentQuote.id)).payload.token
+    assert.equal(sentQuote.preset_name, 'Browser discovery template')
+    const browserJob = await quoteJob(sentQuote.id)
+    const sentQuoteToken = browserJob.payload.token
+    await deliverTestEmail(browserJob.id)
     const recipientPage = await publicContext.newPage()
     await recipientPage.goto(base + '/discovery-quote#quote=' + sentQuoteToken)
     await recipientPage.getByText('Site notes', { exact: true }).waitFor()

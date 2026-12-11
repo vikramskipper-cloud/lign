@@ -55,9 +55,21 @@ export function renderEmail(job: EmailJob, passwordUrl?: string): { subject: str
   }
   if (job.template === 'crm_discovery_quote') {
     const studio = String(job.payload.studio || 'Your studio').replace(/[\r\n]/g, ' ')
+    const { work, deliverable, fee, currency, timing, next_step } = job.payload
+    const summary = typeof fee === 'string' && typeof currency === 'string'
+      ? [
+        ['Work', work],
+        ['What you’ll receive', deliverable],
+        ['Discovery fee', Number(fee) === 0 ? 'Complimentary' : new Intl.NumberFormat('en', {
+          style: 'currency', currency, currencyDisplay: 'code', minimumFractionDigits: 0, maximumFractionDigits: 2,
+        }).format(Number(fee))],
+        ['Timing', timing],
+        ['After acceptance', next_step],
+      ].map(([label, value]) => `<p><strong>${label}</strong><br>${escapeHtml(value).replace(/\r?\n/g, '<br>')}</p>`).join('')
+      : ''
     return {
       subject: `Discovery quote from ${studio}`,
-      html: `<p>${escapeHtml(studio)} sent you a discovery quote for <strong>${escapeHtml(job.payload.title)}</strong>.</p>${emailAction(job.payload.claim_url, 'View discovery quote')}<p>Use this link to accept the quote or request changes. The link expires in 30 days.</p>`,
+      html: `<p>${escapeHtml(studio)} sent you a discovery quote for <strong>${escapeHtml(job.payload.title)}</strong>.</p>${summary}${emailAction(job.payload.claim_url, 'View discovery quote')}<p>Use this link to accept the quote or request changes. The link expires in 30 days.</p>`,
     }
   }
   if (job.template === 'crm_website_enquiry') {

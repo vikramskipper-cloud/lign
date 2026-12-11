@@ -78,6 +78,7 @@ function sentence(event: EnquiryEvent, enquiry: Enquiry, author?: string | null)
     case 'follow_up_recalculated': return 'Follow-up updated after ' + (detail.change === 'delete' ? 'deleting' : 'editing') + ' a contact'
     case 'follow_up_logged': return 'Logged a follow-up' + (detail.note ? ' · ' + detail.note : '')
     case 'project_removed': return 'Removed the linked project'
+    case 'discovery_quote_sent': return 'Sent discovery quote V' + detail.version
     case 'discovery_quote_queued': return 'Queued discovery quote V' + detail.version
     case 'discovery_quote_withdrawn': return 'Withdrew discovery quote V' + detail.version
     case 'discovery_quote_accepted': return 'Accepted discovery quote V' + detail.version
