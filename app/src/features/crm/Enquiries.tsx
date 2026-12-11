@@ -309,7 +309,7 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
         <div className="crm-grid crm-enquiry-grid crm-grid-header" aria-hidden="true"><span>Enquiry</span><span>Stage</span><span>Assignee</span><span>{closed ? (stage === 'won' ? 'Won' : 'Lost') : 'Next follow-up'}</span><span>Value</span><span>Received</span></div>
         {rows.map((item) => <div key={item.id} data-new-enquiry={highlighted === item.id} className="crm-grid crm-enquiry-grid crm-click-row" onClick={() => open(item.id)}>
           <div>
-            <button type="button" className="crm-row-name" aria-label={enquiryName(item)} aria-description={enquiryContext(item, projectTypes.get(item.project_type ?? '')) || undefined} onClick={(event) => { event.stopPropagation(); open(item.id) }}><EnquiryMeta item={item} discipline={projectTypes.get(item.project_type ?? '')} /></button>
+            <button type="button" className="crm-row-name" aria-label={enquiryName(item)} aria-description={enquiryContext(item, projectTypes.get(item.project_type ?? ''))} onClick={(event) => { event.stopPropagation(); open(item.id) }}><EnquiryMeta item={item} discipline={projectTypes.get(item.project_type ?? '')} /></button>
           </div>
           <div className="crm-stage-cell"><span className="crm-stage-with-project"><StagePill stage={item.status} />
               {stageFollowsProject(item) && <ProjectStageIndicator />}

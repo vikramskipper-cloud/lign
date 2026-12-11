@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { DropdownMenuItem, DropdownMenuPortal, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from '@/ui/dropdown-menu'
 import { Avatar, MoreActions, ProjectStageIndicator } from './controls'
-import { enquirySourceLabels } from './enquiryFormQueries'
 import { contactOutcomeLabel, enquiryContext, enquiryName, enquiryStageAction, enquiryStageActionLabels, followUpDateLabel, followUpStatus, formatCompactEnquiryValue, formatEnquiryListValue, isOpen, stageFollowsProject } from './enquiryPresentation'
 import { stages, type Enquiry, type EnquiryValue, type Stage } from './queries'
 
@@ -11,21 +10,12 @@ const dragType = 'application/lign-enquiry'
 export const sourceIcons = { call: Phone, email: Mail, whatsapp: MessageCircle, referral: Users, walk_in: Users, website: Globe, form: Globe, other: PencilLine } as const
 const dayMs = 86400000
 
-export function EnquiryMeta({ item, discipline, iconOnly = false }: { item: Enquiry; discipline?: string; iconOnly?: boolean }) {
-  const source = enquirySourceLabels[item.source]
-  const Icon = sourceIcons[item.source as keyof typeof sourceIcons] ?? PencilLine
+export function EnquiryMeta({ item, discipline }: { item: Enquiry; discipline?: string }) {
   const name = enquiryName(item)
   const context = enquiryContext(item, discipline)
-  const contact = item.name !== name ? item.name : ''
   return <>
-    <strong className="crm-enquiry-title">{name}</strong>
-    <small className="crm-enquiry-meta">
-      <span title={context}>{[contact, context].filter(Boolean).join(' · ')}</span>
-      {source && <span className="crm-enquiry-source" title={source}>
-        {!iconOnly && '·'} <Icon size={12} aria-hidden="true" />
-        {iconOnly ? <span className="sr-only">{source}</span> : source}
-      </span>}
-    </small>
+    <strong className="crm-enquiry-title" title={name}>{name}</strong>
+    {context && <small className="crm-enquiry-meta" title={context}>{context}</small>}
   </>
 }
 
@@ -152,8 +142,8 @@ export function EnquiryBoard({ projectTypes, groups, today, showClosed, expanded
                   setDragging(item.id)
                 }} onDragEnd={stopDrag}>
                 <div className="crm-board-card-heading">
-                  <button type="button" className="crm-row-name" aria-label={enquiryName(item)} aria-description={enquiryContext(item, projectTypes.get(item.project_type ?? '')) || undefined}
-                    onClick={(event) => { event.stopPropagation(); open(item.id) }}><EnquiryMeta item={item} discipline={projectTypes.get(item.project_type ?? '')} iconOnly /></button>
+                  <button type="button" className="crm-row-name" aria-label={enquiryName(item)} aria-description={enquiryContext(item, projectTypes.get(item.project_type ?? ''))}
+                    onClick={(event) => { event.stopPropagation(); open(item.id) }}><EnquiryMeta item={item} discipline={projectTypes.get(item.project_type ?? '')} /></button>
                   {linked && <ProjectStageIndicator />}
                   {item.stage_review_reason && <span className="crm-source" title={item.stage_review_reason}>Needs review</span>}
                   {(canMove || canLog || canReopen || projectPath) && <div className="crm-board-card-menu" onClick={(event) => event.stopPropagation()}>

@@ -77,6 +77,8 @@
 .crm-enquiry-grid { grid-template-columns: minmax(0, 2.2fr) minmax(105px, 1.07fr) minmax(78px, .9fr) minmax(64px, .8fr) minmax(60px, .8fr) minmax(65px, .67fr); }
 .crm-client-grid { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1.25fr) minmax(0, 1.15fr) minmax(0, 1.35fr) 34px; }
 .crm-grid-header { min-height: 40px; padding-block: 0; font-size: 12px; font-weight: 600; color: var(--muted); background: #fbfaf8; }
+.crm-enquiry-grid.crm-click-row { min-height: 54px; padding-block: 6px; }
+.crm-enquiry-grid .crm-row-name { min-height: 40px; }
 .crm-enquiry-grid.crm-grid-header > :nth-child(5), .crm-money { text-align: right; }
 .crm-money { font-variant-numeric: tabular-nums; }
 .crm-money[data-empty='true'] { color: #8a8886; }
@@ -90,9 +92,7 @@
 .crm-stage, .crm-source { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; font-size: 12px; font-weight: 600; line-height: 1.45; }
 .crm-source { border-radius: 999px; color: var(--text-2); background: var(--paper-2); font-size: 11px; }
 .crm-enquiry-title { font-weight: 600; }
-.crm-row-name .crm-enquiry-meta { display: flex; gap: 4px; }
-.crm-enquiry-meta > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.crm-enquiry-source { display: inline-flex; gap: 4px; align-items: center; flex: none; }
+.crm-enquiry-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crm-enquiry-closed small { display: block; font-size: 12px; color: var(--muted); }
 .crm-stage[data-stage='won'] { background: #e4f1e8; color: #2c6b43; }
 .crm-stage[data-stage='lost'] { color: var(--muted); text-decoration: line-through; }

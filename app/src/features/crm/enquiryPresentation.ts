@@ -9,14 +9,8 @@ export function enquiryName(enquiry: Pick<Enquiry, 'company' | 'name'>) {
   return enquiry.company?.trim() || enquiry.name.trim() || 'Enquiry'
 }
 
-const enquiryReceivedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
-
 export function enquiryContext(enquiry: Enquiry, discipline = enquiry.intake_project_type) {
-  const needs = enquiry.requirements?.trim().replace(/\s+/g, ' ') ?? ''
-  const excerpt = needs.length > 64 ? needs.slice(0, 63).trimEnd() + '…' : needs
-  const context = enquiry.intake_location?.trim() || excerpt
-  return [context || null, discipline, !context && enquiryReceivedDate.format(new Date(enquiry.created_at))]
-    .filter(Boolean).join(' · ')
+  return enquiry.intake_location?.trim() || discipline?.trim() || undefined
 }
 
 export function suggestEnquiryProjectName(enquiry: Enquiry, discipline?: string) {
