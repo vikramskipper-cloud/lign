@@ -453,6 +453,56 @@ const quoteTerms = {
   recipient: ' DISCOVERY@example.test ', title: 'Site visit', work: 'Visit and assess the site',
   deliverable: 'A feasibility memo', fee: '125.25', currency: 'GBP', timing: '3 days', next_step: 'Book a visit',
 }
+const presetTerms = {
+  kind: 'service', name: 'Site measurement', work: quoteTerms.work, deliverable: quoteTerms.deliverable,
+  fee: '125.25', currency: 'GBP', complimentary: false, timing: quoteTerms.timing,
+}
+const listPresets = (api, studio = org, includeArchived = false) =>
+  api.rpc('crm_list_discovery_presets', { p_org: studio, p_include_archived: includeArchived })
+const savePreset = (api, data, studio = org, id = null, version = null) =>
+  api.rpc('crm_save_discovery_preset', { p_org: studio, p_preset: id, p_expected: version, p_data: data })
+const archivePreset = (api, id, version, studio = org) =>
+  api.rpc('crm_archive_discovery_preset', { p_org: studio, p_preset: id, p_expected: version })
+assert.equal(ok(await listPresets(owner)).default_currency, 'USD')
+assert.ok((await listPresets(anon)).error)
+assert.equal((await listPresets(outsider)).error?.code, '42501')
+assert.ok((await owner.from('crm_discovery_presets').select('id')).error)
+assert.equal((await savePreset(memberApi, presetTerms)).error?.code, '42501')
+for (const badTerms of [
+  { name: '   ' }, { work: '\n\t' }, { timing: '' }, { currency: 'ZZZ' }, { fee: '0' }, { complimentary: true },
+  { fee: '-10' }, { fee: '1.001' }, { fee: '1000000000000' }, { currency: 'JPY', fee: '500.50' },
+  { kind: 'template', title: 'Site visit' },
+]) {
+  assert.equal((await savePreset(owner, { ...presetTerms, ...badTerms })).error?.code, '22023')
+}
+const presetId = ok(await savePreset(owner, presetTerms))
+assert.deepEqual(ok(await listPresets(memberApi)).presets.map(({ id }) => id), [presetId])
+assert.equal((await listPresets(memberApi, org, true)).error?.code, '42501')
+assert.equal((await archivePreset(memberApi, presetId, 1)).error?.code, '42501')
+assert.equal(ok(await listPresets(owner, otherOrg)).presets.length, 0)
+assert.equal((await savePreset(owner, presetTerms, otherOrg, presetId, 1)).error?.code, '42501')
+assert.equal((await archivePreset(owner, presetId, 1, otherOrg)).error?.code, '42501')
+assert.equal((await savePreset(owner, { ...presetTerms, name: '  SITE   Measurement ' })).error?.details, 'preset_name')
+const updates = await Promise.all(['135', '150'].map((fee) => savePreset(owner, { ...presetTerms, fee }, org, presetId, 1)))
+assert.equal(updates.filter(({ error }) => !error).length, 1)
+assert.equal(updates.filter(({ error }) => error?.code === 'PT409').length, 1)
+assert.equal((await archivePreset(owner, presetId, 1)).error?.code, 'PT409')
+ok(await archivePreset(owner, presetId, 2))
+assert.equal(ok(await listPresets(memberApi)).presets.length, 0)
+assert(ok(await listPresets(owner, org, true)).presets[0].archived_at)
+assert.equal((await savePreset(owner, presetTerms, org, presetId, 3)).error?.code, 'PT409')
+ok(await savePreset(owner, { ...presetTerms, name: 'Copy of Site measurement' }))
+const templateId = ok(await savePreset(owner, {
+  ...presetTerms, kind: 'template', title: quoteTerms.title, next_step: quoteTerms.next_step,
+  fee: '0', currency: 'JPY', complimentary: true,
+}))
+assert.equal(ok(await listPresets(owner)).presets.find(({ id }) => id === templateId).fee, '0.00')
+const snapshotPreset = ok(await savePreset(owner, presetTerms, quoteOrg))
+ok(await owner.rpc('crm_set_module', { p_org: otherOrg, p_enabled: false, p_access: 'owners_admins' }))
+assert.equal((await listPresets(owner, otherOrg)).error?.code, '42501')
+assert.equal((await savePreset(owner, presetTerms, otherOrg)).error?.code, '42501')
+ok(await owner.rpc('crm_set_module', { p_org: otherOrg, p_enabled: true, p_access: 'owners_admins' }))
+
 const sendQuote = (api, version, request = randomUUID()) => api.rpc('crm_send_discovery_quote', {
   p_enquiry: quoteEnquiry, p_request: request, p_previous_version: version, p_data: quoteTerms,
 })
@@ -476,6 +526,9 @@ assert.equal(delivery.personalizations[0].to[0].email, 'discovery@example.test')
 assert(delivery.content[0].value.includes('/discovery-quote#quote=' + firstToken))
 const recipientView = await publicQuote(firstToken)
 assert.equal(recipientView.fee, 125.25)
+ok(await savePreset(owner, { ...presetTerms, fee: '235.50' }, quoteOrg, snapshotPreset, 1))
+ok(await archivePreset(owner, snapshotPreset, 2, quoteOrg))
+assert.deepEqual(await publicQuote(firstToken), recipientView)
 assert(!JSON.stringify(recipientView).includes(enquiryData.notes))
 assert(!Object.hasOwn(recipientView, 'recipient'))
 assert(!Object.hasOwn(ok(await quoteList(owner))[0], 'token_hash'))

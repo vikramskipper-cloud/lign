@@ -1,0 +1,43 @@
+.discovery-preset-settings { display: grid; gap: 20px; }
+.discovery-preset-settings .studio-settings-body > .discovery-preset-section { margin: 0; }
+.discovery-preset-toolbar,
+.discovery-preset-row {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 24px;
+}
+.discovery-preset-toolbar {
+  grid-template-columns: 1fr auto;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.discovery-preset-list { margin: 0; padding: 0; list-style: none; }
+.discovery-preset-row {
+  grid-template-columns: minmax(0, 1fr) auto 40px;
+  min-height: 64px;
+  border-top: 1px solid var(--line);
+}
+.discovery-preset-row:hover { background: var(--paper); }
+.discovery-preset-row strong, .discovery-preset-name {
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+}
+.discovery-preset-name:hover { color: var(--violet-text); }
+.discovery-preset-scope { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.discovery-preset-price { color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.discovery-preset-row .crm-icon-button { width: 40px; height: 40px; }
+.discovery-preset-empty { padding: 4px 24px 18px; }
+.discovery-preset-archive > summary {
+  padding: 12px 24px;
+  border-top: 1px solid var(--line);
+  color: var(--text-2);
+  cursor: pointer;
+  font-size: 13px;
+}

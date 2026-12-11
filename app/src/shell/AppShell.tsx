@@ -175,14 +175,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         <aside className="app-global-sidebar" data-mode={display}>
           <ShellRail {...railProps} />
         </aside>
-        {onSettings && org && context.isMember && <SettingsNavigation org={org} admin={context.isAdmin} owner={context.isOwner} />}
+        {onSettings && org && context.isMember && <SettingsNavigation org={org} admin={context.isAdmin} owner={context.isOwner} canCrm={canCrm} />}
         {onAccount && <AccountNavigation />}
         <Dialog open={navOpen} onOpenChange={setNavOpen}>
           <DialogContent placement="drawer" data-side="left" drawerWidth={280} className="lign-warm shell-mobile-menu"
             onCloseAutoFocus={(event) => { event.preventDefault(); toggle.current?.focus() }}>
             <DialogHeader><DialogTitle>Navigation</DialogTitle></DialogHeader>
             <ShellRail {...railProps} mobile onNavigate={closeMenu}>
-              {onSettings && org && context.isMember && <SettingsNavigation org={org} admin={context.isAdmin} owner={context.isOwner} onNavigate={closeMenu} />}
+              {onSettings && org && context.isMember && <SettingsNavigation org={org} admin={context.isAdmin} owner={context.isOwner} canCrm={canCrm} onNavigate={closeMenu} />}
               {onAccount && <AccountNavigation onNavigate={closeMenu} />}
               {projectId && <div className="shell-mobile-project" ref={setMobileNavTarget} />}
               <a className="shell-mobile-feedback" href={feedbackAddress}>Feedback</a>

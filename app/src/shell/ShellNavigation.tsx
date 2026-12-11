@@ -194,7 +194,7 @@ export function ShellRail({ entries, active, unread, dueEnquiries, settings, mob
   )
 }
 
-export function SettingsNavigation({ org, admin, owner, onNavigate }: { org: string; admin: boolean; owner: boolean; onNavigate?: () => void }) {
+export function SettingsNavigation({ org, admin, owner, canCrm, onNavigate }: { org: string; admin: boolean; owner: boolean; canCrm: boolean; onNavigate?: () => void }) {
   const { settings_tab, disciplineId } = useParams()
   const tab = disciplineId ? 'disciplines' : settings_tab ?? 'organisation'
   const item = (id: string, label: string) => (
@@ -211,6 +211,10 @@ export function SettingsNavigation({ org, admin, owner, onNavigate }: { org: str
     <div className="shell-menu-label">Projects</div>
     {item('disciplines', 'Disciplines & briefs')}
     {item('approvals', 'Approvals & reviews')}
+    {admin && canCrm && <>
+      <div className="shell-menu-label">CRM</div>
+      {item('discovery-quotes', 'Discovery quotes')}
+    </>}
   </nav>
 }
 
