@@ -30,7 +30,7 @@ function startOfWeek(day: Date) {
   return addDays(day, -((day.getDay() + 6) % 7))
 }
 
-export function DatePicker({ id, label, value, onChange, disabled, today = dayKey(new Date()), disablePast = false, disableFuture = false, placeholder = 'Pick a date' }: {
+export function DatePicker({ id, label, value, onChange, disabled, today = dayKey(new Date()), disablePast = false, disableFuture = false, minDate, open: controlledOpen, onOpenChange, placeholder = 'Pick a date' }: {
   id?: string
   label: string
   value: string
@@ -39,15 +39,20 @@ export function DatePicker({ id, label, value, onChange, disabled, today = dayKe
   today?: string
   disablePast?: boolean
   disableFuture?: boolean
+  minDate?: string
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   placeholder?: string
 }) {
   const container = useDialogPortalContainer()
   const heading = useId()
   const trigger = useRef<HTMLButtonElement>(null)
   const focusedDay = useRef<HTMLButtonElement>(null)
-  const [open, setOpen] = useState(false)
+  const [localOpen, setLocalOpen] = useState(false)
+  const open = controlledOpen ?? localOpen
   const [active, setActive] = useState(() => new Date())
   const todayDate = new Date(today + 'T12:00:00')
+  const earliest = disablePast ? today : minDate
   const chosen = value ? new Date(value + 'T00:00:00') : null
   const monthStart = new Date(active.getFullYear(), active.getMonth(), 1)
   const first = startOfWeek(monthStart)
@@ -59,7 +64,8 @@ export function DatePicker({ id, label, value, onChange, disabled, today = dayKe
 
   function availableDay(day: Date) {
     const key = dayKey(day)
-    return (disablePast && key < today) || (disableFuture && key > today) ? todayDate : day
+    if (earliest && key < earliest) return new Date(earliest + 'T12:00:00')
+    return disableFuture && key > today ? todayDate : day
   }
 
   function focus(day: Date) {
@@ -84,11 +90,14 @@ export function DatePicker({ id, label, value, onChange, disabled, today = dayKe
     focus(actions[event.key]())
   }
 
+  function changeOpen(next: boolean) {
+    if (next) setActive(chosen ? availableDay(chosen) : todayDate)
+    setLocalOpen(next)
+    onOpenChange?.(next)
+  }
+
   return <div className="date-picker" data-has-value={Boolean(chosen)}>
-    <Popover.Root open={open} onOpenChange={(next) => {
-      if (next) setActive(chosen ? availableDay(chosen) : todayDate)
-      setOpen(next)
-    }}>
+    <Popover.Root open={open} onOpenChange={changeOpen}>
       <Popover.Trigger asChild>
         <button ref={trigger} id={id} type="button" disabled={disabled} className="select-trigger date-picker-trigger"
           aria-label={label} aria-description={chosen ? longDate.format(chosen) : placeholder}
@@ -105,7 +114,7 @@ export function DatePicker({ id, label, value, onChange, disabled, today = dayKe
           }}>
           <div className="date-picker-month">
             <button type="button" aria-label="Previous month"
-              disabled={disablePast && dayKey(monthStart).slice(0, 7) <= today.slice(0, 7)}
+              disabled={Boolean(earliest && dayKey(monthStart).slice(0, 7) <= earliest.slice(0, 7))}
               onClick={() => setActive(availableDay(addMonths(active, -1)))}><ChevronLeft size={16} aria-hidden="true" /></button>
             <strong id={heading} aria-live="polite">{monthName.format(active)}</strong>
             <button type="button" aria-label="Next month"
@@ -116,13 +125,13 @@ export function DatePicker({ id, label, value, onChange, disabled, today = dayKe
             <thead><tr>{weeks[0].map((day) => <th key={dayKey(day)} scope="col" aria-label={longWeekday.format(day)}>{shortWeekday.format(day)}</th>)}</tr></thead>
             <tbody>{weeks.map((week) => <tr key={dayKey(week[0])}>{week.map((day) => {
               const key = dayKey(day)
-              const unavailable = (disablePast && key < today) || (disableFuture && key > today)
+              const unavailable = Boolean(earliest && key < earliest) || (disableFuture && key > today)
               const isActive = key === activeKey && !unavailable
               return <td key={key} aria-selected={value === key}>
                 <button type="button" tabIndex={isActive ? 0 : -1} ref={isActive ? focusedDay : undefined} disabled={unavailable}
                   aria-label={longDate.format(day)} aria-current={key === today ? 'date' : undefined}
                   data-adjacent={day.getMonth() !== active.getMonth() || undefined}
-                  onKeyDown={(event) => navigate(event, day)} onClick={() => { onChange(key); setOpen(false) }}>
+                  onKeyDown={(event) => navigate(event, day)} onClick={() => { onChange(key); changeOpen(false) }}>
                   {day.getDate()}
                 </button>
               </td>

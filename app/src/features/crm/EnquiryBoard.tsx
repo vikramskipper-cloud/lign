@@ -31,13 +31,14 @@ export function enquiryProjectPath(item: Enquiry, part: 'brief' | 'overview' = '
   return item.project_id && item.project_workspace_id
     ? `/workspace/${item.project_workspace_id}/project/${item.project_id}/${part}` : null
 }
-export function EnquiryProjectLink({ item, name }: { item: Enquiry; name?: string }) {
+export function EnquiryProjectLink({ item, name, compact }: { item: Enquiry; name?: string; compact?: boolean }) {
   const locked = stageFollowsProject(item)
-  const path = enquiryProjectPath(item, locked && item.status === 'scoping' ? 'brief' : 'overview')
+  const brief = locked && item.status === 'scoping'
+  const path = enquiryProjectPath(item, brief ? 'brief' : 'overview')
   if (!path) return null
   return <Link className={locked ? 'crm-project-chip' : 'auth-link crm-enquiry-project-link'} to={path}
-    title={name} onClick={(event) => event.stopPropagation()}>
-    {locked ? <><Folder size={13} aria-hidden="true" />{item.status === 'scoping' ? 'Brief in progress' : name ?? 'Open project'}</>
+    title={brief ? 'Brief in progress' : name} aria-label={brief && compact ? 'Brief in progress' : undefined} onClick={(event) => event.stopPropagation()}>
+    {locked ? <><Folder size={13} aria-hidden="true" />{brief ? compact ? 'Brief' : 'Brief in progress' : name ?? 'Open project'}</>
       : (name ?? 'Project') + ' →'}
   </Link>
 }

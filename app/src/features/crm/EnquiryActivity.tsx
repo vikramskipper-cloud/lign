@@ -12,7 +12,7 @@ type FieldChange = { field: string; before: EditableValue; after: EditableValue 
 
 type ActivityDetail = Touchpoint['detail'] & {
   body?: string; to?: Stage; from?: Stage; reason?: string; closedStage?: Stage
-  change?: string; version?: number; projectName?: string; changes?: FieldChange[]
+  change?: string; version?: number; projectName?: string; changes?: FieldChange[]; automatic?: boolean
   assignment?: 'picked_up' | 'assigned' | 'reassigned' | 'returned'; assignee?: string; previousAssignee?: string; assignedBy?: string
 }
 
@@ -68,10 +68,18 @@ function sentence(event: EnquiryEvent, enquiry: Enquiry, author?: string | null)
     case 'won_outside_lign': return (author ?? 'LIGN') + ' recorded acceptance outside LIGN · ' + detail.note
     case 'stage_corrected': return (author ?? 'LIGN') + ' corrected the stage to New · ' + detail.note
     case 'proposal_returned_to_scoping': return detail.reason ?? 'Proposal returned to draft'
-    case 'stage_changed':
-      if (detail.to === 'lost') return 'Marked as lost' + (detail.reason ? ' · ' + detail.reason : '')
-      if (detail.to && isOpen(detail.to) && (detail.from === 'lost' || detail.from === 'won')) return 'Reopened at ' + stageLabel(detail.to)
-      return 'Moved to ' + stageLabel(detail.to)
+    case 'stage_changed': {
+      if (detail.automatic) {
+        const kind = contactKinds.find(({ value }) => value === detail.kind)?.label.toLowerCase()
+        const outcome = contactOutcomeLabel(detail.outcome)
+        const trigger = kind && outcome ? ` (${kind}: ${outcome})` : ''
+        return 'Moved to ' + stageLabel(detail.to) + ' automatically' + trigger
+      }
+      const actor = author ?? 'LIGN'
+      if (detail.to === 'lost') return actor + ' marked this as lost' + (detail.reason ? ' · ' + detail.reason : '')
+      if (detail.to && isOpen(detail.to) && (detail.from === 'lost' || detail.from === 'won')) return actor + ' reopened this at ' + stageLabel(detail.to)
+      return actor + ' moved this to ' + stageLabel(detail.to)
+    }
     case 'converted': return (enquiry.proposal_managed ? 'Started the project brief for ' : 'Converted to ') + (detail.projectName ?? 'project')
     case 'follow_up_changed': return detail.nextDate ? 'Follow-up rescheduled to ' + followUpDateLabel(detail.nextDate) : 'Follow-up cleared'
     case 'follow_up_cleared': return 'Follow-up cleared' + (detail.closedStage ? ' · marked as ' + detail.closedStage : '')
@@ -109,6 +117,12 @@ function changeSentence(change: FieldChange) {
     if (!change.after) return 'returned this to the team queue'
     return change.before ? `reassigned from ${before} to ${after}` : `assigned this to ${after}`
   }
+  if (change.field === 'estimated_value') {
+    if (before === 'None' && after === 'None') return 'changed the enquiry currency'
+    if (before === 'None') return 'set the value to ' + after
+    if (after === 'None') return 'removed the value'
+    return `changed the value from ${before} to ${after}`
+  }
   if (change.field === 'title') return `renamed the enquiry from “${before}” to “${after}”`
   return `changed the ${fieldLabels[change.field] ?? 'enquiry field'} from “${before}” to “${after}”`
 }
@@ -143,7 +157,7 @@ function ActivityEntry({ event, enquiry, getAuthor, clock, editable, onEdit, onD
   const nextDate = current ? enquiry.follow_up_on : event.detail.nextDate
   const portfolio = event.detail.portfolioUrl
   const summary = event.detail.note ?? event.detail.body
-  const outcome = event.detail.outcome === 'spoke' ? 'Reached' : contactOutcomeLabel(event.detail.outcome)
+  const outcome = contactOutcomeLabel(event.detail.outcome)
   return <li className="crm-nd-event">
     <span className="crm-nd-event-icon"><Icon size={15} aria-hidden="true" /></span>
     <div className="crm-nd-event-content">

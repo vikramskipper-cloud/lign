@@ -26,7 +26,17 @@ export type Touchpoint = {
 }
 
 const contactOptions = contactKinds.map(({ value, label, icon: Icon }) => ({ value, label, icon: <Icon size={16} /> }))
-const reachedOutcomes = ['spoke', 'callback_requested', 'portfolio_requested', 'details_received']
+const messageOutcomes = ['sent', 'replied', 'no_reply']
+const meetingOutcomes = ['held', 'rescheduled', 'no_show']
+const outcomesByKind: Record<ContactKind, string[]> = {
+  call: ['no_answer', 'spoke', 'callback_requested'],
+  whatsapp: messageOutcomes,
+  email: messageOutcomes,
+  meeting: meetingOutcomes,
+  site_visit: meetingOutcomes,
+  note: [],
+}
+const reachedOutcomes = ['spoke', 'replied', 'held']
 const followUpChoices = [{ label: 'Tomorrow', days: 1 }, { label: 'In 3 days', days: 3 }, { label: 'Next week', days: 7 }]
 
 export function LogContact({ enquiry, touchpoint, initialKind = 'call', advanceToContacted = false, onClose }: {
@@ -38,7 +48,9 @@ export function LogContact({ enquiry, touchpoint, initialKind = 'call', advanceT
   const studio = useStudioPreferences(enquiry.organization_id)
   const zone = studio.data?.regional.timeZone ?? defaultRegional.timeZone
   const today = studioToday(zone)
-  const localToday = studioToday(Intl.DateTimeFormat().resolvedOptions().timeZone)
+  const viewerZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const localToday = studioToday(viewerZone)
+  const firstContactDay = studioToday(viewerZone, new Date(enquiry.created_at))
   const [kind, setKind] = useState(touchpoint?.detail.kind ?? initialKind)
   const [outcome, setOutcome] = useState(touchpoint?.detail.outcome ?? '')
   const initialFollowUp = touchpoint?.detail.followUp ?? (enquiry.follow_up_on ? 'keep' : 'none')
@@ -47,11 +59,14 @@ export function LogContact({ enquiry, touchpoint, initialKind = 'call', advanceT
   const [date, setDate] = useState(touchpoint?.detail.nextDate ?? '')
   const [contactDate, setContactDate] = useState('')
   const [contactTime, setContactTime] = useState('')
-  const [advanceStage, setAdvanceStage] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [calendar, setCalendar] = useState<'contact' | 'follow-up' | null>(null)
   const [error, setError] = useState('')
   const isNote = kind === 'note'
   const schedule = followUp === 'schedule'
+  const validOutcomes = outcomesByKind[kind]
+  const legacyOutcome = kind === (touchpoint?.detail.kind ?? 'call') ? touchpoint?.detail.outcome : undefined
+  const options = contactOutcomes.filter(({ value }) => validOutcomes.includes(value) || value === legacyOutcome)
   const showSuggestion = !touchpoint && !isNote && (enquiry.status === 'new' || enquiry.stage_review_reason) && reachedOutcomes.includes(outcome)
   const contactTypes = touchpoint ? contactOptions.filter(({ value }) => (value === 'note') === isNote) : contactOptions
   const originalWhen = touchpoint?.detail.occurredAt ?? touchpoint?.created_at
@@ -62,6 +77,10 @@ export function LogContact({ enquiry, touchpoint, initialKind = 'call', advanceT
     if (flight.current || (!isNote && (!outcome || schedule && !date))) return
     let occurredAt: string | undefined
     if (contactDate) {
+      if (contactDate < firstContactDay || contactDate > localToday) {
+        setError('Choose a contact date between the day the enquiry was received and today.')
+        return
+      }
       const [clock, period] = contactTime.trim().toUpperCase().split(/\s+/)
       const [hours, minutes] = (clock ?? '').split(':').map(Number)
       if (!/^(0?[1-9]|1[0-2]):[0-5][0-9]\s+[AP]M$/i.test(contactTime.trim())) {
@@ -82,7 +101,7 @@ export function LogContact({ enquiry, touchpoint, initialKind = 'call', advanceT
     const draft = {
       kind, outcome, note: values.get('note'), portfolioUrl: values.get('portfolio'), followUp,
       nextDate: schedule ? date : null, nextAction: schedule ? values.get('action') : null,
-      advanceStage: advanceToContacted || advanceStage, ...(occurredAt ? { occurredAt } : {}),
+      ...(occurredAt ? { occurredAt, timeZone: viewerZone } : {}),
     }
     setBusy(true)
     setError('')
@@ -102,7 +121,12 @@ export function LogContact({ enquiry, touchpoint, initialKind = 'call', advanceT
   }
 
   return <Modal size="md" title={touchpoint ? (isNote ? 'Edit note' : 'Edit contact') : (isNote ? 'Add note' : 'Log contact')}
-    subtitle={enquiryName(enquiry)} onClose={onClose} dismissDisabled={busy} className="lign-warm crm-modal" footer={<>
+    subtitle={enquiryName(enquiry)} onClose={onClose} dismissDisabled={busy} className="lign-warm crm-modal"
+    onEscapeKeyDown={(event) => {
+      if (!calendar) return
+      event.preventDefault()
+      setCalendar(null)
+    }} footer={<>
       <DialogClose type="button" data-modal-cancel disabled={busy}>Cancel</DialogClose>
       <button type="submit" data-modal-primary form={id} disabled={busy || !isNote && (!outcome || schedule && !date)}>
         {isNote ? 'Save note' : touchpoint ? 'Save contact' : 'Log contact'}
@@ -112,11 +136,16 @@ export function LogContact({ enquiry, touchpoint, initialKind = 'call', advanceT
       <div className="crm-field-pair">
         <div className="crm-field">
           <label htmlFor={id + '-kind'}>Type</label>
-          <CrmSelect id={id + '-kind'} label="Type" showSelectedIcon value={kind} options={contactTypes} onChange={setKind} disabled={busy} />
+          <CrmSelect id={id + '-kind'} label="Type" showSelectedIcon value={kind} options={contactTypes} onChange={(next) => {
+            if (next === kind) return
+            setKind(next)
+            if (!outcomesByKind[next].includes(outcome)) setOutcome('')
+          }} disabled={busy} />
         </div>
         <div className="crm-field">
           <label htmlFor={id + '-when'}>When</label>
-          <DatePicker id={id + '-when'} label="Contact date" value={contactDate} today={localToday} disableFuture placeholder={originalWhen
+          <DatePicker id={id + '-when'} label="Contact date" value={contactDate} today={localToday} minDate={firstContactDay} disableFuture
+            open={calendar === 'contact'} onOpenChange={(open) => setCalendar(open ? 'contact' : null)} placeholder={originalWhen
             ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', hour12: true }).format(new Date(originalWhen)) : 'Now'}
             onChange={(next) => {
               setContactDate(next)
@@ -128,13 +157,13 @@ export function LogContact({ enquiry, touchpoint, initialKind = 'call', advanceT
         placeholder="3:30 PM" required readOnly={busy} /></Field>}
       {!isNote && <fieldset className="crm-nt-options" aria-label="Contact outcome">
         <legend>Contact outcome</legend>
-        <div>{contactOutcomes.map(({ value, label }) => <label key={value} data-selected={outcome === value}>
-          <input type="radio" name="outcome" value={value} checked={outcome === value} disabled={busy} onChange={() => setOutcome(value)} />{value === 'spoke' ? 'Reached' : label}
+        <div>{options.map(({ value, label }) => <label key={value} data-selected={outcome === value}>
+          <input type="radio" name="outcome" value={value} checked={outcome === value} disabled={busy} onChange={() => setOutcome(value)} />{label}
         </label>)}</div>
       </fieldset>}
       <Field label={isNote ? 'Note' : 'What happened?'}><textarea name="note" defaultValue={touchpoint?.detail.note} rows={3}
         required={isNote} maxLength={isNote ? 10000 : 1000} readOnly={busy} /></Field>
-      {!isNote && outcome === 'portfolio_shared' && <Field label="Portfolio link (optional)">
+      {!isNote && <Field label="Portfolio link (optional)">
         <input name="portfolio" defaultValue={touchpoint?.detail.portfolioUrl} type="url" placeholder="https://yourstudio.com/work" readOnly={busy} />
       </Field>}
       {!isNote && <>
@@ -151,17 +180,17 @@ export function LogContact({ enquiry, touchpoint, initialKind = 'call', advanceT
             <Field label="Next step"><input name="action" defaultValue={touchpoint?.detail.nextAction} placeholder="e.g. Call back" maxLength={160} required readOnly={busy} /></Field>
             <div className="crm-field">
               <label htmlFor={id + '-date'}>Follow-up</label>
-              <DatePicker id={id + '-date'} label="Follow-up" value={date} today={today} disablePast onChange={setDate} disabled={busy} />
+              <DatePicker id={id + '-date'} label="Follow-up" value={date} today={today} disablePast onChange={setDate} disabled={busy}
+                open={calendar === 'follow-up'} onOpenChange={(open) => setCalendar(open ? 'follow-up' : null)} />
             </div>
           </div>
           <div className="crm-nd-presets">{followUpChoices.map(({ label, days }) =>
             <button type="button" key={label} className="management-button" aria-pressed={date === followUpDate(today, days)}
               disabled={busy} onClick={() => setDate(followUpDate(today, days))}>{label}</button>)}</div>
         </>}
-        {showSuggestion && !advanceToContacted && <label className="crm-nd-suggestion"><input type="checkbox" checked={advanceStage}
-          onChange={(event) => setAdvanceStage(event.currentTarget.checked)} /> Move to Contacted</label>}
+        {showSuggestion && <p className="crm-muted">This will move the enquiry to Contacted.</p>}
       </>}
-      {advanceToContacted && <p className="crm-muted">A conversation or client reply moves the enquiry to Contacted.</p>}
+      {advanceToContacted && !showSuggestion && <p className="crm-muted">Choose Reached, Replied, or Held to move the enquiry to Contacted.</p>}
       {error && <p role="alert" className="crm-error">{error}</p>}
     </form>
   </Modal>

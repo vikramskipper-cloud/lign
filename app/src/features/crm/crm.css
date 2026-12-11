@@ -98,7 +98,7 @@
 .crm-stage[data-stage='lost'] { color: var(--muted); text-decoration: line-through; }
 .crm-stage[data-stage='proposal_sent'] { background: var(--lilac); color: var(--violet-text); }
 .crm-stage[data-stage='proposal_sent']::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--violet); }
-.crm-stage-cell a { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; font-weight: 600; color: var(--violet-text); }
+.crm-stage-cell a:not(.crm-project-chip) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; font-weight: 600; color: var(--violet-text); }
 .crm-overdue { font-weight: 600; }
 .crm-avatar {
   width: 28px; height: 28px; flex: none; display: inline-grid; place-items: center; border-radius: 50%; background: var(--lilac);
@@ -666,6 +666,6 @@
 .crm-stage[data-stage='scoping'] { background: var(--lilac); color: var(--violet-text); }
 .crm-stage-with-project { display: inline-flex; align-items: center; gap: 6px; }
 .crm-project-stage-indicator { display: inline-flex; flex: none; color: var(--muted); align-items: center; }
-.crm-project-chip { display: inline-flex; align-items: center; gap: 5px; width: fit-content; max-width: 100%;
+.crm-project-chip { display: inline-flex; align-items: center; white-space: nowrap; gap: 5px; width: fit-content; max-width: 100%;
   border-radius: 999px; padding: 3px 8px; color: var(--violet-text); background: var(--lilac); font-size: 12px; font-weight: 600; }
 .crm-project-chip svg { flex: none; }

@@ -78,7 +78,8 @@ function EnquiryTiming({ item, today }: { item: Enquiry; today: string }) {
   return <span className="crm-enquiry-next">
     {item.follow_up_on && item.next_follow_up_action && <span>{item.next_follow_up_action}</span>}
     <small className={['overdue', 'due_today'].includes(followUpStatus(item.follow_up_on, today)) ? 'crm-overdue' : 'crm-muted'}>
-      {item.follow_up_on ? followUpLabel(item.follow_up_on, today) : 'No follow-up planned'}
+      {item.follow_up_on ? followUpLabel(item.follow_up_on, today)
+        : <span role="img" aria-label="No follow-up planned" title="No follow-up planned">—</span>}
     </small>
     {item.last_contact_outcome && <small className="crm-muted">{contactOutcomeLabel(item.last_contact_outcome)}</small>}
   </span>
@@ -314,7 +315,7 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
           <div className="crm-stage-cell"><span className="crm-stage-with-project"><StagePill stage={item.status} />
               {stageFollowsProject(item) && <ProjectStageIndicator />}
               {item.stage_review_reason && <span className="crm-source" title={item.stage_review_reason}>Needs review</span>}</span>
-            <EnquiryProjectLink item={item} name={item.project_id ? projects.data?.get(item.project_id) : undefined} />
+            <EnquiryProjectLink item={item} compact name={item.project_id ? projects.data?.get(item.project_id) : undefined} />
           </div>
           <Assignee name={item.assignee_name} /><EnquiryTiming today={day} item={item} />
           <span className="crm-money" data-empty={item.estimated_value == null}>{formatEnquiryListValue(item.estimated_value, item.currency) ?? '—'}</span>

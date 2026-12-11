@@ -107,3 +107,5 @@
 .crm-nd-audit summary { cursor: pointer; }
 .crm-nd-audit ul { margin: 4px 0 0 1rem; list-style: disc; }
 .crm-nd-system > span { overflow-wrap: anywhere; }
+
+.crm-nd-banner-contact { display: block; margin-top: 3px; color: var(--text-2); font-weight: 400; }

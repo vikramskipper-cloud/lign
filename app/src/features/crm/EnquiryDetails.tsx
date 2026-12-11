@@ -1,7 +1,7 @@
 import { useDeferredValue, useId, useRef, useState, type ReactNode } from 'react'
 import { Pencil } from 'lucide-react'
 import { Link } from 'react-router'
-import { InvitePicker } from '@/features/access/InvitePicker'
+import { useQuery } from '@tanstack/react-query'
 import { defaultRegional, useStudioPreferences } from '@/features/organization/preferences'
 import { currencyChoices } from '@/features/organization/regionalChoices'
 import { PhoneField } from '@/ui/PhoneField'
@@ -13,7 +13,7 @@ import { displayContactPhone } from './contactPhone'
 import { enquirySourceLabels, enquirySources } from './enquiryFormQueries'
 import { sourceIcons } from './EnquiryBoard'
 import { formatEnquiryListValue } from './enquiryPresentation'
-import { emptyCrmFilters, useCrmList, type Client, type Enquiry } from './queries'
+import { crmRpc, emptyCrmFilters, useCrmList, type Client, type Enquiry } from './queries'
 
 export type SaveEnquiry = (changes: Record<string, unknown>, workspace?: string | null) => Promise<boolean>
 
@@ -144,6 +144,27 @@ export function EnquiryDetails({ enquiry, clientName, workspaces, projectTypes, 
   const clients = useCrmList(enquiry.organization_id, 'clients', {
     ...emptyCrmFilters, search: useDeferredValue(clientSearch.trim()), enabled: linking && !enquiry.client_id,
   })
+  const email = enquiry.email?.trim().toLowerCase()
+  const suggestedClient = useQuery({
+    queryKey: ['crm', enquiry.organization_id, 'enquiry-client-suggestion', enquiry.id, email],
+    enabled: linking && !enquiry.client_id && Boolean(email),
+    queryFn: () => crmRpc<{ clientId: string | null; clientName: string | null } | null>('crm_client_duplicate', {
+      p_org: enquiry.organization_id, p_name: null, p_email: email,
+    }),
+  }).data
+  const matchingOptions = !clientSearch.trim() && suggestedClient?.clientId && suggestedClient.clientName ? [{
+    value: suggestedClient.clientId, label: suggestedClient.clientName, description: 'Email matches', group: 'Suggested',
+  }] : []
+  const clientOptions: SelectOption[] = [
+    ...matchingOptions,
+    ...((clients.data?.rows ?? []) as Client[])
+      .filter((client) => !matchingOptions.some(({ value }) => value === client.id))
+      .map((client) => ({
+        value: client.id, label: client.name, description: client.email ?? undefined,
+        group: matchingOptions.length ? 'Clients' : undefined,
+      })),
+    { value: 'create', label: 'Create client', group: 'Actions' },
+  ]
   const assignedName = assignees.find(({ id }) => id === assignedUser)?.name ?? enquiry.assignee_name
   const SourceIcon = sourceIcons[enquiry.source as keyof typeof sourceIcons]
   return <div className="crm-nd-details">
@@ -156,14 +177,14 @@ export function EnquiryDetails({ enquiry, clientName, workspaces, projectTypes, 
       <Row label="Phone"><PhoneEditor enquiry={enquiry} save={save} busy={busy} /></Row>
       <Row label="Client">{enquiry.client_id ? <Link className="crm-nd-client auth-link"
         to={'/crm/clients/' + enquiry.client_id + '?org=' + enquiry.organization_id}>Client{clientName ? ': ' + clientName : ''} →</Link>
-        : !enquiry.converted_at ? linking ? <div className="grid gap-2">
-          <InvitePicker label="Existing client" value="" initiallyOpen
-            choices={((clients.data?.rows ?? []) as Client[]).map((client) => ({ id: client.id, name: client.name, context: client.email ?? undefined }))}
-            onChange={(client_id) => void save({ client_id }).then((ok) => { if (ok) setLinking(false) })}
-            onSearchChange={setClientSearch} disabled={busy} />
-          <div className="flex gap-3"><button className="auth-link" type="button" onClick={createClient} disabled={busy}>Create client</button>
-            <button className="auth-link" type="button" onClick={() => setLinking(false)} disabled={busy}>Cancel</button></div>
-        </div> : <button className="auth-link" type="button" disabled={busy} onClick={() => setLinking(true)}>Link to client</button> : '—'}</Row>
+        : !enquiry.converted_at ? <CrmSelect label="Link to client" value="" searchable open={linking}
+          onOpenChange={setLinking} onSearchChange={setClientSearch}
+          triggerLabel={linking ? 'Choose an existing client' : 'Link to client'}
+          searchLabel="Search existing clients" options={clientOptions} disabled={busy}
+          onChange={(client_id) => {
+            if (client_id === 'create') createClient()
+            else void save({ client_id })
+          }} /> : '—'}</Row>
     </section>
     <section aria-label="Project">
       <h3>Project</h3>

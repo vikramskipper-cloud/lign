@@ -20,7 +20,7 @@ import { LostReason } from './LostReason'
 import { LogContact, type ContactKind, type Touchpoint } from './LogContact'
 import { FollowUpDialog } from './FollowUpDialog'
 import { enquirySourceLabels, useEnquiryAssignees } from './enquiryFormQueries'
-import { enquiryStageAction, followUpDateLabel, followUpStatus, formatEnquiryListValue, isOpen, saveEnquiryChanges, stageFollowsProject, useEnquiryToday } from './enquiryPresentation'
+import { contactOutcomeLabel, enquiryStageAction, followUpDateLabel, followUpStatus, formatEnquiryListValue, isOpen, saveEnquiryChanges, stageFollowsProject, useEnquiryToday } from './enquiryPresentation'
 import { EnquiryDetails, InlineText } from './EnquiryDetails'
 import { ContactComposer, EnquiryActivity, type EnquiryEvent } from './EnquiryActivity'
 import { crmError, crmRpc, stages, type Enquiry, type Stage } from './queries'
@@ -156,6 +156,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
   const banner = followUp === 'overdue' ? `Follow-up overdue by ${daysLate} ${daysLate === 1 ? 'day' : 'days'}`
     : followUp === 'due_today' ? 'Follow-up due today'
       : enquiry.follow_up_on ? `Next: ${action ?? 'Follow-up'} · ${followUpDateLabel(enquiry.follow_up_on)}` : 'No follow-up planned'
+  const latestContact = contactOutcomeLabel(enquiry.last_contact_outcome)
   const header = <>
     {!fullPage && <button type="button" className="crm-nd-expand crm-icon-button" aria-label="Open full page" title="Open full page"
       onClick={expand} disabled={busy}><Maximize2 size={17} aria-hidden="true" /></button>}
@@ -173,7 +174,9 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
     </div>
     {enquiry.stage_review_reason && <p className="crm-enquiry-handoff" role="status">Stage needs review · {enquiry.stage_review_reason}</p>}
     {open && <div className="crm-nd-banner" data-state={followUp}>
-      <span>{banner}{due && action ? ' · ' + action : ''}</span>
+      <div><span>{banner}{due && action ? ' · ' + action : ''}</span>
+        {latestContact && <small className="crm-nd-banner-contact">Last contact · {latestContact}</small>}
+      </div>
       <button type="button" className={due ? 'management-button management-primary' : 'auth-link'} disabled={busy}
         onClick={() => due ? setContactKind('call') : setPlanningFollowUp(true)}>
         {due ? 'Log follow-up' : followUp === 'upcoming' ? 'Reschedule' : 'Plan one'}

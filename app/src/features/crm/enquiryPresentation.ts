@@ -88,10 +88,10 @@ export function enquiryStageAction(enquiry: Enquiry, target: Stage, canStartBrie
   if (target === 'new' && (enquiry.status === 'contacted' || enquiry.stage_review_reason)) return 'correct'
   if (target === 'won') return 'won'
 }
-export function studioToday(timeZone: string) {
+export function studioToday(timeZone: string, date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(new Date())
+  }).formatToParts(date)
   return ['year', 'month', 'day'].map((part) => parts.find(({ type }) => type === part)?.value).join('-')
 }
 
@@ -151,11 +151,17 @@ export function formatEnquiryEstimate(amount: number | null, currency: string | 
 
 export const contactOutcomes = [
   { value: 'no_answer', label: 'No answer' },
-  { value: 'spoke', label: 'Spoke with the client' },
+  { value: 'spoke', label: 'Reached' },
   { value: 'callback_requested', label: 'Callback requested' },
   { value: 'portfolio_requested', label: 'Portfolio requested' },
   { value: 'portfolio_shared', label: 'Portfolio shared' },
   { value: 'details_received', label: 'Project details received' },
+  { value: 'sent', label: 'Sent' },
+  { value: 'replied', label: 'Replied' },
+  { value: 'no_reply', label: 'No reply' },
+  { value: 'held', label: 'Held' },
+  { value: 'rescheduled', label: 'Rescheduled' },
+  { value: 'no_show', label: 'No-show' },
 ]
 
 export function contactOutcomeLabel(outcome?: string | null) {
