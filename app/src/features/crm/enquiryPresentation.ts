@@ -5,6 +5,31 @@ import { defaultRegional, useStudioPreferences } from '@/features/organization/p
 import { useSession } from '@/auth/SessionProvider'
 import { crmRpc, stages, emptyCrmFilters, fetchCrmList, type Enquiry, type EnquiryValue, type Stage } from './queries'
 
+export function enquiryName(enquiry: Pick<Enquiry, 'company' | 'name'>) {
+  return enquiry.company?.trim() || enquiry.name.trim() || 'Enquiry'
+}
+
+const enquiryReceivedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
+
+export function enquiryContext(enquiry: Enquiry, discipline = enquiry.intake_project_type) {
+  const needs = enquiry.requirements?.trim().replace(/\s+/g, ' ') ?? ''
+  const excerpt = needs.length > 64 ? needs.slice(0, 63).trimEnd() + '…' : needs
+  const context = enquiry.intake_location?.trim() || excerpt
+  return [context || null, discipline, !context && enquiryReceivedDate.format(new Date(enquiry.created_at))]
+    .filter(Boolean).join(' · ')
+}
+
+export function suggestEnquiryProjectName(enquiry: Enquiry, discipline?: string) {
+  const location = enquiry.intake_location?.trim()
+  if (location && /[,0-9]/.test(location)) {
+    const site = location.split(',')[0].trim()
+    if (site) return [site, discipline].filter(Boolean).join(' · ').slice(0, 120).trimEnd()
+  }
+  const needs = enquiry.requirements?.trim()
+  if (needs && needs.length <= 72 && !/[\r\n]/.test(needs) && needs.split(/\s+/).length >= 4) return needs
+  return ''
+}
+
 export function useFollowUps(org: string | undefined, day: string, workspace = '') {
   const { user } = useSession()
   return useQuery({

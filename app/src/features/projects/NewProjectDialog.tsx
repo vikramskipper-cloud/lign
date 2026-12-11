@@ -39,7 +39,7 @@ import { workspaceProjectCount } from './workspaceProjectCount'
 import { InvitePicker } from '@/features/access/InvitePicker'
 import { profileInitials } from '@/lib/profileInitials'
 import { useCrmModule } from '@/features/crm/module'
-import { formatEnquiryEstimate } from '@/features/crm/enquiryPresentation'
+import { formatEnquiryEstimate, suggestEnquiryProjectName } from '@/features/crm/enquiryPresentation'
 import { crmError, crmRpc, useClientOptions, type Enquiry } from '@/features/crm/queries'
 import '@/styles/auth-theme.css'
 import './new-project.css'
@@ -99,10 +99,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
   const originMembers = useWorkspaceMemberOptions(enquiry?.assigned_member_id ? enquiry.workspace_id ?? undefined : undefined)
   const create = useCreateProject(workspaceId)
 
-  const enquiryTitle = enquiry?.title.trim() || enquiry?.name.trim() || ''
-  const projectTitle = enquiryTitle.replace(/\s*(?:[-–—]\s*|\s+)enquiry$/iu, '').trim() || enquiryTitle
-  const initialName = projectTitle.slice(0, 120)
-  const [name, setName] = useState(initialName)
+  const [name, setName] = useState('')
   const [showClient, setShowClient] = useState(false)
   const [clientId, setClientId] = useState(enquiry?.client_id ?? initialClient ?? '')
   const [clientSearch, setClientSearch] = useState('')
@@ -148,6 +145,7 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
   const estimate = enquiry ? formatEnquiryEstimate(enquiry.estimated_value, enquiry.currency) : null
   const enquiryBudget = enquiry?.budget?.trim()
   const discipline = optionsForBrief.find((entry) => entry.id === type)
+  const nameSuggestion = enquiry ? suggestEnquiryProjectName(enquiry, typeChoice || requestedType ? discipline?.label : undefined) : ''
   const me = members.data?.find((member) => member.userId === user?.id)
   const assigneeUserId = originMembers.data?.find((member) => member.memberId === enquiry?.assigned_member_id)?.userId
   const enquiryLead = members.data?.find((member) =>
@@ -298,17 +296,11 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
       <DialogContent
         size="md"
         className="lign-warm project-modal"
-        dirty={!createdProjectId && Boolean(name !== initialName || customCode !== null || typeChoice || lead || clientId !== (enquiry?.client_id ?? initialClient ?? '') ||
+        dirty={!createdProjectId && Boolean(name || customCode !== null || typeChoice || lead || clientId !== (enquiry?.client_id ?? initialClient ?? '') ||
           briefScope !== (enquiry?.requirements ?? '') || briefTimeline !== (enquiry?.timeline ?? '') || briefBudget)}
         discardConfirmation={discardProject}
         dismissDisabled={busy}
         initialFocusRef={nameRef}
-        onOpenAutoFocus={(event) => {
-          if (projectTitle === enquiryTitle || !nameRef.current) return
-          event.preventDefault()
-          nameRef.current.focus({ preventScroll: true })
-          nameRef.current.select()
-        }}
       >
         <DialogHeader>
           <DialogTitle>{enquiry ? 'Start project brief' : 'New project'}</DialogTitle>
@@ -359,6 +351,13 @@ function ProjectForm({ workspaceId: initialWorkspace, workspaces: provided, enqu
                   setCodeError('')
                 }}
               />
+              {!name.trim() && nameSuggestion && (
+                <small>Suggested name: <button type="button" className="auth-link" disabled={disabled}
+                  onClick={() => {
+                    setName(nameSuggestion)
+                    nameRef.current?.focus()
+                  }}>{nameSuggestion}</button></small>
+              )}
               {name.trim() && (
                 <div className="project-code-line">
                   {editingCode ? (

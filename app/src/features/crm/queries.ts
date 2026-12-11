@@ -136,7 +136,7 @@ export function useConvertedEnquiry(projectId: string, enabled: boolean) {
     queryKey: ['crm', 'converted-enquiry', projectId],
     enabled,
     queryFn: async () => {
-      const { data, error } = await supabase.from('crm_enquiries').select('id,title,organization_id').eq('project_id', projectId).maybeSingle()
+      const { data, error } = await supabase.from('crm_enquiries').select('id,name,company,organization_id').eq('project_id', projectId).maybeSingle()
       if (error) throw error
       return data
     },

@@ -4,6 +4,7 @@ import { Check, CircleDashed, Columns3, Globe, List, PencilLine, Search, Users }
 import * as Popover from '@radix-ui/react-popover'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
+import { studioDisciplines, useOrganizationDesignProfile } from '@/features/organization/designProfile'
 import { useSession } from '@/auth/SessionProvider'
 import { relative } from '@/lib/formatDate'
 import { supabase } from '@/lib/supabase'
@@ -12,7 +13,7 @@ import { Modal } from '@/ui/dialog'
 import { EnquiryBoard, EnquiryMeta, EnquiryProjectLink, sourceIcons } from './EnquiryBoard'
 import { FilterChips, FilterMenu } from '@/ui/FilterMenu'
 import { Avatar, ProjectStageIndicator, Segments, StagePill, followUpLabel } from './controls'
-import { contactOutcomeLabel, followUpStatus, formatEnquiryListValue, isOpen, openStages, saveEnquiryChanges, stageFollowsProject, useEnquiryToday, useFollowUps, useOpenEnquirySummary } from './enquiryPresentation'
+import { contactOutcomeLabel, enquiryContext, enquiryName, followUpStatus, formatEnquiryListValue, isOpen, openStages, saveEnquiryChanges, stageFollowsProject, useEnquiryToday, useFollowUps, useOpenEnquirySummary } from './enquiryPresentation'
 import { LostReason } from './LostReason'
 import { LogContact } from './LogContact'
 import { FollowUpDialog } from './FollowUpDialog'
@@ -93,6 +94,8 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
   open: (id: string) => void; convert?: (id: string) => void; create: () => void; connect?: () => void; formConnected: boolean; highlighted?: string; clearHighlight: (id: string) => void
 }) {
   const cache = useQueryClient()
+  const profile = useOrganizationDesignProfile(org)
+  const projectTypes = new Map(studioDisciplines(profile.data).catalog.map(({ id, label }) => [id, label]))
   const { user } = useSession()
   const [params, setParams] = useSearchParams()
   const stage = stages.find(([value]) => value === params.get('stage'))?.[0] ?? 'open'
@@ -282,7 +285,7 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
       : matches.isError ? <p className="crm-empty management-card" role="alert">Could not load enquiries. <button type="button" className="auth-link" onClick={() => void matches.refetch()}>Retry</button></p>
       : !rows.length && all.isPending ? <p className="crm-empty management-card" role="status">Loading enquiries…</p>
       : !rows.length && all.isError && !all.data ? <p className="crm-empty management-card" role="alert">Could not load enquiries. <button type="button" className="auth-link" onClick={() => void all.refetch()}>Retry</button></p>
-      : board ? <EnquiryBoard today={day} groups={matches.data ?? []} showClosed={showClosed} expandedClosed={expandedClosed}
+      : board ? <EnquiryBoard projectTypes={projectTypes} today={day} groups={matches.data ?? []} showClosed={showClosed} expandedClosed={expandedClosed}
         toggleClosed={(status) => setExpandedClosed((current) => current.includes(status) ? current.filter((item) => item !== status) : [...current, status])}
         projects={projects.data} highlighted={highlighted} moving={moving} create={create} open={open}
         move={requestMove} reopen={setReopening} logContact={setContactEnquiry} />
@@ -293,7 +296,7 @@ export function Enquiries({ org, workspace, all, open, create, connect, formConn
         <div className="crm-grid crm-enquiry-grid crm-grid-header" aria-hidden="true"><span>Enquiry</span><span>Stage</span><span>Assignee</span><span>{closed ? (stage === 'won' ? 'Won' : 'Lost') : 'Next follow-up'}</span><span>Value</span><span>Received</span></div>
         {rows.map((item) => <div key={item.id} data-new-enquiry={highlighted === item.id} className="crm-grid crm-enquiry-grid crm-click-row" onClick={() => open(item.id)}>
           <div>
-            <button type="button" className="crm-row-name" aria-label={item.title} onClick={(event) => { event.stopPropagation(); open(item.id) }}><EnquiryMeta item={item} /></button>
+            <button type="button" className="crm-row-name" aria-label={enquiryName(item)} aria-description={enquiryContext(item, projectTypes.get(item.project_type ?? '')) || undefined} onClick={(event) => { event.stopPropagation(); open(item.id) }}><EnquiryMeta item={item} discipline={projectTypes.get(item.project_type ?? '')} /></button>
           </div>
           <div className="crm-stage-cell"><span className="crm-stage-with-project"><StagePill stage={item.status} />
               {stageFollowsProject(item) && <ProjectStageIndicator />}</span>

@@ -117,7 +117,6 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
   const [person, setPerson] = useState<Person>(blankPerson)
   const [phoneValid, setPhoneValid] = useState(true)
   const [visited, setVisited] = useState<Partial<Record<keyof Person, boolean>>>({})
-  const [title, setTitle] = useState<string>()
   const [projectType, setProjectType] = useState('')
   const [source, setSource] = useState<EnquirySource>('call')
   const [needs, setNeeds] = useState('')
@@ -140,14 +139,6 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
   const soleAssigneeId = assignees.data?.soleAssigneeId
   const currentAssignee = soleAssigneeId ?? assignee ?? user?.id ?? ''
   const disciplines = studioDisciplines(profile.data).active
-  const typeLabel = disciplines.find(({ id }) => id === projectType)?.label
-  const companyName = person.company.trim()
-  const isCompany = existing ? client?.kind === 'company' : Boolean(companyName)
-  const clientLabel = existing ? client?.name ?? '' : companyName || person.name.trim()
-  const titleSuggestion = isCompany && typeLabel && clientLabel ? `${typeLabel} · ${clientLabel}` : clientLabel
-  const suggestedTitle = titleSuggestion.slice(0, 120).trimEnd()
-  const suggestionSource = existing ? 'client name' : isCompany ? 'company name' : 'contact name'
-  const titleValue = title ?? suggestedTitle
   const timeZone = studio.data?.regional.timeZone || defaultRegional.timeZone
   const today = studioToday(timeZone)
   const currency = studio.data?.regional.currency || defaultRegional.currency
@@ -156,9 +147,9 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
     .formatToParts(0).find(({ type }) => type === 'currency')?.value ?? currency
   const displayedValue = value && !editingValue ? new Intl.NumberFormat(displayLocale, { maximumFractionDigits: 2 }).format(Number(value)) : value
   const personErrors = validateEnquiryPerson(person, phoneValid)
-  const canSave = Boolean((existing ? client : !Object.values(personErrors).some(Boolean)) && titleValue.trim() && !busy && (!value || studio.isSuccess && Number.isFinite(Number(value))))
+  const canSave = Boolean((existing ? client : !Object.values(personErrors).some(Boolean)) && !busy && (!value || studio.isSuccess && Number.isFinite(Number(value))))
   const dirty = Boolean(search || person.name || person.email || person.phone || person.company || client?.id !== retained.current.client
-    || contactId || title !== undefined || projectType || source !== retained.current.source || needs || value
+    || contactId || projectType || source !== retained.current.source || needs || value
     || followUp !== retained.current.followUp || assignee !== retained.current.assignee || workspace || timeline || location)
   useEffect(() => { hasDraft.current = dirty }, [dirty])
   const duplicateInput = JSON.stringify([person.company.trim(), person.name.trim(), person.email.trim().toLowerCase()])
@@ -275,7 +266,7 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
             name: person.name, email: person.email, company: person.company,
             phone: person.phone,
           }),
-          title: titleValue.trim(), project_type: projectType, requirements: needs,
+          project_type: projectType, requirements: needs,
           estimated_value: value, follow_up_on: followUp, source, assigned_user_id: currentAssignee || null,
           workspace_id: workspace, timeline, location,
         },
@@ -291,7 +282,7 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
           form.current?.parentElement?.scrollTo(0, 0)
           name.current?.focus({ preventScroll: true })
         })
-        setTitle(undefined); setProjectType(''); setNeeds(''); setValue(''); setEditingValue(false)
+        setProjectType(''); setNeeds(''); setValue(''); setEditingValue(false)
         setWorkspace(''); setTimeline(''); setLocation(''); setDetails(false)
         const nextFollowUp = preset === undefined ? '' : followUp
         setFollowUp(nextFollowUp)
@@ -374,16 +365,6 @@ export function NewEnquiryModal({ org, workspaces, forClient, close, saved }: {
           options={[{ value: '', label: 'Select a type (optional)' }, ...disciplines.map(({ id, label }) => ({ value: id, label }))]} onChange={setProjectType} /></div>
         <div className="crm-field"><label htmlFor={formId + '-source'}>Source</label><CrmSelect id={formId + '-source'} label="Source" value={source} disabled={busy}
           options={enquirySources.map(([value, label]) => ({ value, label }))} onChange={setSource} /></div>
-      </div>
-      <div className="crm-field">
-        <label htmlFor={formId + '-title'}>Title <span aria-hidden="true">*</span></label>
-        <input id={formId + '-title'} aria-label="Title" value={titleValue} required maxLength={120}
-          placeholder="e.g. Northgate café fit-out" onChange={(event) => setTitle(event.target.value)}
-          readOnly={busy} aria-describedby={formId + '-title-help'} />
-        <small id={formId + '-title-help'}>
-          {title === undefined && suggestedTitle ? `Suggested from the ${suggestionSource}. You can edit it.`
-            : 'Give the work a short name. It will carry into the project.'}
-        </small>
       </div>
       <Field label="What do they need?"><textarea rows={3} maxLength={5000} value={needs} placeholder="e.g. Fit-out for a 1,200 sq ft café, opening in spring"
         onChange={(event) => setNeeds(event.target.value)} readOnly={busy} /></Field>

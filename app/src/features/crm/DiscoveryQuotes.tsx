@@ -104,7 +104,7 @@ function QuoteComposer({ enquiry, previous, onClose }: { enquiry: Enquiry; previ
   const { data: studio } = useStudioPreferences(enquiry.organization_id)
   const [initial] = useState(() => ({
     recipient: previous?.recipient ?? enquiry.email ?? '',
-    title: previous?.title ?? enquiry.title,
+    title: previous?.title ?? 'Discovery quote',
     work: previous?.work ?? '',
     deliverable: previous?.deliverable ?? '',
     fee: previous ? String(previous.fee) : '',

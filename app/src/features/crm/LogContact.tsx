@@ -5,7 +5,7 @@ import { defaultRegional, useStudioPreferences } from '@/features/organization/p
 import { DatePicker } from '@/ui/DatePicker'
 import { DialogClose, Modal } from '@/ui/dialog'
 import { CrmSelect } from './controls'
-import { contactOutcomes, followUpDate, studioToday } from './enquiryPresentation'
+import { contactOutcomes, enquiryName, followUpDate, studioToday } from './enquiryPresentation'
 import { crmError, crmRpc, type Enquiry } from './queries'
 import { Field } from './EnquiryFields'
 
@@ -102,7 +102,7 @@ export function LogContact({ enquiry, touchpoint, initialKind = 'call', onClose 
   }
 
   return <Modal size="md" title={touchpoint ? (isNote ? 'Edit note' : 'Edit contact') : (isNote ? 'Add note' : 'Log contact')}
-    subtitle={enquiry.title} onClose={onClose} dismissDisabled={busy} className="lign-warm crm-modal" footer={<>
+    subtitle={enquiryName(enquiry)} onClose={onClose} dismissDisabled={busy} className="lign-warm crm-modal" footer={<>
       <DialogClose type="button" data-modal-cancel disabled={busy}>Cancel</DialogClose>
       <button type="submit" data-modal-primary form={id} disabled={busy || !isNote && (!outcome || schedule && !date)}>
         {isNote ? 'Save note' : touchpoint ? 'Save contact' : 'Log contact'}

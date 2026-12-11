@@ -139,7 +139,7 @@ export function EnquiryDrawer({ enquiry, org, workspace, workspaces, managed, ad
   const title = <InlineText heading label={enquiry.company ? 'Company name' : 'Contact name'} value={enquiry.company || enquiry.name}
     save={(value) => update({ [titleKey]: value })} required max={enquiry.company ? 160 : 120} disabled={busy} />
   const meta = [
-    enquiry.company && enquiry.name !== enquiry.company ? enquiry.name : null, discipline,
+    enquiry.company && enquiry.name !== enquiry.company ? enquiry.name : null, discipline, enquiry.intake_location,
     enquirySourceLabels[enquiry.source] ? 'via ' + enquirySourceLabels[enquiry.source] : null,
     formatEnquiryListValue(enquiry.estimated_value, enquiry.currency ?? regional?.currency ?? defaultRegional.currency),
   ].filter(Boolean).join(' · ')

@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { DatePicker } from '@/ui/DatePicker'
 import { DialogClose, Modal } from '@/ui/dialog'
 import { Field } from './EnquiryFields'
-import { followUpDate, saveEnquiryChanges, useEnquiryToday } from './enquiryPresentation'
+import { enquiryName, followUpDate, saveEnquiryChanges, useEnquiryToday } from './enquiryPresentation'
 import { crmError, type Enquiry } from './queries'
 
 export function FollowUpDialog({ enquiry, reopen = false, onClose }: { enquiry: Enquiry; reopen?: boolean; onClose: () => void }) {
@@ -39,7 +39,7 @@ export function FollowUpDialog({ enquiry, reopen = false, onClose }: { enquiry: 
   }
 
   const title = reopen ? 'Reopen this enquiry?' : enquiry.follow_up_on ? 'Reschedule follow-up' : 'Plan a follow-up'
-  return <Modal size="sm" title={title} subtitle={reopen ? 'The enquiry goes back to its previous stage.' : enquiry.title}
+  return <Modal size="sm" title={title} subtitle={reopen ? 'The enquiry goes back to its previous stage.' : enquiryName(enquiry)}
     onClose={onClose} dismissDisabled={busy} footer={<>
       <DialogClose type="button" disabled={busy}>Cancel</DialogClose>
       <button type="submit" form={id} data-modal-primary disabled={busy || schedule && (!date || date < today)}>

@@ -180,7 +180,6 @@ export function EnquiryDetails({ enquiry, clientName, workspaces, projectTypes, 
     </section>
     <section aria-label="Enquiry">
       <h3>Enquiry</h3>
-      <Row label="Enquiry title"><InlineText label="Enquiry title" value={enquiry.title} save={(title) => save({ title })} max={120} required disabled={busy} /></Row>
       <Row label="Source"><InlineSelect label="Source" value={enquiry.source} disabled={busy || enquiry.intake_channel === 'form'}
         display={<span className="crm-nd-icon-label">{SourceIcon && <SourceIcon size={14} />}{enquirySourceLabels[enquiry.source]}</span>}
         options={[{ value: 'form', label: 'Website form' }, { value: 'manual', label: 'Manual' },

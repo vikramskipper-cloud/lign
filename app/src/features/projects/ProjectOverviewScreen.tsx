@@ -1,4 +1,5 @@
 import { useCrmModule } from '@/features/crm/module'
+import { enquiryName } from '@/features/crm/enquiryPresentation'
 import { useConvertedEnquiry, useProjectClient } from '@/features/crm/queries'
 import { profileInitials } from '@/lib/profileInitials'
 import { Link } from 'react-router'
@@ -380,7 +381,7 @@ export function ProjectOverviewScreen() {
           <ProjectActivity
             events={data.activity}
             projectId={p.id}
-            enquiryTitle={enquiry.data?.title}
+            enquiryTitle={enquiry.data ? enquiryName(enquiry.data) : undefined}
             base={base}
           />
         </div>
