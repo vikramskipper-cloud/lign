@@ -71,6 +71,8 @@ export interface Enquiry {
   project_id: string | null
   project_workspace_id: string | null
   updated_at: string
+  junked_at?: string | null
+  junk_reason?: string | null
 }
 
 export async function crmRpc<T>(name: string, args: Record<string, unknown>): Promise<T> {

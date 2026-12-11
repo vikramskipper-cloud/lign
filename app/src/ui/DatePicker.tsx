@@ -30,7 +30,7 @@ function startOfWeek(day: Date) {
   return addDays(day, -((day.getDay() + 6) % 7))
 }
 
-export function DatePicker({ id, label, value, onChange, disabled, today = dayKey(new Date()), disablePast = false, disableFuture = false, minDate, open: controlledOpen, onOpenChange, placeholder = 'Pick a date' }: {
+export function DatePicker({ id, label, value, onChange, disabled, today = dayKey(new Date()), disablePast = false, disableFuture = false, minDate, open: controlledOpen, onOpenChange, invalid, describedBy, placeholder = 'Pick a date' }: {
   id?: string
   label: string
   value: string
@@ -43,6 +43,8 @@ export function DatePicker({ id, label, value, onChange, disabled, today = dayKe
   open?: boolean
   onOpenChange?: (open: boolean) => void
   placeholder?: string
+  invalid?: boolean
+  describedBy?: string
 }) {
   const container = useDialogPortalContainer()
   const heading = useId()
@@ -101,6 +103,7 @@ export function DatePicker({ id, label, value, onChange, disabled, today = dayKe
       <Popover.Trigger asChild>
         <button ref={trigger} id={id} type="button" disabled={disabled} className="select-trigger date-picker-trigger"
           aria-label={label} aria-description={chosen ? longDate.format(chosen) : placeholder}
+          aria-invalid={invalid || undefined} aria-describedby={describedBy}
           data-placeholder={!chosen || undefined}>
           <CalendarDays size={16} aria-hidden="true" />
           <span className="select-value">{chosen ? shortDate.format(chosen) : placeholder}</span>

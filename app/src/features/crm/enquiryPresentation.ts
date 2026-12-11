@@ -57,8 +57,23 @@ export function useOpenEnquirySummary(org: string, workspace: string) {
       }
       return {
         open: pages.reduce((sum, page) => sum + page.total, 0),
-        pipeline: Array.from(values, ([currency, amount]) => formatEnquiryListValue(amount, currency)).join(' / '),
+        pipeline: Array.from(values, ([currency, amount]) => amount > 0 ? formatEnquiryListValue(amount, currency) : null)
+          .filter(Boolean).join(' / '),
+        counts: Object.fromEntries(openStages.map((status, index) => [status, pages[index].total])) as Partial<Record<Stage, number>>,
       }
+    },
+  })
+}
+
+export function useClosedEnquirySummary(org: string, workspace: string, enabled: boolean) {
+  const { user } = useSession()
+  return useQuery({
+    queryKey: ['crm', user?.id, org, 'closed-summary', workspace],
+    enabled: Boolean(user && org && enabled),
+    queryFn: async () => {
+      const [won, lost] = await Promise.all((['won', 'lost'] as const).map((status) =>
+        fetchCrmList(org, 'enquiries', { ...emptyCrmFilters, workspace, status })))
+      return { won: won.total, wonValue: won.values?.filter(({ amount }) => Number(amount) > 0).map(formatCompactEnquiryValue).join(' / '), lost: lost.total }
     },
   })
 }

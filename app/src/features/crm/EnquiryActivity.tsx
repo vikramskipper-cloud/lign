@@ -49,7 +49,7 @@ function SummaryText({ text }: { text: string }) {
   </>
 }
 
-function sentence(event: EnquiryEvent, enquiry: Enquiry, author?: string | null) {
+export function enquiryActivitySentence(event: EnquiryEvent, enquiry: Enquiry, author?: string | null) {
   const { detail } = event
   switch (event.event) {
     case 'created':
@@ -66,6 +66,8 @@ function sentence(event: EnquiryEvent, enquiry: Enquiry, author?: string | null)
       }
     }
     case 'won_outside_lign': return (author ?? 'LIGN') + ' recorded acceptance outside LIGN · ' + detail.note
+    case 'enquiry_junked': return (author ?? 'LIGN') + ' marked this as junk · ' + detail.reason
+    case 'enquiry_restored': return (author ?? 'LIGN') + ' restored this to ' + stageLabel(detail.to)
     case 'stage_corrected': return (author ?? 'LIGN') + ' corrected the stage to New · ' + detail.note
     case 'proposal_returned_to_scoping': return detail.reason ?? 'Proposal returned to draft'
     case 'stage_changed': {
@@ -148,7 +150,7 @@ function ActivityEntry({ event, enquiry, getAuthor, clock, editable, onEdit, onD
     <span className="crm-nd-event-icon"><Dot size={22} aria-hidden="true" /></span>
     {event.event === 'details_edited'
       ? <DetailsEdited changes={event.detail.changes} author={author ?? 'LIGN'} />
-      : <span>{sentence(event, enquiry, author)}</span>}{time}
+      : <span>{enquiryActivitySentence(event, enquiry, author)}</span>}{time}
   </li>
 
   const type = contactKinds.find(({ value }) => value === (isNote ? 'note' : event.detail.kind ?? 'call')) ?? contactKinds[0]
@@ -182,9 +184,9 @@ function ActivityEntry({ event, enquiry, getAuthor, clock, editable, onEdit, onD
   </li>
 }
 
-export function EnquiryActivity({ enquiry, events, getAuthor, userId, admin, busy, onEdit, onDelete }: {
+export function EnquiryActivity({ enquiry, events, getAuthor, userId, admin, busy, locked, onEdit, onDelete }: {
   enquiry: Enquiry; events: EnquiryEvent[]; getAuthor: (id: string | null) => string | null | undefined
-  userId?: string; admin: boolean; busy: boolean
+  userId?: string; admin: boolean; busy: boolean; locked?: boolean
   onEdit: (entry: Touchpoint) => void; onDelete: (entry: Touchpoint) => void
 }) {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -211,7 +213,7 @@ export function EnquiryActivity({ enquiry, events, getAuthor, userId, admin, bus
     {[...groups].map(([key, group]) => <section key={key} className="crm-nd-day">
       <h3><Circle size={7} aria-hidden="true" />{key === today ? 'Today' : key === yesterday ? 'Yesterday' : followUpDateLabel(key)}</h3>
       <ol>{group.map((event) => <ActivityEntry key={event.id} event={event} enquiry={enquiry} getAuthor={getAuthor}
-        clock={clock} editable={admin || event.actor_id === userId} busy={busy} onEdit={onEdit} onDelete={onDelete} />)}</ol>
+        clock={clock} editable={!locked && (admin || event.actor_id === userId)} busy={busy} onEdit={onEdit} onDelete={onDelete} />)}</ol>
     </section>)}
   </section>
 }

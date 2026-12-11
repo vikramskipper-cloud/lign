@@ -21,11 +21,12 @@ type Props = Omit<ComponentPropsWithoutRef<'input'>, 'type' | 'value' | 'default
   fieldClassName?: string
   labelClassName?: string
   preserveExisting?: boolean
+  showValidation?: boolean
 }
 
 export function PhoneField({
   label, value, defaultValue = '', onChange, name, id, regional, inputRef, inputClassName,
-  fieldClassName, labelClassName, disabled, readOnly, required, preserveExisting = false,
+  fieldClassName, labelClassName, disabled, readOnly, required, preserveExisting = false, showValidation = false,
   'aria-describedby': describedBy, 'aria-invalid': invalid, onBlur, onInvalid, ...inputProps
 }: Props) {
   const uid = useId()
@@ -43,7 +44,7 @@ export function PhoneField({
   const number = validContactPhone(raw, country)
   const legacy = preserveExisting && countryChoice === undefined && raw === defaultValue
   const error = raw.trim() && !number && !legacy ? PHONE_ERROR : ''
-  const showError = touched && Boolean(error)
+  const showError = (touched || showValidation) && Boolean(error)
   const displayed = international && number && parsed?.country
     ? parsed.country === 'IN'
       ? parsed.nationalNumber + (parsed.ext ? ' ext. ' + parsed.ext : '')

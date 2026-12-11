@@ -88,7 +88,7 @@ export function DiscoveryQuotes({ enquiry, query, compose, setCompose, showRow }
     }
   }
 
-  const enquiryOpen = isOpen(enquiry.status)
+  const enquiryOpen = !enquiry.junked_at && isOpen(enquiry.status)
   const canCompose = query.isSuccess && enquiryOpen && canPrepareDiscoveryQuote(query.data)
   const showAction = enquiry.status === 'contacted' || enquiry.status === 'scoping' || enquiry.status === 'proposal_sent'
   const currentLabel = current?.delivery === 'failed' && ['queued', 'pending'].includes(current.status) ? 'Delivery failed'

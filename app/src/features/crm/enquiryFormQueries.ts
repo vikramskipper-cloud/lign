@@ -19,8 +19,9 @@ export function validateEnquiryPerson(person: { name: string; email: string; pho
   const nameParts = name.split(/\s+/u).filter((part) => /\p{L}/u.test(part))
   const validEmail = EMAIL_RE.test(email)
   return {
-    name: nameParts.length === 0 || /[0-9]/.test(name) ? 'Enter the person’s name using letters.'
-      : nameParts.length === 1 && !validEmail && !(phone && validPhone) ? 'Enter a full name, or add an email or phone for someone with one name.'
+    name: !name ? 'Enter a name.'
+      : nameParts.length === 0 || /[0-9]/.test(name) ? 'Enter a valid name.'
+      : nameParts.length === 1 && !validEmail && !(phone && validPhone) ? 'Enter a full name or add an email address or phone number.'
       : undefined,
     email: email && !validEmail ? 'Enter a valid email address.' : undefined,
     phone: phone && !validPhone ? PHONE_ERROR : undefined,

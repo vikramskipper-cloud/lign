@@ -10,11 +10,11 @@ const dragType = 'application/lign-enquiry'
 export const sourceIcons = { call: Phone, email: Mail, whatsapp: MessageCircle, referral: Users, walk_in: Users, website: Globe, form: Globe, other: PencilLine } as const
 const dayMs = 86400000
 
-export function EnquiryMeta({ item, discipline }: { item: Enquiry; discipline?: string }) {
+export function EnquiryMeta({ item, discipline, title }: { item: Enquiry; discipline?: string; title?: string }) {
   const name = enquiryName(item)
   const context = enquiryContext(item, discipline)
   return <>
-    <strong className="crm-enquiry-title" title={name}>{name}</strong>
+    <strong className="crm-enquiry-title" title={title ?? name}>{name}</strong>
     {context && <small className="crm-enquiry-meta" title={context}>{context}</small>}
   </>
 }
@@ -31,11 +31,17 @@ export function EnquiryProjectLink({ item, project, compact }: { item: Enquiry; 
   const destination = enquiryProjectDestination(item, project?.hasProposal)
   if (!destination) return null
   const openStage = destination.step !== 'overview'
-  const label = destination.step === 'brief' ? 'Brief' : 'Proposal'
+  const tooltip = [project?.name, openStage ? 'Stage follows the project' : undefined].filter(Boolean).join(' · ')
+  if (compact) return <Link className="crm-list-project-link" to={destination.path} title={tooltip || destination.label}
+    onClick={(event) => event.stopPropagation()}>
+    <Folder size={12} aria-hidden="true" />
+    <span>{destination.step === 'brief' ? 'Brief in progress' : project?.name ?? 'Project'}</span>
+    <span aria-hidden="true">→</span>
+  </Link>
   return <Link className={openStage ? 'crm-project-chip' : 'auth-link crm-enquiry-project-link'} to={destination.path}
     title={openStage ? destination.label : project?.name} aria-label={openStage ? destination.label : undefined}
     onClick={(event) => event.stopPropagation()}>
-    {openStage ? <><Folder size={13} aria-hidden="true" />{compact ? label : destination.label}</>
+    {openStage ? <><Folder size={13} aria-hidden="true" />{destination.label}</>
       : (project?.name ?? 'Open project') + ' →'}
   </Link>
 }

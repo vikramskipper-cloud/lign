@@ -13,7 +13,7 @@ import { PageSummary } from '@/ui/PageSummary'
 import { toast } from 'sonner'
 import { MoreActions } from './controls'
 import { useWebsiteForm, websiteFormLink } from './intakeQueries'
-import { formatCompactEnquiryValue, useEnquiryToday, useFollowUps, useOpenEnquirySummary } from './enquiryPresentation'
+import { useClosedEnquirySummary, useEnquiryToday, useFollowUps, useOpenEnquirySummary } from './enquiryPresentation'
 import { useScopedClientList } from './clientList'
 import { CrmEditor } from './CrmEditor'
 import { CreateClientModal } from './CreateClientModal'
@@ -32,28 +32,19 @@ const NewEnquiryModal = lazy(() => import('./NewEnquiryModal').then((module) => 
 const NewProject = lazy(() => import('@/features/projects/NewProjectDialog').then((module) => ({ default: module.NewProjectDialog })))
 
 function EnquirySummary({ org, workspace, liveFormPath }: { org: string; workspace: string; liveFormPath?: string }) {
-  const { user } = useSession()
   const { data: summary } = useOpenEnquirySummary(org, workspace)
   const today = useEnquiryToday(org)
   const { data: due } = useFollowUps(org, today, workspace)
-  const { data: closed } = useQuery({
-    queryKey: ['crm', user?.id, org, 'closed-summary', workspace],
-    enabled: Boolean(user && summary?.open === 0),
-    queryFn: async () => {
-      const [won, lost] = await Promise.all((['won', 'lost'] as const).map((status) =>
-        fetchCrmList(org, 'enquiries', { ...emptyCrmFilters, workspace, status })))
-      return { won: won.total, wonValue: won.values?.map(formatCompactEnquiryValue).join(' / '), lost: lost.total }
-    },
-  })
+  const { data: closed } = useClosedEnquirySummary(org, workspace, summary?.open === 0)
   const open = summary?.open ?? 0
   const closedParts = open === 0 && closed ? [
     closed.won > 0 ? `${closed.won} won` : null,
-    closed.wonValue || null,
+    closed.won > 0 ? closed.wonValue || null : null,
     closed.lost > 0 ? `${closed.lost} lost` : null,
   ] : []
   return <PageSummary parts={[
     open > 0 ? `${open} open` : null,
-    open > 0 && due != null ? <span className={due > 0 ? 'crm-summary-attention' : undefined}>{due} follow-ups due</span> : null,
+    due && due > 0 ? <span className="crm-summary-attention">{due} {due === 1 ? 'follow-up' : 'follow-ups'} due</span> : null,
     summary?.pipeline ? `${summary.pipeline} in pipeline` : null,
     ...closedParts,
     liveFormPath ? <Link className="crm-form-connected" to={liveFormPath} aria-label="Website form live">Form live</Link> : null,
@@ -118,6 +109,7 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
   const [newEnquiry, setNewEnquiry] = useState<{ client?: Client }>()
   const [highlightEnquiry, setHighlightEnquiry] = useState('')
   const [convertingEnquiry, setConvertingEnquiry] = useState<string>()
+  const [planningEnquiry, setPlanningEnquiry] = useState<string>()
   const cache = useQueryClient()
   const clearHighlight = useCallback((id: string) => setHighlightEnquiry((current) => current === id ? '' : current), [])
   const formPage = tab === 'enquiries' && recordId === 'form'
@@ -156,7 +148,7 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
     next.set('layout', 'full')
     navigate('/crm/enquiries/' + id + '?' + next)
   }
-  const close = () => { setConvertingEnquiry(undefined); route(tab, undefined, true) }
+  const close = () => { setConvertingEnquiry(undefined); setPlanningEnquiry(undefined); route(tab, undefined, true) }
   const openRecord = (id: string, view: CrmTab) => { setEditor(undefined); route(view, id) }
   const create = () => { if (tab === 'clients') setCreatingClient(true); else setNewEnquiry({}) }
   const createClientEnquiry = (client: Client) => setNewEnquiry({ client })
@@ -215,12 +207,14 @@ function CrmPage({ tab, recordId }: { tab: CrmTab; recordId?: string }) {
         </div>
       </header>
       {tab === 'enquiries' ? <Enquiries org={org} workspace={workspace} all={enquiries} highlighted={highlightEnquiry} clearHighlight={clearHighlight} create={create} connect={openForm} formConnected={Boolean(formUrl)}
-        open={(id) => { setConvertingEnquiry(undefined); route(tab, id) }}
-        convert={projectWorkspace ? (id) => { setConvertingEnquiry(id); route(tab, id) } : undefined} />
+        open={(id) => { setConvertingEnquiry(undefined); setPlanningEnquiry(undefined); route(tab, id) }}
+        planFollowUp={(id) => { setConvertingEnquiry(undefined); setPlanningEnquiry(id); route(tab, id) }}
+        convert={projectWorkspace ? (id) => { setPlanningEnquiry(undefined); setConvertingEnquiry(id); route(tab, id) } : undefined} />
         : <Clients org={org} admin={scope.isAdmin} workspaces={workspaces} workspace={workspace} create={create} newEnquiry={createClientEnquiry} open={(id) => route(tab, id)} edit={(row) => setEditor(row)} />}
     </>}
     {enquiry && <EnquiryDrawer key={enquiry.id} enquiry={enquiry} org={org} workspaces={workspaces} workspace={workspace} managed={managed}
       convertInitially={convertingEnquiry === enquiry.id && Boolean(projectWorkspace)}
+      planFollowUpInitially={planningEnquiry === enquiry.id}
       admin={scope.isAdmin} close={close} fullPage={fullEnquiry} expand={() => expandEnquiry(enquiry.id)} />}
     {selected && !record.data && <Drawer width={460} title="CRM record" className="lign-warm" onClose={close}>
       {record.isError ? <p role="alert">
